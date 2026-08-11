@@ -4,7 +4,7 @@
 |---|---|
 | Work Item | `WI-PLUGIN-CONTRACT-001` |
 | 标题 | 为C-PLUGIN形成带稳定条款ID的最小候选与Conformance入口 |
-| 状态 | Active |
+| 状态 | Review |
 | Builder | Codex（独立worktree） |
 | Reviewer | 待指定，必须与Builder隔离 |
 | 依赖 | 总体架构、第三方插件体系、模块边界、DC/DM与硬件Profile候选 |
@@ -108,11 +108,10 @@ Independent Reviewer: REQUIRED before Human approval
 
 ## 10. Done Checklist
 
-- [ ] 条款族与ID完整
-- [ ] 开放项与Conformance完整
-- [ ] 上游候选依赖明确
-- [ ] 无ABI/IDL实现锁定
-- [ ] 机械检查和Evidence Manifest通过
+- [x] 条款族与ID完整
+- [x] 开放项与Conformance完整
+- [x] 上游候选依赖明确
+- [x] 无ABI/IDL实现锁定
+- [x] 机械检查和Evidence Manifest通过
 - [ ] 独立Reviewer PASS
 - [ ] Human Contract Owner批准（提升时）
-
