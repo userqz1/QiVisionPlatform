@@ -12,3 +12,12 @@ These four tasks have disjoint write sets and may be prepared concurrently:
 4. [`WI-P004-002`](./WI-P004-002_Test_Data_Registry.md) — licensed Replay and explicitly synthetic 2D/3D test-data registry.
 
 None of these tasks may modify root build files, contract source documents, or mark a human decision as approved.
+
+## Terra independent contract-analysis batch
+
+These two L3 tasks use separate worktrees and may run concurrently with the Claude preparation batch:
+
+1. [`WI-DCS-001`](./WI-DCS-001_Independent_Decision_Analysis.md) — independent decision argument pack for `DC-S = {DC-1..8, DC-11, DC-12}`.
+2. [`WI-CONTRACT-XCHECK-001`](./WI-CONTRACT-XCHECK-001_Minimal_Candidates.md) — cross-document consistency review of the three minimal contract candidates.
+
+Both tasks are read-only with respect to contract and architecture source documents. Their outputs are review inputs, not approvals or source corrections.
