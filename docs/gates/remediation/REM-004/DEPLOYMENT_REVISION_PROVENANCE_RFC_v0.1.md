@@ -194,4 +194,3 @@ Unresolved contract ambiguity:
 Required Contract Editor changes:
 Human decision required (if any):
 ```
-
