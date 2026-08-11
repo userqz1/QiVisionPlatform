@@ -1,0 +1,97 @@
+[CmdletBinding()]
+param()
+
+Set-StrictMode -Version Latest
+$ErrorActionPreference = 'Stop'
+
+$repositoryRoot = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..'))
+Import-Module (Join-Path $repositoryRoot 'tools\governance\QiVision.Governance.psm1') -Force
+
+$failures = [System.Collections.Generic.List[string]]::new()
+
+function Assert-True {
+    param([bool]$Condition, [string]$Message)
+    if (-not $Condition) {
+        $script:failures.Add($Message)
+    }
+}
+
+Assert-True (Test-QiVisionPathMatch -RepositoryPath 'docs/gates/review-eval/report.md' -ScopePattern 'docs/gates/review-eval/**') 'Recursive write_set must accept a descendant.'
+Assert-True (-not (Test-QiVisionPathMatch -RepositoryPath 'docs/gates/other/report.md' -ScopePattern 'docs/gates/review-eval/**')) 'Recursive write_set must reject a sibling.'
+Assert-True (Test-QiVisionPathMatch -RepositoryPath 'CMakeLists.txt' -ScopePattern 'CMakeLists.txt') 'Literal root file must match.'
+Assert-True (Test-QiVisionPathMatch -RepositoryPath 'tests/data-manifests/a.json' -ScopePattern 'tests/*-manifests/**') 'Wildcard path must match.'
+
+$tempRoot = Join-Path ([System.IO.Path]::GetTempPath()) ("QiVisionGovernanceTests-" + [Guid]::NewGuid().ToString('N'))
+try {
+    New-Item -ItemType Directory -Path $tempRoot -Force | Out-Null
+    New-Item -ItemType Directory -Path (Join-Path $tempRoot 'docs\out') -Force | Out-Null
+    New-Item -ItemType Directory -Path (Join-Path $tempRoot 'docs\protected') -Force | Out-Null
+    $workItem = Join-Path $tempRoot 'WI.md'
+    @'
+# Test Work Item
+
+## 4. Write scope
+
+```yaml
+write_set:
+  - docs/out/**
+read_only:
+  - docs/**
+protected:
+  - docs/protected/**
+```
+
+## 6. Acceptance
+
+One.
+
+## 7. Required commands
+
+REQUIRED
+
+## 8. Evidence
+
+Evidence.
+
+## 9. Stop conditions
+
+Stop.
+
+## 10. Done Checklist
+
+- [ ] Done
+'@ | Set-Content -LiteralPath $workItem -Encoding UTF8
+
+    $scope = Get-QiVisionWorkItemScope -WorkItemPath $workItem
+    Assert-True ($scope.write_set.Count -eq 1) 'Parser must return one write_set entry.'
+    Assert-True ($scope.protected.Count -eq 1) 'Parser must return one protected entry.'
+
+    $allowed = @(Test-QiVisionWorkItemChanges -ChangedFiles @('docs/out/report.md') -Scope $scope)
+    Assert-True (@($allowed | Where-Object { $_.status -eq 'BLOCK' }).Count -eq 0) 'Allowed file must not BLOCK.'
+
+    $outside = @(Test-QiVisionWorkItemChanges -ChangedFiles @('README.md') -Scope $scope)
+    Assert-True (@($outside | Where-Object { $_.id -eq 'SCOPE-003' -and $_.status -eq 'BLOCK' }).Count -eq 1) 'Outside file must BLOCK.'
+
+    $protected = @(Test-QiVisionWorkItemChanges -ChangedFiles @('docs/protected/source.md') -Scope $scope)
+    Assert-True (@($protected | Where-Object { $_.id -eq 'SCOPE-002' -and $_.status -eq 'BLOCK' }).Count -eq 1) 'Protected file must BLOCK.'
+
+    $shape = @(Test-QiVisionWorkItemEvidenceShape -WorkItemPath $workItem)
+    Assert-True (@($shape | Where-Object { $_.id -eq 'EVIDENCE-001' -and $_.status -eq 'PASS' }).Count -eq 1) 'Evidence shape must pass.'
+    Assert-True (@($shape | Where-Object { $_.id -eq 'EVIDENCE-002' -and $_.status -eq 'NOT_VERIFIED' }).Count -eq 1) 'Semantic evidence must remain NOT_VERIFIED.'
+}
+finally {
+    $resolvedTemp = [System.IO.Path]::GetFullPath($tempRoot)
+    $systemTemp = [System.IO.Path]::GetFullPath([System.IO.Path]::GetTempPath())
+    if ($resolvedTemp.StartsWith($systemTemp, [System.StringComparison]::OrdinalIgnoreCase) -and
+        $resolvedTemp -match '[\\/]QiVisionGovernanceTests-[0-9a-f]{32}$' -and
+        (Test-Path -LiteralPath $resolvedTemp)) {
+        Remove-Item -LiteralPath $resolvedTemp -Recurse -Force
+    }
+}
+
+if ($failures.Count -gt 0) {
+    $failures | ForEach-Object { Write-Error $_ }
+    exit 1
+}
+
+Write-Output 'PASS: governance unit and negative-path tests.'

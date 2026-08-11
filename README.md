@@ -26,6 +26,10 @@ dotnet build studio-dotnet/platform-client/QiVision.Platform.Client.csproj --con
 
 The .NET target framework is a provisional development baseline recorded in `Directory.Build.props`; it does not approve architecture decision D10 or create a deployment/support promise.
 
+## Integrator review
+
+Work Item branches are checked with `ci/governance-check.ps1`. The check enforces declared write sets and protected paths, validates local Markdown links and fences, detects dependency declarations forbidden during P-002, records real build execution, and emits a machine-readable plus human-readable report under the ignored `artifacts/` tree. See [`docs/gates/integration`](./docs/gates/integration/CLAUDE_TERRA_BATCH_1_REVIEW_PLAN.md).
+
 ## Ownership
 
 - The Integrator is the only writer for root CMake, solution/workspace, CI entry points, and shared build/version manifests.

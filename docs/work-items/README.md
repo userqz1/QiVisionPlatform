@@ -21,3 +21,10 @@ These two L3 tasks use separate worktrees and may run concurrently with the Clau
 2. [`WI-CONTRACT-XCHECK-001`](./WI-CONTRACT-XCHECK-001_Minimal_Candidates.md) — cross-document consistency review of the three minimal contract candidates.
 
 Both tasks are read-only with respect to contract and architecture source documents. Their outputs are review inputs, not approvals or source corrections.
+
+## Integrator and architecture work
+
+1. [`WI-P002-INT-001`](./WI-P002-INT-001_Integrator_Governance.md) — repeatable mechanical review harness and first-batch integration gate.
+2. [`WI-HW-ARCH-001`](./WI-HW-ARCH-001_Hardware_Integration_Candidate.md) — hardware integration architecture and Device/Industrial I/O Profile candidate.
+
+Both remain in Review until an independent Reviewer evaluates their evidence. Candidate architecture and profile text do not authorize A-2xx implementation.
