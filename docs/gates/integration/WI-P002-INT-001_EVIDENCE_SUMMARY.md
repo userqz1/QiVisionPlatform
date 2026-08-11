@@ -66,3 +66,12 @@ The raw files are intentionally under ignored `artifacts/` storage. Their hashes
 
 This evidence proves the mechanics and executed Bootstrap only. `WI-P002-INT-001` remains in Review until an independent Reviewer reads the implementation, tests the report boundary and confirms that no automatic result can become Human APPROVED.
 
+## Evidence Manifest validator rerun
+
+After adding `qivision.evidence-manifest/1` validation, the full check was repeated at main HEAD `8c0356df6f088a793f0cd28fcffdbce26e3c2bda`. All repository, documentation, P-002 isolation, Windows Bootstrap and clean-state checks passed again. Governance unit tests also passed with positive hash-bound evidence and negative hash-mismatch cases.
+
+| v2 local evidence | SHA-256 | Bytes |
+|---|---|---:|
+| `integrator-v2/bootstrap-build.log` | `5DDF28EEE8BDA99A446D3031CB2DB74813E4E28D67FA0445658BD3C4CC371545` | 3642 |
+| `integrator-v2/integrator-review.json` | `9C7047AAFFF9D8BE0A758DF8A1E12B67DADFF1171C83BB69878B7D3DC1166573` | 7534 |
+| `integrator-v2/integrator-review.md` | `0BC640B04720F5F9C14991024F3C50516E0C32B984517EA857059C608825FA43` | 1084 |
