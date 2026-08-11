@@ -1,0 +1,12 @@
+<Project>
+  <!-- P-002 development baselines only. They do not approve D10 or a deployment support matrix. -->
+  <PropertyGroup>
+    <QiVisionDevelopmentTargetFramework>net10.0</QiVisionDevelopmentTargetFramework>
+    <QiVisionWindowsDevelopmentTargetFramework>net10.0-windows</QiVisionWindowsDevelopmentTargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Deterministic>true</Deterministic>
+    <ContinuousIntegrationBuild Condition="'$(CI)' == 'true'">true</ContinuousIntegrationBuild>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+</Project>

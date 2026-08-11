@@ -1,0 +1,491 @@
+# QiVision Gate A 实施准备与任务依赖
+
+| 项目 | 内容 |
+|---|---|
+| 文档版本 | v0.1 |
+| 状态 | **准备计划，不代表已开始实现** |
+| 日期 | 2026-08-11 |
+| Gate 目标 | 可执行架构骨架：Replay → Mock → Sink + Studio/Debug Runtime + RunRecord/最小Artifact/Recording Staging + 隔离Preview + 基线证据 |
+| 上游文档 | [总体架构设计 v0.4 §18](./QiVision通用视觉平台_总体架构设计_v0.4.md) |
+| 工程规则 | [模块边界与依赖规则](./QiVision_模块边界与依赖规则_v0.1.md) · [AI 协作开发与审查规范](./QiVision_AI协作开发与审查规范_v0.1.md) |
+| 3D 验证规格 | [3D Viewer 架构与验证方案](./QiVision_3D_Viewer架构与验证方案_v0.1.md) |
+| 数据管理规格 | [数据模型与数据管理架构](./QiVision_数据模型与数据管理架构_v0.1.md) |
+
+---
+
+## 1. 本文件的作用
+
+总体架构定义 Gate A 的产品级完成结果；本文件定义开工条件、任务依赖、写集归属、集成顺序和证据清单。负责人和日期在真正启动 Gate A 时进入任务系统，不在本准备稿中假设。
+
+Gate A 不是一次性 MVP。除明确标记为 Spike 的 3D 宿主实验外，所有实现都必须位于长期模块边界内，并能被后续 Gate B～D 增量扩展。
+
+---
+
+## 2. Gate A 入口条件
+
+以下全部满足后才启动生产代码实现：
+
+- [ ] Data Contract DC-1 ~ DC-14 已逐项批准，形成 v1.0 语义快照；
+- [ ] 数据管理 DM-1 ~ DM-16 已逐项批准，至少形成 Gate A 所依赖的生命周期/资源池/引用/崩溃语义快照；
+- [ ] A-102～A-104 已把 [C-WORKFLOW](./QiVision_Workflow_Contract_Minimal_Candidate_v0.1.md)、[C-PROJECT](./QiVision_Project_Recipe_Contract_Minimal_Candidate_v0.1.md)、[C-PROTOCOL](./QiVision_Platform_Protocol_Minimal_Candidate_v0.1.md) 的最小预候选提升为**经人类批准的Gate A范围快照**，具有稳定条款 ID、依赖状态、最小 Conformance 入口和Decision Record；这不等于三份完整v1.0已发布；
+- [ ] 代码仓库、根 `AGENTS.md`、CMake preset、.NET solution 和 CI 骨架已建立；
+- [ ] Builder 使用独立分支/worktree，Reviewer 默认只读；
+- [ ] 每个启动任务已有 `MODULE.md` 和 Work Item；
+- [ ] Windows x64 与 Linux x64 构建环境版本已记录；
+- [ ] 标准 Replay 输入、预期摘要、许可来源和内容哈希已登记；
+- [ ] 性能基线硬件、构建模式、数据集和报告格式已登记；
+- [ ] 3D 冒烟所需代表性点云、目标工控机和观测工具已准备；
+- [ ] D8-A（WPF Host + Native Core + Transport）已批准或明确作为本次对照候选；
+- [ ] Review Eval 至少建立第一批种子缺陷，用来校准 Sol High/XHigh。
+
+本节是**生产代码实现入口**，不是 P 波次或 A-1xx 契约工作的入口。未满足时允许做文档评审、最小契约预候选、A-1xx 契约工作、仓库 Bootstrap 或隔离 Spike；A-102～A-104正是关闭第3项的工作，不形成循环。对应Gate A范围快照未经人类批准前，不允许 A-2xx 消费者模块自行猜测长期语义。批准可以只覆盖Gate A最小服务面，但范围内条款一旦被生产代码消费，就必须按长期契约变更规则治理。
+
+### 2.1 契约分批评审顺序
+
+不得把30项DC/DM决策和后续产品决策一次性打包批准。推荐按语义耦合分五个正式批次，每批产生独立Decision Record：
+
+| 批次 | 决策 | 为什么这样分 |
+|---|---|---|
+| DC-S 空间/数值基础 | DC-1~DC-8、DC-11~DC-12 | 单位、坐标、深度、无效值、精度和旋转/变换必须一起检查，不能把精度与旋转从坐标语义拆开 |
+| DC-T 时间/来源/等价 | DC-9~DC-10、DC-13~DC-14 | 时钟、采集时间、lineage与跨平台比较共同决定Replay和Conformance；在DC-S后批准 |
+| DM-L 生命周期/观察 | DM-1~DM-5、DM-14、DM-16 | Buffer、资源池、Preview与DataPublicationPort直接共同约束Gate A热路径 |
+| DM-E 交付/执行事实 | DM-6、DM-9、DM-10、DM-15 | 多输入与交付、ExternalEffect、RunRecord、Recording和部分副作用崩溃语义必须一起审 |
+| DM-S 存储/保留/Replay | DM-7~DM-8、DM-11~DM-13 | Artifact引用、Catalog、Retention与Replay按DM-E已冻结的运行事实继续评审 |
+
+**前向依赖 FD-DM16-DM6**：DM-L可以先批准`DataPublicationPort`及其`delivery_profile`字段存在，但DM-L的Decision Record必须把DM-6取值域与语义登记为未决依赖。DM-E若调整Profile分类、交付保证或丢失语义，必须重新检查DM-16的端口形状、兼容性和已批准范围；有规范性影响时重新进入批准，而不是静默沿用DM-L结论。
+
+D8-A可以独立先审；D8-B必须等待Gate A Spike证据。D4、D6、D9、D10、D11按总体架构登记的阶段分别处理，不混入上述契约批次制造评审疲劳。
+
+虽然分批评审，**五个DC/DM批次仍须在Gate A消费者生产实现前全部批准**：Gate A本身已包含RunRecord、Minimal Artifact、Recording Staging和DataPublicationPort，不能把DM-E、DM-S或DM-16推迟到阶段C。每批的`☑`只链接带人类批准人、UTC时间和源文档哈希的Decision Record；Reviewer PASS不能代替批准。
+
+### 2.2 当前启动准备缺口
+
+下表是执行准备状态，不新增架构决策。D8-A清单实际有**6个索引项**（5项责任边界 + 1项明确排除），加上DC 14项和DM 16项，共36个上游决策索引；不能把明确排除项漏算成“默认同意”。此外，A-102～A-104各自还要产生一份Gate A范围的契约批准记录，不能只凭Reviewer PASS进入A-2xx。
+
+| 类别 | 当前已有 | 尚缺 / 关闭证据 |
+|---|---|---|
+| 人类评审 | D8-A、DC、DM均有可评审清单和Decision Record模板 | 指定Human Contract/Architecture Owner；依次完成D8-A、DC-S、DC-T、DM-L、DM-E、DM-S的签署记录 |
+| 长期契约输入 | Data Contract决策草案；Workflow、Project/Recipe、Platform Protocol最小预候选 | A-102～A-104补机器可读候选、测试向量、独立审查和人类Gate A范围批准；Plugin Contract不属于Gate A首批冻结范围 |
+| 仓库与集成 | 平台单仓库Bootstrap、根AGENTS、任务/审查模板和Git历史已建立 | 指定Integrator；完成P-002空构建证据并启用worktree机制。Decision Record仍须引用可恢复commit/tag或SHA-256不可变快照 |
+| 目标环境 | 跨平台目标与验证内容已定义 | 登记Windows x64、Linux x64构建环境和代表性目标工控机；3D/性能Gate必须使用被登记环境 |
+| 数据 | 类型组合和测试规模已定义 | 登记标准2D Replay的哈希/许可/期望摘要；登记300万/500万点云来源，合成数据必须标为synthetic，不得冒充真实设备数据 |
+| AI审查能力 | Reviewer模型路由和种子缺陷类别已定义 | 确认可用模型/推理强度/成本预算，并完成P-003 Review Eval首批基线 |
+
+推荐把有外部周期的目标环境与数据准备，同D8-A和DC/DM人类评审并行推进。未指定真实角色、目标环境或数据来源时，文档不得擅自填写“已完成”。
+
+---
+
+## 3. 交付拓扑
+
+```mermaid
+flowchart LR
+    STUDIO["WPF Studio Shell"] -->|"Platform Client"| DEBUG["Debug Runtime Host"]
+    DEBUG --> PROTOCOL["Protocol Server"]
+    PROTOCOL --> APP["Runtime Application Ports"]
+    APP --> ENGINE["Workflow Engine"]
+    ENGINE --> REPLAY["Replay Source"]
+    ENGINE --> MOCK["Mock Process"]
+    ENGINE --> SINK["Result Sink"]
+    REPLAY -->|"Buffer/DataRef"| MOCK
+    MOCK -->|"Result + lineage"| SINK
+    ENGINE --> FACTS["Run/Node Fact Port"] --> RECORD["RunRecord Store"]
+    ENGINE --> PUB["DataPublicationPort"]
+    PUB -.->|"best-effort"| PREVIEW["Preview Service"]
+    PUB -->|"recording policy"| RECORDING["Recording Staging"]
+    RECORDING --> ARTIFACT["Minimal Artifact Store"]
+    ARTIFACT -->|"ArtifactRef"| RECORD
+    PREVIEW --> PROTOCOL
+    PROTOCOL -->|"status/log/preview descriptor"| STUDIO
+```
+
+控制命令经 Platform Protocol；图像/大数据按数据契约和 Buffer 路径流转。低频预览是协议能力，不代表每帧大数据序列化为 JSON。
+
+---
+
+## 4. 任务波次与依赖
+
+```mermaid
+flowchart TD
+    P1["P-001 Data Contract 批准"]
+    P2["P-002 仓库/CI Bootstrap"]
+    P3["P-003 Review Eval 基线"]
+    P4["P-004 测试数据与基线环境"]
+    P5["P-005 数据管理决策批准"]
+
+    C1["A-101 Data/Buffer 候选公开语义"]
+    C2["A-102 Minimal Workflow Contract"]
+    C3["A-103 Minimal Project Schema"]
+    C4["A-104 Minimal Platform Protocol"]
+
+    R1["A-201 Runtime Base"]
+    R2["A-202 Buffer Service"]
+    R3["A-203 Workflow Engine"]
+    R4["A-204 Protocol Server"]
+    S1["A-205 Platform Client"]
+    RH["A-206 Runtime Host"]
+    S2["A-207 Studio Shell + Debug lifecycle"]
+    N1["A-208 Replay/Mock/Sink"]
+    RR["A-209 RunRecord"]
+    AR["A-210 Minimal Artifact Store"]
+    PV["A-211 Preview Service"]
+    RC["A-212 Minimal Recording Staging"]
+
+    I1["A-301 E2E Walking Skeleton"]
+    B1["A-302 Platform Overhead Baseline"]
+    V1["A-303 3D Host Spike"]
+    F1["A-304 Gate A Final Review"]
+
+    P1 --> C1
+    P1 --> C2
+    P1 --> C3
+    P1 --> C4
+    P1 --> P5
+    P5 --> C1
+    P5 --> C2
+    P5 --> C3
+    P5 --> C4
+    P2 --> R1
+    P2 --> S2
+    P3 --> F1
+    P4 --> N1
+    P4 --> B1
+    C1 --> R2
+    C2 --> R3
+    C3 --> N1
+    C4 --> R4
+    C4 --> S1
+    R1 --> R2
+    R1 --> R3
+    R1 --> R4
+    R2 --> R3
+    R2 --> N1
+    R3 --> N1
+    R3 --> RR
+    R1 --> AR
+    C3 --> AR
+    AR --> RR
+    R2 --> PV
+    C2 --> PV
+    C4 --> PV
+    C2 --> RC
+    R2 --> RC
+    AR --> RC
+    RC --> RR
+    R3 --> RH
+    R4 --> RH
+    N1 --> RH
+    RR --> RH
+    AR --> RH
+    PV --> RH
+    RC --> RH
+    R4 --> I1
+    S1 --> S2
+    RH --> S2
+    S2 --> I1
+    N1 --> I1
+    RR --> I1
+    AR --> I1
+    PV --> I1
+    RC --> I1
+    I1 --> B1
+    PV --> B1
+    RC --> B1
+    S2 --> V1
+    P4 --> V1
+    RH --> V1
+    PV --> V1
+    RR --> V1
+    B1 --> F1
+    V1 --> F1
+```
+
+图中的箭头表示“必须先有可依赖快照”，不是要求所有上游实现 100% 产品化才启动下游。
+
+### 4.1 DAG 合并语义
+
+DAG 只对存在依赖路径的工作项规定先后顺序，不把全仓合并退化为一条全局串行队列。两个工作项之间不存在依赖路径时，只要其写集不重叠、没有绕过受保护文件、消费同一组已批准契约快照且各自 CI 通过，Integrator 可按完成顺序合并。例如 A-202、A-204、A-205、A-210 之间未被依赖边约束的部分，不必等待固定编号顺序。
+
+Integrator 只有在出现真实写集冲突、共享版本/生成物更新或证据不可独立判定时才串行化兄弟项，并在 Work Item 中记录原因。完成得早本身不能越过上游依赖；没有依赖边也不能成为无依据排队的理由。
+
+### 4.2 按波次配置 Agent 容量
+
+并发额度是上限，不是必须填满的编制。Orchestrator 以 Reviewer 待审队列、Integrator 合并吞吐和 Review Eval 结果调节实际并发；当集成或审查开始积压时，暂停领取新 Builder 工作，而不是继续增加半成品。
+
+| 波次 | Builder / Editor 上限 | 独立 Reviewer 容量 | 默认安排 |
+|---|---:|---:|---|
+| P：准备与决策评审 | 1～2 | 1 × Sol XHigh（契约批次） | D8-A先用于演练Decision Record；分析者可并行，单份规范只有一个Contract Editor |
+| A-1xx：四份候选契约 | 4 | **2 × Sol XHigh** | A-101～A-104可各占独立写集；两个Reviewer通道各接不重叠工作项，避免单通道堵塞 |
+| A-2xx：模块实现 | 3 | 1 × Sol High；表中L3事项改用Sol XHigh，必要时临时开第二通道 | 仅从依赖已满足且写集不重叠的Ready队列取任务 |
+| A-3xx：集成、基线、3D Spike、Final Review | 1～2 | 1 × Sol XHigh | 以Integrator和证据生成吞吐为约束，不用Builder数量掩盖集成瓶颈 |
+
+同一 Agent 不得同时担任同一工作项的 Builder/Contract Editor 与独立 Reviewer。Reviewer 通道表示隔离的审查上下文，不要求永久绑定某个模型会话；分配必须在送审前登记，不能由 Builder 自选“更容易通过”的 Reviewer。
+
+---
+
+## 5. 准备波次 P：开工基础
+
+### P-001 Data Contract 评审与批准
+
+**结果**：DC-1 ~ DC-14 每项批准/修改均有记录；DC-S/DC-T各自产生绑定源文档哈希的人类Decision Record；形成v1.0语义快照和Conformance测试目录。
+
+审查重点：
+
+- mm/rad 与像素/公制类型分离；
+- 有根森林、`T_target_source`、列向量和四元数顺序；
+- NaN、DepthMap/PointCloud 无效值；
+- clock domain、时间质量和设备能力不足时的诚实语义；
+- 多输入 lineage、stream/sequence/data_id；
+- 逻辑语义与物理 Buffer/ABI 分离；
+- float32 载荷与 float64 几何/标定；
+- DepthMap 与 Image2D 显式映射；
+- 结构等价与版本化ComparisonProfile；不得为所有算法编造平台全局浮点容差。
+
+**模型门**：Builder/编辑者与 Sol XHigh Reviewer 分离；最终由人类 Contract Owner 批准。
+
+### P-002 仓库与 CI Bootstrap（Integrator 唯一写者）
+
+P-002 直接由 Gate A Integrator 承担。Integrator 从 Bootstrap 第一天起持续拥有根 CMake、.NET solution/workspace、CI 入口和共享构建/版本清单，不设置“P-002 Builder 完成后再移交”的隐式所有权切换。
+
+只建立长期目录、构建入口和最小、彼此独立的空目标，不实现平台功能：
+
+- CMake presets：Windows x64、Linux x64、Debug/Release；
+- .NET solution 和 Windows Studio 构建入口；
+- 基础 test runner、格式、静态分析、依赖审计；
+- CI Artifact 位置和 Evidence Pack 约定；
+- 根 `AGENTS.md`、模板和受保护写集。
+
+Bootstrap 到“目录 + 空 target/project + Windows/Linux CI 可完成空构建”为止。此阶段不得预写模块间依赖，不得添加 `target_link_libraries`、.NET `ProjectReference`、公共 IDL/头、生成代码或 Runtime 行为。契约批准后，由各模块工作项提出最小依赖需求，涉及根构建文件的修改统一排队交给 Integrator；模块 Builder 不直接写根构建文件。
+
+为了让 Studio 空工程能够编译，P-002可以在 Work Item 中登记一个**开发期 TargetFramework**，但这只是可替换的构建基线，不批准 D10，也不形成支持生命周期、现场兼容或发布形态承诺。TargetFramework 必须集中配置、不得散落在各项目中；D10仍在阶段B前依据LTSC/IoT、离线部署、安全补丁及self-contained/framework-dependent验证单独决定。
+
+### P-003 Review Eval 基线
+
+从 AI 协作规范 §12 选择至少 6 个种子缺陷，分别用 Sol High/XHigh 盲审，记录发现率、误报、时间和成本。开始时不追求规模，先证明 Reviewer 流程可判定。
+
+### P-004 测试数据和环境登记
+
+登记：
+
+- Replay 样本格式、哈希、尺寸、授权和期望结果；
+- 3D 点云的 300 万/500 万点样本，覆盖 XYZ、XYZ+RGB、XYZ+Normal+Confidence、organized/unorganized 和无效点；
+- Windows/Linux 构建镜像或环境清单；
+- 基线工控机 CPU、GPU、内存、驱动、OS、显示器；
+- Debug/Release、编译器和关键开关；
+- 基准报告 JSON/Markdown Schema。
+
+预 Gate 隔离 Spike 若必须先使用未批准语义，样本必须显式标记候选契约版本（例如 `DC-CANDIDATE-v0.1`）。候选语义变化后必须重测；只有使用已批准 v1.0 重新生成或验证的数据才能成为正式 Gate 证据。
+
+### P-005 数据管理决策评审与批准
+
+逐项评审 DM-1 ~ DM-16，重点确认：发布后不可变、三类引用分离、热路径无全局 DataManager、Production/Preview/Recording资源隔离、跨进程Lease安全回收、Actuation不等待磁盘、Artifact身份派生、DataPublicationPort、Required/Best-effort录制、崩溃一致性和Replay分级。引用图清理算法保持为OD-1，Gate A不得把它描述成已冻结。
+
+**模型门**：最终由人类架构Owner批准，DM-L/DM-E/DM-S各自产生绑定源文档哈希且逐项列出结果的Decision Record；数据库、压缩库、文件格式和云存储产品不在本次决定范围内。
+
+---
+
+## 6. 契约波次 A-1xx
+
+| WI | 输出 | 写集 | Reviewer |
+|---|---|---|---|
+| A-101 | Data logical types + BufferView 候选公共接口 + conformance vectors | `contracts/data/**`, `tests/contract/data/**` | Sol XHigh |
+| A-102 | 基于Workflow最小预候选，冻结Gate A所需的Source/Process/Sink、端口、DAG、状态、取消、超时、ExecutionInputSet、多输入选择与经DM-16批准的DataPublicationPort语义和Conformance入口；独立审查后形成Gate A范围Decision Record | `contracts/workflow/**` | Sol XHigh |
+| A-103 | 基于Project/Recipe最小预候选，形成Project/Workflow/Recipe/Deployment最小JSON Schema、资源哈希、迁移规则、旧样本与Conformance入口；独立审查后形成Gate A范围Decision Record | `contracts/project-schema/**`, 旧样本 | Sol XHigh |
+| A-104 | 基于Platform Protocol最小预候选，形成handshake、capability、start/stop/status/error/log/preview语义、机器可读定义与Conformance入口；独立审查后形成Gate A范围Decision Record | `contracts/platform-protocol/**` | Sol XHigh |
+
+四个任务的分析可以并行，但共享的 DataTypeId、Error model、Version model 不能各自复制定义。Orchestrator 在启动前指定唯一权威文件和写者。
+
+推荐把 A-101/A-103 分配给 Reviewer 通道 R1，把 A-102/A-104 分配给 R2；这是负载初始分片，不改变“谁先完成谁先送审”。若同一 Reviewer 曾参与某项的方案编辑或 Contract Editor 工作，该项必须换到另一独立 Reviewer。共享 DataTypeId、Error model、Version model 的变更只进入指定权威写者的队列，其他三个工作项只能引用候选快照。
+
+Gate A 的 C-PLUGIN 只需要内置节点注册边界，不在此波次冻结对外 Plugin ABI 1.0；Replay/Mock/Sink 可作为内部参考实现，但必须保持未来可迁移到公开契约的窄边界。
+
+---
+
+## 7. 实现波次 A-2xx
+
+| WI | 模块 | 可判定输出 | 默认审查 |
+|---|---|---|---|
+| A-201 | R-BASE | 日志、指标、ID、时钟域、取消原语和基础状态可独立测试 | Sol High |
+| A-202 | R-BUFFER | 分配、只读映射、释放、失效检测；无旧引用读新数据；跨进程崩溃/挂起不产生泄漏累积或不安全复用 | Sol XHigh |
+| A-203 | R-WORKFLOW | 加载三节点 DAG；正常、失败、取消状态可重放测试 | Sol XHigh |
+| A-204 | R-PROTOCOL | 最小服务面、能力协商和错误映射；无业务负载往返可测 | Sol XHigh |
+| A-205 | S-CLIENT | 非 WPF 客户端可完成连接、启停、状态和订阅 | Sol High |
+| A-206 | R-HOST | 组合既有 Runtime 模块，形成 Debug Host；不承载模块内部逻辑 | Sol High |
+| A-207 | S-SHELL | WPF 启动/监督 Debug Runtime；会话结束按策略终止 | Sol High |
+| A-208 | PLUG-REPLAY/MOCK/SINK | 标准数据经过三节点产生确定结果；Sink的Actuation模拟路径不等待RunRecord/Artifact磁盘I/O；实现不进入 Engine | Sol High |
+| A-209 | RunRecord | 保存运行版本、输入引用、节点结果、错误和 lineage 索引 | Sol XHigh |
+| A-210 | Minimal Artifact Store | 不可变本地Artifact、临时写入、checksum、Manifest原子发布和失败清理；不建设完整Recording | Sol XHigh |
+| A-211 | R-PREVIEW | 非阻塞抽取、独立Preview Pool、有界latest-wins、断开/慢消费统计；不反压Production Pool | Sol XHigh |
+| A-212 | D-RECORDING最小骨架 | 通过DataPublicationPort进入独立Staging；Best-effort缺失显式、Required拒绝/失败可测；提交给A-210，不冻结正式Recording Format | Sol XHigh |
+
+每项必须有独立 `MODULE.md` 或明确挂靠已有模块；R-HOST 只能做组合根，不得变成“先把所有 Runtime 都写在 host 里”。
+
+### 7.1 写集示例
+
+```yaml
+A-202:
+  write_set:
+    - runtime-cpp/buffer/**
+    - tests/contract/buffer/**
+  read_only:
+    - contracts/data/**
+    - runtime-cpp/base/public/**
+  protected:
+    - contracts/**
+    - runtime-cpp/host/**
+    - CMakeLists.txt at repository root
+```
+
+如果实现证明契约不可行，A-202 必须停止并提出契约问题，不能把修改藏进 Buffer 私有行为。
+
+---
+
+## 8. 集成波次 A-3xx
+
+### A-301 E2E Walking Skeleton
+
+在全新 Windows 环境：
+
+1. Studio 打开标准 Project；
+2. Studio 启动 Debug Runtime；
+3. 协议完成能力协商；
+4. Runtime 加载 `Replay → Mock → Sink`；
+5. Studio 发起运行、观察状态/日志/低频预览；
+6. 产生包含版本、输入、结果和来源链的 RunRecord；
+7. 关闭 Studio 后 Debug Runtime 按会话策略退出；
+8. 重启并重复运行，结构按规格严格等价，数值字段按DC-14指定ComparisonProfile判定。
+
+Linux 不要求运行 Studio，但同一 Runtime Core、Project 和 Replay 测试必须在 Linux x64 构建与执行。
+
+### A-302 Platform Overhead Baseline
+
+严格按总体架构 §18 测量：空节点调度、协议往返、预览延迟、复制次数、RunRecord 开销、30 分钟资源稳定性。报告必须记录硬件、OS、编译器、构建模式、数据哈希、样本数和 P50/P95/P99。
+
+Preview 隔离必须做五组重复对照：`off`、正常消费、慢消费、停止消费、Transport断开。每组记录生产吞吐/P50/P95/P99、Production Pool等待事件与租约时长、Preview Pool占用、复制字节、覆盖/丢弃和RunRecord完整性。生产等价区间必须在执行前根据相同硬件/构建的重复测量噪声登记；不得在看到结果后修改阈值。
+
+另做最小持久化故障验证：Run开始后崩溃可恢复为 `aborted/incomplete`；Artifact临时写入失败不产生可查询的成功ArtifactRef；RunRecord不嵌入大BLOB。
+
+另做跨进程Lease故障注入：隔离消费者崩溃时，只有确认进程死亡/映射关闭后才回收；消费者停止心跳但仍存活时进入suspect/quarantined或安全终止Host，不得立即复用同一Production Buffer。重复注入必须证明Production Pool不会永久递减，且无陈旧消费者读到新代次内容。
+
+另做控制结果隔离：分别注入RunRecord正常/变慢/失败、Artifact写入变慢/失败，Actuation模拟Sink的内存Deadline路径不得等待磁盘。若单独测试persist-before-actuate策略，必须预先登记Deadline、失败动作和批准的策略ID。
+
+再注入“命令已发送但确认丢失”和“Actuation可能已生效但Required Recording失败”：前者必须记录`unknown/possibly-missing`且不盲目重发，后者必须产生`RequiredEvidenceGapAfterActuation`并执行测试Project登记的隔离/停机/人工处置策略。
+
+本任务只产出基线，不提前编造 D11 正式预算。
+
+### A-303 3D Host Spike
+
+目标只回答 D8-B 所需未知，不建设正式 Viewer3D 产品功能。三条候选路径复用相同的最小 Native Viewer Core 和测试数据，避免把渲染器差异误算成宿主差异：
+
+- HwndHost 与 D3DImage 候选路径的嵌入与事件行为；
+- 300 万点静态驻留后的旋转、选择和 500 万点降级记录；
+- 300 万点在 1/5/10/30 Hz 下的全量/分块动态更新，分别记录显示、覆盖和丢弃；
+- XYZ、RGB、Normal、Confidence 字段组合对内存、复制和 GPU 上传的影响；
+- Preview 生成、CPU 复制、IPC 等待、GPU 上传和 Present 分段耗时；
+- Dock、浮动面板、ToolTip、拖拽预览的 airspace；
+- 30 分钟显存/内存稳定性；
+- WPF 宿主、原生 Viewer 组件或独立渲染进程的建议；
+- Preview消费者停止、Transport断开、Surface/GPU设备丢失；独立Viewer进程候选存在时再执行杀进程测试；
+- Production Runtime吞吐和RunRecord完整性不受Viewer慢消费/断开影响；Studio整体退出时Debug Runtime仍按D3会话生命周期处理。
+
+本机共享内存与远程 LOD 是不同 Profile。远程测试记录带宽、首屏、LOD 收敛和交互延迟，不把 300万～500万点 30 Hz 全量远程传输设为默认承诺。完整矩阵和 D8 评审表见[3D Viewer 架构与验证方案](./QiVision_3D_Viewer架构与验证方案_v0.1.md)。
+
+D8-B 不得因第一条路径通过就提前结案。`HwndHost` 与 `D3DImage`/等效合成路径必须形成可比较证据；未完整验证的路径必须有书面 Waiver，列出成本、接受的产品约束和撤销条件，并由人类 Gate 批准。独立进程只在隔离收益明确时要求验证。
+
+Spike 代码不自动进入产品主干。可复用部分必须重新经过模块边界和生产审查。
+
+### A-304 Gate A Final Review
+
+由未参与主要实现的 Sol XHigh Reviewer 审查：
+
+- 五项契约是否被实现绕过；
+- Windows/Linux 是否运行同一 Runtime Core；
+- Studio 是否只经 Platform Client；
+- 数据热路径是否文件中转或不必要复制；
+- RunRecord 是否真实可追溯；
+- Debug Runtime 生命周期是否明确；
+- 基线和 3D Spike 是否可重复；
+- D8-B 是否同时具有可比较证据或明确的人类Waiver；
+- Preview和最小持久化是否以故障注入证明边界，而非只写原则；
+- 未验证项是否被诚实登记。
+
+最终人类 Gate 只判断长期架构是否被可执行证据支持，不按代码行数或 Agent 完成数量计分。
+
+---
+
+## 9. Gate A 必备制品
+
+```text
+Gate-A-Evidence/
+├── manifest.json                 版本、commit、环境和制品哈希
+├── project/                      标准 Project/Workflow
+├── testdata/                     Replay 数据引用与授权说明
+├── runrecords/                   Windows/Linux 代表性运行记录
+├── data-management/              Preview五组对照、跨进程Lease、Actuation隔离、Pool指标、Artifact/Run恢复
+├── tests/                        单元/契约/集成报告
+├── compatibility/               协议与 Schema 候选矩阵
+├── performance/                 Platform Overhead Baseline
+├── viewer3d-spike/               测试方法、数据、视频/截图、指标
+│   ├── static-resident/           静态驻留旋转/Picking
+│   ├── dynamic-update/            1/5/10/30 Hz更新与背压
+│   ├── local-shared-memory/       复制与GPU上传
+│   ├── remote-lod/                带宽与渐进加载
+│   ├── host-comparison/            HwndHost与合成路径同表证据
+│   └── waivers/                    未测路径的人类批准记录（如有）
+├── reviews/                      L2/L3 报告
+└── demo.md                       全新环境复现步骤
+```
+
+大型二进制数据可位于制品仓库，但 manifest 必须保存内容哈希、版本和获取方式。只保存截图而没有测试配置和原始指标，不构成基线证据。
+
+---
+
+## 10. Gate A 退出判定
+
+必须全部满足：
+
+- [ ] Data Contract v1.0 语义快照被代码和 Conformance Test 使用；
+- [ ] 数据管理DM快照被Buffer、Preview、RunRecord和最小Artifact实现共同使用；
+- [ ] Replay → Mock → Sink 在 Windows/Linux Runtime 产生结构严格等价、数值按ComparisonProfile判定的可追溯结果；
+- [ ] WPF Studio 只通过 S-CLIENT/Platform Protocol 启停和观察 Debug Runtime；
+- [ ] Debug Runtime 生命周期、异常退出和重连行为有自动测试；
+- [ ] RunRecord 能定位输入、节点版本、直接来源、结果与错误；
+- [ ] 平台开销基线可重复执行，并区分平台与 Mock 处理耗时；
+- [ ] Preview五组对照证明慢/停/断开不会通过Production Pool反压检测；
+- [ ] 隔离消费者崩溃与挂起故障注入证明Lease可恢复且不会在活读者上复用内存；
+- [ ] 默认Actuation结果路径在RunRecord/Artifact磁盘故障下注入时仍满足已登记Deadline；
+- [ ] ExternalEffect确认丢失不被猜成成功/失败，Actuation后Required Recording失败产生正式Evidence Gap事件；
+- [ ] RunRecord incomplete恢复与Artifact原子提交失败路径有自动测试；
+- [ ] 3D 宿主 Spike 分别形成静态/动态、本机/远程证据，并完成 D8-B 对比表；
+- [ ] D8-B 的HwndHost与合成路径均有可比较证据，或缺失路径有经批准的Waiver；
+- [ ] 所有 P0/P1 审查问题关闭，P2 已修复或登记后续任务；
+- [ ] 全新环境复现说明由非 Builder 执行成功；
+- [ ] 没有为了 Demo 建立绕过长期契约的临时主路径。
+
+未达到任一项时 Gate A 未完成，即使各模块分别报告“90%”。
+
+---
+
+## 11. 开工时需要补录的管理信息
+
+以下在 Gate A 真正启动时填写到项目系统/Work Item，不回写总体架构：
+
+- 每项唯一 Builder、Reviewer、Integrator；
+- 计划开始/结束日期；
+- 分支/worktree 和写集锁；
+- 目标硬件/构建环境负责人；
+- 阻塞升级路径；
+- Evidence Artifact 位置；
+- Gate Review 日期和人类批准者。
+
+---
+
+## 变更记录
+
+| 版本 | 主要变更 |
+|---|---|
+| v0.1 | 将总体架构 Gate A 拆为准备、契约、实现和集成四个波次；定义入口/退出条件、任务 DAG、写集示例、模型审查层级和必备证据制品 |
+| v0.1 3D 修订 | 接入 3D Viewer 专题；补充 D8-A 入口、字段组合、静态驻留与 1/5/10/30 Hz 动态更新、本机共享内存/远程 LOD 分离，以及复制、GPU 上传和背压证据 |
+| v0.1 数据管理与审核修订 | 接入DM-1~DM-16与DC-14；新增五批契约评审与Decision Record；补最小Artifact、隔离Preview、跨进程Lease死亡/挂起、Actuation磁盘隔离、ExternalEffect/Evidence Gap、Artifact/RunRecord崩溃验证、D8-B双路径证据或人类Waiver |
+| v0.1 AI并行治理修订 | P-002改由Integrator自始拥有并禁止Bootstrap预写模块依赖；明确DAG只排序依赖对、按波次配置Builder/Reviewer容量及A-1xx双审查通道 |
+| v0.1 契约预候选修订 | 澄清入口条件约束A-2xx生产实现而不阻塞A-1xx契约工作；A-102～A-104从最小预候选形成经人类批准的Gate A范围快照；P-002开发期TargetFramework不得形成D10既成事实 |
+| v0.1 启动缺口台账 | 登记36个人类评审索引、三份最小预候选、Integrator/Owner、目标环境、数据与Review Eval的当前缺口；Git不替代Decision Record不可变快照 |

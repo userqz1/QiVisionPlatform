@@ -1,0 +1,1 @@
+qivision_add_empty_area(qivision_sdk_native_bootstrap)

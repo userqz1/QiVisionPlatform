@@ -1,0 +1,180 @@
+# AGENTS.md — QiVision 软件平台设计仓库
+
+## 仓库性质
+
+本目录是 **QiVision Platform代码仓库中的`docs/architecture`设计与契约子树**。平台源码和构建入口位于仓库根及其他顶层目录；本子树只维护架构、契约、工程治理和调研资料，不在这里放产品源码。
+
+本子树的任务是维护架构、契约、工程治理和调研资料。除非工作项明确授权，不在此目录创建平台源码、下载依赖或写入构建产物；产品构建从代码仓库根执行。
+
+## 权威文档层级
+
+1. `QiVision通用视觉平台_总体架构设计_v0.4.md`：唯一产品/架构主干。
+2. 五项长期契约规格：Data、Platform Protocol、Workflow、Plugin、Project/Recipe；当前 Data Contract 有决策草案，Platform Protocol、Workflow、Project/Recipe 已建立最小预候选，Plugin 尚无正式契约草案。
+3. 专题子文档：WPF/Runtime 技术方案、第三方插件体系、模块边界、AI 协作规范。
+4. Gate 实施准备和模板：执行层，不覆盖长期架构决定。
+5. 行业调研：决策证据，不是 QiVision 的规范来源。
+
+发生冲突时必须报告并修正文档，不得在不同文件保留两套“都算对”的规则。
+
+## 当前文档地图
+
+| 文档 | 角色 |
+|---|---|
+| `QiVision通用视觉平台_总体架构设计_v0.4.md` | 唯一架构主干、产品边界、Gate 与决策登记 |
+| `QiVision_Data_Contract_Specification_v0.1.md` | Data Contract 修订草案；DC-1 ~ DC-14 仍待批准 |
+| `QiVision_Workflow_Contract_Minimal_Candidate_v0.1.md` | C-WORKFLOW最小预候选；稳定WF条款、Conformance靶点与A-102提升条件，未批准且不得用于生产实现 |
+| `QiVision_Project_Recipe_Contract_Minimal_Candidate_v0.1.md` | C-PROJECT最小预候选；Project/Workflow/Recipe/Deployment身份、Revision、策略与A-103提升条件，未批准 |
+| `QiVision_Platform_Protocol_Minimal_Candidate_v0.1.md` | C-PROTOCOL最小预候选；服务面、会话、能力、错误、命令/事件与A-104提升条件，未批准且未选择传输/序列化 |
+| `QiVision_数据模型与数据管理架构_v0.1.md` | D12候选；生命周期、资源池、Artifact/RunRecord/Recording/Catalog/Retention/Replay，DM-1 ~ DM-16待批准，GC算法OD-1开放 |
+| `QiVisionStudio_WPF与CPlusPlusRuntime技术方案_v0.1.md` | Studio/Runtime 实施专题 |
+| `QiVision_3D_Viewer架构与验证方案_v0.1.md` | D8 候选：WPF Host、原生 Core、Transport 与性能验证 |
+| `QiVision第三方插件体系设计_v0.1.md` | 插件类型、隔离、ABI 与开放策略专题 |
+| `QiVision_模块边界与依赖规则_v0.1.md` | 工程模块、允许依赖、写入所有权和架构检查 |
+| `QiVision_AI协作开发与审查规范_v0.1.md` | 多 Agent 角色、Duo 模式、证据和审查门 |
+| `QiVision_Gate_A_实施准备与任务依赖_v0.1.md` | Gate A 入口/退出、任务 DAG 和制品清单；不代表已开工 |
+| `商业工业视觉平台_跨平台策略调研_v0.1.md` | 外部行业参照，资料截至 2026-08，立项前复核 |
+| `templates/*.md` | MODULE、WORK ITEM、REVIEW REPORT、DECISION RECORD 模板 |
+| `README.md` | 用户入口和当前状态索引 |
+
+历史版本已清理。除非用户明确要求，不创建 `_v0.2`、`_v0.3` 等并存副本；直接修订当前文件，在元信息和变更记录中登记。
+
+## 已冻结架构约束
+
+- Studio：Windows、C#/.NET/WPF。
+- Runtime：C++，Windows/Linux，后续 Linux ARM64。
+- Studio 与 Runtime 始终独立进程；Debug Runtime 是会话子进程，Production Runtime 是独立服务。
+- WPF 只属于 Studio 表现层，不进入 Runtime、算法库、插件、项目格式和协议。
+- 现有 QiVision 算法 C ABI 只由 Runtime Algorithm Adapter 调用；Studio 不 P/Invoke 算法 ABI。
+- 三层接口必须区分：Algorithm C ABI、Platform Protocol、语言 SDK/绑定。
+- Platform SDK、Plugin SDK、Algorithm SDK 是三个不同产品。
+- 控制流与数据流分开；Job Orchestration 与 Inspection Pipeline 分开。
+- 插件是装载/版本/授权单元，节点是执行角色，二者正交。
+- WPF、Viewer、画布、算法、相机和通信实现可替换；五项长期契约不可随意变化。
+- 客户差异进入 Project、Recipe、插件、模板和上层应用，不进入 Runtime Core、Platform Protocol 与长期 Data Contract。
+
+## 3D Viewer 当前状态
+
+- D8-A 尚待批准：推荐 WPF 只做 Viewer Host，重型点云由原生 `Viewer3D.Core` 渲染，数据经 `Viewer3D.Transport`。
+- D8-B 尚待 Gate A：使用相同 Native Core 比较 `HwndHost`、`D3DImage`/合成和必要时的独立 Viewer 进程。
+- D8-A若批准，不包含D3D11等GPU后端、宿主形态、第三方渲染库、性能预算或隔离等级。
+- D8-B不能因第一条路径通过提前结案；HwndHost与合成路径必须有可比较证据，或缺失路径有经人类批准的Waiver。
+- 静态点云旋转不能代替动态更新性能；必须分别测试 1/5/10/30 Hz、本机共享内存和远程 LOD。
+- 不得将“厂商提供 WPF/.NET 控件”写成“厂商完整 Studio 使用 WPF”，除非有官方明确证据。
+
+## Gate A 开工边界
+
+- Data Contract DC-1 ~ DC-14 批准并形成 v1.0 语义快照后，才能启动依赖这些语义的消费者生产实现。
+- 数据管理 DM-1 ~ DM-16 批准并形成Gate A依赖快照后，才能实现Buffer生命周期、Workflow背压、Preview隔离和持久化消费者。
+- Workflow、Project/Recipe、Platform Protocol最小预候选必须经A-102～A-104补全机器定义和Conformance，并由Human Contract Owner批准明确的Gate A条款范围后，A-2xx才能消费；Reviewer PASS或候选文件存在都不够。Gate A范围批准不等于完整契约v1.0发布。
+- 批准前只允许文档评审、仓库 Bootstrap，以及不固化 SDK/Protocol/Plugin/Recording 长期布局的隔离 Spike。
+
+## Data Contract 当前状态
+
+`QiVision_Data_Contract_Specification_v0.1.md` 已完成开工前一致性修订，但 **DC-1 ~ DC-14 尚未被人类批准**。不得把推荐值描述成已经冻结的 v1.0。
+
+修订稿的关键边界：
+
+- 逻辑语义与 C ABI/内存布局分开；
+- frame 使用有根森林，`world` 可选；
+- `T_target_source` + 列向量；
+- 时间携带 clock domain、质量和可选设备原始时间；
+- 派生/融合数据使用 data_id、stream_id、producer 和 lineage；
+- Pixel/Metric 2D 类型分开，几何/标定为 float64；
+- DepthMap 不强制与其他图像同分辨率，映射必须显式；
+- 跨平台结构等价严格判定；数值等价只能引用版本化ComparisonProfile，不得使用平台全局隐式容差。
+
+在 DC-1 ~ DC-14 批准前，不得冻结依赖这些语义的 SDK Interface、Platform Protocol Payload、Plugin ABI 和 Recording Format。
+
+## 数据模型与管理当前状态
+
+`QiVision_数据模型与数据管理架构_v0.1.md` 的 DM-1 ~ DM-16 尚未批准，引用图GC算法OD-1仍开放。实现者不得自行创建全局万能 `DataManager`，也不得让数据库、文件格式或第三方存储产品反向定义公共数据语义。
+
+候选规则：
+
+- DataObject发布后不可变；data_id、buffer_handle、artifact_id/content_hash分离；
+- 热路径沿有界Workflow Edge传受控引用，不经过数据库和全局注册表；
+- Production、Preview、Recording Staging及按需Plugin/Export Session资源池的预算、队列和指标隔离；
+- Preview非阻塞短租约，复制/LOD后释放生产租约，后续压缩/IPC不得钉住Production Buffer；
+- RunRecord/Catalog存摘要和DataRef/ArtifactRef，不嵌入图像/点云大BLOB；
+- Required与Best-effort Recording的失败语义分开，缺失不得静默；
+- generation检测已安全释放后的陈旧引用；跨进程心跳超时只能隔离，确认持有进程死亡/映射关闭后才可复用；
+- Actuation关键路径不等待磁盘；Artifact身份排除创建时间、存储位置和物理分块布局；
+- `DataPublicationPort`属于DM-16候选公共契约面，批准前不得被实现者私自固化。
+
+## AI 开发准备规则
+
+- 本目录只准备设计和执行规范；`QiVision_Gate_A_实施准备与任务依赖_v0.1.md` 明确标记为“未开工”。
+- 后续代码仓库创建后，一个工作项只有一个 Builder；Reviewer 第一轮只读。
+- 工作项必须列出 write_set/read_only/protected、契约快照、测试命令、验收和 Evidence Pack。
+- 多 Agent 只并行独立工作流；同一契约、公共 IDL、根构建文件不得并行写。
+- GPT-5.6 Sol High 是普通审查基线，XHigh 用于契约、ABI/Protocol、并发、内存、安全与发布 Gate；最终以 QiVision Review Eval 决定。
+- 长期架构正文不记录执行负责人和计划日期；执行任务系统记录这些管理信息。**契约/架构批准记录是例外**：批准人、批准时间、被批准版本哈希和证据必须进入长期Decision Record。
+
+## 契约与架构批准记录
+
+- 人类对DC、DM、D8-A等契约级/架构级决策的批准，必须使用`templates/QiVision_DECISION_RECORD_TEMPLATE.md`，保存为`decisions/DR-<scope>-<NN>.md`；首次批准时再创建`decisions/`目录，不为尚未发生的批准伪造记录。
+- Decision Record至少包含：逐项结果、Human Approver及角色、UTC时间、源文档路径/版本/SHA-256或commit、**可恢复的不可变源快照**、审查与证据引用、生效版本、条件和取代关系。
+- 本子树进入Git后，批准记录优先引用可恢复的不可变commit/tag；若批准发生在提交前或外部系统不能保证历史可恢复，仍必须把精确源文件复制到`decisions/snapshots/<sha256>/`。仅记录哈希而没有可恢复内容不够。
+- AI/Reviewer可以准备Decision Record草稿，但不得自行填写“APPROVED”或冒充人类批准。Reviewer的`PASS`不是批准。
+- 规格清单中的`☐`只作索引。批准后写成指向Decision Record的`☑ DR-...`；没有记录、不可变快照或源哈希不匹配时不得标记已批准。
+- 哈希对象是**批准前的候选源快照**；批准后仅更新清单索引/状态元信息会改变当前文件字节，不要求它与旧快照逐字节相同。但任何规范性正文、推荐值或决策范围变化，都必须把受影响项重新标为候选并创建新的Decision Record，不能沿用旧批准。
+- Decision Record发布后追加保持不变；纠正或撤销通过新的记录`supersedes`旧记录，不原地改写历史结论。
+- 一个批次可以使用一份Decision Record，但必须逐项列出每个DC/DM/架构决策的结果，禁止“整份文档默认全批”。
+
+## 下游约束落地台账
+
+目标规格起草者必须读取本表和来源条款。状态只有在目标规格出现可定位条款ID及相应测试/证据入口后，才能从“待落地”改为“已落地”。当前所有来源仍是候选，不能把本表描述为批准事实。
+
+| 来源约束 | 必须落入的目标 | 必须体现的内容 | 当前状态 |
+|---|---|---|---|
+| DC-1~DC-12 | SDK Interface、Platform Protocol、Plugin ABI、Recording Format | 单位/坐标/无效值/时间/精度的字段、转换和Conformance | 来源待批准；Platform Protocol预候选已登记依赖，其余目标待起草 |
+| DC-13 | DataHeader/lineage编码、Workflow Contract、RunRecord Schema | producer、直接输入角色、多输入实际来源与序号边界 | 来源待批准；Workflow/Protocol预候选已登记依赖，机器定义与RunRecord待起草 |
+| DC-14 | Algorithm/Node Manifest、Conformance向量、Gate验收规格 | `ComparisonProfile` ID/版本、字段规则、NaN/旋转/集合/非确定性判定 | 来源待批准；Workflow/Protocol预候选已有测试入口，Manifest与向量待起草 |
+| DM-4 | SDK Interface、Plugin ABI、隔离Plugin Protocol | View/Lease作用域、holder/session、超时隔离、确认死亡/解绑后回收 | 来源待批准；目标待起草 |
+| DM-6、DM-9、DM-10、DM-15 | Workflow Contract、Sink/Plugin Contract、RunRecord Schema、Platform Protocol事件、Project/Recipe Contract | `ExternalEffectRecord`、确认语义、unknown/幂等、`RequiredEvidenceGapAfterActuation`及处置策略映射 | 来源待批准；Workflow/Protocol/Project预候选已登记条款，Plugin/RunRecord机器定义待起草 |
+| DM-16 | Workflow Contract | `DataPublicationPort`、受控获取能力、回调线程与禁止I/O规则 | 来源待批准；Workflow预候选已有WF-060/061，机器定义与测试待A-102落地 |
+| DM-7~DM-8、DM-11~DM-13 | Recording Format、Storage MODULE、Project/Recipe Contract | Artifact引用、Catalog、Retention、Replay与持久化边界 | 来源待批准；Project/Protocol预候选已登记边界，Recording/Storage目标待起草 |
+| D8-A | Viewer3D Core/Host/Transport MODULE | WPF Host与原生渲染责任边界，不夹带GPU API或宿主选择 | 来源待批准；目标已有候选边界 |
+| OD-1 | Retention ADR/RFC | 根集合、并发一致性、资源预算、恢复、Legal Hold与误删防护 | 开放；生产自动删除前必须关闭 |
+
+## 编辑规则
+
+- 先读目标文件、上游主干和直接关联文档，再修改。
+- 主干只保留产品/架构事实；专题细节使用链接，不复制整节。
+- 每份正式文档头部使用元信息表；实质变化更新状态/日期/变更记录。
+- 规范性文字优先使用“必须/不得/可以/建议”，避免模糊的“尽量/一般”。
+- 规格中的示例不能暗中升级为唯一实现；逻辑语义和物理编码必须标明边界。
+- 不编造性能阈值、硬件支持或兼容承诺。没有测量就登记为待测 Gate。
+- 商业厂商和 OpenAI 能力等可能变化的事实需要当前官方来源和日期；调研引用不升级为架构事实。
+- 新增/重命名文档后同步 `README.md`、本文件和直接引用者。
+- 不删除用户资料；本目录无 Git，删除前必须获得明确授权。
+
+## 验证要求
+
+每次编辑后至少执行：
+
+1. UTF-8 读取检查，确认没有乱码；
+2. Markdown 本地链接连通性检查，包括子目录；
+3. Mermaid 围栏成对检查；
+4. 用 `rg` 搜索旧术语和冲突结论；
+5. 检查 README 文档数量、状态和最高优先级是否同步。
+
+PowerShell 本地链接检查示例：
+
+```powershell
+Get-ChildItem -Recurse -Filter *.md | ForEach-Object {
+  $source = $_.FullName
+  $directory = $_.DirectoryName
+  $text = Get-Content -LiteralPath $source -Raw -Encoding utf8
+  [regex]::Matches($text, '\]\((?!https?://|#)([^)#]+\.md)(?:#[^)]+)?\)') | ForEach-Object {
+    $target = [System.IO.Path]::GetFullPath((Join-Path $directory $_.Groups[1].Value))
+    if (-not (Test-Path -LiteralPath $target)) { "MISS $source -> $target" }
+  }
+}
+```
+
+若验证脚本本身失败，先修脚本或人工核实，不得宣称“链接全通”。
+
+## 相关代码库
+
+`C:\Users\zqfly\Desktop\QiVision` 是现有算法库，包含成熟 2D 算法、`qivision_c` C API 和 Python 绑定。它不属于本设计目录。平台文档只通过 Algorithm Adapter 和公开 C ABI 描述接入，不引用算法库私有 C++ 类型。
