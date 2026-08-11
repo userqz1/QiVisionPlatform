@@ -43,7 +43,7 @@ protected:
 
 ## 6. Acceptance
 
-One.
+1. One.
 
 ## 7. Required commands
 
@@ -78,6 +78,33 @@ Stop.
     $shape = @(Test-QiVisionWorkItemEvidenceShape -WorkItemPath $workItem)
     Assert-True (@($shape | Where-Object { $_.id -eq 'EVIDENCE-001' -and $_.status -eq 'PASS' }).Count -eq 1) 'Evidence shape must pass.'
     Assert-True (@($shape | Where-Object { $_.id -eq 'EVIDENCE-002' -and $_.status -eq 'NOT_VERIFIED' }).Count -eq 1) 'Semantic evidence must remain NOT_VERIFIED.'
+
+    $evidenceFile = Join-Path $tempRoot 'docs\out\evidence.log'
+    'verified output' | Set-Content -LiteralPath $evidenceFile -Encoding UTF8
+    $evidenceHash = (Get-FileHash -LiteralPath $evidenceFile -Algorithm SHA256).Hash
+    $manifestPath = Join-Path $tempRoot 'evidence.json'
+    $manifest = [pscustomobject]@{
+        schema_version = 'qivision.evidence-manifest/1'
+        work_item = 'WI-TEST'
+        builder_commit = 'abc123'
+        artifacts = @(
+            [pscustomobject]@{ id = 'log-1'; path = 'docs/out/evidence.log'; sha256 = $evidenceHash }
+        )
+        required_checks = @(
+            [pscustomobject]@{ id = 'REQ-1'; kind = 'command'; command = 'test-command'; exit_code = 0; status = 'PASS'; evidence_ids = @('log-1') }
+        )
+        acceptance = @(
+            [pscustomobject]@{ id = 'AC-1'; status = 'PASS'; evidence_ids = @('log-1') }
+        )
+    }
+    $manifest | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $manifestPath -Encoding UTF8
+    $manifestCheck = Test-QiVisionEvidenceManifest -RepositoryRoot $tempRoot -WorkItemPath $workItem -EvidenceManifestPath $manifestPath -ExpectedHead 'abc123'
+    Assert-True ($manifestCheck.status -eq 'PASS') ("Valid hash-bound Evidence Manifest must pass: " + $manifestCheck.message)
+
+    $manifest.artifacts[0].sha256 = ('0' * 64)
+    $manifest | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $manifestPath -Encoding UTF8
+    $badManifestCheck = Test-QiVisionEvidenceManifest -RepositoryRoot $tempRoot -WorkItemPath $workItem -EvidenceManifestPath $manifestPath -ExpectedHead 'abc123'
+    Assert-True ($badManifestCheck.status -eq 'BLOCK') 'Artifact hash mismatch must BLOCK.'
 }
 finally {
     $resolvedTemp = [System.IO.Path]::GetFullPath($tempRoot)

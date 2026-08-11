@@ -2,6 +2,7 @@
 param(
     [string]$BaseRef,
     [string]$WorkItemPath,
+    [string]$EvidenceManifestPath,
     [string]$ReportDirectory,
     [switch]$EnforceBootstrapIsolation,
     [switch]$RunBuild
@@ -26,6 +27,9 @@ if (-not [string]::IsNullOrWhiteSpace($BaseRef)) {
 }
 if (-not [string]::IsNullOrWhiteSpace($WorkItemPath)) {
     $arguments += @('-WorkItemPath', $WorkItemPath)
+}
+if (-not [string]::IsNullOrWhiteSpace($EvidenceManifestPath)) {
+    $arguments += @('-EvidenceManifestPath', $EvidenceManifestPath)
 }
 if (-not [string]::IsNullOrWhiteSpace($ReportDirectory)) {
     $arguments += @('-ReportDirectory', $ReportDirectory)

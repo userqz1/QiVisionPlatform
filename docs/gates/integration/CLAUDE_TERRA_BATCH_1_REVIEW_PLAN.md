@@ -32,6 +32,7 @@
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\ci\governance-check.ps1 `
   -BaseRef main `
   -WorkItemPath <work-item-path> `
+  -EvidenceManifestPath <evidence-manifest-path> `
   -ReportDirectory artifacts\evidence\<work-item>\integrator `
   -EnforceBootstrapIsolation
 ```
@@ -49,6 +50,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\ci\governance-check.ps
 | `SCOPE-003` | 所有改动均在write_set内 | write_set本身设计正确 |
 | `EVIDENCE-001` | Work Item包含验收与证据章节 | Evidence Pack已经满足 |
 | `EVIDENCE-002` | 始终提醒人工比对实际证据 | 不自动给语义PASS |
+| `EVIDENCE-003` | [Evidence Manifest](./EVIDENCE_MANIFEST_SPEC_v0.1.md)与HEAD、文件哈希、REQUIRED检查及验收映射一致 | 测试是否足以证明产品语义 |
 | `BUILD-001` | 指定Bootstrap命令真实执行并返回0 | 未覆盖的性能/故障场景通过 |
 | `GIT-001` | 审核时工作区无未提交改动 | 提交历史质量正确 |
 

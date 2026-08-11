@@ -12,7 +12,7 @@
 
 ## 1. 目标
 
-提供无第三方依赖的Integrator审核器，自动检查分支写集、受保护路径、文档完整性、P-002依赖隔离、Git清洁度和真实Bootstrap构建，并输出机器/人工可读报告。
+提供无第三方依赖的Integrator审核器，自动检查分支写集、受保护路径、文档完整性、P-002依赖隔离、Git清洁度、真实Bootstrap构建和Evidence Manifest完整性，并输出机器/人工可读报告。
 
 ## 2. 非目标
 
@@ -67,6 +67,7 @@ protected:
 4. 当前真实任务分支可生成稳定检查结果。
 5. Markdown断链/围栏与P-002依赖声明可被发现。
 6. `-RunBuild`真实执行Bootstrap并保存原始日志。
+7. Evidence Manifest将Builder HEAD、REQUIRED检查、验收项与制品SHA-256绑定；哈希不符或无证据PASS必须BLOCK。
 
 ## 7. 必须运行
 

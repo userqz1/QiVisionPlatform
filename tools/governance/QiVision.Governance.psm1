@@ -336,6 +336,145 @@ function Test-QiVisionWorkItemEvidenceShape {
     return @($checks)
 }
 
+function Test-QiVisionEvidenceManifest {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)][string]$RepositoryRoot,
+        [Parameter(Mandatory = $true)][string]$WorkItemPath,
+        [Parameter(Mandatory = $true)][string]$EvidenceManifestPath,
+        [Parameter(Mandatory = $true)][string]$ExpectedHead
+    )
+
+    $errors = [System.Collections.Generic.List[string]]::new()
+    if (-not (Test-Path -LiteralPath $EvidenceManifestPath -PathType Leaf)) {
+        return New-QiVisionCheck -Id 'EVIDENCE-003' -Status 'BLOCK' -Message "Evidence Manifest not found: $EvidenceManifestPath"
+    }
+
+    try {
+        $manifest = [System.IO.File]::ReadAllText($EvidenceManifestPath, [System.Text.Encoding]::UTF8) | ConvertFrom-Json
+    }
+    catch {
+        return New-QiVisionCheck -Id 'EVIDENCE-003' -Status 'BLOCK' -Message "Evidence Manifest is not valid JSON: $($_.Exception.Message)"
+    }
+
+    $propertyNames = @($manifest.PSObject.Properties.Name)
+    $requiredProperties = @('schema_version', 'work_item', 'builder_commit', 'artifacts', 'required_checks', 'acceptance')
+    foreach ($name in $requiredProperties) {
+        if ($propertyNames -notcontains $name) {
+            $errors.Add("missing property $name")
+        }
+    }
+    if ($errors.Count -gt 0) {
+        return New-QiVisionCheck -Id 'EVIDENCE-003' -Status 'BLOCK' -Message ($errors -join '; ')
+    }
+
+    if ([string]$manifest.schema_version -ne 'qivision.evidence-manifest/1') {
+        $errors.Add("unsupported schema_version $($manifest.schema_version)")
+    }
+    if ([string]$manifest.builder_commit -ne $ExpectedHead) {
+        $errors.Add("builder_commit does not match audited HEAD $ExpectedHead")
+    }
+
+    $workItemText = [System.IO.File]::ReadAllText($WorkItemPath, [System.Text.Encoding]::UTF8)
+    $workItemIdMatch = [regex]::Match($workItemText, '(?m)^\|\s*Work Item\s*\|\s*`([^`]+)`\s*\|')
+    if ($workItemIdMatch.Success -and [string]$manifest.work_item -ne $workItemIdMatch.Groups[1].Value) {
+        $errors.Add("manifest work_item does not match $($workItemIdMatch.Groups[1].Value)")
+    }
+
+    $artifactIds = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::Ordinal)
+    $root = [System.IO.Path]::GetFullPath($RepositoryRoot)
+    $artifacts = @($manifest.artifacts)
+    if ($artifacts.Count -eq 0) {
+        $errors.Add('artifacts must not be empty')
+    }
+    foreach ($artifact in $artifacts) {
+        $names = @($artifact.PSObject.Properties.Name)
+        if ($names -notcontains 'id' -or $names -notcontains 'path' -or $names -notcontains 'sha256') {
+            $errors.Add('each artifact requires id, path, and sha256')
+            continue
+        }
+        $id = [string]$artifact.id
+        if ([string]::IsNullOrWhiteSpace($id) -or -not $artifactIds.Add($id)) {
+            $errors.Add("duplicate or empty artifact id $id")
+        }
+        $path = [string]$artifact.path
+        if ([System.IO.Path]::IsPathRooted($path)) {
+            $errors.Add("artifact path must be repository-relative: $path")
+            continue
+        }
+        $resolved = [System.IO.Path]::GetFullPath((Join-Path $root $path))
+        if (-not $resolved.StartsWith($root + [System.IO.Path]::DirectorySeparatorChar, [System.StringComparison]::OrdinalIgnoreCase)) {
+            $errors.Add("artifact escapes repository root: $path")
+            continue
+        }
+        if (-not (Test-Path -LiteralPath $resolved -PathType Leaf)) {
+            $errors.Add("artifact not found: $path")
+            continue
+        }
+        $actualHash = (Get-FileHash -LiteralPath $resolved -Algorithm SHA256).Hash
+        if ($actualHash -ne ([string]$artifact.sha256).ToUpperInvariant()) {
+            $errors.Add("artifact hash mismatch: $path")
+        }
+    }
+
+    $validStatuses = @('PASS', 'BLOCK', 'NOT_VERIFIED')
+    $requiredChecks = @($manifest.required_checks)
+    $acceptance = @($manifest.acceptance)
+    $section7 = [regex]::Match($workItemText, '(?ms)^##\s+7\..*?(?=^##\s+8\.)').Value
+    $requiredLineCount = @($section7 -split "`r?`n" | Where-Object { $_ -notmatch '^\s*#' -and $_ -match '(?i)REQUIRED' }).Count
+    if ($requiredChecks.Count -lt $requiredLineCount) {
+        $errors.Add("required_checks count $($requiredChecks.Count) is smaller than $requiredLineCount REQUIRED lines in Work Item section 7")
+    }
+    $section6 = [regex]::Match($workItemText, '(?ms)^##\s+6\..*?(?=^##\s+7\.)').Value
+    $acceptanceCount = [regex]::Matches($section6, '(?m)^\s*\d+\.\s+').Count
+    if ($acceptance.Count -lt $acceptanceCount) {
+        $errors.Add("acceptance count $($acceptance.Count) is smaller than $acceptanceCount numbered items in Work Item section 6")
+    }
+
+    foreach ($entry in @($requiredChecks) + @($acceptance)) {
+        $names = @($entry.PSObject.Properties.Name)
+        if ($names -notcontains 'id' -or $names -notcontains 'status') {
+            $errors.Add('each required_checks/acceptance entry requires id and status')
+            continue
+        }
+        $status = [string]$entry.status
+        if ($validStatuses -notcontains $status) {
+            $errors.Add("invalid evidence status $status for $($entry.id)")
+            continue
+        }
+        if ($status -eq 'PASS') {
+            if ($names -notcontains 'evidence_ids' -or @($entry.evidence_ids).Count -eq 0) {
+                $errors.Add("PASS entry $($entry.id) has no evidence_ids")
+            }
+            else {
+                foreach ($evidenceId in @($entry.evidence_ids)) {
+                    if (-not $artifactIds.Contains([string]$evidenceId)) {
+                        $errors.Add("entry $($entry.id) references unknown evidence id $evidenceId")
+                    }
+                }
+            }
+            if ($names -contains 'kind' -and [string]$entry.kind -eq 'command') {
+                if ($names -notcontains 'command' -or [string]::IsNullOrWhiteSpace([string]$entry.command)) {
+                    $errors.Add("command PASS entry $($entry.id) has no command")
+                }
+                $parsedExitCode = -1
+                $hasZeroExit = $names -contains 'exit_code' -and [int]::TryParse([string]$entry.exit_code, [ref]$parsedExitCode) -and $parsedExitCode -eq 0
+                if (-not $hasZeroExit) {
+                    $errors.Add("command PASS entry $($entry.id) does not have exit_code 0")
+                }
+            }
+        }
+        elseif ($names -notcontains 'reason' -or [string]::IsNullOrWhiteSpace([string]$entry.reason)) {
+            $errors.Add("$status entry $($entry.id) requires a reason")
+        }
+    }
+
+    if ($errors.Count -gt 0) {
+        return New-QiVisionCheck -Id 'EVIDENCE-003' -Status 'BLOCK' -Message ($errors -join '; ')
+    }
+    return New-QiVisionCheck -Id 'EVIDENCE-003' -Status 'PASS' -Message "$($artifacts.Count) artifacts, $($requiredChecks.Count) required checks, and $($acceptance.Count) acceptance mappings are complete and hash-bound to audited HEAD."
+}
+
 function Invoke-QiVisionBootstrapBuild {
     [CmdletBinding()]
     param([Parameter(Mandatory = $true)][string]$RepositoryRoot)
@@ -364,6 +503,7 @@ function Invoke-QiVisionGovernanceCheck {
         [Parameter(Mandatory = $true)][string]$RepositoryRoot,
         [string]$BaseRef,
         [string]$WorkItemPath,
+        [string]$EvidenceManifestPath,
         [switch]$EnforceBootstrapIsolation,
         [switch]$RunBuild
     )
@@ -395,6 +535,14 @@ function Invoke-QiVisionGovernanceCheck {
         }
         foreach ($check in (Test-QiVisionWorkItemEvidenceShape -WorkItemPath $resolvedWorkItem)) {
             $checks.Add($check)
+        }
+        if ([string]::IsNullOrWhiteSpace($EvidenceManifestPath)) {
+            $checks.Add((New-QiVisionCheck -Id 'EVIDENCE-003' -Status 'NOT_VERIFIED' -Message 'No Evidence Manifest was supplied; artifact hashes, required checks, and acceptance mappings were not mechanically verified.'))
+        }
+        else {
+            $resolvedEvidenceManifest = if ([System.IO.Path]::IsPathRooted($EvidenceManifestPath)) { $EvidenceManifestPath } else { Join-Path $root $EvidenceManifestPath }
+            $expectedHead = (Invoke-QiVisionGit -RepositoryRoot $root -GitArguments @('rev-parse', 'HEAD') | Select-Object -First 1)
+            $checks.Add((Test-QiVisionEvidenceManifest -RepositoryRoot $root -WorkItemPath $resolvedWorkItem -EvidenceManifestPath $resolvedEvidenceManifest -ExpectedHead $expectedHead))
         }
     }
 
@@ -438,6 +586,7 @@ function Invoke-QiVisionGovernanceCheck {
         checks         = @($checks)
         changed_files  = @($changedFiles)
         scope          = $scope
+        evidence_manifest = $EvidenceManifestPath
         build          = $build
     }
 }
@@ -451,5 +600,6 @@ Export-ModuleMember -Function @(
     'Test-QiVisionBootstrapIsolation',
     'Test-QiVisionRepositoryLayout',
     'Test-QiVisionWorkItemEvidenceShape',
+    'Test-QiVisionEvidenceManifest',
     'Invoke-QiVisionGovernanceCheck'
 )

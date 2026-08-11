@@ -3,6 +3,7 @@ param(
     [string]$RepositoryRoot = ([System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..'))),
     [string]$BaseRef,
     [string]$WorkItemPath,
+    [string]$EvidenceManifestPath,
     [string]$ReportDirectory,
     [switch]$EnforceBootstrapIsolation,
     [switch]$RunBuild
@@ -23,6 +24,9 @@ if (-not [string]::IsNullOrWhiteSpace($BaseRef)) {
 }
 if (-not [string]::IsNullOrWhiteSpace($WorkItemPath)) {
     $parameters.WorkItemPath = $WorkItemPath
+}
+if (-not [string]::IsNullOrWhiteSpace($EvidenceManifestPath)) {
+    $parameters.EvidenceManifestPath = $EvidenceManifestPath
 }
 
 $report = Invoke-QiVisionGovernanceCheck @parameters
