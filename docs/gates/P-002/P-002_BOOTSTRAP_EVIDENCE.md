@@ -18,7 +18,7 @@ This record proves only the repository bootstrap. It does not approve D10, any c
 The following commands must succeed from the repository root:
 
 ```powershell
-.\ci\windows-bootstrap.ps1
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\ci\windows-bootstrap.ps1
 ```
 
 The script performs:
