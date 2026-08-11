@@ -98,6 +98,5 @@ Independent Reviewer: REQUIRED before Done
 - [x] 核心审核器
 - [x] 正反测试
 - [x] 批次计划与报告模板
-- [ ] main提交后全量构建报告
+- [x] main提交后全量构建报告
 - [ ] 独立Reviewer PASS
-
