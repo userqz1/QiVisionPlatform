@@ -45,6 +45,8 @@ Platform SDK的提前交付不等于Plugin SDK必须同时对外冻结。前者�
 
 ## 3. 控制卡插件如何接入
 
+设备长期生命周期、Capability组合、Session/重连代次、配置事务、采集Buffer、触发关联、工业I/O确认和现场诊断的完整候选边界见[硬件集成层架构](./QiVision_硬件集成层架构_v0.1.md)与[Device & Industrial I/O Plugin Profile最小候选](./QiVision_Device_Industrial_IO_Plugin_Profile_Minimal_Candidate_v0.1.md)。本节保留插件体系层面的摘要，不能替代该Profile，也不意味着Profile已经批准。
+
 第三方控制卡不应简单归为“相机插件”，而应按能力描述：
 
 ```text
