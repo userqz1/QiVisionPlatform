@@ -49,16 +49,18 @@ allocations_locks_and_shutdown: []
 
 ## 4. 负向Conformance
 
-| ID | 结果 | Evidence |
-|---|---|---|
-| `RB-ARC-01` | `PASS/BLOCK/NOT_VERIFIED` | `<public type source>` |
-| `RB-ARC-02` | `PASS/BLOCK/NOT_VERIFIED` | `<helper/alias/macro fixture>` |
-| `RB-ARC-03` | `PASS/BLOCK/NOT_VERIFIED` | `<business DTO/schema fixture>` |
-| `RB-ARC-04` | `PASS/BLOCK/NOT_VERIFIED` | `<global/singleton fixture>` |
-| `RB-ARC-05` | `PASS/BLOCK/NOT_VERIFIED` | `<backend/thread/queue fixture>` |
-| `RB-ARC-06` | `PASS/BLOCK/NOT_VERIFIED` | `<dependency allowlist fixture>` |
-| `RB-ARC-07` | `PASS/BLOCK/NOT_VERIFIED` | `<rejected proposal fingerprint check>` |
-| `RB-ARC-08` | `PASS/BLOCK/NOT_VERIFIED` | `<record schema check>` |
+| ID | Fixture observed | Test verdict | Evidence |
+|---|---|---|---|
+| `RB-ARC-01` | `BLOCK/NOT_RUN` | `PASS/BLOCK/NOT_VERIFIED` | `<public type source>` |
+| `RB-ARC-02` | `BLOCK/NOT_RUN` | `PASS/BLOCK/NOT_VERIFIED` | `<helper/alias/macro fixture>` |
+| `RB-ARC-03` | `BLOCK/NOT_RUN` | `PASS/BLOCK/NOT_VERIFIED` | `<business DTO/schema fixture>` |
+| `RB-ARC-04` | `BLOCK/NOT_RUN` | `PASS/BLOCK/NOT_VERIFIED` | `<global/singleton fixture>` |
+| `RB-ARC-05` | `BLOCK/NOT_RUN` | `PASS/BLOCK/NOT_VERIFIED` | `<backend/thread/queue fixture>` |
+| `RB-ARC-06` | `BLOCK/NOT_RUN` | `PASS/BLOCK/NOT_VERIFIED` | `<dependency allowlist fixture>` |
+| `RB-ARC-07` | `BLOCK/NOT_RUN` | `PASS/BLOCK/NOT_VERIFIED` | `<rejected proposal fingerprint check>` |
+| `RB-ARC-08` | `BLOCK/NOT_RUN` | `PASS/BLOCK/NOT_VERIFIED` | `<record schema check>` |
+
+负向Fixture只有在`observed=BLOCK`且证据与预期违规相符时，`test verdict`才可以为PASS；`observed=BLOCK`表示被测违规候选遭拒，`test=PASS`表示检查器正确识别了它，两者不得混用。
 
 ## 5. Owner与审查
 
