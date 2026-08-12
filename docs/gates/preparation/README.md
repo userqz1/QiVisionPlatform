@@ -21,7 +21,7 @@
 | `P004_READINESS.md` | 派生（生成物） | 只由 `p004_readiness.py derive` 写入 |
 | `P004_READINESS.json` | 派生（生成物） | 只由 `p004_readiness.py derive` 写入 |
 | `P004_REVIEW_ATTESTATIONS.json` | 事实（复核记录） | 独立 Reviewer；Builder 不得为自己的产物写入 |
-| `P004_EVIDENCE_MANIFEST.json` | 证据索引 | Builder，按 `docs/gates/integration/EVIDENCE_MANIFEST_SPEC_v0.1.md` |
+| `P004_EVIDENCE_MANIFEST.json` | 历史v1证据索引，不是当前合并候选权威 | 保留审计；当前权威为`artifacts/evidence/WI-P004-CONSOLIDATION-001/evidence-manifest.json`（v2） |
 | `GATE_A_ENTRY_STATUS.md` | Gate 总体入口状态 | 本 Work Item 不修改 |
 | `GATE_A_APPROVAL_PACKAGE.md`、`GATE_A_CANDIDATE_HASHES.md` | 契约批准记录 | Contract Editor / Integrator |
 

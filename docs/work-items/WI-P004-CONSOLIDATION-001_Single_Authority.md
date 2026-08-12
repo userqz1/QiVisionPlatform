@@ -4,9 +4,9 @@
 |---|---|
 | Work Item | `WI-P004-CONSOLIDATION-001` |
 | 标题 | 把 P-004 环境事实、测试数据事实与就绪判定收敛为单一权威并加机械校验 |
-| 状态 | Builder 完成，待独立 Reviewer |
-| Builder | Claude（本卡） |
-| Reviewer | 独立 Reviewer，必须与 Builder 隔离 |
+| 状态 | P-004领域有限复审PASS；Evidence v2封装待原Reviewer有限复审 |
+| Builder | Claude（P-004领域主体）；Codex（Evidence v2封装迁移） |
+| Reviewer | P-004领域原独立Reviewer；`RV-P004-P2-01`已CLOSED，v2封装仍待复审 |
 | 依赖 | `REM-009` 收敛计划（`codex/rem-009-p004-authority@5a75fca`） |
 | 风险等级 | L3（跨分支语义所有权） |
 
@@ -123,7 +123,7 @@ Independent Reviewer: REQUIRED before merge
 - 工具：`tools/environment-inventory/**`、`tools/testdata-generation/**`、`tools/p004-readiness/**`；
 - 测试：`tools/p004-readiness/test_p004_readiness.py`、`tools/testdata-generation/test_validator.py`；
 - 性能报告引用向量：`tests/p004-readiness/perf-ref-samples/**`；
-- 原始日志与 Evidence Manifest：`artifacts/evidence/WI-P004-CONSOLIDATION-001/**`、`docs/gates/preparation/P004_EVIDENCE_MANIFEST.json`。
+- 当前Evidence v2权威：`artifacts/evidence/WI-P004-CONSOLIDATION-001/evidence-manifest.json`；`docs/gates/preparation/P004_EVIDENCE_MANIFEST.json`及既有日志只保留为历史输入，不再绑定当前合并候选。
 
 ## 9. 停止条件
 
@@ -143,5 +143,15 @@ Independent Reviewer: REQUIRED before merge
 - [x] `planned` / `not_recorded` 无法聚合为 `READY` 的机械测试
 - [x] `synthetic` 无法改写为 `real` 的机械测试
 - [x] Linux / 目标工控机 / 真实 3D 数据保持 `BLOCKED`
-- [x] Evidence Manifest 与原始日志
-- [ ] 独立 Reviewer PASS
+- [x] Evidence Manifest 与原始日志（v2 Manifest在纯Evidence envelope提交中生成）
+- [x] P-004领域有限复审PASS；`RV-P004-P2-01` CLOSED
+- [ ] 原Reviewer对Evidence v2封装有限复审；此前`P1-01`在完成该复审前仍保持OPEN
+
+## 11. Evidence v2 合并候选边界
+
+本候选从`codex/wi-evidence-manifest-v2-001@f24d9c747e7b16f187a5ba35598ee2f20419d6f8`建立，并无冲突迁入`claude/wi-p004-consolidation-001@29f646bfc48b9a1a1a2a788f51e107b5efa593c8`的全部P-004主体、旧证据和`generation_status`修复。迁入后原P-004路径逐字节不变；本节只同步证据治理状态，不改变领域语义。
+
+- `docs/gates/preparation/P004_EVIDENCE_MANIFEST.json`及此前Evidence日志为历史v1材料，不是当前权威，不得用于关闭旧`P1-01`；
+- 当前权威必须是规范路径`artifacts/evidence/WI-P004-CONSOLIDATION-001/evidence-manifest.json`中的`qivision.evidence-manifest/2`，并绑定最终audited subject commit；
+- audited subject之后只能有一个单父纯Evidence envelope提交，且全部触碰路径必须位于上述Evidence根；
+- P-004领域有限复审已PASS且`RV-P004-P2-01`已CLOSED；原Reviewer尚未复审v2封装，因此`EVIDENCE-002`、Evidence封装复审及旧`P1-01`关闭均保持`NOT_VERIFIED`/OPEN。

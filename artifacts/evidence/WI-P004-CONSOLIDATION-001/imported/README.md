@@ -21,7 +21,7 @@ check set.
 
 Current verification for this Work Item is the sibling `*.log` files in
 `artifacts/evidence/WI-P004-CONSOLIDATION-001/`, hash-bound by
-`docs/gates/preparation/P004_EVIDENCE_MANIFEST.json`.
+`docs/gates/preparation/P004_EVIDENCE_MANIFEST.json`（历史v1记录，不是当前合并候选权威）；当前权威为同一Evidence根下的`evidence-manifest.json`（v2）。
 
 The originals remain recoverable from the source branches, which this Work Item does
 not modify.

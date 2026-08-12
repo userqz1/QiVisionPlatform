@@ -117,7 +117,7 @@ python tools/environment-inventory/validate_manifest.py --dir docs/gates/environ
 ## 6. 已执行的验证
 
 原始日志见 `artifacts/evidence/WI-P004-CONSOLIDATION-001/`，并由
-`docs/gates/preparation/P004_EVIDENCE_MANIFEST.json` 按哈希绑定。
+当前合并候选由`artifacts/evidence/WI-P004-CONSOLIDATION-001/evidence-manifest.json`（Evidence v2）按HEAD Git blob哈希绑定；`docs/gates/preparation/P004_EVIDENCE_MANIFEST.json`只保留为历史v1记录。
 
 | 验证项 | 结果 |
 |---|---|
