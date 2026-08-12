@@ -4,7 +4,7 @@
 |---|---|
 | Work Item | `WI-EVIDENCE-MANIFEST-V2-001` |
 | 标题 | 消除Evidence Manifest提交自引用并建立不可绕过的v2证据封装门 |
-| 状态 | Review |
+| 状态 | Reviewer修复完成，待独立复审 |
 | Builder | Codex / Integrator |
 | Reviewer | 待指定，必须独立于Builder |
 | 依赖 | `main@8f44a96bd3506138f5435f74f912cbda17f6b0bc`、Evidence Manifest v1、Integrator Governance v1 |
@@ -60,7 +60,9 @@ protected:
 
 - 保持Windows PowerShell 5.1兼容，不安装第三方依赖。
 - v2允许路径只能由规范化后的`work_item`推导，不读取自由声明的允许路径。
+- Manifest全部语义必须从当前HEAD规范Git blob读取；checkout文件只参与Git清洁度判断。
 - Git对象存在、严格祖先、diff路径、HEAD跟踪状态、工作树一致性与文件哈希必须由真实Git状态判定。
+- Git对象ID长度必须由实际对象格式推导；Git/进程/UTF-8/JSON错误必须转成`EVIDENCE-003 BLOCK`。
 - Manifest不得包含当前HEAD，也不得把自身列为artifact。
 - v1必须继续通过原有正向与哈希漂移负向测试。
 - 证据封装提交不得修改本Work Item、治理器、测试、规范或任何产品文件。
@@ -74,6 +76,7 @@ protected:
 5. Manifest路径不规范、artifact越界、重复路径或Manifest自列为artifact时BLOCK。
 6. 任意脏工作树BLOCK；v1既有合法/哈希漂移行为保持不变。
 7. 最终本Work Item使用v2 Manifest绑定主体提交，并在干净证据封装HEAD通过真实治理复跑。
+8. 恶意clean/smudge filter不能让checkout真Manifest替换HEAD假Manifest；非ASCII/空格路径、NUL、大blob及SHA-256 Git格式按协议处理。
 
 ## 7. 必须运行
 
@@ -93,6 +96,7 @@ REQUIRED Independent Reviewer before Done
 - 最终Manifest与全部artifact哈希；
 - 最终干净HEAD机械治理结果；
 - 独立Reviewer结论保持`NOT_VERIFIED`直至实际完成。
+- 最终Reviewer/CI结论作为引用完整envelope commit OID的外部不可变attestation，不递归写回本envelope。
 
 ## 9. 停止条件
 
@@ -110,3 +114,13 @@ REQUIRED Independent Reviewer before Done
 - [ ] 最终HEAD干净且Manifest机械PASS
 - [ ] 独立Reviewer PASS
 - [ ] 无Human Approval声明
+
+## 11. RV-EVIDENCE-MANIFEST-V2-001 修复
+
+旧Evidence envelope `e8e22cbf140c3556825cced794d1146891f29008`已被本轮P0/P1修复取代，**不得继续作为有效v2基线**。本轮必须形成新的subject/audited提交和只含本Work Item Evidence目录变化的新envelope提交。
+
+- `P0-01`：Manifest的版本、Work Item、提交、artifact和状态字段只从HEAD blob解析；恶意filter攻击必须BLOCK。
+- `P1-01`：blob读取对UTF-8路径、空格、二进制NUL和大文件安全；所有错误结构化fail-closed。
+- `P1-02`：`==HEAD`、untracked artifact、self-list、outside-root均有单根因和修复后翻转测试。
+- `P2-01`：对象格式由Git检测，并执行真实SHA-1/SHA-256测试或明确记录环境`NOT_VERIFIED`。
+- `P2-02`：subject、envelope、外部Reviewer/CI attestation三层分离，最终自审结果不得递归写回同一envelope。

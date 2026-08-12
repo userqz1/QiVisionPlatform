@@ -75,47 +75,83 @@ function Invoke-QiVisionGitProbe {
     }
 }
 
-function Test-QiVisionTrackedRegularFileAtHead {
-    param(
-        [Parameter(Mandatory = $true)][string]$RepositoryRoot,
-        [Parameter(Mandatory = $true)][string]$RepositoryPath
-    )
+function Get-QiVisionGitObjectFormat {
+    param([Parameter(Mandatory = $true)][string]$RepositoryRoot)
 
-    $tree = Invoke-QiVisionGitProbe -RepositoryRoot $RepositoryRoot -GitArguments @('ls-tree', 'HEAD', '--', $RepositoryPath)
-    if ($tree.exit_code -ne 0 -or $tree.output.Count -ne 1) {
-        return $false
+    $probe = Invoke-QiVisionGitProbe -RepositoryRoot $RepositoryRoot -GitArguments @('rev-parse', '--show-object-format=storage')
+    if ($probe.exit_code -ne 0 -or $probe.output.Count -ne 1) {
+        return [pscustomobject]@{ ok = $false; format = $null; oid_length = 0; error = 'cannot determine the Git object format' }
     }
-    $parts = ([string]$tree.output[0]) -split "`t", 2
-    if ($parts.Count -ne 2 -or $parts[1] -cne $RepositoryPath) {
-        return $false
+    $format = ([string]$probe.output[0]).Trim()
+    switch ($format) {
+        'sha1' { return [pscustomobject]@{ ok = $true; format = $format; oid_length = 40; error = $null } }
+        'sha256' { return [pscustomobject]@{ ok = $true; format = $format; oid_length = 64; error = $null } }
+        default { return [pscustomobject]@{ ok = $false; format = $format; oid_length = 0; error = "unsupported Git object format '$format'" } }
     }
-    return $parts[0] -match '^100(644|755) blob [0-9a-f]+$'
 }
 
-function Get-QiVisionHeadBlobSha256 {
+function Get-QiVisionTrackedFileAtHead {
     param(
         [Parameter(Mandatory = $true)][string]$RepositoryRoot,
         [Parameter(Mandatory = $true)][string]$RepositoryPath
     )
 
-    $startInfo = [System.Diagnostics.ProcessStartInfo]::new()
-    $startInfo.FileName = 'git'
-    $startInfo.Arguments = '-c core.excludesfile= -c core.quotepath=false cat-file --batch'
-    $startInfo.WorkingDirectory = [System.IO.Path]::GetFullPath($RepositoryRoot)
-    $startInfo.UseShellExecute = $false
-    $startInfo.RedirectStandardInput = $true
-    $startInfo.RedirectStandardOutput = $true
-    $startInfo.RedirectStandardError = $true
-    $startInfo.CreateNoWindow = $true
-
-    $process = [System.Diagnostics.Process]::new()
-    $process.StartInfo = $startInfo
-    if (-not $process.Start()) {
-        throw 'Unable to start git cat-file --batch.'
+    $literalPathspec = ":(literal)$RepositoryPath"
+    $tree = Invoke-QiVisionGitProbe -RepositoryRoot $RepositoryRoot -GitArguments @(
+        'ls-tree', '--format=%(objectmode) %(objecttype) %(objectname)', 'HEAD', '--', $literalPathspec)
+    if ($tree.exit_code -ne 0 -or $tree.output.Count -ne 1) {
+        return [pscustomobject]@{ ok = $false; oid = $null; error = "path is not uniquely tracked in HEAD: $RepositoryPath" }
     }
+    $match = [regex]::Match(([string]$tree.output[0]).Trim(), '^100(644|755) blob ([0-9a-f]+)$')
+    if (-not $match.Success) {
+        return [pscustomobject]@{ ok = $false; oid = $null; error = "path is not a regular blob in HEAD: $RepositoryPath" }
+    }
+    [pscustomobject]@{ ok = $true; oid = $match.Groups[2].Value; error = $null }
+}
+
+function Get-QiVisionHeadBlob {
+    param(
+        [Parameter(Mandatory = $true)][string]$RepositoryRoot,
+        [Parameter(Mandatory = $true)][string]$RepositoryPath,
+        [switch]$IncludeBytes
+    )
+
+    $process = $null
+    $content = $null
     try {
+        if ($RepositoryPath.IndexOfAny([char[]]@([char]0, [char]10, [char]13)) -ge 0) {
+            throw 'repository path contains NUL, CR, or LF and cannot use the cat-file batch protocol'
+        }
+        $tracked = Get-QiVisionTrackedFileAtHead -RepositoryRoot $RepositoryRoot -RepositoryPath $RepositoryPath
+        if (-not $tracked.ok) {
+            throw $tracked.error
+        }
+        $objectFormat = Get-QiVisionGitObjectFormat -RepositoryRoot $RepositoryRoot
+        if (-not $objectFormat.ok) {
+            throw $objectFormat.error
+        }
+        if ([string]$tracked.oid -cnotmatch "^[0-9a-f]{$($objectFormat.oid_length)}$") {
+            throw "HEAD blob OID does not match repository object format $($objectFormat.format)"
+        }
+
+        $startInfo = [System.Diagnostics.ProcessStartInfo]::new()
+        $startInfo.FileName = 'git'
+        $startInfo.Arguments = '-c core.excludesfile= -c core.quotepath=false cat-file --batch'
+        $startInfo.WorkingDirectory = [System.IO.Path]::GetFullPath($RepositoryRoot)
+        $startInfo.UseShellExecute = $false
+        $startInfo.RedirectStandardInput = $true
+        $startInfo.RedirectStandardOutput = $true
+        $startInfo.RedirectStandardError = $true
+        $startInfo.CreateNoWindow = $true
+
+        $process = [System.Diagnostics.Process]::new()
+        $process.StartInfo = $startInfo
+        if (-not $process.Start()) {
+            throw 'unable to start git cat-file --batch'
+        }
+        $stderrTask = $process.StandardError.ReadToEndAsync()
         $process.StandardInput.NewLine = "`n"
-        $process.StandardInput.WriteLine("HEAD:$RepositoryPath")
+        $process.StandardInput.WriteLine($tracked.oid)
         $process.StandardInput.Close()
 
         $stream = $process.StandardOutput.BaseStream
@@ -134,12 +170,18 @@ function Get-QiVisionHeadBlobSha256 {
             }
         }
         $header = [System.Text.Encoding]::UTF8.GetString($headerBytes.ToArray())
-        $headerMatch = [regex]::Match($header, '^[0-9a-f]+ blob ([0-9]+)$')
+        $headerMatch = [regex]::Match($header, "^([0-9a-f]{$($objectFormat.oid_length)}) blob ([0-9]+)$")
         if (-not $headerMatch.Success) {
-            throw "git cat-file did not return a blob for HEAD:$RepositoryPath ($header)"
+            throw "git cat-file did not return a valid $($objectFormat.format) blob header ($header)"
         }
-        $remaining = [int64]$headerMatch.Groups[1].Value
+        if ($headerMatch.Groups[1].Value -cne [string]$tracked.oid) {
+            throw 'git cat-file returned a different object than ls-tree'
+        }
+        $remaining = [int64]$headerMatch.Groups[2].Value
         $sha256 = [System.Security.Cryptography.SHA256]::Create()
+        if ($IncludeBytes) {
+            $content = [System.IO.MemoryStream]::new()
+        }
         try {
             $buffer = [byte[]]::new(81920)
             while ($remaining -gt 0) {
@@ -149,6 +191,9 @@ function Get-QiVisionHeadBlobSha256 {
                     throw 'git cat-file ended before the complete blob was read.'
                 }
                 [void]$sha256.TransformBlock($buffer, 0, $read, $buffer, 0)
+                if ($IncludeBytes) {
+                    $content.Write($buffer, 0, $read)
+                }
                 $remaining -= $read
             }
             [void]$sha256.TransformFinalBlock([byte[]]::new(0), 0, 0)
@@ -161,18 +206,101 @@ function Get-QiVisionHeadBlobSha256 {
         if ($stream.ReadByte() -ne 10) {
             throw 'git cat-file blob was not followed by the batch record separator.'
         }
-        $standardError = $process.StandardError.ReadToEnd()
         $process.WaitForExit()
+        $standardError = $stderrTask.GetAwaiter().GetResult()
         if ($process.ExitCode -ne 0) {
             throw "git cat-file failed with exit code $($process.ExitCode): $standardError"
         }
-        return $hash
+        return [pscustomobject]@{
+            ok = $true
+            oid = [string]$tracked.oid
+            size = [int64]$headerMatch.Groups[2].Value
+            sha256 = $hash
+            bytes = if ($IncludeBytes) { $content.ToArray() } else { $null }
+            error = $null
+        }
+    }
+    catch {
+        return [pscustomobject]@{
+            ok = $false
+            oid = $null
+            size = 0
+            sha256 = $null
+            bytes = $null
+            error = $_.Exception.Message
+        }
     }
     finally {
-        if (-not $process.HasExited) {
-            $process.Kill()
+        if ($null -ne $content) {
+            $content.Dispose()
         }
-        $process.Dispose()
+        if ($null -ne $process) {
+            try {
+                if (-not $process.HasExited) {
+                    $process.Kill()
+                    $process.WaitForExit()
+                }
+            }
+            catch {
+                # Cleanup failures must not replace the structured primary result.
+            }
+            $process.Dispose()
+        }
+    }
+}
+
+function Test-QiVisionV2CommitRelation {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)][string]$RepositoryRoot,
+        [Parameter(Mandatory = $true)][string]$AuditedCommit,
+        [Parameter(Mandatory = $true)][string]$ExpectedHead
+    )
+
+    $errors = [System.Collections.Generic.List[string]]::new()
+    $actualHead = $null
+    $headProbe = Invoke-QiVisionGitProbe -RepositoryRoot $RepositoryRoot -GitArguments @('rev-parse', '--verify', 'HEAD')
+    if ($headProbe.exit_code -ne 0 -or $headProbe.output.Count -ne 1) {
+        $errors.Add('cannot resolve repository HEAD')
+    }
+    else {
+        $actualHead = ([string]$headProbe.output[0]).Trim()
+        if ($actualHead -cne $ExpectedHead) {
+            $errors.Add("expected HEAD $ExpectedHead does not match repository HEAD $actualHead")
+        }
+    }
+
+    $objectFormat = Get-QiVisionGitObjectFormat -RepositoryRoot $RepositoryRoot
+    if (-not $objectFormat.ok) {
+        $errors.Add("cannot validate audited_commit: $($objectFormat.error)")
+    }
+    elseif ($AuditedCommit -cnotmatch "^[0-9a-f]{$($objectFormat.oid_length)}$") {
+        $errors.Add("audited_commit must be a full lowercase $($objectFormat.format) $($objectFormat.oid_length)-character Git object ID: $AuditedCommit")
+    }
+    elseif ($null -ne $actualHead -and $AuditedCommit -ceq $actualHead) {
+        $errors.Add('audited_commit must be a strict ancestor of HEAD and cannot equal HEAD')
+    }
+    else {
+        $commitProbe = Invoke-QiVisionGitProbe -RepositoryRoot $RepositoryRoot -GitArguments @('cat-file', '-e', "$AuditedCommit^{commit}")
+        if ($commitProbe.exit_code -ne 0) {
+            $errors.Add("audited_commit does not exist as a commit: $AuditedCommit")
+        }
+        elseif ($null -ne $actualHead) {
+            $ancestorProbe = Invoke-QiVisionGitProbe -RepositoryRoot $RepositoryRoot -GitArguments @('merge-base', '--is-ancestor', $AuditedCommit, $actualHead)
+            if ($ancestorProbe.exit_code -eq 1) {
+                $errors.Add("audited_commit is not an ancestor of HEAD: $AuditedCommit")
+            }
+            elseif ($ancestorProbe.exit_code -ne 0) {
+                $errors.Add("cannot evaluate audited_commit ancestry: git exited $($ancestorProbe.exit_code)")
+            }
+        }
+    }
+
+    [pscustomobject]@{
+        ok = $errors.Count -eq 0
+        errors = @($errors)
+        actual_head = $actualHead
+        object_format = if ($objectFormat.ok) { $objectFormat.format } else { $null }
     }
 }
 
@@ -473,7 +601,7 @@ function Test-QiVisionWorkItemEvidenceShape {
     return @($checks)
 }
 
-function Test-QiVisionEvidenceManifest {
+function Invoke-QiVisionEvidenceManifestValidation {
     [CmdletBinding()]
     param(
         [Parameter(Mandatory = $true)][string]$RepositoryRoot,
@@ -483,15 +611,81 @@ function Test-QiVisionEvidenceManifest {
     )
 
     $errors = [System.Collections.Generic.List[string]]::new()
-    if (-not (Test-Path -LiteralPath $EvidenceManifestPath -PathType Leaf)) {
-        return New-QiVisionCheck -Id 'EVIDENCE-003' -Status 'BLOCK' -Message "Evidence Manifest not found: $EvidenceManifestPath"
+    $root = [System.IO.Path]::GetFullPath($RepositoryRoot)
+    $manifestFullPath = [System.IO.Path]::GetFullPath($EvidenceManifestPath)
+    if (-not $manifestFullPath.StartsWith($root + [System.IO.Path]::DirectorySeparatorChar, [System.StringComparison]::OrdinalIgnoreCase)) {
+        return New-QiVisionCheck -Id 'EVIDENCE-003' -Status 'BLOCK' -Message "Evidence Manifest escapes repository root: $EvidenceManifestPath"
+    }
+    $manifestRepositoryPath = $manifestFullPath.Substring($root.Length).TrimStart([char]'\', [char]'/').Replace('\', '/')
+
+    # v1 keeps its original checkout-based semantics. For v2, the committed
+    # blob is the sole semantic authority. Parse both candidates only to route
+    # the unchanged v1 protocol without allowing a committed v2 Manifest to be
+    # downgraded by a clean/smudge-filtered checkout.
+    $manifestBlob = Get-QiVisionHeadBlob -RepositoryRoot $root -RepositoryPath $manifestRepositoryPath -IncludeBytes
+    $headManifest = $null
+    $headManifestError = $null
+    if ($manifestBlob.ok) {
+        try {
+            $strictUtf8 = [System.Text.UTF8Encoding]::new($false, $true)
+            $headManifestText = $strictUtf8.GetString([byte[]]$manifestBlob.bytes)
+            if ($headManifestText.Length -gt 0 -and $headManifestText[0] -eq [char]0xFEFF) {
+                $headManifestText = $headManifestText.Substring(1)
+            }
+            $headManifest = $headManifestText | ConvertFrom-Json
+        }
+        catch {
+            $headManifestError = $_.Exception.Message
+        }
     }
 
+    $checkoutManifest = $null
+    $checkoutManifestError = $null
     try {
-        $manifest = [System.IO.File]::ReadAllText($EvidenceManifestPath, [System.Text.Encoding]::UTF8) | ConvertFrom-Json
+        if (-not (Test-Path -LiteralPath $EvidenceManifestPath -PathType Leaf)) {
+            throw "Evidence Manifest not found: $EvidenceManifestPath"
+        }
+        $checkoutManifest = [System.IO.File]::ReadAllText($EvidenceManifestPath, [System.Text.Encoding]::UTF8) | ConvertFrom-Json
     }
     catch {
-        return New-QiVisionCheck -Id 'EVIDENCE-003' -Status 'BLOCK' -Message "Evidence Manifest is not valid JSON: $($_.Exception.Message)"
+        $checkoutManifestError = $_.Exception.Message
+    }
+
+    $headSchemaVersion = if ($null -ne $headManifest -and @($headManifest.PSObject.Properties.Name) -contains 'schema_version') {
+        [string]$headManifest.schema_version
+    }
+    else { $null }
+    $checkoutSchemaVersion = if ($null -ne $checkoutManifest -and @($checkoutManifest.PSObject.Properties.Name) -contains 'schema_version') {
+        [string]$checkoutManifest.schema_version
+    }
+    else { $null }
+
+    if ($headSchemaVersion -eq 'qivision.evidence-manifest/2') {
+        if (-not $manifestBlob.ok) {
+            return New-QiVisionCheck -Id 'EVIDENCE-003' -Status 'BLOCK' -Message "Evidence Manifest HEAD blob cannot be read: $($manifestBlob.error)"
+        }
+        if ($null -ne $headManifestError) {
+            return New-QiVisionCheck -Id 'EVIDENCE-003' -Status 'BLOCK' -Message "Evidence Manifest HEAD blob is not strict UTF-8 JSON: $headManifestError"
+        }
+        $manifest = $headManifest
+    }
+    elseif ($checkoutSchemaVersion -eq 'qivision.evidence-manifest/1') {
+        $manifest = $checkoutManifest
+    }
+    elseif ($headSchemaVersion -eq 'qivision.evidence-manifest/1') {
+        if ($null -ne $checkoutManifestError) {
+            return New-QiVisionCheck -Id 'EVIDENCE-003' -Status 'BLOCK' -Message "Evidence Manifest is not valid JSON: $checkoutManifestError"
+        }
+        $manifest = $checkoutManifest
+    }
+    else {
+        if (-not $manifestBlob.ok) {
+            return New-QiVisionCheck -Id 'EVIDENCE-003' -Status 'BLOCK' -Message "Evidence Manifest HEAD blob cannot be read: $($manifestBlob.error)"
+        }
+        if ($null -ne $headManifestError) {
+            return New-QiVisionCheck -Id 'EVIDENCE-003' -Status 'BLOCK' -Message "Evidence Manifest HEAD blob is not strict UTF-8 JSON: $headManifestError"
+        }
+        $manifest = $headManifest
     }
 
     $propertyNames = @($manifest.PSObject.Properties.Name)
@@ -540,7 +734,6 @@ function Test-QiVisionEvidenceManifest {
         $errors.Add('v2 Work Item table does not contain a parseable Work Item ID')
     }
 
-    $root = [System.IO.Path]::GetFullPath($RepositoryRoot)
     $envelopeRoot = $null
     $canonicalManifestPath = $null
     if ($isV2) {
@@ -553,36 +746,13 @@ function Test-QiVisionEvidenceManifest {
             $canonicalManifestPath = "$envelopeRoot/evidence-manifest.json"
         }
 
-        $actualHead = [string](Invoke-QiVisionGit -RepositoryRoot $root -GitArguments @('rev-parse', 'HEAD') | Select-Object -First 1)
-        if ($actualHead -cne $ExpectedHead) {
-            $errors.Add("expected HEAD $ExpectedHead does not match repository HEAD $actualHead")
-        }
-
         $auditedCommit = [string]$manifest.audited_commit
-        $auditedCommitExists = $false
-        if ($auditedCommit -cnotmatch '^[0-9a-f]{40}$') {
-            $errors.Add("audited_commit must be a full lowercase 40-character Git commit ID: $auditedCommit")
+        $relation = Test-QiVisionV2CommitRelation -RepositoryRoot $root -AuditedCommit $auditedCommit -ExpectedHead $ExpectedHead
+        foreach ($relationError in $relation.errors) {
+            $errors.Add([string]$relationError)
         }
-        else {
-            $commitProbe = Invoke-QiVisionGitProbe -RepositoryRoot $root -GitArguments @('cat-file', '-e', "$auditedCommit^{commit}")
-            if ($commitProbe.exit_code -ne 0) {
-                $errors.Add("audited_commit does not exist as a commit: $auditedCommit")
-            }
-            else {
-                $auditedCommitExists = $true
-            }
-        }
-
-        if ($auditedCommitExists) {
-            if ($auditedCommit -ceq $actualHead) {
-                $errors.Add('audited_commit must be a strict ancestor of HEAD and cannot equal HEAD')
-            }
-            else {
-                $ancestorProbe = Invoke-QiVisionGitProbe -RepositoryRoot $root -GitArguments @('merge-base', '--is-ancestor', $auditedCommit, $actualHead)
-                if ($ancestorProbe.exit_code -ne 0) {
-                    $errors.Add("audited_commit is not an ancestor of HEAD: $auditedCommit")
-                }
-                elseif ($null -ne $envelopeRoot) {
+        $actualHead = $relation.actual_head
+        if ($relation.ok -and $null -ne $envelopeRoot) {
                     $rangeCommits = @(Invoke-QiVisionGit -RepositoryRoot $root -GitArguments @('rev-list', '--reverse', "$auditedCommit..$actualHead"))
                     $envelopeChanges = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::Ordinal)
                     foreach ($rangeCommit in $rangeCommits) {
@@ -608,29 +778,14 @@ function Test-QiVisionEvidenceManifest {
                     if (-not $envelopeChanges.Contains($canonicalManifestPath)) {
                         $errors.Add("audited_commit..HEAD does not add or change the canonical Manifest $canonicalManifestPath")
                     }
-                }
-            }
         }
 
-        $manifestFullPath = [System.IO.Path]::GetFullPath($EvidenceManifestPath)
-        $manifestRepositoryPath = $null
-        if (-not $manifestFullPath.StartsWith($root + [System.IO.Path]::DirectorySeparatorChar, [System.StringComparison]::OrdinalIgnoreCase)) {
-            $errors.Add("v2 Manifest escapes repository root: $EvidenceManifestPath")
+        if ($null -ne $canonicalManifestPath -and $manifestRepositoryPath -cne $canonicalManifestPath) {
+            $errors.Add("v2 Manifest must use canonical path $canonicalManifestPath")
         }
-        else {
-            $manifestRepositoryPath = $manifestFullPath.Substring($root.Length).TrimStart([char]'\', [char]'/').Replace('\', '/')
-            if ($null -ne $canonicalManifestPath -and $manifestRepositoryPath -cne $canonicalManifestPath) {
-                $errors.Add("v2 Manifest must use canonical path $canonicalManifestPath")
-            }
-            if (-not (Test-QiVisionTrackedRegularFileAtHead -RepositoryRoot $root -RepositoryPath $manifestRepositoryPath)) {
-                $errors.Add("v2 Manifest is not a regular tracked file in HEAD: $manifestRepositoryPath")
-            }
-            else {
-                $manifestDiff = Invoke-QiVisionGitProbe -RepositoryRoot $root -GitArguments @('diff', '--quiet', 'HEAD', '--', $manifestRepositoryPath)
-                if ($manifestDiff.exit_code -ne 0) {
-                    $errors.Add("v2 Manifest does not match HEAD after Git attribute filtering: $manifestRepositoryPath")
-                }
-            }
+        $manifestDiff = Invoke-QiVisionGitProbe -RepositoryRoot $root -GitArguments @('diff', '--quiet', 'HEAD', '--', ":(literal)$manifestRepositoryPath")
+        if ($manifestDiff.exit_code -ne 0) {
+            $errors.Add("v2 Manifest does not match HEAD after Git attribute filtering: $manifestRepositoryPath")
         }
 
         $statusLines = @(Invoke-QiVisionGit -RepositoryRoot $root -GitArguments @('status', '--porcelain', '--untracked-files=all'))
@@ -671,6 +826,7 @@ function Test-QiVisionEvidenceManifest {
             }
             if ($null -ne $canonicalManifestPath -and $path -ceq $canonicalManifestPath) {
                 $errors.Add("v2 Manifest cannot list itself as an artifact: $path")
+                continue
             }
             if (-not $artifactPaths.Add($path)) {
                 $errors.Add("duplicate artifact path $path")
@@ -684,26 +840,25 @@ function Test-QiVisionEvidenceManifest {
             $errors.Add("artifact escapes repository root: $path")
             continue
         }
-        if (-not (Test-Path -LiteralPath $resolved -PathType Leaf)) {
-            $errors.Add("artifact not found: $path")
-            continue
-        }
         if ($isV2) {
-            if (-not (Test-QiVisionTrackedRegularFileAtHead -RepositoryRoot $root -RepositoryPath $path)) {
-                $errors.Add("v2 artifact is not a regular tracked file in HEAD: $path")
+            $artifactBlob = Get-QiVisionHeadBlob -RepositoryRoot $root -RepositoryPath $path
+            if (-not $artifactBlob.ok) {
+                $errors.Add("v2 artifact HEAD blob cannot be read: $path ($($artifactBlob.error))")
                 continue
             }
-            else {
-                $artifactDiff = Invoke-QiVisionGitProbe -RepositoryRoot $root -GitArguments @('diff', '--quiet', 'HEAD', '--', $path)
-                if ($artifactDiff.exit_code -ne 0) {
-                    $errors.Add("v2 artifact does not match HEAD after Git attribute filtering: $path")
-                }
+            $artifactDiff = Invoke-QiVisionGitProbe -RepositoryRoot $root -GitArguments @('diff', '--quiet', 'HEAD', '--', ":(literal)$path")
+            if ($artifactDiff.exit_code -ne 0) {
+                $errors.Add("v2 artifact does not match HEAD after Git attribute filtering: $path")
             }
         }
         $actualHash = if ($isV2) {
-            Get-QiVisionHeadBlobSha256 -RepositoryRoot $root -RepositoryPath $path
+            [string]$artifactBlob.sha256
         }
         else {
+            if (-not (Test-Path -LiteralPath $resolved -PathType Leaf)) {
+                $errors.Add("artifact not found: $path")
+                continue
+            }
             (Get-FileHash -LiteralPath $resolved -Algorithm SHA256).Hash
         }
         if ($actualHash -ne ([string]$artifact.sha256).ToUpperInvariant()) {
@@ -770,6 +925,23 @@ function Test-QiVisionEvidenceManifest {
         return New-QiVisionCheck -Id 'EVIDENCE-003' -Status 'PASS' -Message "$($artifacts.Count) tracked artifacts, $($requiredChecks.Count) required checks, and $($acceptance.Count) acceptance mappings are hash-bound to audited commit $($manifest.audited_commit) in a path-confined evidence envelope."
     }
     return New-QiVisionCheck -Id 'EVIDENCE-003' -Status 'PASS' -Message "$($artifacts.Count) artifacts, $($requiredChecks.Count) required checks, and $($acceptance.Count) acceptance mappings are complete and hash-bound to audited HEAD."
+}
+
+function Test-QiVisionEvidenceManifest {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)][string]$RepositoryRoot,
+        [Parameter(Mandatory = $true)][string]$WorkItemPath,
+        [Parameter(Mandatory = $true)][string]$EvidenceManifestPath,
+        [Parameter(Mandatory = $true)][string]$ExpectedHead
+    )
+
+    try {
+        return Invoke-QiVisionEvidenceManifestValidation @PSBoundParameters
+    }
+    catch {
+        return New-QiVisionCheck -Id 'EVIDENCE-003' -Status 'BLOCK' -Message ("Evidence Manifest validation failed closed: " + $_.Exception.Message)
+    }
 }
 
 function Invoke-QiVisionBootstrapBuild {
@@ -897,6 +1069,7 @@ Export-ModuleMember -Function @(
     'Test-QiVisionBootstrapIsolation',
     'Test-QiVisionRepositoryLayout',
     'Test-QiVisionWorkItemEvidenceShape',
+    'Test-QiVisionV2CommitRelation',
     'Test-QiVisionEvidenceManifest',
     'Invoke-QiVisionGovernanceCheck'
 )

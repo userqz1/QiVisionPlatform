@@ -31,15 +31,37 @@ function Set-TestJson {
 }
 
 function New-V2Fixture {
-    param([string]$Parent, [string]$Name, [switch]$NormalizeLf)
+    param(
+        [string]$Parent,
+        [string]$Name,
+        [switch]$NormalizeLf,
+        [switch]$ComplexArtifact,
+        [switch]$OutsideSubjectArtifact,
+        [switch]$ManifestFilterAttack,
+        [ValidateSet('sha1', 'sha256')][string]$ObjectFormat = 'sha1'
+    )
 
     $root = Join-Path $Parent $Name
     New-Item -ItemType Directory -Path (Join-Path $root 'docs\work-items') -Force | Out-Null
     New-Item -ItemType Directory -Path (Join-Path $root 'tools') -Force | Out-Null
     $workItemId = 'WI-TEST-V2-001'
     $workItemPath = Join-Path $root 'docs\work-items\WI-TEST-V2-001.md'
+    '/artifacts/' | Set-Content -LiteralPath (Join-Path $root '.gitignore') -Encoding ASCII
     if ($NormalizeLf) {
         '* text=auto eol=lf' | Set-Content -LiteralPath (Join-Path $root '.gitattributes') -Encoding ASCII
+    }
+    if ($ManifestFilterAttack) {
+        'artifacts/evidence/WI-TEST-V2-001/evidence-manifest.json filter=manifest-attack' |
+            Set-Content -LiteralPath (Join-Path $root '.gitattributes') -Encoding ASCII
+        @'
+import sys
+data = sys.stdin.buffer.read()
+if sys.argv[1] == "clean":
+    data = data.replace(b'qivision.evidence-manifest/2', b'qivision.evidence-manifest/999')
+elif sys.argv[1] == "smudge":
+    data = data.replace(b'qivision.evidence-manifest/999', b'qivision.evidence-manifest/2')
+sys.stdout.buffer.write(data)
+'@ | Set-Content -LiteralPath (Join-Path $root 'filter-manifest.py') -Encoding ASCII
     }
     @"
 # V2 Test Work Item
@@ -81,26 +103,54 @@ Stop.
 - [ ] Reviewed
 "@ | Set-Content -LiteralPath $workItemPath -Encoding UTF8
     'subject implementation' | Set-Content -LiteralPath (Join-Path $root 'tools\subject.txt') -Encoding UTF8
+    if ($OutsideSubjectArtifact) {
+        New-Item -ItemType Directory -Path (Join-Path $root 'shared') -Force | Out-Null
+        'subject-side artifact' | Set-Content -LiteralPath (Join-Path $root 'shared\outside.log') -Encoding UTF8
+    }
 
-    & git -C $root init --quiet
+    & git -C $root init --quiet "--object-format=$ObjectFormat"
     if ($LASTEXITCODE -ne 0) { throw 'git init failed in v2 fixture.' }
     Invoke-TestGit -Root $root -Arguments @('config', 'user.name', 'QiVision Governance Test') | Out-Null
     Invoke-TestGit -Root $root -Arguments @('config', 'user.email', 'governance-test@invalid.example') | Out-Null
     Invoke-TestGit -Root $root -Arguments @('config', 'core.autocrlf', 'false') | Out-Null
-    $subjectPaths = @('docs/work-items/WI-TEST-V2-001.md', 'tools/subject.txt')
+    if ($ManifestFilterAttack) {
+        Invoke-TestGit -Root $root -Arguments @('config', 'filter.manifest-attack.clean', 'python filter-manifest.py clean') | Out-Null
+        Invoke-TestGit -Root $root -Arguments @('config', 'filter.manifest-attack.smudge', 'python filter-manifest.py smudge') | Out-Null
+        Invoke-TestGit -Root $root -Arguments @('config', 'filter.manifest-attack.required', 'true') | Out-Null
+    }
+    $subjectPaths = @('.gitignore', 'docs/work-items/WI-TEST-V2-001.md', 'tools/subject.txt')
     if ($NormalizeLf) { $subjectPaths += '.gitattributes' }
+    if ($ManifestFilterAttack) { $subjectPaths += @('.gitattributes', 'filter-manifest.py') }
+    if ($OutsideSubjectArtifact) { $subjectPaths += 'shared/outside.log' }
     Invoke-TestGit -Root $root -Arguments (@('add', '--') + $subjectPaths) | Out-Null
     Invoke-TestGit -Root $root -Arguments @('commit', '--quiet', '-m', 'subject') | Out-Null
     $auditedCommit = [string](Invoke-TestGit -Root $root -Arguments @('rev-parse', 'HEAD') | Select-Object -First 1)
 
     $evidenceRoot = Join-Path $root "artifacts\evidence\$workItemId"
     New-Item -ItemType Directory -Path $evidenceRoot -Force | Out-Null
-    $artifactPath = Join-Path $evidenceRoot 'unit.log'
-    'verified v2 output' | Set-Content -LiteralPath $artifactPath -Encoding UTF8
-    if ($NormalizeLf) {
+    $artifactRelative = if ($ComplexArtifact) {
+        "artifacts/evidence/$workItemId/证据 文件.bin"
+    }
+    else {
+        "artifacts/evidence/$workItemId/unit.log"
+    }
+    $artifactPath = Join-Path $root $artifactRelative.Replace('/', '\')
+    if ($ComplexArtifact) {
+        $bytes = [byte[]]::new(2MB + 17)
+        for ($index = 0; $index -lt $bytes.Length; $index++) {
+            $bytes[$index] = [byte]($index % 251)
+        }
+        $bytes[0] = 0
+        $bytes[1024] = 0
+        [System.IO.File]::WriteAllBytes($artifactPath, $bytes)
+    }
+    else {
+        'verified v2 output' | Set-Content -LiteralPath $artifactPath -Encoding UTF8
+    }
+    if ($NormalizeLf -and -not $ComplexArtifact) {
         [System.IO.File]::WriteAllText($artifactPath, "verified v2 output`r`n", [System.Text.UTF8Encoding]::new($false))
     }
-    if ($NormalizeLf) {
+    if ($NormalizeLf -and -not $ComplexArtifact) {
         $hashAlgorithm = [System.Security.Cryptography.SHA256]::Create()
         try {
             $artifactHash = ([System.BitConverter]::ToString($hashAlgorithm.ComputeHash([System.Text.UTF8Encoding]::new($false).GetBytes("verified v2 output`n")))).Replace('-', '')
@@ -118,7 +168,7 @@ Stop.
         work_item = $workItemId
         audited_commit = $auditedCommit
         artifacts = @(
-            [pscustomobject]@{ id = 'unit-log'; path = "artifacts/evidence/$workItemId/unit.log"; sha256 = $artifactHash }
+            [pscustomobject]@{ id = 'unit-log'; path = $artifactRelative; sha256 = $artifactHash }
         )
         required_checks = @(
             [pscustomobject]@{ id = 'REQ-1'; kind = 'command'; command = 'test-command'; exit_code = 0; status = 'PASS'; evidence_ids = @('unit-log') }
@@ -132,7 +182,7 @@ Stop.
         $manifestText = ($manifest | ConvertTo-Json -Depth 10) -replace "`r?`n", "`r`n"
         [System.IO.File]::WriteAllText($manifestPath, $manifestText + "`r`n", [System.Text.UTF8Encoding]::new($false))
     }
-    Invoke-TestGit -Root $root -Arguments @('add', '--', "artifacts/evidence/$workItemId/unit.log", "artifacts/evidence/$workItemId/evidence-manifest.json") | Out-Null
+    Invoke-TestGit -Root $root -Arguments @('add', '-f', '--', $artifactRelative, "artifacts/evidence/$workItemId/evidence-manifest.json") | Out-Null
     Invoke-TestGit -Root $root -Arguments @('commit', '--quiet', '-m', 'evidence envelope') | Out-Null
     $head = [string](Invoke-TestGit -Root $root -Arguments @('rev-parse', 'HEAD') | Select-Object -First 1)
 
@@ -143,6 +193,8 @@ Stop.
         evidence_root = $evidenceRoot
         artifact_path = $artifactPath
         manifest_path = $manifestPath
+        artifact_relative = $artifactRelative
+        outside_artifact_path = if ($OutsideSubjectArtifact) { 'shared/outside.log' } else { $null }
         audited_commit = $auditedCommit
         head = $head
     }
@@ -156,7 +208,7 @@ function Get-V2ManifestCheck {
 
 function Commit-V2FixtureChange {
     param($Fixture, [string]$Message)
-    Invoke-TestGit -Root $Fixture.root -Arguments @('add', '-A') | Out-Null
+    Invoke-TestGit -Root $Fixture.root -Arguments @('add', '-A', '-f') | Out-Null
     Invoke-TestGit -Root $Fixture.root -Arguments @('commit', '--quiet', '-m', $Message) | Out-Null
 }
 
@@ -164,6 +216,13 @@ function Assert-V2BlocksWith {
     param($Fixture, [string]$Pattern, [string]$Message)
     $check = Get-V2ManifestCheck -Fixture $Fixture
     Assert-True ($check.status -eq 'BLOCK' -and $check.message -match $Pattern) $Message
+}
+
+function Assert-OnlyV2Error {
+    param($Fixture, [string]$Pattern, [string]$Message)
+    $check = Get-V2ManifestCheck -Fixture $Fixture
+    $messages = @([string]$check.message -split '; ')
+    Assert-True ($check.status -eq 'BLOCK' -and $messages.Count -eq 1 -and $messages[0] -match $Pattern) ("$Message Actual: $($check.message)")
 }
 
 Assert-True (Test-QiVisionPathMatch -RepositoryPath 'docs/gates/review-eval/report.md' -ScopePattern 'docs/gates/review-eval/**') 'Recursive write_set must accept a descendant.'
@@ -229,10 +288,14 @@ Stop.
     Assert-True (@($shape | Where-Object { $_.id -eq 'EVIDENCE-001' -and $_.status -eq 'PASS' }).Count -eq 1) 'Evidence shape must pass.'
     Assert-True (@($shape | Where-Object { $_.id -eq 'EVIDENCE-002' -and $_.status -eq 'NOT_VERIFIED' }).Count -eq 1) 'Semantic evidence must remain NOT_VERIFIED.'
 
-    $evidenceFile = Join-Path $tempRoot 'docs\out\evidence.log'
+    $v1Root = Join-Path $tempRoot 'v1-regression'
+    New-Item -ItemType Directory -Path (Join-Path $v1Root 'docs\out') -Force | Out-Null
+    Copy-Item -LiteralPath $workItem -Destination (Join-Path $v1Root 'WI.md')
+    $v1WorkItem = Join-Path $v1Root 'WI.md'
+    $evidenceFile = Join-Path $v1Root 'docs\out\evidence.log'
     'verified output' | Set-Content -LiteralPath $evidenceFile -Encoding UTF8
     $evidenceHash = (Get-FileHash -LiteralPath $evidenceFile -Algorithm SHA256).Hash
-    $manifestPath = Join-Path $tempRoot 'evidence.json'
+    $manifestPath = Join-Path $v1Root 'evidence.json'
     $manifest = [pscustomobject]@{
         schema_version = 'qivision.evidence-manifest/1'
         work_item = 'WI-TEST'
@@ -248,12 +311,12 @@ Stop.
         )
     }
     $manifest | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $manifestPath -Encoding UTF8
-    $manifestCheck = Test-QiVisionEvidenceManifest -RepositoryRoot $tempRoot -WorkItemPath $workItem -EvidenceManifestPath $manifestPath -ExpectedHead 'abc123'
-    Assert-True ($manifestCheck.status -eq 'PASS') ("Valid hash-bound Evidence Manifest must pass: " + $manifestCheck.message)
+    $manifestCheck = Test-QiVisionEvidenceManifest -RepositoryRoot $v1Root -WorkItemPath $v1WorkItem -EvidenceManifestPath $manifestPath -ExpectedHead 'abc123'
+    Assert-True ($manifestCheck.status -eq 'PASS') ("A legacy v1 checkout Manifest outside Git must retain its original PASS behavior: " + $manifestCheck.message)
 
     $manifest.artifacts[0].sha256 = ('0' * 64)
     $manifest | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $manifestPath -Encoding UTF8
-    $badManifestCheck = Test-QiVisionEvidenceManifest -RepositoryRoot $tempRoot -WorkItemPath $workItem -EvidenceManifestPath $manifestPath -ExpectedHead 'abc123'
+    $badManifestCheck = Test-QiVisionEvidenceManifest -RepositoryRoot $v1Root -WorkItemPath $v1WorkItem -EvidenceManifestPath $manifestPath -ExpectedHead 'abc123'
     Assert-True ($badManifestCheck.status -eq 'BLOCK') 'Artifact hash mismatch must BLOCK.'
 
     # Evidence Manifest v2: a valid subject commit followed by a path-confined,
@@ -284,10 +347,11 @@ Stop.
     Assert-V2BlocksWith -Fixture $nonAncestor -Pattern 'is not an ancestor of HEAD' -Message 'A non-ancestor audited_commit must BLOCK.'
 
     $equalHead = New-V2Fixture -Parent $tempRoot -Name 'v2-equal-head'
-    $equalManifest = Get-Content -LiteralPath $equalHead.manifest_path -Raw -Encoding UTF8 | ConvertFrom-Json
-    $equalManifest.audited_commit = $equalHead.head
-    Set-TestJson -Path $equalHead.manifest_path -Value $equalManifest
-    Assert-V2BlocksWith -Fixture $equalHead -Pattern 'strict ancestor.*cannot equal HEAD' -Message 'audited_commit equal to HEAD must BLOCK.'
+    $equalRelation = Test-QiVisionV2CommitRelation -RepositoryRoot $equalHead.root -AuditedCommit $equalHead.head -ExpectedHead $equalHead.head
+    Assert-True (-not $equalRelation.ok -and $equalRelation.errors.Count -eq 1 -and
+        $equalRelation.errors[0] -match 'strict ancestor.*cannot equal HEAD') 'audited_commit equal to HEAD must trigger only the equality rule.'
+    $equalControl = Test-QiVisionV2CommitRelation -RepositoryRoot $equalHead.root -AuditedCommit $equalHead.audited_commit -ExpectedHead $equalHead.head
+    Assert-True $equalControl.ok 'Changing only audited_commit from HEAD to its valid parent must flip the equality relation to PASS.'
 
     $outsideChange = New-V2Fixture -Parent $tempRoot -Name 'v2-outside-change'
     'forbidden envelope source change' | Set-Content -LiteralPath (Join-Path $outsideChange.root 'tools\after-audit.txt') -Encoding UTF8
@@ -315,12 +379,15 @@ Stop.
     $untrackedManifest = New-V2Fixture -Parent $tempRoot -Name 'v2-untracked-manifest'
     Invoke-TestGit -Root $untrackedManifest.root -Arguments @('rm', '--cached', '--', 'artifacts/evidence/WI-TEST-V2-001/evidence-manifest.json') | Out-Null
     Invoke-TestGit -Root $untrackedManifest.root -Arguments @('commit', '--quiet', '-m', 'untrack manifest') | Out-Null
-    Assert-V2BlocksWith -Fixture $untrackedManifest -Pattern 'Manifest is not a regular tracked file in HEAD' -Message 'An untracked v2 Manifest must BLOCK.'
+    Assert-V2BlocksWith -Fixture $untrackedManifest -Pattern 'Manifest HEAD blob cannot be read' -Message 'An untracked v2 Manifest must BLOCK.'
 
     $untrackedArtifact = New-V2Fixture -Parent $tempRoot -Name 'v2-untracked-artifact'
     Invoke-TestGit -Root $untrackedArtifact.root -Arguments @('rm', '--cached', '--', 'artifacts/evidence/WI-TEST-V2-001/unit.log') | Out-Null
     Invoke-TestGit -Root $untrackedArtifact.root -Arguments @('commit', '--quiet', '-m', 'untrack artifact') | Out-Null
-    Assert-V2BlocksWith -Fixture $untrackedArtifact -Pattern 'artifact is not a regular tracked file in HEAD' -Message 'An untracked v2 artifact must BLOCK.'
+    Assert-OnlyV2Error -Fixture $untrackedArtifact -Pattern 'artifact HEAD blob cannot be read' -Message 'An untracked v2 artifact must trigger only the tracked-blob rule.'
+    Invoke-TestGit -Root $untrackedArtifact.root -Arguments @('add', '-f', '--', 'artifacts/evidence/WI-TEST-V2-001/unit.log') | Out-Null
+    Invoke-TestGit -Root $untrackedArtifact.root -Arguments @('commit', '--quiet', '-m', 'restore tracked artifact') | Out-Null
+    Assert-True ((Get-V2ManifestCheck -Fixture $untrackedArtifact).status -eq 'PASS') 'Restoring only artifact tracking must flip the untracked-artifact case to PASS.'
 
     $hashDrift = New-V2Fixture -Parent $tempRoot -Name 'v2-hash-drift'
     'changed after claimed hash' | Set-Content -LiteralPath $hashDrift.artifact_path -Encoding UTF8
@@ -344,6 +411,53 @@ Stop.
     $normalizedCheck = Get-V2ManifestCheck -Fixture $normalizedButRawDrift
     Assert-True ($normalizedCheck.status -eq 'PASS') ("A Git-clean CRLF checkout over canonical LF blobs must pass v2: " + $normalizedCheck.message)
 
+    # P0 regression: Git considers this worktree clean because the malicious
+    # clean filter turns the checkout's valid /2 Manifest into the /999 blob
+    # committed at HEAD. The validator must parse HEAD, never the checkout.
+    $filterAttack = New-V2Fixture -Parent $tempRoot -Name 'v2-filter-attack' -ManifestFilterAttack
+    $filterStatus = @(Invoke-TestGit -Root $filterAttack.root -Arguments @('status', '--porcelain'))
+    $filterWorktreeText = Get-Content -LiteralPath $filterAttack.manifest_path -Raw -Encoding UTF8
+    $filterHeadText = (Invoke-TestGit -Root $filterAttack.root -Arguments @('show', 'HEAD:artifacts/evidence/WI-TEST-V2-001/evidence-manifest.json')) -join "`n"
+    Assert-True ($filterStatus.Count -eq 0) 'Malicious clean/smudge fixture must be Git-clean, otherwise it does not exercise the attack.'
+    Assert-True ($filterWorktreeText -match 'qivision\.evidence-manifest/2') 'Malicious filter fixture checkout must contain the apparently valid Manifest.'
+    Assert-True ($filterHeadText -match 'qivision\.evidence-manifest/999') 'Malicious filter fixture HEAD must contain the invalid Manifest.'
+    Assert-V2BlocksWith -Fixture $filterAttack -Pattern 'unsupported schema_version qivision.evidence-manifest/999' -Message 'HEAD-fake/worktree-true Manifest filter attack must BLOCK from HEAD semantics.'
+
+    $complexArtifact = New-V2Fixture -Parent $tempRoot -Name 'v2-complex-artifact' -ComplexArtifact
+    $complexCheck = Get-V2ManifestCheck -Fixture $complexArtifact
+    Assert-True ($complexCheck.status -eq 'PASS') ("A >2 MiB binary artifact with NUL bytes and a non-ASCII spaced path must PASS: " + $complexCheck.message)
+
+    $invalidUtf8Manifest = New-V2Fixture -Parent $tempRoot -Name 'v2-invalid-utf8-manifest'
+    $invalidUtf8Bytes = [byte[]](123, 34, 115, 99, 104, 101, 109, 97, 34, 58, 34, 255, 34, 125)
+    [System.IO.File]::WriteAllBytes($invalidUtf8Manifest.manifest_path, $invalidUtf8Bytes)
+    Commit-V2FixtureChange -Fixture $invalidUtf8Manifest -Message 'invalid UTF-8 manifest blob'
+    Assert-V2BlocksWith -Fixture $invalidUtf8Manifest -Pattern 'HEAD blob is not strict UTF-8 JSON' -Message 'Invalid UTF-8 in the committed Manifest blob must return EVIDENCE-003 BLOCK.'
+
+    $invalidJsonManifest = New-V2Fixture -Parent $tempRoot -Name 'v2-invalid-json-manifest'
+    [System.IO.File]::WriteAllText($invalidJsonManifest.manifest_path, '{not-json', [System.Text.UTF8Encoding]::new($false))
+    Commit-V2FixtureChange -Fixture $invalidJsonManifest -Message 'invalid JSON manifest blob'
+    Assert-V2BlocksWith -Fixture $invalidJsonManifest -Pattern 'HEAD blob is not strict UTF-8 JSON' -Message 'Invalid JSON in the committed Manifest blob must return EVIDENCE-003 BLOCK.'
+
+    $missingRepository = Join-Path $tempRoot 'not-a-repository'
+    New-Item -ItemType Directory -Path $missingRepository -Force | Out-Null
+    $failedGitCheck = Test-QiVisionEvidenceManifest -RepositoryRoot $missingRepository -WorkItemPath $workItem -EvidenceManifestPath (Join-Path $missingRepository 'evidence.json') -ExpectedHead ('0' * 40)
+    Assert-True ($failedGitCheck.id -eq 'EVIDENCE-003' -and $failedGitCheck.status -eq 'BLOCK') 'Git/process failures must be structured as EVIDENCE-003 BLOCK rather than escaping.'
+
+    $sha256Probe = Join-Path $tempRoot 'sha256-probe'
+    New-Item -ItemType Directory -Path $sha256Probe -Force | Out-Null
+    & git -C $sha256Probe init --quiet --object-format=sha256 2>$null
+    $sha256Supported = $LASTEXITCODE -eq 0
+    Remove-Item -LiteralPath $sha256Probe -Recurse -Force
+    if ($sha256Supported) {
+        $sha256Fixture = New-V2Fixture -Parent $tempRoot -Name 'v2-sha256' -ObjectFormat sha256
+        Assert-True ($sha256Fixture.audited_commit.Length -eq 64 -and $sha256Fixture.head.Length -eq 64) 'SHA-256 fixture must use complete 64-character object IDs.'
+        $sha256Check = Get-V2ManifestCheck -Fixture $sha256Fixture
+        Assert-True ($sha256Check.status -eq 'PASS') ("A real SHA-256 repository must pass v2: " + $sha256Check.message)
+    }
+    else {
+        Write-Output 'NOT_VERIFIED: installed Git does not support git init --object-format=sha256; implementation uses detected object format and does not hard-code 40 characters.'
+    }
+
     $dirtyTree = New-V2Fixture -Parent $tempRoot -Name 'v2-dirty-tree'
     'untracked dirty file' | Set-Content -LiteralPath (Join-Path $dirtyTree.root 'dirty.txt') -Encoding UTF8
     Assert-V2BlocksWith -Fixture $dirtyTree -Pattern 'requires a clean worktree' -Message 'A dirty v2 worktree must BLOCK.'
@@ -361,7 +475,13 @@ Stop.
     $selfManifest.artifacts[0].sha256 = ('A' * 64)
     Set-TestJson -Path $selfArtifact.manifest_path -Value $selfManifest
     Commit-V2FixtureChange -Fixture $selfArtifact -Message 'invalid self-listed manifest'
-    Assert-V2BlocksWith -Fixture $selfArtifact -Pattern 'Manifest cannot list itself as an artifact' -Message 'A self-listed v2 Manifest must BLOCK.'
+    Assert-OnlyV2Error -Fixture $selfArtifact -Pattern 'Manifest cannot list itself as an artifact' -Message 'A self-listed v2 Manifest must trigger only the self-list rule.'
+    $selfControl = Get-Content -LiteralPath $selfArtifact.manifest_path -Raw -Encoding UTF8 | ConvertFrom-Json
+    $selfControl.artifacts[0].path = 'artifacts/evidence/WI-TEST-V2-001/unit.log'
+    $selfControl.artifacts[0].sha256 = (Get-FileHash -LiteralPath $selfArtifact.artifact_path -Algorithm SHA256).Hash
+    Set-TestJson -Path $selfArtifact.manifest_path -Value $selfControl
+    Commit-V2FixtureChange -Fixture $selfArtifact -Message 'restore non-self artifact'
+    Assert-True ((Get-V2ManifestCheck -Fixture $selfArtifact).status -eq 'PASS') 'Changing only the self-listed artifact back to the tracked artifact must flip to PASS.'
 
     $freeOverride = New-V2Fixture -Parent $tempRoot -Name 'v2-free-override'
     $overrideManifest = Get-Content -LiteralPath $freeOverride.manifest_path -Raw -Encoding UTF8 | ConvertFrom-Json
@@ -370,16 +490,20 @@ Stop.
     Commit-V2FixtureChange -Fixture $freeOverride -Message 'invalid free path override'
     Assert-V2BlocksWith -Fixture $freeOverride -Pattern 'does not allow additional top-level properties: allowed_paths' -Message 'A free-form v2 path override must BLOCK.'
 
-    $outsideArtifact = New-V2Fixture -Parent $tempRoot -Name 'v2-outside-artifact'
-    New-Item -ItemType Directory -Path (Join-Path $outsideArtifact.root 'artifacts\evidence\OTHER') -Force | Out-Null
-    $outsideArtifactFile = Join-Path $outsideArtifact.root 'artifacts\evidence\OTHER\unit.log'
-    'outside artifact' | Set-Content -LiteralPath $outsideArtifactFile -Encoding UTF8
+    $outsideArtifact = New-V2Fixture -Parent $tempRoot -Name 'v2-outside-artifact' -OutsideSubjectArtifact
+    $outsideArtifactFile = Join-Path $outsideArtifact.root 'shared\outside.log'
     $outsideArtifactManifest = Get-Content -LiteralPath $outsideArtifact.manifest_path -Raw -Encoding UTF8 | ConvertFrom-Json
-    $outsideArtifactManifest.artifacts[0].path = 'artifacts/evidence/OTHER/unit.log'
+    $outsideArtifactManifest.artifacts[0].path = 'shared/outside.log'
     $outsideArtifactManifest.artifacts[0].sha256 = (Get-FileHash -LiteralPath $outsideArtifactFile -Algorithm SHA256).Hash
     Set-TestJson -Path $outsideArtifact.manifest_path -Value $outsideArtifactManifest
     Commit-V2FixtureChange -Fixture $outsideArtifact -Message 'invalid outside artifact'
-    Assert-V2BlocksWith -Fixture $outsideArtifact -Pattern 'artifact is outside derived envelope root' -Message 'A v2 artifact outside the derived root must BLOCK.'
+    Assert-OnlyV2Error -Fixture $outsideArtifact -Pattern 'artifact is outside derived envelope root' -Message 'A v2 artifact outside the derived root must trigger only the root-boundary rule.'
+    $outsideControl = Get-Content -LiteralPath $outsideArtifact.manifest_path -Raw -Encoding UTF8 | ConvertFrom-Json
+    $outsideControl.artifacts[0].path = $outsideArtifact.artifact_relative
+    $outsideControl.artifacts[0].sha256 = (Get-FileHash -LiteralPath $outsideArtifact.artifact_path -Algorithm SHA256).Hash
+    Set-TestJson -Path $outsideArtifact.manifest_path -Value $outsideControl
+    Commit-V2FixtureChange -Fixture $outsideArtifact -Message 'restore inside-root artifact'
+    Assert-True ((Get-V2ManifestCheck -Fixture $outsideArtifact).status -eq 'PASS') 'Changing only the outside-root artifact reference back inside the envelope must flip to PASS.'
 
     $duplicateArtifact = New-V2Fixture -Parent $tempRoot -Name 'v2-duplicate-artifact'
     $duplicateManifest = Get-Content -LiteralPath $duplicateArtifact.manifest_path -Raw -Encoding UTF8 | ConvertFrom-Json
@@ -444,4 +568,4 @@ if ($failures.Count -gt 0) {
     exit 1
 }
 
-Write-Output 'PASS: governance unit and negative-path tests (v1 regression; v2 two positive plus 17 negative cases).'
+Write-Output 'PASS: governance unit and negative-path tests (v1 regression; v2 HEAD-blob/filter/UTF-8/binary/large-file/SHA-1/SHA-256 coverage; 4 isolated mutation-to-PASS cases).'
