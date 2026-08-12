@@ -7,7 +7,7 @@
 | 状态 | Active |
 | Builder | Codex / Module Architecture Builder |
 | Reviewer | 待指定，必须独立于Builder |
-| 依赖 | WI-HW-ARCH-001候选、模块边界、五项契约预候选 |
+| 依赖 | WI-HW-ARCH-001候选、模块边界、五项契约预候选；治理器非ASCII路径修复`2fd49d7`或等价集成提交 |
 | 风险等级 | Contract / Concurrency |
 | 写集授权 | 用户已授权模块候选设计；未授权修改长期架构主干或治理规则 |
 
@@ -64,6 +64,7 @@ protected:
 - 设备状态跨Run；旧session epoch、回调、Buffer与ExternalEffect恢复必须可判定。
 - Conformance必须先覆盖Replay、Mock I/O和Fault Provider，再允许真实Adapter定义事实。
 - Studio/DeviceCtl只通过Platform Protocol消费同一Runtime事实。
+- 合并考虑前必须使用已修复非ASCII Git路径的治理器复跑SCOPE-002/SCOPE-003；旧治理器的中文路径PASS不构成证据。
 
 ## 6. 验收场景
 
