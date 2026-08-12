@@ -1,0 +1,68 @@
+<Window x:Class="QiVision.D8B.ViewerSpike.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:QiVision.D8B.ViewerSpike"
+        Title="QiVision D8-B Viewer Host Spike" Width="1500" Height="850"
+        Background="#151922" Foreground="#E8ECF3">
+    <DockPanel>
+        <Border DockPanel.Dock="Top" Background="#222938" Padding="12">
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <TextBlock Text="Synthetic points" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                <ComboBox x:Name="PointCountBox" SelectedIndex="0" Width="120" Margin="0,0,16,0">
+                    <ComboBoxItem Content="1,000,000" Tag="1000000"/>
+                    <ComboBoxItem Content="3,000,000" Tag="3000000"/>
+                    <ComboBoxItem Content="5,000,000" Tag="5000000"/>
+                </ComboBox>
+                <TextBlock Text="Dynamic rewrite" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                <ComboBox x:Name="DynamicHzBox" SelectedIndex="0" Width="90" Margin="0,0,16,0">
+                    <ComboBoxItem Content="0 Hz" Tag="0"/>
+                    <ComboBoxItem Content="1 Hz" Tag="1"/>
+                    <ComboBoxItem Content="5 Hz" Tag="5"/>
+                    <ComboBoxItem Content="10 Hz" Tag="10"/>
+                    <ComboBoxItem Content="30 Hz" Tag="30"/>
+                </ComboBox>
+                <Button Content="Apply to both" Padding="14,6" Click="ApplyProfile_Click"/>
+                <TextBlock x:Name="StatusText" Margin="18,0,0,0" VerticalAlignment="Center"
+                           Text="CPU submit timings only; not final D8-B evidence." Foreground="#F4C76B"/>
+            </StackPanel>
+        </Border>
+
+        <Grid Margin="10">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="10"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+
+            <Grid Grid.Column="0" ClipToBounds="True">
+                <local:HwndPointViewer x:Name="HwndViewer"/>
+                <Border HorizontalAlignment="Left" VerticalAlignment="Top" Margin="18"
+                        Background="#D9364154" BorderBrush="#FFFF7A7A" BorderThickness="2" Padding="12">
+                    <TextBlock Text="WPF overlay probe&#x0a;Expected to lose against child HWND airspace"/>
+                </Border>
+                <Border VerticalAlignment="Bottom" Background="#CC11151D" Padding="10">
+                    <StackPanel>
+                        <TextBlock Text="HwndHost / native child window" FontWeight="Bold"/>
+                        <TextBlock x:Name="HwndStats" Text="waiting..." FontFamily="Consolas" FontSize="12"/>
+                    </StackPanel>
+                </Border>
+            </Grid>
+
+            <GridSplitter Grid.Column="1" Width="10" HorizontalAlignment="Stretch" Background="#3A4356"/>
+
+            <Grid Grid.Column="2" ClipToBounds="True">
+                <local:D3DImagePointViewer x:Name="D3DImageViewer"/>
+                <Border HorizontalAlignment="Left" VerticalAlignment="Top" Margin="18"
+                        Background="#D9364154" BorderBrush="#FF7CFF9B" BorderThickness="2" Padding="12">
+                    <TextBlock Text="WPF overlay probe&#x0a;Expected to compose above D3DImage"/>
+                </Border>
+                <Border VerticalAlignment="Bottom" Background="#CC11151D" Padding="10">
+                    <StackPanel>
+                        <TextBlock Text="D3DImage / shared D3D9Ex surface" FontWeight="Bold"/>
+                        <TextBlock x:Name="D3DImageStats" Text="waiting..." FontFamily="Consolas" FontSize="12"/>
+                    </StackPanel>
+                </Border>
+            </Grid>
+        </Grid>
+    </DockPanel>
+</Window>

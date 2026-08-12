@@ -7,9 +7,10 @@ Every active task must use one Work Item, one Builder, an independent Reviewer, 
 These four tasks have disjoint write sets and may be prepared concurrently:
 
 1. [`WI-D8A-001`](./WI-D8A-001_Independent_Review.md) — read-only D8-A review and unsigned Decision Record draft.
-2. [`WI-P003-001`](./WI-P003-001_Review_Eval_Baseline.md) — Review Eval seed corpus and report format.
-3. [`WI-P004-001`](./WI-P004-001_Environment_Inventory.md) — Windows/Linux/target-hardware environment inventory.
-4. [`WI-P004-002`](./WI-P004-002_Test_Data_Registry.md) — licensed Replay and explicitly synthetic 2D/3D test-data registry.
+2. [`WI-D8B-SPIKE-001`](./WI-D8B-SPIKE-001_Viewer_Host_Comparison.md) — isolated same-core HwndHost/D3DImage feasibility and evidence harness; never a product dependency or final D8-B decision by itself.
+3. [`WI-P003-001`](./WI-P003-001_Review_Eval_Baseline.md) — Review Eval seed corpus and report format.
+4. [`WI-P004-001`](./WI-P004-001_Environment_Inventory.md) — Windows/Linux/target-hardware environment inventory.
+5. [`WI-P004-002`](./WI-P004-002_Test_Data_Registry.md) — licensed Replay and explicitly synthetic 2D/3D test-data registry.
 
 None of these tasks may modify root build files, contract source documents, or mark a human decision as approved.
 
