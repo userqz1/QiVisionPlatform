@@ -1,0 +1,8 @@
+{
+  "message_type": "client-hello",
+  "supported_protocol_versions": ["9.0"],
+  "requested_features": [],
+  "client_kind": "test-client",
+  "client_build": "gatea-test-client/0.1",
+  "requested_session_action": "create"
+}

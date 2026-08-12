@@ -1,0 +1,343 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.qivision.local/platform-protocol/gatea/0.1/protocol-gatea.schema.json",
+  "title": "QiVision Gate A Platform Protocol Logical Message Candidate",
+  "description": "Canonical logical model for A-104 conformance. It is not a wire encoding and does not select JSON, gRPC, HTTP, WebSocket or another transport.",
+  "oneOf": [
+    { "$ref": "#/$defs/clientHello" },
+    { "$ref": "#/$defs/serverHello" },
+    { "$ref": "#/$defs/request" },
+    { "$ref": "#/$defs/response" },
+    { "$ref": "#/$defs/event" },
+    { "$ref": "#/$defs/previewDescriptor" },
+    { "$ref": "#/$defs/resultDescriptor" },
+    { "$ref": "#/$defs/diagnosticQuery" },
+    { "$ref": "#/$defs/diagnosticPage" }
+  ],
+  "$defs": {
+    "opaqueId": { "type": "string", "minLength": 1, "maxLength": 256 },
+    "version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+(?:\\.[0-9]+)?$" },
+    "feature": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["feature_id", "required"],
+      "properties": {
+        "feature_id": { "$ref": "#/$defs/opaqueId" },
+        "required": { "type": "boolean" },
+        "parameters": { "type": "object" }
+      }
+    },
+    "clientHello": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["message_type", "supported_protocol_versions", "requested_features", "client_kind", "client_build", "requested_session_action"],
+      "properties": {
+        "message_type": { "const": "client-hello" },
+        "supported_protocol_versions": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "$ref": "#/$defs/version" } },
+        "requested_features": { "type": "array", "items": { "$ref": "#/$defs/feature" } },
+        "client_kind": { "type": "string", "enum": ["studio", "platform-sdk", "operator-gateway", "diagnostic-cli", "test-client"] },
+        "client_build": { "$ref": "#/$defs/opaqueId" },
+        "requested_session_action": { "type": "string", "enum": ["create", "resume", "diagnostic-only"] },
+        "resume_session_id": { "$ref": "#/$defs/opaqueId" }
+      }
+    },
+    "capabilitySnapshot": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["capability_epoch", "features", "contract_versions", "service_limits"],
+      "properties": {
+        "capability_epoch": { "$ref": "#/$defs/opaqueId" },
+        "features": { "type": "array", "items": { "$ref": "#/$defs/feature" } },
+        "contract_versions": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["data", "workflow", "project"],
+          "properties": {
+            "data": { "$ref": "#/$defs/version" },
+            "workflow": { "$ref": "#/$defs/version" },
+            "project": { "$ref": "#/$defs/version" },
+            "plugin_host_api": { "$ref": "#/$defs/version" }
+          }
+        },
+        "service_limits": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["session_limit", "subscription_limit", "query_page_limit", "request_budget_max_ns", "cursor_retention_semantics"],
+          "properties": {
+            "session_limit": { "type": "integer", "minimum": 1 },
+            "subscription_limit": { "type": "integer", "minimum": 0 },
+            "query_page_limit": { "type": "integer", "minimum": 1 },
+            "request_budget_max_ns": { "type": "integer", "minimum": 1 },
+            "cursor_retention_semantics": { "type": "string", "enum": ["session-scoped", "instance-scoped", "durable-window"] },
+            "cursor_retention_window_ns": { "type": "integer", "minimum": 1 }
+          }
+        }
+      }
+    },
+    "serverHello": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["message_type", "outcome", "server_instance_id"],
+      "properties": {
+        "message_type": { "const": "server-hello" },
+        "outcome": { "type": "string", "enum": ["accepted", "rejected"] },
+        "selected_protocol_version": { "$ref": "#/$defs/version" },
+        "server_instance_id": { "$ref": "#/$defs/opaqueId" },
+        "session_id": { "$ref": "#/$defs/opaqueId" },
+        "host_mode": { "type": "string", "enum": ["debug", "production"] },
+        "capabilities": { "$ref": "#/$defs/capabilitySnapshot" },
+        "error": { "$ref": "#/$defs/error" }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "outcome": { "const": "accepted" } } },
+          "then": {
+            "required": ["selected_protocol_version", "session_id", "host_mode", "capabilities"],
+            "not": { "required": ["error"] }
+          },
+          "else": {
+            "required": ["error"],
+            "not": {
+              "anyOf": [
+                { "required": ["selected_protocol_version"] },
+                { "required": ["session_id"] },
+                { "required": ["host_mode"] },
+                { "required": ["capabilities"] }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "context": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["protocol_version", "server_instance_id", "session_id", "request_id", "capability_epoch", "security_context_ref", "request_budget_ns"],
+      "properties": {
+        "protocol_version": { "$ref": "#/$defs/version" },
+        "server_instance_id": { "$ref": "#/$defs/opaqueId" },
+        "session_id": { "$ref": "#/$defs/opaqueId" },
+        "request_id": { "$ref": "#/$defs/opaqueId" },
+        "capability_epoch": { "$ref": "#/$defs/opaqueId" },
+        "security_context_ref": { "$ref": "#/$defs/opaqueId" },
+        "request_budget_ns": { "type": "integer", "minimum": 1 },
+        "causation_id": { "$ref": "#/$defs/opaqueId" }
+      }
+    },
+    "command": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["command_id", "command_type", "target", "operation_budget_ns"],
+      "properties": {
+        "command_id": { "$ref": "#/$defs/opaqueId" },
+        "command_type": { "type": "string", "enum": ["runtime.start", "runtime.stop", "run.start", "run.cancel", "runtime.reset"] },
+        "target": { "$ref": "#/$defs/opaqueId" },
+        "expected_state_revision": { "$ref": "#/$defs/opaqueId" },
+        "idempotency_key": { "$ref": "#/$defs/opaqueId" },
+        "operation_budget_ns": { "type": "integer", "minimum": 1 },
+        "payload_ref": { "$ref": "#/$defs/opaqueId" }
+      }
+    },
+    "request": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["message_type", "context", "operation", "payload"],
+      "properties": {
+        "message_type": { "const": "request" },
+        "context": { "$ref": "#/$defs/context" },
+        "operation": { "type": "string", "enum": ["command", "state.query", "result.query", "capability.query", "subscription.open", "subscription.resume", "subscription.close", "diagnostic.query"] },
+        "payload": { "type": "object" },
+        "command": { "$ref": "#/$defs/command" },
+        "page": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "limit": { "type": "integer", "minimum": 1 },
+            "cursor": { "$ref": "#/$defs/opaqueId" }
+          }
+        }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "operation": { "const": "command" } } },
+          "then": { "required": ["command"] }
+        }
+      ]
+    },
+    "error": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["code", "category", "severity", "message", "source", "recoverable"],
+      "properties": {
+        "code": { "type": "string", "pattern": "^qivision\\.[a-z0-9.-]+$" },
+        "category": { "type": "string", "enum": ["protocol", "validation", "authorization", "capability", "state", "resource", "timeout", "workflow", "storage", "unknown"] },
+        "severity": { "type": "string", "enum": ["info", "warning", "error", "fatal"] },
+        "message": { "type": "string" },
+        "details": { "type": "object" },
+        "source": { "$ref": "#/$defs/opaqueId" },
+        "operation_id": { "$ref": "#/$defs/opaqueId" },
+        "recoverable": { "type": "boolean" },
+        "suggested_action": { "type": "string" },
+        "native_diagnostic_ref": { "$ref": "#/$defs/opaqueId" }
+      }
+    },
+    "response": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["message_type", "context", "outcome"],
+      "properties": {
+        "message_type": { "const": "response" },
+        "context": { "$ref": "#/$defs/context" },
+        "outcome": { "type": "string", "enum": ["accepted", "completed", "rejected", "failed", "unknown"] },
+        "state_revision": { "$ref": "#/$defs/opaqueId" },
+        "payload": { "type": "object" },
+        "error": { "$ref": "#/$defs/error" },
+        "next_cursor": { "$ref": "#/$defs/opaqueId" },
+        "gap": { "$ref": "#/$defs/gap" }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "outcome": { "enum": ["rejected", "failed", "unknown"] } } },
+          "then": { "required": ["error"] },
+          "else": { "not": { "required": ["error"] } }
+        }
+      ]
+    },
+    "gap": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["stream_id", "first_missing_sequence", "last_missing_sequence", "snapshot_query"],
+      "properties": {
+        "stream_id": { "$ref": "#/$defs/opaqueId" },
+        "first_missing_sequence": { "type": "integer", "minimum": 0 },
+        "last_missing_sequence": { "type": "integer", "minimum": 0 },
+        "snapshot_query": { "$ref": "#/$defs/opaqueId" }
+      }
+    },
+    "event": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["message_type", "event_id", "event_type", "event_stream_id", "sequence", "occurred_time_ref", "payload"],
+      "properties": {
+        "message_type": { "const": "event" },
+        "event_id": { "$ref": "#/$defs/opaqueId" },
+        "event_type": { "type": "string", "pattern": "^qivision\\.[a-z0-9.-]+$" },
+        "event_stream_id": { "$ref": "#/$defs/opaqueId" },
+        "sequence": { "type": "integer", "minimum": 0 },
+        "session_id": { "$ref": "#/$defs/opaqueId" },
+        "run_id": { "$ref": "#/$defs/opaqueId" },
+        "node_execution_id": { "$ref": "#/$defs/opaqueId" },
+        "causation_id": { "$ref": "#/$defs/opaqueId" },
+        "correlation_id": { "$ref": "#/$defs/opaqueId" },
+        "occurred_time_ref": { "$ref": "#/$defs/opaqueId" },
+        "payload": { "type": "object" },
+        "delivery_profile_ref": { "$ref": "#/$defs/opaqueId" }
+      }
+    },
+    "previewDescriptor": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["message_type", "preview_id", "subscription_id", "sequence", "source_data_ref", "data_type_id", "acquisition_reference", "validity", "reduction"],
+      "properties": {
+        "message_type": { "const": "preview-descriptor" },
+        "preview_id": { "$ref": "#/$defs/opaqueId" },
+        "subscription_id": { "$ref": "#/$defs/opaqueId" },
+        "sequence": { "type": "integer", "minimum": 0 },
+        "source_data_ref": { "$ref": "#/$defs/opaqueId" },
+        "data_type_id": { "$ref": "#/$defs/opaqueId" },
+        "acquisition_reference": { "$ref": "#/$defs/opaqueId" },
+        "validity": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["server_instance_id", "session_id", "capability_epoch", "expires_after_ns"],
+          "properties": {
+            "server_instance_id": { "$ref": "#/$defs/opaqueId" },
+            "session_id": { "$ref": "#/$defs/opaqueId" },
+            "capability_epoch": { "$ref": "#/$defs/opaqueId" },
+            "expires_after_ns": { "type": "integer", "minimum": 1 }
+          }
+        },
+        "reduction": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind"],
+          "properties": {
+            "kind": { "type": "string", "enum": ["none", "roi", "lod", "field-selection", "downsample"] },
+            "profile_ref": { "$ref": "#/$defs/opaqueId" }
+          }
+        },
+        "gap": { "$ref": "#/$defs/gap" }
+      }
+    },
+    "missingReference": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["reference_kind", "logical_ref", "reason"],
+      "properties": {
+        "reference_kind": { "type": "string", "enum": ["data", "artifact", "recording", "diagnostic"] },
+        "logical_ref": { "$ref": "#/$defs/opaqueId" },
+        "reason": { "type": "string", "enum": ["not-retained", "not-committed", "integrity-failed", "expired", "unauthorized", "unknown"] },
+        "diagnostic_ref": { "$ref": "#/$defs/opaqueId" }
+      }
+    },
+    "resultDescriptor": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["message_type", "run_id", "run_state_ref", "recording_completeness_ref", "effect_journal_completeness_ref", "summary", "data_refs", "artifact_refs", "missing_references"],
+      "properties": {
+        "message_type": { "const": "result-descriptor" },
+        "run_id": { "$ref": "#/$defs/opaqueId" },
+        "run_state_ref": { "$ref": "#/$defs/opaqueId" },
+        "recording_completeness_ref": { "$ref": "#/$defs/opaqueId" },
+        "effect_journal_completeness_ref": { "$ref": "#/$defs/opaqueId" },
+        "summary": { "type": "object", "description": "Small result summary governed by the owning Workflow/Node contract; large payloads are forbidden by PP-501." },
+        "data_refs": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/opaqueId" } },
+        "artifact_refs": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/opaqueId" } },
+        "missing_references": { "type": "array", "items": { "$ref": "#/$defs/missingReference" } }
+      }
+    },
+    "diagnosticQuery": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["message_type", "limit"],
+      "properties": {
+        "message_type": { "const": "diagnostic-query" },
+        "start_time_ref": { "$ref": "#/$defs/opaqueId" },
+        "end_time_ref": { "$ref": "#/$defs/opaqueId" },
+        "component_ids": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/opaqueId" } },
+        "run_id": { "$ref": "#/$defs/opaqueId" },
+        "operation_id": { "$ref": "#/$defs/opaqueId" },
+        "severities": { "type": "array", "uniqueItems": true, "items": { "type": "string", "enum": ["info", "warning", "error", "fatal"] } },
+        "limit": { "type": "integer", "minimum": 1 },
+        "cursor": { "$ref": "#/$defs/opaqueId" }
+      }
+    },
+    "diagnosticRecord": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["diagnostic_id", "occurred_time_ref", "component_id", "severity", "message"],
+      "properties": {
+        "diagnostic_id": { "$ref": "#/$defs/opaqueId" },
+        "occurred_time_ref": { "$ref": "#/$defs/opaqueId" },
+        "component_id": { "$ref": "#/$defs/opaqueId" },
+        "severity": { "type": "string", "enum": ["info", "warning", "error", "fatal"] },
+        "message": { "type": "string" },
+        "run_id": { "$ref": "#/$defs/opaqueId" },
+        "operation_id": { "$ref": "#/$defs/opaqueId" },
+        "structured_error": { "$ref": "#/$defs/error" },
+        "diagnostic_artifact_ref": { "$ref": "#/$defs/opaqueId" }
+      }
+    },
+    "diagnosticPage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["message_type", "records"],
+      "properties": {
+        "message_type": { "const": "diagnostic-page" },
+        "records": { "type": "array", "items": { "$ref": "#/$defs/diagnosticRecord" } },
+        "next_cursor": { "$ref": "#/$defs/opaqueId" },
+        "gap": { "$ref": "#/$defs/gap" }
+      }
+    }
+  }
+}

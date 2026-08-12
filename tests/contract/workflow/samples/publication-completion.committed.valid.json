@@ -1,0 +1,6 @@
+{
+  "contract_version": "qivision.workflow.gatea/0.1",
+  "publication_id": "publication.run-001.mock.result",
+  "outcome": "committed",
+  "diagnostic_ref": "diagnostic.recording.run-001.primary"
+}

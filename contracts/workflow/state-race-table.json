@@ -1,0 +1,37 @@
+{
+  "contract_version": "qivision.workflow.gatea/0.1",
+  "table_id": "workflow-state-race-table/0.1",
+  "controller_reentry_rule": {
+    "from": "cancelled",
+    "to": "ready",
+    "condition": "explicit-reset-after-cancelled-terminal-observed",
+    "next_start": "create-new-run-id",
+    "forbidden": ["reuse-cancelled-run-id", "implicit-old-run-revival"]
+  },
+  "rules": [
+    {
+      "race": ["completion", "cancel-request"],
+      "linearization": "first-authoritative-transition",
+      "result": "completed-if-completion-linearized-first-otherwise-cancelling",
+      "preserve": ["cancel-request-fact", "completion-fact"]
+    },
+    {
+      "race": ["node-timeout", "node-success"],
+      "linearization": "deadline-observation-versus-success-publication",
+      "result": "timed-out-if-deadline-linearized-first-otherwise-succeeded",
+      "preserve": ["timeout-observation", "success-publication"]
+    },
+    {
+      "race": ["runtime-crash-recovery", "terminal-summary"],
+      "linearization": "durably-accepted-terminal-summary",
+      "result": "existing-terminal-if-valid-otherwise-failed-with-incomplete-recovery-fact",
+      "preserve": ["recovery-fact", "incomplete-recovery-fact"]
+    },
+    {
+      "race": ["cancel-request", "external-effect-dispatch"],
+      "linearization": "dispatch-boundary",
+      "result": "preserve-effect-state-and-finish-cancellation-without-rollback-claim",
+      "preserve": ["cancel-request-fact", "external-effect-facts"]
+    }
+  ]
+}

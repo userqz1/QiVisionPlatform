@@ -1,0 +1,7 @@
+{
+  "contract_version": "qivision.workflow.gatea/0.1",
+  "publication_id": "publication.run-003.mock.recording",
+  "outcome": "incomplete",
+  "diagnostic_ref": "diagnostic.recording.run-003.partial",
+  "missing_scope": ["payload.pointcloud"]
+}

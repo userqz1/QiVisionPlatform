@@ -1,0 +1,9 @@
+{
+  "source_schema_version": "qivision.project.gatea/0.0",
+  "target_schema_version": "qivision.project.gatea/0.1",
+  "source_digest": "sha256:source-project-bytes",
+  "output_revision_id": "project.walking-skeleton.rev-001",
+  "steps": ["normalize-revision-envelope/0.1"],
+  "warnings": [],
+  "outcome": "migrated-copy"
+}

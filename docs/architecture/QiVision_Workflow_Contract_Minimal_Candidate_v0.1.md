@@ -3,7 +3,7 @@
 | 项目 | 内容 |
 |---|---|
 | 文档版本 | v0.1 |
-| 状态 | **最小预候选 · 未批准 · 不得作为生产实现基线** |
+| 状态 | **A-102 Gate A最小范围已批准：DR-WORKFLOW-GATEA-001；不是完整Workflow Contract v1.0** |
 | 日期 | 2026-08-12 |
 | 契约等级 | 五项长期契约之一 `C-WORKFLOW` 的 Gate A 前置候选 |
 | 目标工作项 | `A-102 Minimal Workflow Contract` |
@@ -11,10 +11,11 @@
 | 上游依赖 | [Data Contract v1.0](./QiVision_Data_Contract_Specification_v1.0.md)、[数据模型与数据管理架构候选](./QiVision_数据模型与数据管理架构_v0.1.md) |
 | 工程边界 | [模块边界与依赖规则](./QiVision_模块边界与依赖规则_v0.1.md) |
 | Gate 入口 | [Gate A 实施准备与任务依赖](./QiVision_Gate_A_实施准备与任务依赖_v0.1.md) |
+| 机器候选 | [`contracts/workflow`](../../contracts/workflow/README.md) · [Conformance向量](../../tests/contract/workflow/conformance-vectors.json) |
 
-> **本文档的性质**：本文是供 `A-102` 使用的最小评审靶子，不是完整 Workflow Contract，也不是已批准的 v1.0 快照。`WF-xxx` 是稳定条款 ID；后续可以补充条款，但不得把已有 ID 静默改作其他语义。
+> **本文档的性质**：本文与`contracts/workflow/**`共同构成由[DR-WORKFLOW-GATEA-001](./decisions/DR-WORKFLOW-GATEA-001.md)批准的`A-102` Gate A最小范围快照；它不是完整Workflow Contract v1.0。`WF-xxx`是稳定条款ID；机器Schema只投影本文逻辑语义，不得反向改写条款。
 >
-> **批准边界**：本文引用的DC-1～DC-14已由Data Contract v1.0冻结；DM-L（DM-1～DM-5、DM-14、DM-16）已由[DR-DM-L-001](./decisions/DR-DM-L-001.md)批准，DM-E/DM-S九项仍未批准。A-102必须绑定这些已批准上游并回看其余候选条款，但Reviewer `PASS`、上游获批、实现通过或示例可运行均不构成Workflow Contract批准。
+> **批准边界**：DC-1～DC-14已由Data Contract v1.0冻结；DM-1～DM-16分别由[DR-DM-L-001](./decisions/DR-DM-L-001.md)、[DR-DM-E-001](./decisions/DR-DM-E-001.md)与[DR-DM-S-001](./decisions/DR-DM-S-001.md)批准。A-102仅按DR-WORKFLOW-GATEA-001列出的Gate A范围生效；该批准不冻结线程、队列、IDL/ABI、Transport、容量或时长数值，也不单独授权A-2xx生产实现。
 
 ---
 
@@ -141,7 +142,7 @@ ExecutionInputSet
 - 缺失、迟到、丢弃和超时必须进入 `ExecutionInputSet`、Node Execution 与指标；不得使用空 DataRef 或伪造时间掩盖；
 - 输出 lineage 和 RunRecord 必须引用实际输入集合。
 
-**上游状态**：DC-9、DC-10、DC-13已批准，DM-6仍为候选；A-102必须投影Data Contract v1.0的时间、事件语义、映射和lineage，并等待DM-6后再冻结交付策略。
+**上游状态**：DC-9、DC-10、DC-13与DM-6均已批准；A-102按本快照投影Data Contract v1.0的时间、事件语义、映射、lineage及交付策略。
 
 **待定 `WF-OD-03`**：最小选择策略的规范参数、冲突优先级和确定性要求尚未冻结，不得由调度器私自创造全局默认值。
 
@@ -166,7 +167,7 @@ Completed -> Ready     （准备下一周期的新 Run）
 - `Cancelling`：已接受取消请求，停止产生新的可避免工作并等待在途节点收敛；
 - `Completed`、`Failed`、`Cancelled`：当前 Run 的终态，同时也是控制器下一步转换的依据。
 
-`Completed/Failed -> Ready` 是控制器准备下一次执行，不是旧 Run 从终态复活。每次从 `Ready` 启动都必须创建新的 `run_id`；Reset、重试或下一周期不得覆盖旧 RunRecord。取消后的再次启动同样创建新 Run；`Cancelled -> Ready` 是否需要显式 Reset 属于 WF-OD-06 的状态竞争/恢复表。
+`Completed/Failed -> Ready` 是控制器准备下一次执行，不是旧 Run 从终态复活。每次从 `Ready` 启动都必须创建新的 `run_id`；Reset、重试或下一周期不得覆盖旧 RunRecord。Gate A对取消采用更保守的规则：只有在`Cancelled`终态已可观察后执行显式Reset，控制器才能回到`Ready`；取消后的再次启动仍必须创建新Run，禁止复用被取消的`run_id`。该规则由WF-OD-06状态竞争/恢复表同步冻结。
 
 ### WF-041　Node Execution 状态
 
@@ -220,7 +221,7 @@ Completed -> Ready     （准备下一周期的新 Run）
 
 ### WF-051　Profile 分类候选
 
-下列分类来自 DM-6 候选，目前**不是已批准枚举**：
+下列分类是[DR-DM-E-001](./decisions/DR-DM-E-001.md)批准的DM-6标准Profile Registry：
 
 | 候选 Profile | 最小语义 |
 |---|---|
@@ -232,7 +233,7 @@ Completed -> Ready     （准备下一周期的新 Run）
 | Recording Best Effort | 可以不保留载荷，但必须记录 incomplete/not-retained |
 | Telemetry | 可以聚合/采样，必须保留计数和时间窗语义 |
 
-**前向依赖 `FD-WF051-DM6`**：DM-6 若改变分类、丢失或背压语义，必须重新审查 `delivery_profile` 的取值域、WF-050 以及 WF-060 的端口形状。不得因本表已出现名称就把 DM-6 视为获批。
+**前向依赖 `FD-WF051-DM6` 已关闭**：DM-6按相同七类取值获批，`contracts/workflow/registries.json`与DM-16端口字段一致。后续若修改分类、丢失或背压语义，必须重新生成Registry并审查WF-050、WF-060，不能沿用本批准快照。
 
 ### WF-052　生产链路隔离
 
@@ -255,6 +256,17 @@ DataPublication
 ├── DataRef
 ├── delivery_profile
 └── scoped_acquisition_capability
+
+PublicationAdmission
+├── publication_id / subscriber_id
+├── delivery_profile_id + version
+├── outcome: accepted | rejected
+└── rejection_reason? / reservation_reference?
+
+PublicationCompletion（仅accepted后存在）
+├── publication_id
+├── outcome: committed | incomplete | failed | cancelled
+└── diagnostic_ref? / missing_scope?
 ```
 
 - Workflow 只发布输出已发生的事实和受控获取能力，不依赖 WPF、Viewer、Preview Service、Recording Service、数据库或文件格式；
@@ -262,9 +274,10 @@ DataPublication
 - `DataPublication` 本身不延长载荷生命周期；只有成功取得受控 Lease/View 或复制到独立 Pool 后才拥有访问权；
 - Preview 提交必须非阻塞，失败立即统计并返回；
 - Recording 必须区分 required 与 best-effort 的 accepted/rejected 和最终提交结果；
+- `DataPublication`、`PublicationAdmission`与`PublicationCompletion`是三个独立的机器消息类型；不得把Admission/Completion塞入自由字符串`runFact.state`，也不得用Workflow Edge结果替代观察/持久化消费者的接收与完成事实；
 - 观察者失败不得改变已产生的权威 DataObject 或伪造节点结果。
 
-**依赖状态**：DataRef语义已由DC-13批准；端口存在、职责边界与非阻塞发布不变量已由DM-16批准。`delivery_profile`取值和accepted/rejected语义仍依赖未批准的DM-6，Lease/View物理接口仍依赖未来SDK Interface / Plugin ABI；DM-6结论必须触发`FD-WF051-DM6`回看。在剩余来源批准并完成A-102前，本条不得固化为IDL或ABI，且不得把DM-16批准外推为Workflow Contract已批准。
+**依赖状态**：DataRef语义已由DC-13批准；端口存在、职责边界与非阻塞发布不变量已由DM-16批准；`delivery_profile`取值和accepted/rejected语义已由DM-6批准并关闭`FD-WF051-DM6`。Lease/View物理接口仍依赖未来SDK Interface / Plugin ABI；本Gate A范围批准不得外推为IDL/ABI或完整Workflow Contract v1.0批准。
 
 ### WF-061　发布与生产状态解耦
 
@@ -308,7 +321,7 @@ Sink 对 PLC、机器人或其他外部系统产生副作用时，必须生成�
 
 当副作用处于 `dispatching`、`acknowledged`、`applied_confirmed` 或 `unknown`，而 Required Recording 最终失败时，必须产生 `RequiredEvidenceGapAfterActuation` 正式事件；事件至少关联 Run、effect、Recording Policy 和缺失范围，并交给预先批准的 Project/Job Policy。不得只把 Run 标为普通失败。
 
-**依赖候选**：WF-080 ~ WF-083 依赖 DM-6、DM-9、DM-10、DM-15；Sink 的确认与查询能力依赖 Plugin Contract；处置映射依赖 Project/Recipe Contract；对外订阅编码依赖 Platform Protocol。
+**依赖状态**：WF-080 ~ WF-083依赖的DM-6、DM-9、DM-10、DM-15已由DR-DM-E-001批准；Sink确认与查询能力仍依赖未来Plugin Contract；处置映射和对外订阅逻辑分别受已批准的C-PROJECT/C-PROTOCOL Gate A最小范围约束，具体Plugin能力与线编码仍开放。
 
 ---
 
@@ -346,11 +359,11 @@ Workflow 错误至少必须可表达稳定错误码、分类、严重性、来�
 | WF-CF-03 | Replay → Mock Process → Sink 正常运行 | 形成唯一 Run、Node Execution、实际输入/输出 DataRef、lineage 和终态事实 |
 | WF-CF-04 | 两个不同 stream 的相同 sequence_id 到达多输入节点 | 不得仅按 sequence_id 配对；结果遵循显式选择策略并进入 ExecutionInputSet |
 | WF-CF-05 | 多输入缺失、迟到和等待超时 | 每种决定可区分、可追踪；不得用空 DataRef 掩盖 |
-| WF-CF-06 | Running 时请求取消 | 观察到取消请求与状态收敛；未启动节点不再启动；已发生副作用事实保留 |
+| WF-CF-06 | Running时请求取消，观察Cancelled后Reset并再次启动 | 取消事实收敛、未启动节点不再启动、副作用事实保留；未显式Reset不得回Ready，再次启动必须使用新run_id |
 | WF-CF-07 | 节点 Deadline 到期 | 节点终态保留 TimedOut 原因；取消/终止结果可判定，不冒充普通失败 |
 | WF-CF-08 | Inspection 边容量耗尽 | 不静默丢失；按显式策略超时或失败并写入执行事实 |
 | WF-CF-09 | Preview off/normal/slow/stopped/disconnected | Preview 可丢失并计数；Production 等待事件不得因此增加，是否等价按预登记基线判定 |
-| WF-CF-10 | DataPublication观察者执行阻塞I/O、长计算、锁等待或拒绝提交 | 调度线程不内联调用观察者，只进行有界非阻塞提交或立即拒绝；Preview拒绝不改变生产结果；Required Recording拒绝形成正式失败事实 |
+| WF-CF-10 | DataPublication观察者执行阻塞I/O、长计算、锁等待、接受或拒绝提交 | 调度线程不内联调用观察者，只进行有界非阻塞提交；拒绝必须产生PublicationAdmission(rejected)，接受必须先产生PublicationAdmission(accepted)并最终产生PublicationCompletion；Preview拒绝不改变生产结果，Required Recording拒绝形成正式失败事实 |
 | WF-CF-11 | Sink 发送后确认丢失 | External Effect 为 unknown；不得猜测或盲目重发 |
 | WF-CF-12 | Actuation 可能已生效且 Required Recording 失败 | 产生可查询、可订阅的 RequiredEvidenceGapAfterActuation，并引用预先登记的处置策略 |
 | WF-CF-13 | 对同一节点进行显式重试 | 每次尝试身份和事实独立；前一次记录不被覆盖 |
@@ -373,18 +386,18 @@ WF-CF-09 的吞吐与延迟等价区间必须在测试前按硬件、构建模�
 | WF-080~083、WF-090 | DM-6、DM-9、DM-10、DM-15 | 不冻结 External Effect、Evidence Gap 和 RunRecord 编码 |
 | WF-080~083 | Plugin、Project/Recipe、Platform Protocol 候选 | 不承诺设备确认能力、处置 Schema 或外部传输形态 |
 
-### 11.2 本候选仍开放
+### 11.2 开放项的Gate A处置
 
-| ID | 开放问题 | A-102 要求 |
+| ID | 开放问题 | Gate A处置 |
 |---|---|---|
-| WF-OD-01 | Job Orchestration 完整模型 | 明确下沉位置；不得混入 Inspection DAG |
-| WF-OD-02 | 端口类型表达、基数与转换 | 与 Data/Plugin Contract 对齐，给出无隐式转换的可测规则 |
-| WF-OD-03 | 多输入选择策略 Schema | 固定策略 ID/版本和缺失/迟到结果，不写平台默认阈值 |
-| WF-OD-04 | 取消、超时和重试策略 Schema | 固定状态/事实与策略引用，数值由配置和证据提供 |
-| WF-OD-05 | Error Model 单一权威源 | 与 A-104 协调，Workflow 只定义自己的错误语义扩展 |
-| WF-OD-06 | Node/Run 状态竞争的优先级 | 为完成、取消、超时、崩溃并发建立确定性状态表和测试向量 |
-| WF-OD-07 | DataPublication 的订阅、撤销和确认生命周期 | 在 DM-16/DM-6 获批后冻结逻辑面，不选择传输或线程实现 |
-| WF-OD-08 | External Effect 恢复与查询能力映射 | 与 Plugin/Project/Protocol 候选建立同一状态和能力词汇 |
+| WF-OD-01 | Job Orchestration 完整模型 | 后续独立契约；Gate A只冻结Inspection DAG，不阻塞三节点链路 |
+| WF-OD-02 | 端口类型表达、基数与转换 | 由Workflow Schema固定`data_type_id`、required/cardinality并禁止隐式转换，Gate A关闭 |
+| WF-OD-03 | 多输入选择策略 Schema | 必须引用版本化策略并记录逐输入决定；不设隐式默认值，Gate A关闭 |
+| WF-OD-04 | 取消、超时和重试策略 Schema | 冻结事实与策略引用；数值/退避归Project或部署配置，Gate A关闭 |
+| WF-OD-05 | Error Model 单一权威源 | Registry归C-PROTOCOL，Workflow只占`qivision.workflow.*`，关闭 |
+| WF-OD-06 | Node/Run 状态竞争的优先级 | [状态竞争表](../../contracts/workflow/state-race-table.json)冻结Gate A线性化规则，并固定`Cancelled`终态后须显式Reset才能回`Ready`；不得Waiver |
+| WF-OD-07 | DataPublication 的订阅、撤销和确认生命周期 | DM-6 Admission/Completion分别由Workflow Schema的`publicationAdmission`与`publicationCompletion`投影，并与Registry取值一致；线程/Transport不在范围 |
+| WF-OD-08 | External Effect 恢复与查询能力映射 | Workflow产生事实、Project引用策略、Protocol投影；插件能力后续冻结 |
 
 开放项不得由 Runtime 实现者以私有默认值“临时解决”后形成既成事实。
 
@@ -392,7 +405,7 @@ WF-CF-09 的吞吐与延迟等价区间必须在测试前按硬件、构建模�
 
 ## 12. A-102 提升条件
 
-本文只有同时满足以下条件，才可以由“最小预候选”提升为 `A-102 Minimal Workflow Contract` 的待批准修订稿：
+以下是`A-102 Minimal Workflow Contract`进入Human批准前的条件；这些条件已经由收口包证据与[DR-WORKFLOW-GATEA-001](./decisions/DR-WORKFLOW-GATEA-001.md)闭合，保留本节作为批准依据与后续回归检查：
 
 1. WF-001 ~ WF-091 均由指定 Contract Editor 保持单一写入所有权，并经过独立 Sol XHigh Reviewer；
 2. DC-1 ~ DC-14、DM-1 ~ DM-16 的人类批准结果已经逐项回填，所有依赖条款完成差异检查；
@@ -403,7 +416,11 @@ WF-CF-09 的吞吐与延迟等价区间必须在测试前按硬件、构建模�
 7. 与 A-103 的 Workflow Schema、A-104 的 Error/Protocol 面以及后续 Plugin Contract 不存在双重权威定义；
 8. Reviewer 结论、未决项、来源文档版本/哈希和 Evidence Pack 均可追踪；Reviewer `PASS` 后仍须由 Human Contract Owner 按 Decision Record 流程批准，才能形成可供生产实现消费的版本快照。
 
-在上述条件满足前，只允许继续文档评审、Bootstrap 和不固化公共布局的隔离 Spike。
+本工作项已形成机器候选、向量和Human Gate A范围Decision Record。该契约入口已满足，但A-2xx仍须等待Gate A其余环境、数据、硬件、MODULE/Work Item与Review Eval入口。
+
+## 12.1 已批准的Gate A范围
+
+经[DR-WORKFLOW-GATEA-001](./decisions/DR-WORKFLOW-GATEA-001.md)批准的范围为WF-001～WF-091及其在`contracts/workflow/**`中的机器投影，限于Source/Process/Sink、端口/DAG、状态事实、取消/Deadline/重试、ExecutionInputSet、七类Delivery Profile、DataPublicationPort、ExternalEffect/EvidenceGap和最小执行事实。明确排除调度/线程/队列实现、容量与时长数值、Plugin ABI、RunRecord物理格式、Transport和完整Job Orchestration；不等于完整Workflow Contract v1.0。
 
 ---
 
@@ -429,5 +446,8 @@ WF-CF-09 的吞吐与延迟等价区间必须在测试前按硬件、构建模�
 
 | 版本 | 变更 |
 |---|---|
+| v0.1 Gate A批准状态同步 | DR-WORKFLOW-GATEA-001限范围批准WF-001～WF-091及机器投影；绑定全部DM批准状态并关闭FD-WF051-DM6；保留实现与完整v1.0排除项 |
+| v0.1 Gate A独立审查修订 | 将Publication Admission/Completion投影为独立机器消息并强化WF-CF-10；把Run/Node状态枚举与Registry绑定，拒绝拼写错误状态；不选择线程、队列、IDL或Transport实现 |
+| v0.1 A-102候选提升 | 增加Workflow JSON Schema、Registry、状态竞争表和WF-CF-01～14语言无关向量；关闭Gate A所需开放项并登记后续归属；保持未批准 |
 | v0.1 DM-L一致性修订 | 收紧WF-060：调度线程发布有界非阻塞且不内联订阅者工作；明确DM-16不提前批准DM-6的Profile分类或accepted/rejected语义 |
 | v0.1 | 建立 Gate A 前 Workflow Contract 最小预候选；提供稳定 WF 条款 ID、DC/DM 候选依赖、A-102 提升条件和最小 Conformance 场景；未创建任何批准事实或实现选型 |

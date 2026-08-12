@@ -1,0 +1,17 @@
+{
+  "message_type": "result-descriptor",
+  "run_id": "run-0001",
+  "run_state_ref": "qivision.workflow.run-state.completed",
+  "recording_completeness_ref": "qivision.recording.not-selected",
+  "effect_journal_completeness_ref": "qivision.effect-journal.complete",
+  "summary": {"inspection_outcome": "ng"},
+  "data_refs": ["data-result-0001"],
+  "artifact_refs": [],
+  "missing_references": [
+    {
+      "reference_kind": "artifact",
+      "logical_ref": "data-result-0001",
+      "reason": "not-retained"
+    }
+  ]
+}

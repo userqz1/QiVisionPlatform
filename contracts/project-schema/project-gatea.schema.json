@@ -1,0 +1,168 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.qivision.local/project/gatea/0.1/project-gatea.schema.json",
+  "title": "QiVision Gate A Project Recipe Contract Candidate",
+  "description": "Minimal A-103 schema for immutable Project, Recipe and Deployment revisions. ArtifactRef remains an opaque reference owned by its storage contract.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "project", "workflows", "recipes", "resources", "policies", "deployments"],
+  "properties": {
+    "schema_version": { "const": "qivision.project.gatea/0.1" },
+    "project": { "$ref": "#/$defs/projectRevision" },
+    "workflows": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/workflowRef" } },
+    "recipes": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/recipeRevision" } },
+    "resources": { "type": "array", "items": { "$ref": "#/$defs/resourceRevision" } },
+    "policies": { "type": "array", "items": { "$ref": "#/$defs/policyRevision" } },
+    "deployments": { "type": "array", "items": { "$ref": "#/$defs/deploymentRevision" } }
+  },
+  "$defs": {
+    "opaqueId": { "type": "string", "minLength": 1, "maxLength": 256, "pattern": "^[^/\\\\]+$" },
+    "version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+(?:\\.[0-9]+)?(?:[-+][A-Za-z0-9.-]+)?$" },
+    "revisionRef": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["logical_id", "revision_id"],
+      "properties": {
+        "logical_id": { "$ref": "#/$defs/opaqueId" },
+        "revision_id": { "$ref": "#/$defs/opaqueId" }
+      }
+    },
+    "artifactRef": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["artifact_id", "identity_descriptor_version"],
+      "properties": {
+        "artifact_id": { "$ref": "#/$defs/opaqueId" },
+        "identity_descriptor_version": { "$ref": "#/$defs/opaqueId" }
+      }
+    },
+    "projectRevision": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["project_id", "project_revision_id", "display_name", "workflow_refs", "recipe_refs", "resource_refs", "policy_refs"],
+      "properties": {
+        "project_id": { "$ref": "#/$defs/opaqueId" },
+        "project_revision_id": { "$ref": "#/$defs/opaqueId" },
+        "display_name": { "type": "string" },
+        "workflow_refs": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/revisionRef" } },
+        "recipe_refs": { "type": "array", "items": { "$ref": "#/$defs/revisionRef" } },
+        "resource_refs": { "type": "array", "items": { "$ref": "#/$defs/revisionRef" } },
+        "policy_refs": { "type": "array", "items": { "$ref": "#/$defs/revisionRef" } }
+      }
+    },
+    "workflowRef": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["workflow_id", "workflow_revision_id", "contract_version"],
+      "properties": {
+        "workflow_id": { "$ref": "#/$defs/opaqueId" },
+        "workflow_revision_id": { "$ref": "#/$defs/opaqueId" },
+        "contract_version": { "$ref": "#/$defs/version" }
+      }
+    },
+    "parameterBinding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["parameter_target_id", "value"],
+      "properties": {
+        "parameter_target_id": { "$ref": "#/$defs/opaqueId" },
+        "value": {}
+      }
+    },
+    "recipeRevision": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["recipe_id", "recipe_revision_id", "display_name", "workflow_ref", "parameter_schema_ref", "bindings"],
+      "properties": {
+        "recipe_id": { "$ref": "#/$defs/opaqueId" },
+        "recipe_revision_id": { "$ref": "#/$defs/opaqueId" },
+        "display_name": { "type": "string" },
+        "workflow_ref": { "$ref": "#/$defs/revisionRef" },
+        "parameter_schema_ref": { "$ref": "#/$defs/revisionRef" },
+        "bindings": { "type": "array", "items": { "$ref": "#/$defs/parameterBinding" } }
+      }
+    },
+    "resourceRevision": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["resource_id", "resource_revision_id", "logical_type", "purpose", "artifact_ref"],
+      "properties": {
+        "resource_id": { "$ref": "#/$defs/opaqueId" },
+        "resource_revision_id": { "$ref": "#/$defs/opaqueId" },
+        "logical_type": { "$ref": "#/$defs/opaqueId" },
+        "purpose": { "$ref": "#/$defs/opaqueId" },
+        "artifact_ref": { "$ref": "#/$defs/artifactRef" },
+        "required_capabilities": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/opaqueId" } }
+      }
+    },
+    "policyRevision": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["policy_id", "policy_revision_id", "policy_kind", "trigger_facts", "action", "unsupported_behavior"],
+      "properties": {
+        "policy_id": { "$ref": "#/$defs/opaqueId" },
+        "policy_revision_id": { "$ref": "#/$defs/opaqueId" },
+        "policy_kind": { "type": "string", "enum": ["job", "recording", "actuation", "retention", "replay", "deployment-trust"] },
+        "trigger_facts": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/opaqueId" } },
+        "action": { "$ref": "#/$defs/opaqueId" },
+        "parameters": { "type": "object" },
+        "required_capabilities": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/opaqueId" } },
+        "unsupported_behavior": { "type": "string", "enum": ["reject-deployment", "reject-run", "fail-run", "stop-new-runs", "require-human-confirmation"] }
+      }
+    },
+    "dependencyRequirement": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["capability_id", "required"],
+      "properties": {
+        "capability_id": { "$ref": "#/$defs/opaqueId" },
+        "required": { "type": "boolean" },
+        "version_constraint": { "type": "string" }
+      }
+    },
+    "deploymentRevision": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["deployment_id", "deployment_revision_id", "project_ref", "workflow_refs", "recipe_refs", "resource_refs", "policy_refs", "target", "requirements", "integrity"],
+      "properties": {
+        "deployment_id": { "$ref": "#/$defs/opaqueId" },
+        "deployment_revision_id": { "$ref": "#/$defs/opaqueId" },
+        "project_ref": { "$ref": "#/$defs/revisionRef" },
+        "workflow_refs": { "type": "array", "items": { "$ref": "#/$defs/revisionRef" } },
+        "recipe_refs": { "type": "array", "items": { "$ref": "#/$defs/revisionRef" } },
+        "resource_refs": { "type": "array", "items": { "$ref": "#/$defs/revisionRef" } },
+        "policy_refs": { "type": "array", "items": { "$ref": "#/$defs/revisionRef" } },
+        "target": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["os", "architecture"],
+          "properties": {
+            "os": { "type": "string", "enum": ["windows", "linux"] },
+            "architecture": { "type": "string", "enum": ["x86_64", "arm64"] }
+          }
+        },
+        "requirements": { "type": "array", "items": { "$ref": "#/$defs/dependencyRequirement" } },
+        "integrity": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["manifest_digest", "signature_state", "trust_state"],
+          "properties": {
+            "manifest_digest": { "$ref": "#/$defs/opaqueId" },
+            "signature_state": { "type": "string", "enum": ["unsigned", "signed-unverified", "verified", "invalid"] },
+            "trust_state": { "type": "string", "enum": ["untrusted", "policy-accepted", "trusted", "rejected"] }
+          },
+          "allOf": [
+            {
+              "if": { "properties": { "signature_state": { "const": "invalid" } } },
+              "then": { "properties": { "trust_state": { "const": "rejected" } } }
+            },
+            {
+              "if": { "properties": { "signature_state": { "enum": ["unsigned", "signed-unverified"] } } },
+              "then": { "properties": { "trust_state": { "not": { "const": "trusted" } } } }
+            }
+          ]
+        }
+      }
+    }
+  }
+}

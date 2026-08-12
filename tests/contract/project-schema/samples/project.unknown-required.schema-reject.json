@@ -1,0 +1,18 @@
+{
+  "schema_version": "qivision.project.gatea/0.1",
+  "project": {
+    "project_id": "project.walking-skeleton",
+    "project_revision_id": "project.walking-skeleton.rev-001",
+    "display_name": "Gate A Walking Skeleton",
+    "workflow_refs": [{"logical_id":"workflow.walking-skeleton","revision_id":"workflow.walking-skeleton.rev-001"}],
+    "recipe_refs": [{"logical_id":"recipe.default","revision_id":"recipe.default.rev-001"}],
+    "resource_refs": [{"logical_id":"resource.replay","revision_id":"resource.replay.rev-001"}],
+    "policy_refs": [{"logical_id":"policy.recording","revision_id":"policy.recording.rev-001"}]
+  },
+  "workflows": [{"workflow_id":"workflow.walking-skeleton","workflow_revision_id":"workflow.walking-skeleton.rev-001","contract_version":"0.1"}],
+  "recipes": [{"recipe_id":"recipe.default","recipe_revision_id":"recipe.default.rev-001","display_name":"Default","workflow_ref":{"logical_id":"workflow.walking-skeleton","revision_id":"workflow.walking-skeleton.rev-001"},"parameter_schema_ref":{"logical_id":"parameters.mock","revision_id":"parameters.mock.rev-001"},"bindings":[]}],
+  "resources": [{"resource_id":"resource.replay","resource_revision_id":"resource.replay.rev-001","logical_type":"qivision.replay","purpose":"inspection-input","artifact_ref":{"artifact_id":"artifact.replay.sample-001","identity_descriptor_version":"1"}}],
+  "policies": [{"policy_id":"policy.recording","policy_revision_id":"policy.recording.rev-001","policy_kind":"recording","trigger_facts":["run.completed"],"action":"recording-best-effort","unsupported_behavior":"fail-run"}],
+  "deployments": [{"deployment_id":"deployment.local","deployment_revision_id":"deployment.local.rev-001","project_ref":{"logical_id":"project.walking-skeleton","revision_id":"project.walking-skeleton.rev-001"},"workflow_refs":[{"logical_id":"workflow.walking-skeleton","revision_id":"workflow.walking-skeleton.rev-001"}],"recipe_refs":[{"logical_id":"recipe.default","revision_id":"recipe.default.rev-001"}],"resource_refs":[{"logical_id":"resource.replay","revision_id":"resource.replay.rev-001"}],"policy_refs":[{"logical_id":"policy.recording","revision_id":"policy.recording.rev-001"}],"target":{"os":"windows","architecture":"x86_64"},"requirements":[{"capability_id":"qivision.feature.runtime.walking-skeleton","required":true,"version_constraint":"0.1"}],"integrity":{"manifest_digest":"sha256:candidate","signature_state":"unsigned","trust_state":"untrusted"}}],
+  "unknown_required_semantics": {"required":true,"value":"must-not-be-guessed"}
+}

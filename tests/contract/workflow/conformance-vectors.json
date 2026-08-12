@@ -1,0 +1,23 @@
+{
+  "manifest_version": "qivision.conformance-manifest/0.1",
+  "contract": "qivision.workflow.gatea/0.1",
+  "schema": "../../../contracts/workflow/workflow-gatea.schema.json",
+  "state_race_table": "../../../contracts/workflow/state-race-table.json",
+  "registry": "../../../contracts/workflow/registries.json",
+  "vectors": [
+    {"id":"WF-CF-01","clauses":["WF-010","WF-012"],"case":{"graph":"A->B->A"},"expect":{"outcome":"reject","facts":["cycle-diagnostic","not-ready"]}},
+    {"id":"WF-CF-02","clauses":["WF-012","WF-021"],"case":{"required_port":"unconnected","type":"incompatible"},"expect":{"outcome":"reject","facts":["port-diagnostic","no-implicit-conversion"]}},
+    {"id":"WF-CF-03","clauses":["WF-020","WF-022","WF-090"],"case":{"graph":"Replay->Mock->Sink"},"expect":{"outcome":"complete","facts":["one-run-id","node-executions","input-output-datarefs","direct-lineage","terminal-summary"]}},
+    {"id":"WF-CF-04","clauses":["WF-030","WF-031"],"case":{"stream_a_sequence":7,"stream_b_sequence":7,"selection_policy":"event-time-window/0.1"},"expect":{"outcome":"policy-selected","forbidden":["sequence-equality-only"]}},
+    {"id":"WF-CF-05","clauses":["WF-030","WF-031"],"case":{"conditions":["missing","late","wait-timeout"]},"expect":{"outcome":"explicit-decisions","facts":["execution-input-set","node-fact","metric"],"forbidden":["empty-dataref","fabricated-time"]}},
+    {"id":"WF-CF-06","clauses":["WF-040","WF-042"],"case":{"run_state":"running","actions":["cancel","observe-cancelled-terminal","explicit-reset","start"]},"expect":{"outcome":"new-run-after-reset","facts":["cancel-request","no-new-avoidable-node","effect-facts-preserved","new-run-id"],"forbidden":["implicit-cancelled-to-ready","reuse-cancelled-run-id"]}},
+    {"id":"WF-CF-07","clauses":["WF-043"],"case":{"node_state":"running","deadline":"expired"},"expect":{"outcome":"timed-out","facts":["timeout-scope","cancellation-result"]}},
+    {"id":"WF-CF-08","clauses":["WF-050","WF-051"],"case":{"profile":"inspection","edge":"full"},"expect":{"outcome":"timeout-or-fail","forbidden":["silent-drop"]}},
+    {"id":"WF-CF-09","clauses":["WF-052","WF-061"],"case":{"preview_modes":["off","normal","slow","stopped","disconnected"]},"expect":{"outcome":"production-equivalent-within-preregistered-profile","facts":["preview-drop-count","production-wait-count","runrecord-complete"]}},
+    {"id":"WF-CF-10","clauses":["WF-060"],"case":{"observer_behaviors":["blocking-io","long-compute","lock-wait","accept","reject"]},"expect":{"outcome":"bounded-submit-with-explicit-admission-and-completion","facts":["rejected-admission-or-accepted-admission","accepted-eventually-completes"],"forbidden":["inline-subscriber-work","accepted-without-eventual-completion","edge-outcome-as-publication-admission"]}},
+    {"id":"WF-CF-11","clauses":["WF-080","WF-081","WF-082"],"case":{"effect":"sent","ack":"lost"},"expect":{"outcome":"unknown","forbidden":["guess-success","guess-failure","blind-retry"]}},
+    {"id":"WF-CF-12","clauses":["WF-083"],"case":{"effect_state":"unknown","required_recording":"failed"},"expect":{"outcome":"required-evidence-gap","facts":["run-ref","effect-ref","policy-ref","missing-scope","disposition-ref"]}},
+    {"id":"WF-CF-13","clauses":["WF-022","WF-044"],"case":{"attempts":2},"expect":{"outcome":"two-distinct-attempts","forbidden":["overwrite-prior-attempt"]}},
+    {"id":"WF-CF-14","clauses":["WF-090","DC-14"],"case":{"platforms":["windows-x64","linux-x64"],"input":"same-replay"},"expect":{"outcome":"structural-equivalence","numeric":"comparison-profile-required","forbidden":["global-implicit-tolerance"]}}
+  ]
+}

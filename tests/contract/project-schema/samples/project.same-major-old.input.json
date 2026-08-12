@@ -1,0 +1,7 @@
+{
+  "schema_version": "qivision.project.gatea/0.0",
+  "project_id": "project.walking-skeleton",
+  "project_revision_id": "project.walking-skeleton.rev-000",
+  "workflow_revision_id": "workflow.walking-skeleton.rev-001",
+  "recipe_revision_id": "recipe.default.rev-000"
+}

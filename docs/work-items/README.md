@@ -32,6 +32,7 @@ Both tasks are read-only with respect to contract and architecture source docume
 4. [`WI-DCT-APPROVAL-001`](./WI-DCT-APPROVAL-001_Publish_v1_Snapshot.md) — publishes DC-T approval and the composed Data Contract v1.0 semantic snapshot without satisfying the remaining Gate A conditions.
 5. [`WI-DML-PREAPPROVAL-001`](./WI-DML-PREAPPROVAL-001_Lifecycle_Pools_Publication.md) — closed DM-L Seal/Publish/abandonment, cross-process reuse, shared-pool capacity, and non-blocking publication ambiguities; candidate approved by `DR-DM-L-001`.
 6. [`WI-DML-APPROVAL-001`](./WI-DML-APPROVAL-001_Publish_Decision_Record.md) — publishes Human Approval for DM-1～DM-5, DM-14 and DM-16 while leaving DM-E/DM-S and Gate A open.
+7. [`WI-GATEA-CLOSURE-001`](./WI-GATEA-CLOSURE-001_Remaining_Contracts_and_Entry_Evidence.md) — publishes Human Approval for DM-E/DM-S and the A-102～A-104 Gate A minimum scopes through five separate Decision Records; other Gate A entries remain open.
 
 ## Integrator and architecture work
 

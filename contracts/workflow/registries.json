@@ -1,0 +1,14 @@
+{
+  "registry_version": "qivision.workflow.registry/0.1",
+  "run_controller_states": ["created", "ready", "running", "cancelling", "completed", "failed", "cancelled"],
+  "node_execution_states": ["idle", "waiting", "running", "succeeded", "failed", "skipped", "cancelled", "timed-out"],
+  "selection_decisions": ["wait", "drop", "fail", "use-latest", "not-applicable"],
+  "delivery_profiles": ["inspection", "preview", "actuation-result", "result-notification", "recording-required", "recording-best-effort", "telemetry"],
+  "publication_admission_outcomes": ["accepted", "rejected"],
+  "publication_completion_outcomes": ["committed", "incomplete", "failed", "cancelled"],
+  "external_effect_states": ["not-attempted", "dispatching", "acknowledged", "applied-confirmed", "failed", "unknown"],
+  "acknowledgement_semantics": ["none", "transport", "command-accepted", "physical-effect"],
+  "error_namespace": "qivision.workflow.*",
+  "error_registry_owner": "C-PROTOCOL",
+  "extension_rule": "Extensions use a separately governed namespace and must not weaken standard semantics. Unknown required values are rejected."
+}
