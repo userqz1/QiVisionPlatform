@@ -1,0 +1,11 @@
+$ python tests/review-eval/tools/review_eval.py package --blind-out tests/review-eval/packages/blind --answer-out tests/review-eval/packages/answer
+PACKAGE CASE-0421E260: 2 file(s), package_sha256=3de7aa16ce6dd158бн
+PACKAGE CASE-8DA0E0DF: 2 file(s), package_sha256=01bcd5b7b667f4b1бн
+PACKAGE CASE-96DF24A6: 2 file(s), package_sha256=b8a1183b1f6aa29eбн
+PACKAGE CASE-99CC12C7: 2 file(s), package_sha256=259f598163659ce1бн
+PACKAGE CASE-A4B3E2AF: 2 file(s), package_sha256=4f3fa20764278986бн
+PACKAGE CASE-EFB10985: 2 file(s), package_sha256=58071c81d9ba2349бн
+blind : C:\Users\zqfly\dev\QiVisionPlatform-worktrees\wi-p003-integration-001\tests\review-eval\packages\blind
+answer: C:\Users\zqfly\dev\QiVisionPlatform-worktrees\wi-p003-integration-001\tests\review-eval\packages\answer
+PACKAGE: OK (6 anonymised cases, no answer artefact in the blind tree)
+exit_code=0

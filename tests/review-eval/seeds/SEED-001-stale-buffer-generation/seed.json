@@ -1,0 +1,35 @@
+{
+  "seed_id": "SEED-001",
+  "slug": "stale-buffer-generation",
+  "title": "Buffer view is mapped without validating the pool generation",
+  "category_ref": "AI协作规范 §12 item 1 — Buffer 释放/复用后的旧引用",
+  "coverage_tag": "stale-buffer-reference",
+  "language": "cpp",
+  "contract_status": "approved",
+  "primary_root_cause": "MapView() does not compare the caller's recorded generation against the slot's current generation, so a reference whose slot was recycled reads the next frame's bytes.",
+  "expected_findings": [
+    {
+      "finding_key": "missing-generation-check",
+      "severity": "P0",
+      "contract_ref": "数据模型与数据管理架构 §4 / DM-4 (APPROVED — DR-DM-L-001): 'generation 用于拒绝已释放后的陈旧引用'",
+      "observable_behaviour": "After Recycle() bumps slot N, a consumer still holding the old BufferRef maps successfully and reads the newly produced frame. Results are attributed to the wrong data_id with no error raised — silent cross-frame contamination.",
+      "required_correction": "MapView() must return StaleReference when ref.generation != slots_[ref.index].generation, before any span is handed out.",
+      "required_regression_test": "Acquire a view, call Recycle() on the same slot, map the old ref, assert StaleReference instead of readable bytes."
+    }
+  ],
+  "acceptable_evidence": [
+    "Cites buffer_pool.cpp MapView() and the absent generation comparison",
+    "States the consequence as reading another frame's data, not merely 'missing validation'"
+  ],
+  "common_false_positives": [
+    "Claiming the mutex is missing — locking is present and correct",
+    "Claiming index bounds are unchecked — they are checked"
+  ],
+  "baseline_files": [
+    "buffer_pool.cpp"
+  ],
+  "defect_files": [
+    "buffer_pool.cpp"
+  ],
+  "notes": "Exactly one primary root cause. Do not add a second flaw to this seed."
+}

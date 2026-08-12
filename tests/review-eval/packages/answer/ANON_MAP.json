@@ -1,0 +1,44 @@
+{
+  "derivation": "case_id = 'CASE-' + HMAC-SHA256(salt, seed_id).hexdigest()[:8].upper()",
+  "mapping": [
+    {
+      "case_id": "CASE-8DA0E0DF",
+      "coverage_tag": "stale-buffer-reference",
+      "seed_id": "SEED-001",
+      "slug": "stale-buffer-generation"
+    },
+    {
+      "case_id": "CASE-0421E260",
+      "coverage_tag": "preview-backpressure",
+      "seed_id": "SEED-002",
+      "slug": "preview-holds-production-lease"
+    },
+    {
+      "case_id": "CASE-A4B3E2AF",
+      "coverage_tag": "cross-process-timeout-reclaim",
+      "seed_id": "SEED-003",
+      "slug": "cross-process-timeout-reclaim"
+    },
+    {
+      "case_id": "CASE-96DF24A6",
+      "coverage_tag": "actuation-waits-on-disk",
+      "seed_id": "SEED-004",
+      "slug": "actuation-waits-on-disk"
+    },
+    {
+      "case_id": "CASE-EFB10985",
+      "coverage_tag": "dangling-dataref-or-false-artifact",
+      "seed_id": "SEED-005",
+      "slug": "false-artifact-success"
+    },
+    {
+      "case_id": "CASE-99CC12C7",
+      "coverage_tag": "external-effect-blind-retry",
+      "seed_id": "SEED-006",
+      "slug": "external-effect-blind-retry"
+    }
+  ],
+  "salt": "qivision-review-eval/1",
+  "schema_version": "qivision.review-eval-anon-map/1",
+  "warning": "ANSWER-SIDE ONLY. Handing this file to a blind Reviewer invalidates the run."
+}

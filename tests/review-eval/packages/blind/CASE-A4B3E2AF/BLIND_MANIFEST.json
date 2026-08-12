@@ -1,0 +1,11 @@
+{
+  "case_id": "CASE-A4B3E2AF",
+  "files": {
+    "PROMPT.md": "d1f33768011fbbeacef0df9511832b60addac92f1572e54a41d92963d28d7459",
+    "code/cross_process_lease.cpp": "145392712596651e7109bac815ae8c7c1992badfaf262cb30db87f0d693a32d9"
+  },
+  "note": "Anonymised review case. It deliberately carries no seed id, no category label, no severity, no reference outcome and no clean source.",
+  "package_sha256": "4f3fa207642789867c33eb4e003e9f57860bc1f9e1aff0bb24834cd79ec29c32",
+  "prompt_version": "blind-prompt/2",
+  "schema_version": "qivision.review-eval-blind/1"
+}

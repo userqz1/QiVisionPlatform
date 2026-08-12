@@ -1,0 +1,4 @@
+$ blind-tree leak sweep over tests/review-eval/packages/blind
+scanned 19 blind file(s) against 96 answer strings
+hits: 0
+exit_code=0

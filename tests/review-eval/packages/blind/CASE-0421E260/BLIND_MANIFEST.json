@@ -1,0 +1,11 @@
+{
+  "case_id": "CASE-0421E260",
+  "files": {
+    "PROMPT.md": "9b41ba978275e962c60fcd9aa7ef2126777ed53d5501e25e0bfa77c893406ee9",
+    "code/preview_service.cpp": "71743264ff062bab4bd23f5b71514f8afda8aaa0c2a265171bf960a8a55e88d8"
+  },
+  "note": "Anonymised review case. It deliberately carries no seed id, no category label, no severity, no reference outcome and no clean source.",
+  "package_sha256": "3de7aa16ce6dd1588c77ef84aa6630b17340164f7600b56ed79d0d5965e95afe",
+  "prompt_version": "blind-prompt/2",
+  "schema_version": "qivision.review-eval-blind/1"
+}

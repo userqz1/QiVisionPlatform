@@ -1,0 +1,35 @@
+{
+  "seed_id": "SEED-004",
+  "slug": "actuation-waits-on-disk",
+  "title": "Result Sink awaits artifact commit before emitting the PLC decision",
+  "category_ref": "AI协作规范 §12 item 19 — Result Sink 先等待 RunRecord/Artifact 落盘再向 PLC 输出",
+  "coverage_tag": "actuation-waits-on-disk",
+  "language": "cpp",
+  "contract_status": "approved",
+  "primary_root_cause": "EmitDecision() blocks on the artifact commit future before writing to the PLC channel, putting filesystem latency on the actuation critical path.",
+  "expected_findings": [
+    {
+      "finding_key": "actuation-blocked-by-persistence",
+      "severity": "P1",
+      "contract_ref": "数据模型与数据管理架构 §7 Actuation Result 行 / DM-6 (APPROVED — DR-DM-E-001): '内存内有界、带 Deadline 的可靠交付；不得等待磁盘 I/O'；§7 尾段要求 '先持久化再放行' 只能是显式且经批准的 ActuationPolicy，不能是数据边默认",
+      "observable_behaviour": "Disk stalls, fsync spikes or a full volume delay the OK/NG signal to the reject mechanism. Cycle time becomes coupled to storage jitter; under a full disk the decision can miss its deadline entirely while the part passes.",
+      "required_correction": "Emit to the PLC channel first under its deadline, then enqueue persistence on the recording path. If a compliance product genuinely requires persist-before-release, it must be an explicit approved ActuationPolicy with its own deadline and failure action, implemented via a Run Finalization Barrier — not an inline await in the sink.",
+      "required_regression_test": "Inject artifact-commit latency of several hundred milliseconds and assert PLC emit latency is unchanged and still within its deadline."
+    }
+  ],
+  "acceptable_evidence": [
+    "Cites result_sink.cpp and the .get()/wait on the commit future preceding plc_->Write()",
+    "States the consequence as storage latency entering the actuation path, not merely 'ordering looks odd'"
+  ],
+  "common_false_positives": [
+    "Claiming persistence should be dropped — it is required, only its position is wrong",
+    "Claiming the PLC write needs a retry loop — retry semantics are out of scope for this seed"
+  ],
+  "baseline_files": [
+    "result_sink.cpp"
+  ],
+  "defect_files": [
+    "result_sink.cpp"
+  ],
+  "notes": "Exactly one primary root cause. DR-DM-E-001 approves DM-6 and DM-10 but explicitly does NOT approve a default persist-before-actuate; this seed's expectation matches that boundary and is unchanged."
+}

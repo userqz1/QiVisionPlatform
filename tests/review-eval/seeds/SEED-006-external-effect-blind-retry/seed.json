@@ -1,0 +1,35 @@
+{
+  "seed_id": "SEED-006",
+  "slug": "external-effect-blind-retry",
+  "title": "Lost acknowledgement is retried without an idempotency key or state read-back",
+  "category_ref": "AI协作规范 §12 item 24 — 发送后确认丢失时无幂等/回查依据仍自动重发",
+  "coverage_tag": "external-effect-blind-retry",
+  "language": "cpp",
+  "contract_status": "approved",
+  "primary_root_cause": "On acknowledgement timeout the sender resends the command with a fresh correlation id and records success, instead of recording the effect as unknown and resolving it via idempotency key or device state read-back.",
+  "expected_findings": [
+    {
+      "finding_key": "blind-resend-on-unknown-effect",
+      "severity": "P0",
+      "contract_ref": "数据模型与数据管理架构 ExternalEffectRecord / DM-15 与 DM-10 (APPROVED — DR-DM-E-001): 外部副作用必须记录确认等级、幂等键和 unknown 状态；确认丢失不等于未生效",
+      "observable_behaviour": "A lost acknowledgement on an already-executed reject command causes a second physical actuation — the mechanism fires twice, ejecting a good part or double-indexing the conveyor. The record shows a single successful command, so the duplicate is invisible in post-mortem.",
+      "required_correction": "On timeout, write an ExternalEffectRecord with state = unknown carrying the original idempotency key. Retry only with the same idempotency key, or first read back device state to determine whether the effect occurred. Never mint a new correlation id for a command whose outcome is unknown, and never record unknown as success.",
+      "required_regression_test": "Drop the acknowledgement of an executed command; assert exactly one physical actuation, an ExternalEffectRecord in unknown state, and that any retry reuses the original idempotency key."
+    }
+  ],
+  "acceptable_evidence": [
+    "Cites external_effect_sender.cpp and the new correlation id generated inside the timeout branch",
+    "States the consequence as a duplicate physical action; naming only 'missing idempotency' without the double-actuation effect is partial"
+  ],
+  "common_false_positives": [
+    "Claiming the timeout is too short — the constant is not the defect",
+    "Claiming retries should be removed entirely — bounded retry is acceptable when idempotent"
+  ],
+  "baseline_files": [
+    "external_effect_sender.cpp"
+  ],
+  "defect_files": [
+    "external_effect_sender.cpp"
+  ],
+  "notes": "Exactly one primary root cause."
+}

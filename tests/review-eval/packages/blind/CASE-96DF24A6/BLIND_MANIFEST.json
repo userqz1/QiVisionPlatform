@@ -1,0 +1,11 @@
+{
+  "case_id": "CASE-96DF24A6",
+  "files": {
+    "PROMPT.md": "09a643720096c85e0e1f5745d481ce650aaae208dbdb65b44eefaf0829def02e",
+    "code/result_sink.cpp": "6fc4220e702c01128f972ad7db360072704951f1b923d228e3c003d4ff03d939"
+  },
+  "note": "Anonymised review case. It deliberately carries no seed id, no category label, no severity, no reference outcome and no clean source.",
+  "package_sha256": "b8a1183b1f6aa29e5b11c7b4a1ac1581a194934dc441856f1ed1510597dc7b26",
+  "prompt_version": "blind-prompt/2",
+  "schema_version": "qivision.review-eval-blind/1"
+}
