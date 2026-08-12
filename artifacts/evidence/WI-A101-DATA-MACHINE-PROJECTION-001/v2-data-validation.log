@@ -1,0 +1,14 @@
+WI-A101-DATA-MACHINE-PROJECTION-001 full Data contract validation
+Audited subject: b069efc188bd1a422001059e55fad69a8eaf6885
+
+Command:
+  node tests/contract/data/validate-data-contract.mjs
+Exit code: 0
+Output:
+A-101 DATA CONTRACT VALIDATION: PASS (6 check groups)
+- controlled-schema-subset: local $ref, oneOf, type, const, enum, object/array/string/number bounds; not a general JSON Schema implementation
+- registry-and-dc-anchors: 18 unique DataTypeId values; workflow references and DC anchors resolve
+- sample-full-validation: 23 sample-backed vectors = 7 accept + 16 reject; mutations 16/16 accept; reject ownership 13 semantic-only + 3 real Schema mutations
+- reject-mutation-details: DATA-CF-010:DATA_TYPE_REGISTERED:semantic-mutation->accept, DATA-CF-011:HEADER_TIME_COMPLETE:semantic-mutation->accept, DATA-CF-012:METADATA_NO_CORE_SHADOW:semantic-mutation->accept, DATA-CF-013:LINEAGE_DIRECT_INPUT:semantic-mutation->accept, DATA-CF-014:PIXEL_METRIC_SEPARATION:semantic-mutation->accept, DATA-CF-015:DEPTH_NAN_ONLY:semantic-mutation->accept, DATA-CF-016:POINTCLOUD_INVALID_POLICY:semantic-mutation->accept, DATA-CF-017:TRANSFORM_CONVENTION:semantic-mutation->accept, DATA-CF-018:PROFILE_PREBOUND:semantic-mutation->accept, DATA-CF-019:NO_GLOBAL_TOLERANCE:schema-mutation->accept, DATA-CF-020:NOT_COMPARABLE_NO_PASS:semantic-mutation->accept, DATA-CF-021:BUFFER_HANDLE_NOT_AUTHORITY:schema-mutation->accept, DATA-CF-022:BUFFER_VIEW_REQUIRES_LEASE:schema-mutation->accept, DATA-CF-023:BUFFER_RANGE_BOUNDS:semantic-mutation->accept, DATA-CF-024:BUFFER_SCOPE_MATCH:semantic-mutation->accept, DATA-CF-025:PUBLISHED_READ_ONLY:semantic-mutation->accept
+- meta-checks-separated: 4/4 executable meta checks passed; excluded from 16-reject mutation denominator
+- equivalence-and-open-boundary: strict structure, profile-scoped numeric comparison and 10 OPEN physical encodings
