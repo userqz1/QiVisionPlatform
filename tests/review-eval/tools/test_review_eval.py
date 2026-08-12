@@ -382,6 +382,62 @@ class SummarizeTests(SandboxTestCase):
         relaxed["properties"]["wall_clock_seconds"].pop("type")
         self.assertEqual([], tool.validate_json_instance(result, relaxed))
 
+    def test_result_integer_accepts_integral_numbers_and_rejects_fractional_numbers(self) -> None:
+        schema = self.sandbox.schema("result.schema.json")
+        for field in ("input_tokens", "output_tokens"):
+            with self.subTest(field=field, value=1.0):
+                result = self._sample_result()
+                result[field] = 1.0
+                self.assertEqual([], tool.validate_json_instance(result, schema))
+
+            with self.subTest(field=field, value=1.5):
+                result = self._sample_result()
+                result[field] = 1.5
+                errors = tool.validate_json_instance(result, schema)
+                self.assertEqual(1, len(errors), errors)
+                self.assertIn("expected type integer or null", errors[0])
+
+                # Target sensitivity: changing only the target type rule must
+                # flip this same candidate from reject to accept.
+                relaxed = copy.deepcopy(schema)
+                relaxed["properties"][field]["type"] = ["number", "null"]
+                self.assertEqual([], tool.validate_json_instance(result, relaxed))
+
+    def test_integer_and_number_reject_bool_and_non_finite_values(self) -> None:
+        schema = self.sandbox.schema("result.schema.json")
+        for field in ("input_tokens", "output_tokens"):
+            for value in (True, False, float("nan"), float("inf"), float("-inf")):
+                with self.subTest(schema_type="integer", field=field, value=value):
+                    result = self._sample_result()
+                    result[field] = value
+                    errors = tool.validate_json_instance(result, schema)
+                    self.assertEqual(1, len(errors), errors)
+                    self.assertIn("expected type integer or null", errors[0])
+
+        for value in (0, 1, 1.0, 1.5):
+            with self.subTest(schema_type="number", accepted=value):
+                result = self._sample_result()
+                result["wall_clock_seconds"] = value
+                self.assertEqual([], tool.validate_json_instance(result, schema))
+
+        for value in (True, False, float("nan"), float("inf"), float("-inf")):
+            with self.subTest(schema_type="number", rejected=value):
+                result = self._sample_result()
+                result["wall_clock_seconds"] = value
+                errors = tool.validate_json_instance(result, schema)
+                self.assertEqual(1, len(errors), errors)
+                self.assertIn("expected type number", errors[0])
+
+    def test_load_json_rejects_non_finite_numbers(self) -> None:
+        candidate = self.sandbox.root / "non-finite.json"
+        for token in ("NaN", "Infinity", "-Infinity", "1e999", "-1e999"):
+            with self.subTest(token=token):
+                candidate.write_text(
+                    '{"wall_clock_seconds": ' + token + "}", encoding="utf-8"
+                )
+                with self.assertRaises(ValueError):
+                    tool.load_json(candidate)
+
     def test_result_schema_executes_enum_pattern_anyof_and_array_items(self) -> None:
         schema = self.sandbox.schema("result.schema.json")
         mutations = [

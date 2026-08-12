@@ -30,6 +30,7 @@ import argparse
 import hashlib
 import hmac
 import json
+import math
 import re
 import shutil
 import sys
@@ -103,7 +104,17 @@ def load_json(path: Path) -> dict:
     def reject_non_json_number(token: str):
         raise ValueError(f"non-JSON numeric token '{token}'")
 
-    return json.loads(path.read_text(encoding="utf-8"), parse_constant=reject_non_json_number)
+    def parse_finite_float(token: str) -> float:
+        value = float(token)
+        if not math.isfinite(value):
+            raise ValueError(f"non-finite JSON number '{token}'")
+        return value
+
+    return json.loads(
+        path.read_text(encoding="utf-8"),
+        parse_constant=reject_non_json_number,
+        parse_float=parse_finite_float,
+    )
 
 
 def _check_controlled_schema(schema, location: str, errors: list[str]) -> None:
@@ -192,9 +203,17 @@ def _matches_json_type(value, expected: str) -> bool:
     if expected == "string":
         return isinstance(value, str)
     if expected == "integer":
-        return isinstance(value, int) and not isinstance(value, bool)
+        if isinstance(value, bool):
+            return False
+        if isinstance(value, int):
+            return True
+        return isinstance(value, float) and math.isfinite(value) and value.is_integer()
     if expected == "number":
-        return isinstance(value, (int, float)) and not isinstance(value, bool)
+        if isinstance(value, bool):
+            return False
+        if isinstance(value, int):
+            return True
+        return isinstance(value, float) and math.isfinite(value)
     if expected == "boolean":
         return isinstance(value, bool)
     if expected == "null":
