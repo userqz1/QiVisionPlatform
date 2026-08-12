@@ -9,6 +9,7 @@
 | Reviewer | 待指定，必须独立于Builder |
 | 依赖 | WI-HW-ARCH-001候选、模块边界、五项契约预候选 |
 | 风险等级 | Contract / Concurrency |
+| 写集授权 | 用户已授权模块候选设计；未授权修改长期架构主干或治理规则 |
 
 ## 1. 目标
 
@@ -41,20 +42,13 @@ write_set:
   - docs/modules/R-DEVICE/**
   - docs/work-items/WI-RDEV-MOD-001_RDevice_Module_Candidate.md
   - docs/work-items/README.md
-  - docs/architecture/QiVision_模块边界与依赖规则_v0.1.md
-  - docs/architecture/README.md
-  - docs/architecture/AGENTS.md
 read_only:
   - docs/architecture/**
   - docs/modules/**
   - docs/work-items/WI-HW-ARCH-001_Hardware_Integration_Candidate.md
 protected:
-  - docs/architecture/QiVision通用视觉平台_总体架构设计_v0.4.md
-  - docs/architecture/QiVision_Data_Contract_Specification_v0.1.md
-  - docs/architecture/QiVision_Workflow_Contract_Minimal_Candidate_v0.1.md
-  - docs/architecture/QiVision_Project_Recipe_Contract_Minimal_Candidate_v0.1.md
-  - docs/architecture/QiVision_Platform_Protocol_Minimal_Candidate_v0.1.md
-  - docs/architecture/QiVision_Device_Industrial_IO_Plugin_Profile_Minimal_Candidate_v0.1.md
+  - AGENTS.md
+  - docs/architecture/**
   - contracts/**
   - runtime-cpp/**
   - CMakeLists.txt
@@ -79,7 +73,7 @@ protected:
 4. 配置partial/unknown、队列满、Provider崩溃/挂起和关闭竞态都有明确测试入口。
 5. ExternalEffect发送后确认丢失能够表达unknown且不盲重发；Actuation关键路径不等磁盘。
 6. Replay、Mock I/O和Fault Provider可以在不访问Runtime私有头的前提下验证Profile。
-7. 模块索引将R-DEVICE标记为Proposed，没有把候选提升为批准事实。
+7. Work Item索引将R-DEVICE标记为Proposed；长期架构索引只在Orchestrator/Human Owner授权后由其所有者更新。
 8. 未修改任何受保护契约、产品实现或根构建文件。
 
 ## 7. 必须运行
@@ -97,7 +91,7 @@ Product build: NOT APPLICABLE
 ## 8. 完成证据
 
 - `R-DEVICE/MODULE.md`及章节覆盖报告；
-- 模块边界、README和AGENTS候选状态索引；
+- Work Item索引及后续由权威所有者产生的架构索引变更；
 - 上游条款与Conformance映射；
 - 本地链接、围栏、写集和受保护路径报告；
 - 独立Review Report。
@@ -119,4 +113,3 @@ Product build: NOT APPLICABLE
 - [ ] 索引和依赖图同步
 - [ ] Evidence Pack完整
 - [ ] 独立Reviewer PASS
-

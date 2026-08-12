@@ -29,9 +29,6 @@
 | `QiVisionStudio_WPF与CPlusPlusRuntime技术方案_v0.1.md` | Studio/Runtime 实施专题 |
 | `QiVision_3D_Viewer架构与验证方案_v0.1.md` | D8 候选：WPF Host、原生 Core、Transport 与性能验证 |
 | `QiVision第三方插件体系设计_v0.1.md` | 插件类型、隔离、ABI 与开放策略专题 |
-| `QiVision_硬件集成层架构_v0.1.md` | 硬件集成专题；HD-1提出R-DEVICE候选，尚未批准 |
-| `QiVision_Device_Industrial_IO_Plugin_Profile_Minimal_Candidate_v0.1.md` | C-PLUGIN下Device/I/O Profile候选，未批准且不定义ABI |
-| `../modules/R-DEVICE/MODULE.md` | R-DEVICE模块级候选；只用于HD-1/HW-OD-01评审，不能作为实现授权 |
 | `QiVision_模块边界与依赖规则_v0.1.md` | 工程模块、允许依赖、写入所有权和架构检查 |
 | `QiVision_AI协作开发与审查规范_v0.1.md` | 多 Agent 角色、Duo 模式、证据和审查门 |
 | `QiVision_Gate_A_实施准备与任务依赖_v0.1.md` | Gate A 入口/退出、任务 DAG 和制品清单；不代表已开工 |
@@ -54,7 +51,6 @@
 - 插件是装载/版本/授权单元，节点是执行角色，二者正交。
 - WPF、Viewer、画布、算法、相机和通信实现可替换；五项长期契约不可随意变化。
 - 客户差异进入 Project、Recipe、插件、模板和上层应用，不进入 Runtime Core、Platform Protocol 与长期 Data Contract。
-- R-DEVICE当前仅为Proposed；在HD-1/HW-OD-01的Decision Record前，不得把它写成已冻结模块或创建生产公共接口。
 
 ## 3D Viewer 当前状态
 
@@ -140,7 +136,6 @@
 | DM-7~DM-8、DM-11~DM-13 | Recording Format、Storage MODULE、Project/Recipe Contract | Artifact引用、Catalog、Retention、Replay与持久化边界 | 来源待批准；Project/Protocol预候选已登记边界，Recording/Storage目标待起草 |
 | D8-A | Viewer3D Core/Host/Transport MODULE | WPF Host与原生渲染责任边界，不夹带GPU API或宿主选择 | 来源待批准；目标已有候选边界 |
 | OD-1 | Retention ADR/RFC | 根集合、并发一致性、资源预算、恢复、Legal Hold与误删防护 | 开放；生产自动删除前必须关闭 |
-| HD-1/HW-OD-01 | R-DEVICE MODULE / C-PLUGIN Device Profile | 设备长期状态唯一Owner、Session epoch、配置/健康/恢复与相邻模块依赖 | 来源待决定；已有MODULE候选，批准前不得实现公共接口 |
 
 ## 编辑规则
 

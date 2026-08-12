@@ -412,14 +412,14 @@ protected:
 
 | ID | 问题 | 推荐候选 | 决定时点 |
 |---|---|---|---|
-| RDEV-OD-01 | 是否批准R-DEVICE为独立Runtime模块 | 批准，对应HD-1/HW-OD-01 | 首个设备服务实现前 |
+| RDEV-OD-01 | 是否批准R-DEVICE为独立Runtime模块及本文§1～§4责任/依赖边界 | 建议批准；只关闭模块存在与边界，不自动批准后续实现取向 | 首个设备服务实现前 |
 | RDEV-OD-02 | DeviceCatalog/Session窄API属于C-PLUGIN Host API还是内部应用端口Schema | 语义归C-PLUGIN Profile；进程内端口归模块，跨进程投影归Protocol | 机器定义前 |
 | RDEV-OD-03 | DeviceSelector降级匹配规则 | 默认稳定ID；任何降级需C-PROJECT规则和人工证据 | A-103设备绑定条款前 |
 | RDEV-OD-04 | Provider Ingress和Production Pool之间的零拷贝资格 | 默认安全复制；按Adapter专项认证开放 | 首个高吞吐Adapter前 |
 | RDEV-OD-05 | 自动重连Policy的最小策略集合 | 有界、可审计；具体枚举归Project/Job Policy | 首个生产Runtime前 |
 | RDEV-OD-06 | 远程网段发现/配置进入哪个产品阶段 | 首版仅目标Runtime本地发现 | Gate C规划前 |
 
-这些问题改变公共边界或跨契约归属，必须由对应Owner处理；普通实现算法、容器和线程池选择不进入此表。
+`RDEV-OD-01`与`RDEV-OD-02～06`必须分开决定。批准独立模块与职责边界，不表示批准端口Schema归属、Selector降级、零拷贝、重连策略或产品阶段。后五项改变公共边界、现场行为或性能/产品取向，必须由对应Owner逐条处理；普通实现算法、容器和线程池选择不进入此表。
 
 ## 变更记录
 
