@@ -118,9 +118,9 @@ QiVisionPlatform/
 | ID | 模块 | 权威内容 | 不包含 |
 |---|---|---|---|
 | C-DATA | [Data Contract v1.0](./QiVision_Data_Contract_Specification_v1.0.md) | 类型、单位、坐标、时间、来源追踪、数据访问不变量；DC-1～DC-14已批准 | C ABI 布局、共享内存编码、Viewer 类型 |
-| C-PROTOCOL | [Platform Protocol](./QiVision_Platform_Protocol_Minimal_Candidate_v0.1.md) | 服务面、会话、能力协商、错误、命令和事件语义；Gate A机器候选已建立但未批准 | WPF ViewModel、Runtime 内部调用 |
-| C-WORKFLOW | [Workflow Contract](./QiVision_Workflow_Contract_Minimal_Candidate_v0.1.md) | 节点、端口、DAG、状态、取消、超时、重试语义；Gate A机器候选已建立但未批准 | 节点画布控件、具体算法 |
-| C-PROJECT | [Project/Recipe Contract](./QiVision_Project_Recipe_Contract_Minimal_Candidate_v0.1.md) | Project、Recipe、资源引用、迁移和部署包语义；Gate A机器候选已建立但未批准 | UI 布局私有状态、厂商 SDK 对象 |
+| C-PROTOCOL | [Platform Protocol](./QiVision_Platform_Protocol_Minimal_Candidate_v0.1.md) | 服务面、会话、能力协商、错误、命令和事件语义；Gate A最小范围由DR-PROTOCOL-GATEA-001批准 | WPF ViewModel、Runtime 内部调用 |
+| C-WORKFLOW | [Workflow Contract](./QiVision_Workflow_Contract_Minimal_Candidate_v0.1.md) | 节点、端口、DAG、状态、取消、超时、重试语义；Gate A最小范围由DR-WORKFLOW-GATEA-001批准 | 节点画布控件、具体算法 |
+| C-PROJECT | [Project/Recipe Contract](./QiVision_Project_Recipe_Contract_Minimal_Candidate_v0.1.md) | Project、Recipe、资源引用、迁移和部署包语义；Gate A最小范围由DR-PROJECT-GATEA-001批准 | UI 布局私有状态、厂商 SDK 对象 |
 | C-PLUGIN | Plugin Contract | Manifest、SPI、能力注册、生命周期、信任与隔离语义 | Runtime 私有类、任意第三方库类型 |
 
 ### 4.1 契约变更所有权
@@ -566,6 +566,7 @@ ADR 至少记录问题、候选方案、选择、代价、兼容影响、迁移�
 
 | 版本 | 主要变更 |
 |---|---|
+| v0.1 Gate A契约批准同步 | C-WORKFLOW、C-PROJECT、C-PROTOCOL的Gate A最小范围已分别由Decision Record批准；不改变依赖方向，也不外推为完整v1.0或Plugin ABI批准 |
 | v0.1 Gate A契约候选状态同步 | 将C-WORKFLOW、C-PROJECT、C-PROTOCOL从最小预候选更新为带机器Schema与Conformance向量的Gate A候选；不改变模块依赖方向或批准状态 |
 | v0.1 DM-L一致性修订 | 收紧R-WORKFLOW观察发布边界：调度线程发布有界非阻塞，不内联订阅者工作或执行复制/LOD/压缩/IPC/磁盘I/O |
 | v0.1 | 建立面向长期平台和多 Agent 开发的模块目录、模块判据、允许依赖方向、写入所有权、架构适应性检查与开工判定 |

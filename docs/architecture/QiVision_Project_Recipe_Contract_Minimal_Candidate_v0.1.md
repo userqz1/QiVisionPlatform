@@ -3,7 +3,7 @@
 | 项目 | 内容 |
 |---|---|
 | 文档版本 | v0.1 |
-| 状态 | **A-103 Gate A候选 · 未批准 · 待独立审查与Human Contract Owner批准** |
+| 状态 | **A-103 Gate A最小范围已批准：DR-PROJECT-GATEA-001；不是完整Project/Recipe Contract v1.0** |
 | 日期 | 2026-08-12 |
 | 契约位置 | 五项长期契约之一 `C-PROJECT` 的语义骨架；不是已冻结 Schema |
 | 上游主干 | [总体架构设计 v0.4](./QiVision通用视觉平台_总体架构设计_v0.4.md) §13～§15 |
@@ -11,7 +11,7 @@
 | 预期后续工作项 | `A-103 Minimal Project Schema` |
 | 机器候选 | [`contracts/project-schema`](../../contracts/project-schema/README.md) · [Conformance向量](../../tests/contract/project-schema/conformance-vectors.json) |
 
-> **性质声明**：本文与`contracts/project-schema/**`共同构成A-103 Gate A待批准候选。它不是完整`C-PROJECT v1.0`，也不是批准记录；所有`PRJ-*`与机器Schema仍须独立审查和Human批准。Reviewer PASS不构成人类批准。
+> **性质声明**：本文与`contracts/project-schema/**`共同构成由[DR-PROJECT-GATEA-001](./decisions/DR-PROJECT-GATEA-001.md)批准的A-103 Gate A最小范围快照。它不是完整`C-PROJECT v1.0`；批准范围、输入哈希和排除项以Decision Record为准。
 >
 > **边界声明**：本文描述逻辑身份、不可变 Revision、资源引用、策略选择、迁移与部署快照语义；不选择 JSON 的最终字段布局、归档容器、签名算法、数据库、文件目录或 UI 私有状态。示例字段只表达最低语义，不承诺物理编码。
 
@@ -147,9 +147,9 @@ Project/Recipe 只声明“发生某事实时采取哪项已知策略”；它�
 | DC-1 ~ DC-12 | PRJ-009、PRJ-010、PRJ-012、PRJ-032 | Parameter/资源的单位、坐标、时间、精度和 Snapshot 引用语义 | **已批准：Data Contract v1.0；A-103机器投影待落地** |
 | DC-13 | PRJ-010、PRJ-032 | lineage 与多输入实际来源；Replay/复现的来源可追溯 | **已批准：Data Contract v1.0；A-103机器投影待落地** |
 | DC-14 | PRJ-032 | Execution Reproduction 的版本化 `ComparisonProfile` | **已批准：Data Contract v1.0；A-103引用位置与测试待落地** |
-| DM-6、DM-9、DM-10、DM-15 | PRJ-024 ~ PRJ-030 | `ExternalEffectRecord`、确认/unknown、Required Evidence Gap 与崩溃边界 | **本收口包DM-E候选；Human批准前仍未生效** |
-| DM-7、DM-8、DM-11、DM-12 | PRJ-012 ~ PRJ-018、PRJ-025、PRJ-031 | `ArtifactRef`、不可变 Artifact、Catalog/Retention 与不可达才可删除 | **本收口包DM-S候选；Human批准前仍未生效** |
-| DM-13 | PRJ-032 | ReplayOrigin、新身份/新时钟域、Replay 分级 | **本收口包DM-S候选；Human批准前仍未生效** |
+| DM-6、DM-9、DM-10、DM-15 | PRJ-024 ~ PRJ-030 | `ExternalEffectRecord`、确认/unknown、Required Evidence Gap 与崩溃边界 | **已批准：[DR-DM-E-001](./decisions/DR-DM-E-001.md)** |
+| DM-7、DM-8、DM-11、DM-12 | PRJ-012 ~ PRJ-018、PRJ-025、PRJ-031 | `ArtifactRef`、不可变 Artifact、Catalog/Retention 与不可达才可删除 | **已批准：[DR-DM-S-001](./decisions/DR-DM-S-001.md)；OD-1仍开放** |
+| DM-13 | PRJ-032 | ReplayOrigin、新身份/新时钟域、Replay 分级 | **已批准：[DR-DM-S-001](./decisions/DR-DM-S-001.md)** |
 | OD-1 | PRJ-031 | 自动物理删除的权威根集合与 GC 算法 | **开放；不得由 A-103 代选** |
 
 若上游 Decision Record 改变上述语义，Contract Editor 必须重新评审相应 `PRJ-*` 条款；不得以“Project Schema 已写好”为由维持冲突定义。
@@ -198,7 +198,7 @@ Project/Recipe 只声明“发生某事实时采取哪项已知策略”；它�
 
 ## 9. A-103 提升条件
 
-本文只有在以下条件全部满足后，才能由指定 Contract Editor 提升为 `A-103 Minimal Project Schema` 的正式候选输入；提升不是批准，仍须独立 Sol XHigh 审查和 Human Contract Owner 的 Decision Record：
+以下是`A-103 Minimal Project Schema`进入Human批准前的条件；这些条件已经由收口包证据与[DR-PROJECT-GATEA-001](./decisions/DR-PROJECT-GATEA-001.md)闭合，保留本节作为批准依据与后续回归检查：
 
 1. DC-S/DC-T、DM-L/DM-E/DM-S 按 Gate 规则完成批准，本文 §6 绑定确切 Decision Record 与不可变快照；D8-A与C-PROJECT正交，不作为本契约提升条件；
 2. C-WORKFLOW 最小预候选已给出可引用的 Workflow/Parameter/Policy 条款 ID，本契约不自行定义节点执行语义；
@@ -211,11 +211,11 @@ Project/Recipe 只声明“发生某事实时采取哪项已知策略”；它�
 9. 物理归档格式、签名算法、数据库和 UI 私有状态仍保持在本契约非范围，除非另有已批准 ADR/RFC；
 10. Reviewer 能仅依据契约快照、样本和测试输出判定 PASS/BLOCK，不需要询问 Editor 的私有意图。
 
-本工作项已形成机器Schema、当前/旧版/负向样本及PRJ-CT-001～012向量。它们在DM-E/DM-S批准、独立Reviewer完成且Human Contract Owner签署Gate A范围Decision Record前仍是候选，不得被Runtime、Studio或SDK当作已批准兼容承诺。
+本工作项已形成机器Schema、当前/旧版/负向样本及PRJ-CT-001～012向量，并由[DR-PROJECT-GATEA-001](./decisions/DR-PROJECT-GATEA-001.md)批准Gate A最小范围。该批准不等于完整v1.0兼容承诺，也不单独授权尚未满足自身依赖的A-2xx实现。
 
-## 9.1 拟批准的Gate A范围
+## 9.1 已批准的Gate A范围
 
-拟批准PRJ-001～PRJ-032及`contracts/project-schema/**`的机器投影，限于稳定身份、不可变Revision、显式引用闭包、Run Snapshot、资源ArtifactRef绑定、Capability校验、同Major副本迁移、未知必需语义/绝对路径拒绝和Policy引用位置。明确排除归档容器、签名/证书算法、数据库、秘密、UI Workspace、跨Major迁移和OD-1自动删除算法。Human批准前本节只是一份范围建议。
+经[DR-PROJECT-GATEA-001](./decisions/DR-PROJECT-GATEA-001.md)批准的范围为PRJ-001～PRJ-032及`contracts/project-schema/**`的机器投影，限于稳定身份、不可变Revision、显式引用闭包、Run Snapshot、资源ArtifactRef绑定、Capability校验、同Major副本迁移、未知必需语义/绝对路径拒绝和Policy引用位置。明确排除归档容器、签名/证书算法、数据库、秘密、UI Workspace、跨Major迁移和OD-1自动删除算法；不等于完整Project/Recipe Contract v1.0。
 
 ---
 
@@ -223,5 +223,6 @@ Project/Recipe 只声明“发生某事实时采取哪项已知策略”；它�
 
 | 版本 | 主要变更 |
 |---|---|
+| v0.1 Gate A批准状态同步 | DR-PROJECT-GATEA-001限范围批准PRJ-001～PRJ-032及机器投影；绑定DM-E/DM-S批准状态，保留物理包、安全、数据库、UI和OD-1排除项 |
 | v0.1 A-103候选提升 | 增加Project JSON Schema、Migration Report Schema、当前/旧版/未知字段/绝对路径样本与PRJ-CT-001～012向量；登记Gate A范围与后续ADR边界；保持未批准 |
 | v0.1 | 建立 C-PROJECT 最小预候选：稳定 PRJ 条款、四类身份/Revision、资源引用、迁移兼容、Project/Job Policy 映射、上游候选依赖、Conformance 场景与 A-103 提升条件；不选择归档、签名算法、数据库或 UI 私有格式 |

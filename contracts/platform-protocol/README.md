@@ -1,9 +1,9 @@
-# C-PROTOCOL Gate A 候选快照
+# C-PROTOCOL Gate A 最小范围快照
 
 | 项目 | 值 |
 |---|---|
-| 候选版本 | `qivision.platform-protocol.gatea/0.1` |
-| 状态 | **待独立审查、待Human Contract Owner批准** |
+| 版本 | `qivision.platform-protocol.gatea/0.1` |
+| 状态 | **APPROVED · DR-PROTOCOL-GATEA-001；不是完整v1.0** |
 | 逻辑消息模型 | [`protocol-gatea.schema.json`](./protocol-gatea.schema.json) |
 | 命名空间 | [`namespaces.json`](./namespaces.json) |
 | Conformance | [`../../tests/contract/platform-protocol/conformance-vectors.json`](../../tests/contract/platform-protocol/conformance-vectors.json) |

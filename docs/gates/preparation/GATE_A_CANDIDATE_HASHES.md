@@ -4,7 +4,7 @@
 |---|---|
 | 候选Commit | `782284a2c7eadea5e3d0a177750276304b0e969c` |
 | 基线 | `main@e44df6bfe7257de30494cd11274ca1979003ee36` |
-| 状态 | **Round 1修复后的不可变审查输入；尚未批准** |
+| 状态 | **Human Approval已绑定的不可变候选输入；批准记录见五份Gate A Decision Record** |
 | 取代 | `75c44413be3d6cf2a2608cdd43b45cee37a10d78`及中间修复候选`85cf3d6d7b7ed4795be8d74ebb767387a42dc2af`（均不得签署） |
 | 算法 | SHA-256，小写十六进制 |
 
@@ -76,7 +76,7 @@ Protocol组Manifest SHA-256：`a8d06aec204f4727ca1630182fc436aa4b4693dc02ff0fc3c
 
 ## 使用限制
 
-- 上述哈希只绑定候选审查输入，不代表Human批准；
+- 上述哈希本身只绑定候选审查输入；Human批准事实由五份Decision Record承载；
 - 后续仅修改Decision Record的批准元信息不会改变本候选输入；
 - 任一规范正文、Schema、Registry、状态表、向量或样本发生字节变化，都必须生成新的候选Commit和哈希清单；
 - 独立Reviewer必须从候选Commit读取源文件，不以当前工作目录的后续元信息替代。

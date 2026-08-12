@@ -1,9 +1,9 @@
-# C-PROJECT Gate A 候选快照
+# C-PROJECT Gate A 最小范围快照
 
 | 项目 | 值 |
 |---|---|
-| 候选版本 | `qivision.project.gatea/0.1` |
-| 状态 | **待独立审查、待Human Contract Owner批准** |
+| 版本 | `qivision.project.gatea/0.1` |
+| 状态 | **APPROVED · DR-PROJECT-GATEA-001；不是完整v1.0** |
 | 机器定义 | [`project-gatea.schema.json`](./project-gatea.schema.json) |
 | 迁移报告 | [`migration-report.schema.json`](./migration-report.schema.json) |
 | Conformance | [`../../tests/contract/project-schema/conformance-vectors.json`](../../tests/contract/project-schema/conformance-vectors.json) |

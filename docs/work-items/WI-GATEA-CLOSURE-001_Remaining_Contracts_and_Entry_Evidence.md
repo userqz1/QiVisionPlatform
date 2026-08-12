@@ -4,7 +4,7 @@
 |---|---|
 | Work Item | `WI-GATEA-CLOSURE-001` |
 | 标题 | 剩余DM与A-102～A-104候选及入口证据收口 |
-| 状态 | Ready for Human Approval · `EVIDENCE-002` closed |
+| 状态 | Human Approved · Decision Records published |
 | Builder / Contract Editor | Codex root |
 | Reviewer | 原独立Reviewer Round 1 + Round 2有限复审；五个范围最终PASS |
 | 依赖 | `main@e44df6b`、Data Contract v1.0、DR-DM-L-001、DR-D8-A-001 |
@@ -140,7 +140,7 @@ Product build: NOT APPLICABLE（本工作项不含产品代码）
 - [x] Gate A入口证据表只反映真实状态；
 - [x] 必须验证取得真实结果；
 - [x] 独立Reviewer完成；RV-GAC-001～006全部CLOSED，五个范围最终PASS；
-- [ ] Human Owner完成一次性批准后另行发布记录。
+- [x] Human Owner完成一次性批准并发布五份Decision Record。
 
 ## 11. 独立审查Round 1闭环状态
 
@@ -173,4 +173,16 @@ Product build: NOT APPLICABLE（本工作项不含产品代码）
 
 `RV-GAC-001～006`全部CLOSED；Reviewer确认36个单文件SHA-256与4组Manifest独立复算零不符，并确认最终候选与后续绑定提交之间没有规范源差异。通用JSON Schema 2020-12执行仍为环境能力`NOT_VERIFIED`，但不属于本Work Item §7的REQUIRED检查；Reviewer通过受控目标求值器和变异验证覆盖了本轮Finding涉及的规则，因此判定`EVIDENCE-002`可以关闭。
 
-该PASS只关闭独立语义审查，不构成Human Approval。唯一可签署的规范输入仍是`782284a2c7eadea5e3d0a177750276304b0e969c`；Human批准必须另行发布五份Decision Record。
+该PASS在批准发布前只关闭独立语义审查，不自行构成Human Approval。唯一有效的规范输入为`782284a2c7eadea5e3d0a177750276304b0e969c`；后续Human批准已按§13另行发布五份Decision Record。
+
+## 13. Human Approval发布
+
+zqfly以QiVision Architecture Owner身份于`2026-08-12T16:49:47Z`批准最终候选`782284a2c7eadea5e3d0a177750276304b0e969c`。批准分别发布为：
+
+- [DR-DM-E-001](../architecture/decisions/DR-DM-E-001.md)：DM-6、DM-9、DM-10、DM-15；
+- [DR-DM-S-001](../architecture/decisions/DR-DM-S-001.md)：DM-7、DM-8、DM-11、DM-12、DM-13；
+- [DR-WORKFLOW-GATEA-001](../architecture/decisions/DR-WORKFLOW-GATEA-001.md)：C-WORKFLOW Gate A最小范围；
+- [DR-PROJECT-GATEA-001](../architecture/decisions/DR-PROJECT-GATEA-001.md)：C-PROJECT Gate A最小范围；
+- [DR-PROTOCOL-GATEA-001](../architecture/decisions/DR-PROTOCOL-GATEA-001.md)：C-PROTOCOL Gate A最小范围。
+
+本次批准只关闭Gate A入口#2与#3。D8-B、OD-1、Plugin ABI、Recording Format、Buffer ABI、具体Transport/Codec、安全算法、GPU后端及具体容量、Deadline、性能数值继续开放；入口#6～#10与#12仍须真实证据，未满足依赖的A-2xx不得启动。

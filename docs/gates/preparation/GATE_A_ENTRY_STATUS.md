@@ -2,7 +2,7 @@
 
 | 项目 | 值 |
 |---|---|
-| 状态快照 | `main@e44df6b` + `WI-GATEA-CLOSURE-001`候选工作树 |
+| 状态快照 | `main@e44df6b` + `WI-GATEA-CLOSURE-001`批准发布工作树 |
 | 日期 | 2026-08-12 |
 | 用途 | 只记录§2入口是否有可恢复证据；不取代契约批准或Gate退出 |
 
@@ -11,8 +11,8 @@
 | # | 入口 | 状态 | 可恢复证据 / 关闭条件 |
 |---:|---|---|---|
 | 1 | Data Contract DC-1～14 | **SATISFIED** | `DR-DC-S-001`、`DR-DC-T-001`与Data Contract v1.0 |
-| 2 | DM-1～16 | **PARTIAL** | DM-L已由`DR-DM-L-001`批准；DM-E/DM-S由本收口包形成待签候选 |
-| 3 | A-102～A-104 Gate A范围 | **CANDIDATE** | 本收口包已生成三份Schema/Registry/向量；仍需独立Reviewer与Human Decision Record |
+| 2 | DM-1～16 | **SATISFIED** | `DR-DM-L-001`、`DR-DM-E-001`、`DR-DM-S-001`逐项覆盖16项；OD-1仍开放且不授权生产自动删除 |
+| 3 | A-102～A-104 Gate A范围 | **SATISFIED** | `DR-WORKFLOW-GATEA-001`、`DR-PROJECT-GATEA-001`、`DR-PROTOCOL-GATEA-001`及绑定的Schema/Registry/向量；不等于完整v1.0 |
 | 4 | 仓库、AGENTS、CMake/.NET/CI骨架 | **SATISFIED** | `docs/gates/P-002/P-002_BOOTSTRAP_EVIDENCE.md`；根入口存在，Windows空构建已执行；Linux执行归#7 |
 | 5 | 分支/worktree与只读Reviewer规则 | **SATISFIED** | 根`AGENTS.md`、治理器、负向测试及实际worktree记录；具体任务仍须在Work Item登记角色 |
 | 6 | 启动任务MODULE与Work Item | **NOT_READY** | main仅有R-BASE/R-BUFFER MODULE；A-201～A-212启动前逐项补齐，不以其他分支候选冒充main事实 |
@@ -26,14 +26,13 @@
 ## 能否启动什么
 
 - 当前允许：DM/契约评审、Contract Schema/向量、P-003/P-004收敛、MODULE/Work Item准备、Bootstrap、D8-B隔离Spike准备；
-- 五份Decision Record获Human批准后，#2和#3可以关闭；
+- 五份Decision Record已获Human批准，#2和#3关闭；
 - #6～#10、#12仍未关闭时，不得启动A-2xx生产实现；
 - #7～#10需要真实外部输入，继续写架构文字不能把它们变成SATISFIED。
 
 ## 最近可执行收敛顺序
 
-1. 独立Reviewer审查本收口包，Human一次性批准五份记录；
-2. 选择P-004单一权威，更新到当前main并登记Linux/目标机真实缺口；
-3. 在干净上下文运行P-003至少一次Review Eval；
-4. 为首批A-201～A-212建立MODULE/Work Item；未满足其依赖的任务保持Blocked/Not Ready；
-5. 数据和环境入口全绿后启动A-2xx纵向链路。
+1. 选择P-004单一权威，更新到当前main并登记Linux/目标机真实缺口；
+2. 在干净上下文运行P-003至少一次Review Eval；
+3. 为首批A-201～A-212建立MODULE/Work Item；未满足其依赖的任务保持Blocked/Not Ready；
+4. 数据和环境入口全绿后启动A-2xx纵向链路。

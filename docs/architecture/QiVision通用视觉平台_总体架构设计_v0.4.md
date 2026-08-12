@@ -6,7 +6,7 @@
 | 状态 | **当前架构基线（唯一主干）** |
 | 日期 | 2026-08-12 |
 | 取代 | **v0.2 与 v0.3 全部内容**。v0.2 的领域模型与 v0.3 的技术决策已合并至本文，二者转为历史版本 |
-| 详细子文档 | [Data Contract v1.0](./QiVision_Data_Contract_Specification_v1.0.md) · [Workflow Contract Gate A候选](./QiVision_Workflow_Contract_Minimal_Candidate_v0.1.md) · [Project/Recipe Contract Gate A候选](./QiVision_Project_Recipe_Contract_Minimal_Candidate_v0.1.md) · [Platform Protocol Gate A候选](./QiVision_Platform_Protocol_Minimal_Candidate_v0.1.md) · [数据模型与数据管理架构](./QiVision_数据模型与数据管理架构_v0.1.md) · [WPF Studio 与 C++ Runtime 技术方案](./QiVisionStudio_WPF与CPlusPlusRuntime技术方案_v0.1.md) · [3D Viewer 架构与验证方案](./QiVision_3D_Viewer架构与验证方案_v0.1.md) · [第三方插件体系设计](./QiVision第三方插件体系设计_v0.1.md) · [模块边界与依赖规则](./QiVision_模块边界与依赖规则_v0.1.md) · [商业平台跨平台策略调研](./商业工业视觉平台_跨平台策略调研_v0.1.md) |
+| 详细子文档 | [Data Contract v1.0](./QiVision_Data_Contract_Specification_v1.0.md) · [Workflow Contract Gate A快照](./QiVision_Workflow_Contract_Minimal_Candidate_v0.1.md) · [Project/Recipe Contract Gate A快照](./QiVision_Project_Recipe_Contract_Minimal_Candidate_v0.1.md) · [Platform Protocol Gate A快照](./QiVision_Platform_Protocol_Minimal_Candidate_v0.1.md) · [数据模型与数据管理架构](./QiVision_数据模型与数据管理架构_v0.1.md) · [WPF Studio 与 C++ Runtime 技术方案](./QiVisionStudio_WPF与CPlusPlusRuntime技术方案_v0.1.md) · [3D Viewer 架构与验证方案](./QiVision_3D_Viewer架构与验证方案_v0.1.md) · [第三方插件体系设计](./QiVision第三方插件体系设计_v0.1.md) · [模块边界与依赖规则](./QiVision_模块边界与依赖规则_v0.1.md) · [商业平台跨平台策略调研](./商业工业视觉平台_跨平台策略调研_v0.1.md) |
 | 产品定位 | 面向工业 2D/3D 视觉应用的开发、调试、部署与生产运行平台 |
 
 > **为什么合并**：v0.2 持有领域模型，v0.3 持有技术与部署决策，二者都自称基线，导致「读 v0.3 学不到数据契约，读 v0.2 拿到已被取代的选型结论」。本文档是唯一主干；细节下钻到对应契约与专题子文档，不在此重复。
@@ -595,10 +595,10 @@ Studio 与 Runtime 分离部署后，**版本错配是正常状态**，不能依
 | 五项长期契约 | 可自由替换的实现 |
 |---|---|
 | **[Data Contract v1.0](./QiVision_Data_Contract_Specification_v1.0.md)**（类型、单位、坐标系、时间、来源与等价语义；已批准） | WPF 与全部 UI 框架、Viewer 宿主和渲染后端 |
-| **[Platform Protocol](./QiVision_Platform_Protocol_Minimal_Candidate_v0.1.md)**（服务面、错误模型、能力协商；Gate A机器候选未批准） | 节点画布组件 |
-| **[工作流执行语义](./QiVision_Workflow_Contract_Minimal_Candidate_v0.1.md)**（INode、端口、状态、取消、超时；Gate A机器候选未批准） | 2D / 3D Viewer 渲染实现 |
+| **[Platform Protocol](./QiVision_Platform_Protocol_Minimal_Candidate_v0.1.md)**（服务面、错误模型、能力协商；Gate A最小范围已批准） | 节点画布组件 |
+| **[工作流执行语义](./QiVision_Workflow_Contract_Minimal_Candidate_v0.1.md)**（INode、端口、状态、取消、超时；Gate A最小范围已批准） | 2D / 3D Viewer 渲染实现 |
 | **插件契约**（五类插件 SPI + Manifest） | 算法库实现（含现有 QiVision 算法 DLL） |
-| **[项目与配方契约](./QiVision_Project_Recipe_Contract_Minimal_Candidate_v0.1.md)**（Project / Recipe / Deployment Schema；Gate A机器候选未批准） | 相机厂商与型号、具体工业通信协议 |
+| **[项目与配方契约](./QiVision_Project_Recipe_Contract_Minimal_Candidate_v0.1.md)**（Project / Recipe / Deployment Schema；Gate A最小范围已批准） | 相机厂商与型号、具体工业通信协议 |
 
 只要不破坏这五项，UI 技术、渲染库、算法、硬件、通信协议都可以换。
 
@@ -608,10 +608,10 @@ Studio 与 Runtime 分离部署后，**版本错配是正常状态**，不能依
 flowchart LR
     subgraph CONTRACTS["五项长期契约"]
         DATA["Data Contract v1.0<br/>（DC-1～DC-14 · 已批准）"]
-        PROTO["Platform Protocol<br/>（Gate A候选 · 待批准）"]
-        WF["工作流执行语义<br/>（Gate A候选 · 待批准）"]
+        PROTO["Platform Protocol<br/>（Gate A最小范围 · 已批准）"]
+        WF["工作流执行语义<br/>（Gate A最小范围 · 已批准）"]
         PLUG["插件契约<br/>（尚无正式草案 · 待批准）"]
-        PROJ["项目与配方契约<br/>（Gate A候选 · 待批准）"]
+        PROJ["项目与配方契约<br/>（Gate A最小范围 · 已批准）"]
     end
     STUDIO["Studio"]
     OPERATOR["Operator"]
@@ -636,7 +636,7 @@ flowchart LR
 
 > **阅读说明**　本图是上方表格的导航摘要，画的是**选定的主要消费者，不是完整消费者清单**；它同时说明 Platform Protocol 为何在进程分离后升为第五项——它是 Studio、Operator、SDK 三类客户端的共同依赖。表现层侧的数据契约消费来自 §8 的 `FrameDescriptor`（其中包含数据类型、坐标系与单位），Studio 侧的工作流语义消费来自 §4 中「修改工作流结构」的产品职责划分。**完整的契约与可替换实现对照以上方表格为准，跨层依赖约束以 §16 为准。**
 >
-> **批准状态以 §19 决策登记表为准。五项契约中仅Data Contract v1.0已批准**：Platform Protocol、工作流执行语义、项目与配方契约虽已形成Gate A机器候选，仍未获得Human批准；插件契约尚无正式批准快照。**箭头表示消费关系，不得把候选存在或Data Contract批准外推为其他契约已冻结。**
+> **批准状态以 §19 决策登记表为准。** Data Contract v1.0已批准；Platform Protocol、工作流执行语义、项目与配方契约只批准Gate A最小范围，不等于完整v1.0；插件契约尚无正式批准快照。**箭头表示消费关系，不得把有限范围批准外推为完整契约或Plugin ABI已冻结。**
 
 ---
 
@@ -835,7 +835,7 @@ Linux Studio · 完整HMI Designer · 云端协作 · 公共插件市场 · 任�
 | D6 | 首个参考工业通信适配器及协议 | 阶段C参考应用、平台能力覆盖与测试设备 | 中·阶段C前 |
 | D10 | .NET 版本与发布形态（self-contained / framework-dependent） | 安装包体积、LTSC/IoT 兼容、离线部署与安全补丁 | 中·阶段 B 前 |
 | **D11** | **平台性能预算**：调度、协议往返、预览、复制、RunRecord、资源上限 | 防止框架开销被真实算法耗时掩盖 | **高·阶段A测基线，阶段B前冻结** |
-| **D12** | **数据模型与管理 DM-1～DM-16**：DM-L七项已由[DR-DM-L-001](./decisions/DR-DM-L-001.md)批准；DM-E/DM-S九项仍待批准 | 生命周期、资源池、Preview与DataPublicationPort边界已冻结；交付/执行事实、持久化/保留/Replay仍阻塞生产实现，GC算法OD-1另行设计 | **最高·部分批准，Gate仍未关闭** |
+| **D12** | **数据模型与管理 DM-1～DM-16**：DM-L、DM-E、DM-S已分别由三份Decision Record批准 | Gate A数据管理语义已冻结；GC算法OD-1另行设计，生产Artifact自动物理删除仍禁止；其他Gate入口不因此自动关闭 | **最高·DM入口已关闭，OD-1开放** |
 
 ---
 
@@ -872,6 +872,7 @@ Linux Studio · 完整HMI Designer · 云端协作 · 公共插件市场 · 任�
 
 | 版本 | 主要变更 |
 |---|---|
+| **v0.4 Gate A契约批准同步** | DM-1～DM-16以及Workflow、Project/Recipe、Platform Protocol的Gate A最小范围已获Human批准；仅关闭契约入口，不外推完整v1.0、Plugin ABI或实现型决策 |
 | **v0.4 Gate A契约候选状态同步** | Workflow、Project/Recipe与Platform Protocol已形成带机器Schema、Registry/状态表、样本和Conformance向量的Gate A候选；三者仍待独立审查与Human范围批准，不等于完整契约v1.0 |
 | **v0.4** | **合并 v0.2 与 v0.3 为唯一主干**。新增 §3 六层逻辑结构与进程/产品映射（层与进程正交）；§7 澄清 Control 节点边界（改变流程走向 = 平台内置；等待外部设备 = 插件提供）；§15 长期契约由四项修正为**五项**（Platform Protocol 因进程分离而升格）；§19 改为决策登记表，D1/D2/D3/D5 转入已冻结，新增 D7 数据契约四项、D8 3D Viewer 路线、D9 节点画布组件、D10 .NET 发布形态；插件体系细节改为引用子文档而非重复 |
 | **v0.4 修订** | 明确横向平台的第一/第二目标客户与五项“不做”；Platform SDK升格为核心产品能力；阶段A～D改为可判定参考应用Gate；阶段A增加平台开销基线并新增D11性能预算；阶段B增加黑盒插件验证；阶段C前移C++/.NET Platform SDK与最小Operator Console；3D参考应用明确归阶段D |

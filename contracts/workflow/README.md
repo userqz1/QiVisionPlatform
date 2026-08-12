@@ -1,10 +1,10 @@
-# C-WORKFLOW Gate A 候选快照
+# C-WORKFLOW Gate A 最小范围快照
 
 | 项目 | 值 |
 |---|---|
-| 候选版本 | `qivision.workflow.gatea/0.1` |
-| 状态 | **待独立审查、待Human Contract Owner批准** |
-| 上游 | Data Contract v1.0；DM-L已批准；DM-E/DM-S使用本收口包候选 |
+| 版本 | `qivision.workflow.gatea/0.1` |
+| 状态 | **APPROVED · DR-WORKFLOW-GATEA-001；不是完整v1.0** |
+| 上游 | Data Contract v1.0；DM-1～DM-16已批准 |
 | 机器定义 | [`workflow-gatea.schema.json`](./workflow-gatea.schema.json) |
 | Registry | [`registries.json`](./registries.json) |
 | 状态竞争 | [`state-race-table.json`](./state-race-table.json) |
@@ -31,4 +31,4 @@
 
 ## 变更规则
 
-在Human批准前本目录只是候选。批准后，删除/重命名Registry值、放宽必需字段或改变状态竞争结果属于规范性变化，必须建立新Decision Record；新增独立命名空间扩展不得弱化标准语义。
+删除/重命名Registry值、放宽必需字段或改变状态竞争结果属于规范性变化，必须建立新Decision Record；新增独立命名空间扩展不得弱化标准语义。本快照不冻结线程、队列、IDL/ABI、Transport、容量或时长数值。

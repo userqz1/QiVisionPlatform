@@ -26,8 +26,8 @@ Gate A 不是一次性 MVP。除明确标记为 Spike 的 3D 宿主实验外，�
 以下全部满足后才启动生产代码实现：
 
 - [x] Data Contract DC-1～DC-14已由[DR-DC-S-001](./decisions/DR-DC-S-001.md)与[DR-DC-T-001](./decisions/DR-DC-T-001.md)逐项批准，形成[v1.0语义快照](./QiVision_Data_Contract_Specification_v1.0.md)；
-- [ ] 数据管理 DM-1 ~ DM-16 已逐项批准，至少形成 Gate A 所依赖的生命周期/资源池/引用/崩溃语义快照；
-- [ ] A-102～A-104 已把 [C-WORKFLOW](./QiVision_Workflow_Contract_Minimal_Candidate_v0.1.md)、[C-PROJECT](./QiVision_Project_Recipe_Contract_Minimal_Candidate_v0.1.md)、[C-PROTOCOL](./QiVision_Platform_Protocol_Minimal_Candidate_v0.1.md) 的最小预候选提升为**经人类批准的Gate A范围快照**，具有稳定条款 ID、依赖状态、最小 Conformance 入口和Decision Record；这不等于三份完整v1.0已发布；
+- [x] 数据管理 DM-1～DM-16已由[DR-DM-L-001](./decisions/DR-DM-L-001.md)、[DR-DM-E-001](./decisions/DR-DM-E-001.md)与[DR-DM-S-001](./decisions/DR-DM-S-001.md)逐项批准，形成Gate A所依赖的生命周期/资源池/引用/崩溃语义快照；OD-1仍开放；
+- [x] A-102～A-104已把[C-WORKFLOW](./QiVision_Workflow_Contract_Minimal_Candidate_v0.1.md)、[C-PROJECT](./QiVision_Project_Recipe_Contract_Minimal_Candidate_v0.1.md)、[C-PROTOCOL](./QiVision_Platform_Protocol_Minimal_Candidate_v0.1.md)提升为经[DR-WORKFLOW-GATEA-001](./decisions/DR-WORKFLOW-GATEA-001.md)、[DR-PROJECT-GATEA-001](./decisions/DR-PROJECT-GATEA-001.md)、[DR-PROTOCOL-GATEA-001](./decisions/DR-PROTOCOL-GATEA-001.md)批准的Gate A范围快照；这不等于三份完整v1.0已发布；
 - [x] 代码仓库、根`AGENTS.md`、CMake preset、.NET solution和CI骨架已建立；证据见[P-002 Bootstrap](../gates/P-002/P-002_BOOTSTRAP_EVIDENCE.md)与[入口状态表](../gates/preparation/GATE_A_ENTRY_STATUS.md)，Linux实际执行仍归后续环境入口；
 - [x] Builder使用独立分支/worktree、Reviewer默认只读的规则与治理器已建立；每个具体任务仍须登记唯一角色，证据见[入口状态表](../gates/preparation/GATE_A_ENTRY_STATUS.md)；
 - [ ] 每个启动任务已有 `MODULE.md` 和 Work Item；
@@ -49,8 +49,8 @@ Gate A 不是一次性 MVP。除明确标记为 Spike 的 3D 宿主实验外，�
 | DC-S 空间/数值基础 | DC-1~DC-8、DC-11~DC-12 | **已批准：[DR-DC-S-001](./decisions/DR-DC-S-001.md)**；单位、坐标、深度、无效值、精度和旋转/变换已冻结，但不单独解锁生产实现 |
 | DC-T 时间/来源/等价 | DC-9~DC-10、DC-13~DC-14 | **已批准：[DR-DC-T-001](./decisions/DR-DC-T-001.md)**；时钟、事件语义、lineage与ComparisonProfile已冻结，但不单独解锁生产实现 |
 | DM-L 生命周期/观察 | DM-1~DM-5、DM-14、DM-16 | **已批准：[DR-DM-L-001](./decisions/DR-DM-L-001.md)**；Buffer、资源池、Preview与DataPublicationPort责任边界已冻结，但不单独解锁生产实现 |
-| DM-E 交付/执行事实 | DM-6、DM-9、DM-10、DM-15 | 多输入与交付、ExternalEffect、RunRecord、Recording和部分副作用崩溃语义必须一起审 |
-| DM-S 存储/保留/Replay | DM-7~DM-8、DM-11~DM-13 | Artifact引用、Catalog、Retention与Replay按DM-E已冻结的运行事实继续评审 |
+| DM-E 交付/执行事实 | DM-6、DM-9、DM-10、DM-15 | **已批准：[DR-DM-E-001](./decisions/DR-DM-E-001.md)**；冻结多输入与交付、ExternalEffect、RunRecord、Recording和部分副作用崩溃语义 |
+| DM-S 存储/保留/Replay | DM-7~DM-8、DM-11~DM-13 | **已批准：[DR-DM-S-001](./decisions/DR-DM-S-001.md)**；冻结Artifact引用、Catalog、Retention安全边界与Replay，OD-1继续开放 |
 
 **前向依赖 FD-DM16-DM6**：DM-L可以先批准`DataPublicationPort`及其`delivery_profile`字段存在，但DM-L的Decision Record必须把DM-6取值域与语义登记为未决依赖。DM-E若调整Profile分类、交付保证或丢失语义，必须重新检查DM-16的端口形状、兼容性和已批准范围；有规范性影响时重新进入批准，而不是静默沿用DM-L结论。
 
@@ -64,8 +64,8 @@ D8-A可以独立先审；D8-B必须等待Gate A Spike证据。D4、D6、D9、D10
 
 | 类别 | 当前已有 | 尚缺 / 关闭证据 |
 |---|---|---|
-| 人类评审 | D8-A、完整Data Contract与DM-L已批准；DM-E/DM-S仍有可评审清单 | Human Contract/Architecture Owner继续完成DM-E、DM-S的签署记录 |
-| 长期契约输入 | Data Contract v1.0已批准；Workflow、Project/Recipe、Platform Protocol机器候选与向量已建立 | A-102～A-104仍需绑定最终DM快照、完成独立审查和Human Gate A范围批准；Plugin Contract不属于Gate A首批冻结范围 |
+| 人类评审 | D8-A、完整Data Contract、DM-1～DM-16及三份Gate A最小契约范围均已批准 | 契约审批缺口已关闭；D8-B、OD-1及各实现型决策仍按各自Gate处理 |
+| 长期契约输入 | Data Contract v1.0、完整DM Gate A快照及Workflow/Project/Protocol Gate A范围已批准 | Plugin Contract不属于Gate A首批冻结范围；三份有限批准不等于完整契约v1.0 |
 | 仓库与集成 | 平台单仓库Bootstrap、根AGENTS、任务/审查模板和Git历史已建立 | 指定Integrator；完成P-002空构建证据并启用worktree机制。Decision Record仍须引用可恢复commit/tag或SHA-256不可变快照 |
 | 目标环境 | 跨平台目标与验证内容已定义 | 登记Windows x64、Linux x64构建环境和代表性目标工控机；3D/性能Gate必须使用被登记环境 |
 | 数据 | 类型组合和测试规模已定义 | 登记标准2D Replay的哈希/许可/期望摘要；登记300万/500万点云来源，合成数据必须标为synthetic，不得冒充真实设备数据 |
@@ -490,5 +490,6 @@ Gate-A-Evidence/
 | v0.1 数据管理与审核修订 | 接入DM-1~DM-16与DC-14；新增五批契约评审与Decision Record；补最小Artifact、隔离Preview、跨进程Lease死亡/挂起、Actuation磁盘隔离、ExternalEffect/Evidence Gap、Artifact/RunRecord崩溃验证、D8-B双路径证据或人类Waiver |
 | v0.1 AI并行治理修订 | P-002改由Integrator自始拥有并禁止Bootstrap预写模块依赖；明确DAG只排序依赖对、按波次配置Builder/Reviewer容量及A-1xx双审查通道 |
 | v0.1 契约预候选修订 | 澄清入口条件约束A-2xx生产实现而不阻塞A-1xx契约工作；A-102～A-104从最小预候选形成经人类批准的Gate A范围快照；P-002开发期TargetFramework不得形成D10既成事实 |
+| v0.1 Gate A契约批准同步 | DM-E、DM-S及C-WORKFLOW/C-PROJECT/C-PROTOCOL Gate A最小范围由五份Decision Record批准；仅关闭入口#2/#3，保留环境、数据、硬件、3D与Review Eval入口 |
 | v0.1 启动缺口台账 | 登记37个人类评审索引、三份最小预候选、Integrator/Owner、目标环境、数据与Review Eval的当前缺口；Git不替代Decision Record不可变快照 |
 | v0.1 D8-A Transport范围修订 | D8-A由5项责任边界扩为6项，显式纳入独立Transport边界并继续排除具体传输机制与部署形态；总评审索引更新为37项 |

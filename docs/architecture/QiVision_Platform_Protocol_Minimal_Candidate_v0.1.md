@@ -3,7 +3,7 @@
 | 项目 | 内容 |
 |---|---|
 | 文档版本 | v0.1 |
-| 状态 | **A-104 Gate A候选 · 未批准 · 待独立审查与Human Contract Owner批准** |
+| 状态 | **A-104 Gate A最小范围已批准：DR-PROTOCOL-GATEA-001；不是完整Platform Protocol v1.0** |
 | 日期 | 2026-08-12 |
 | 规格等级 | 五项长期契约之一的预候选骨架 |
 | 权威范围 | Studio、Operator、Platform SDK、诊断 CLI 与 Runtime 之间的服务面、会话、能力协商、错误、命令和事件语义 |
@@ -14,9 +14,9 @@
 | 提升工作项 | [Gate A A-104](./QiVision_Gate_A_实施准备与任务依赖_v0.1.md) |
 | 机器候选 | [`contracts/platform-protocol`](../../contracts/platform-protocol/README.md) · [Conformance向量](../../tests/contract/platform-protocol/conformance-vectors.json) |
 
-> **阅读边界**：本文与`contracts/platform-protocol/**`共同构成A-104 Gate A待批准候选，不是完整Platform Protocol v1.0。JSON Schema是语言无关逻辑模型，**不选择JSON线上编码**。所有`PP-xxx`是稳定条款ID，机器候选不得反向改写本文语义。
+> **阅读边界**：本文与`contracts/platform-protocol/**`共同构成由[DR-PROTOCOL-GATEA-001](./decisions/DR-PROTOCOL-GATEA-001.md)批准的A-104 Gate A最小范围快照，不是完整Platform Protocol v1.0。JSON Schema是语言无关逻辑模型，**不选择JSON线上编码**。所有`PP-xxx`是稳定条款ID，机器投影不得反向改写本文语义。
 >
-> **依赖边界**：DC-1～DC-14已由Data Contract v1.0冻结；DM-L七项已由[DR-DM-L-001](./decisions/DR-DM-L-001.md)批准，DM-E/DM-S九项仍未批准。A-104必须绑定这些已批准上游并落地协议投影和往返测试，但上游获批不等于本文已批准，也不得提前固化DM-6的Profile语义。
+> **依赖边界**：DC-1～DC-14已由Data Contract v1.0冻结；DM-1～DM-16分别由[DR-DM-L-001](./decisions/DR-DM-L-001.md)、[DR-DM-E-001](./decisions/DR-DM-E-001.md)与[DR-DM-S-001](./decisions/DR-DM-S-001.md)批准。A-104仅按DR-PROTOCOL-GATEA-001列出的逻辑范围生效；不批准Transport/Codec、安全算法、大数据分块或完整命令面，也不单独授权A-2xx生产实现。
 
 ---
 
@@ -283,7 +283,7 @@ PreviewDescriptor (logical)
 
 ## 11. 上游依赖台账
 
-本表登记A-104必须如何消费上游。DC与DM-L来源已批准，DM-E/DM-S属于本收口包候选；任何上游状态都不能反向证明本Protocol候选已经批准。
+本表登记A-104如何消费已批准的DC/DM上游；C-PROTOCOL自身只在[DR-PROTOCOL-GATEA-001](./decisions/DR-PROTOCOL-GATEA-001.md)列出的Gate A范围内生效。
 
 | 上游来源 | 影响的协议条款 | A-104 所需落地 |
 |---|---|---|
@@ -337,13 +337,13 @@ PreviewDescriptor (logical)
 7. 大数据面测试确认完整图像/点云不进入默认控制消息，Preview 慢/停/断不反压生产；
 8. 候选快照记录版本、哈希、来源依赖、已关闭待定项和仍需 ADR/RFC 的实现选择。
 
-**提升与批准分开。** A-104 Reviewer 的 PASS 只形成待签候选，不能被A-2xx消费。Human Contract Owner必须再通过Decision Record批准明确的Gate A最小条款范围，才能形成Gate A可消费快照；该有限范围批准不等于完整Platform Protocol v1.0已经发布，也不自动批准未来服务面、传输实现或更广兼容承诺。
+**提升与批准分开。** A-104 Reviewer的PASS已由Human Contract Owner通过[DR-PROTOCOL-GATEA-001](./decisions/DR-PROTOCOL-GATEA-001.md)转化为Gate A可消费快照；该有限范围批准不等于完整Platform Protocol v1.0已经发布，也不自动批准未来服务面、传输实现或更广兼容承诺。
 
-当前工作项已形成逻辑Schema、命名空间Registry、样本与PP-CT-01～16语言无关向量；仍须等待DM-E/DM-S批准、独立Reviewer和Human Contract Owner签署。
+当前工作项已形成逻辑Schema、命名空间Registry、样本与PP-CT-01～16语言无关向量，并已完成DM-E/DM-S绑定、独立Reviewer审查与Human Gate A范围签署。该契约入口已满足；A-2xx仍须等待Gate A其余入口。
 
-### 13.1 拟批准的Gate A范围
+### 13.1 已批准的Gate A范围
 
-拟批准PP-001～PP-802及`contracts/platform-protocol/**`的机器投影，限于Handshake、版本/Capability、Session、Request/Response/Error、五个最小Command、Event/gap、PreviewDescriptor、Result/Diagnostic访问和控制面/大数据面隔离。明确排除具体Transport/Codec、认证/加密算法、生产安全完成度、大数据分块、完整Device/Project/Debug命令面和更广兼容承诺。Human批准前本节只是一份范围建议。
+经[DR-PROTOCOL-GATEA-001](./decisions/DR-PROTOCOL-GATEA-001.md)批准的范围为PP-001～PP-802及`contracts/platform-protocol/**`的机器投影，限于Handshake、版本/Capability、Session、Request/Response/Error、五个最小Command、Event/gap、PreviewDescriptor、Result/Diagnostic访问和控制面/大数据面隔离。明确排除具体Transport/Codec、认证/加密算法、生产安全完成度、大数据分块、完整Device/Project/Debug命令面和更广兼容承诺；不等于完整Platform Protocol v1.0。
 
 ---
 
@@ -374,18 +374,18 @@ Conformance 不能凭本预候选编造延迟、吞吐、消息大小或保留�
 
 ## 15. 预候选评审清单
 
-- [ ] 权威范围没有侵入 Data、Workflow、Project、Plugin 或 Algorithm ABI；
-- [ ] Debug/Production Runtime 只差 Host 生命周期、权限和 Capability，没有协议分叉；
-- [ ] 同 Major 协商、Major 拒绝、未知字段与未知 Feature 语义可判定；
-- [ ] `request_id`、`command_id/idempotency_key`、event identity 没有混用；
-- [ ] accepted/completed、disconnect/close、timeout/not-executed 没有混用；
-- [ ] Preview、Result Notification、Actuation Result 和 Recording 交付语义没有混用；
-- [ ] DataRef、BufferRef、ArtifactRef 没有重复定义或互相替代；
-- [ ] ExternalEffect `unknown` 与 `RequiredEvidenceGapAfterActuation` 是正式事件；
-- [ ] 控制面不默认承载完整图像、点云或诊断大包；
-- [ ] 没有选择或暗示特定传输、序列化、认证、加密、压缩实现；
-- [ ] 所有DC/DM依赖都标明真实批准状态、未决边界和回看入口；
-- [ ] A-104 提升与 Human Contract Owner 最终批准明确分开。
+- [x] 权威范围没有侵入 Data、Workflow、Project、Plugin 或 Algorithm ABI；
+- [x] Debug/Production Runtime 只差 Host 生命周期、权限和 Capability，没有协议分叉；
+- [x] 同 Major 协商、Major 拒绝、未知字段与未知 Feature 语义可判定；
+- [x] `request_id`、`command_id/idempotency_key`、event identity 没有混用；
+- [x] accepted/completed、disconnect/close、timeout/not-executed 没有混用；
+- [x] Preview、Result Notification、Actuation Result 和 Recording 交付语义没有混用；
+- [x] DataRef、BufferRef、ArtifactRef 没有重复定义或互相替代；
+- [x] ExternalEffect `unknown` 与 `RequiredEvidenceGapAfterActuation` 是正式事件；
+- [x] 控制面不默认承载完整图像、点云或诊断大包；
+- [x] 没有选择或暗示特定传输、序列化、认证、加密、压缩实现；
+- [x] 所有DC/DM依赖都标明真实批准状态、未决边界和回看入口；
+- [x] A-104 提升与 Human Contract Owner 最终批准明确分开。
 
 ---
 
@@ -393,6 +393,7 @@ Conformance 不能凭本预候选编造延迟、吞吐、消息大小或保留�
 
 | 日期 | 版本 | 变更 |
 |---|---|---|
+| 2026-08-12 | v0.1 Gate A批准状态同步 | DR-PROTOCOL-GATEA-001限范围批准PP-001～PP-802及机器投影；绑定完整DM快照，保留Transport/Codec/Security与完整命令面排除项。 |
 | 2026-08-12 | v0.1 A-104候选提升 | 增加逻辑消息JSON Schema、命名空间Registry、正/负样本与PP-CT-01～16向量；关闭Gate A必需开放项并保留Transport/Security后续ADR；保持未批准。 |
 | 2026-08-12 | v0.1 DM-L状态同步 | 绑定DR-DM-L-001批准状态；保持Platform Protocol本身未批准，并保留DM-6 Profile前向依赖。 |
 | 2026-08-11 | v0.1 | 建立 Platform Protocol 最小预候选；定义稳定 PP 条款、最小服务语义、控制/大数据面边界、DC/DM 依赖、待定项、A-104 提升条件与 Conformance 场景。 |

@@ -3,7 +3,7 @@
 | 项目 | 内容 |
 |---|---|
 | 文档版本 | v0.1 |
-| 状态 | **A-102 Gate A候选 · 未批准 · 待独立审查与Human Contract Owner批准** |
+| 状态 | **A-102 Gate A最小范围已批准：DR-WORKFLOW-GATEA-001；不是完整Workflow Contract v1.0** |
 | 日期 | 2026-08-12 |
 | 契约等级 | 五项长期契约之一 `C-WORKFLOW` 的 Gate A 前置候选 |
 | 目标工作项 | `A-102 Minimal Workflow Contract` |
@@ -13,9 +13,9 @@
 | Gate 入口 | [Gate A 实施准备与任务依赖](./QiVision_Gate_A_实施准备与任务依赖_v0.1.md) |
 | 机器候选 | [`contracts/workflow`](../../contracts/workflow/README.md) · [Conformance向量](../../tests/contract/workflow/conformance-vectors.json) |
 
-> **本文档的性质**：本文与`contracts/workflow/**`共同构成`A-102` Gate A待批准候选，不是完整Workflow Contract v1.0，也不是已批准快照。`WF-xxx`是稳定条款ID；机器Schema只投影本文逻辑语义，不得反向改写条款。
+> **本文档的性质**：本文与`contracts/workflow/**`共同构成由[DR-WORKFLOW-GATEA-001](./decisions/DR-WORKFLOW-GATEA-001.md)批准的`A-102` Gate A最小范围快照；它不是完整Workflow Contract v1.0。`WF-xxx`是稳定条款ID；机器Schema只投影本文逻辑语义，不得反向改写条款。
 >
-> **批准边界**：本文引用的DC-1～DC-14已由Data Contract v1.0冻结；DM-L（DM-1～DM-5、DM-14、DM-16）已由[DR-DM-L-001](./decisions/DR-DM-L-001.md)批准，DM-E/DM-S九项仍未批准。A-102必须绑定这些已批准上游并回看其余候选条款，但Reviewer `PASS`、上游获批、实现通过或示例可运行均不构成Workflow Contract批准。
+> **批准边界**：DC-1～DC-14已由Data Contract v1.0冻结；DM-1～DM-16分别由[DR-DM-L-001](./decisions/DR-DM-L-001.md)、[DR-DM-E-001](./decisions/DR-DM-E-001.md)与[DR-DM-S-001](./decisions/DR-DM-S-001.md)批准。A-102仅按DR-WORKFLOW-GATEA-001列出的Gate A范围生效；该批准不冻结线程、队列、IDL/ABI、Transport、容量或时长数值，也不单独授权A-2xx生产实现。
 
 ---
 
@@ -142,7 +142,7 @@ ExecutionInputSet
 - 缺失、迟到、丢弃和超时必须进入 `ExecutionInputSet`、Node Execution 与指标；不得使用空 DataRef 或伪造时间掩盖；
 - 输出 lineage 和 RunRecord 必须引用实际输入集合。
 
-**上游状态**：DC-9、DC-10、DC-13已批准，DM-6仍为候选；A-102必须投影Data Contract v1.0的时间、事件语义、映射和lineage，并等待DM-6后再冻结交付策略。
+**上游状态**：DC-9、DC-10、DC-13与DM-6均已批准；A-102按本快照投影Data Contract v1.0的时间、事件语义、映射、lineage及交付策略。
 
 **待定 `WF-OD-03`**：最小选择策略的规范参数、冲突优先级和确定性要求尚未冻结，不得由调度器私自创造全局默认值。
 
@@ -221,7 +221,7 @@ Completed -> Ready     （准备下一周期的新 Run）
 
 ### WF-051　Profile 分类候选
 
-下列分类是本收口包推荐批准的DM-6标准Profile Registry，目前**尚未获得Human批准**：
+下列分类是[DR-DM-E-001](./decisions/DR-DM-E-001.md)批准的DM-6标准Profile Registry：
 
 | 候选 Profile | 最小语义 |
 |---|---|
@@ -233,7 +233,7 @@ Completed -> Ready     （准备下一周期的新 Run）
 | Recording Best Effort | 可以不保留载荷，但必须记录 incomplete/not-retained |
 | Telemetry | 可以聚合/采样，必须保留计数和时间窗语义 |
 
-**前向依赖 `FD-WF051-DM6`**：本候选已将七类取值投影到`contracts/workflow/registries.json`。只有DM-6按同一候选值获批后该依赖才关闭；若Human修改分类、丢失或背压语义，必须重新生成Registry并审查WF-050、WF-060，不能沿用当前候选哈希。
+**前向依赖 `FD-WF051-DM6` 已关闭**：DM-6按相同七类取值获批，`contracts/workflow/registries.json`与DM-16端口字段一致。后续若修改分类、丢失或背压语义，必须重新生成Registry并审查WF-050、WF-060，不能沿用本批准快照。
 
 ### WF-052　生产链路隔离
 
@@ -277,7 +277,7 @@ PublicationCompletion（仅accepted后存在）
 - `DataPublication`、`PublicationAdmission`与`PublicationCompletion`是三个独立的机器消息类型；不得把Admission/Completion塞入自由字符串`runFact.state`，也不得用Workflow Edge结果替代观察/持久化消费者的接收与完成事实；
 - 观察者失败不得改变已产生的权威 DataObject 或伪造节点结果。
 
-**依赖状态**：DataRef语义已由DC-13批准；端口存在、职责边界与非阻塞发布不变量已由DM-16批准。`delivery_profile`取值和accepted/rejected语义仍依赖未批准的DM-6，Lease/View物理接口仍依赖未来SDK Interface / Plugin ABI；DM-6结论必须触发`FD-WF051-DM6`回看。在剩余来源批准并完成A-102前，本条不得固化为IDL或ABI，且不得把DM-16批准外推为Workflow Contract已批准。
+**依赖状态**：DataRef语义已由DC-13批准；端口存在、职责边界与非阻塞发布不变量已由DM-16批准；`delivery_profile`取值和accepted/rejected语义已由DM-6批准并关闭`FD-WF051-DM6`。Lease/View物理接口仍依赖未来SDK Interface / Plugin ABI；本Gate A范围批准不得外推为IDL/ABI或完整Workflow Contract v1.0批准。
 
 ### WF-061　发布与生产状态解耦
 
@@ -321,7 +321,7 @@ Sink 对 PLC、机器人或其他外部系统产生副作用时，必须生成�
 
 当副作用处于 `dispatching`、`acknowledged`、`applied_confirmed` 或 `unknown`，而 Required Recording 最终失败时，必须产生 `RequiredEvidenceGapAfterActuation` 正式事件；事件至少关联 Run、effect、Recording Policy 和缺失范围，并交给预先批准的 Project/Job Policy。不得只把 Run 标为普通失败。
 
-**依赖候选**：WF-080 ~ WF-083 依赖 DM-6、DM-9、DM-10、DM-15；Sink 的确认与查询能力依赖 Plugin Contract；处置映射依赖 Project/Recipe Contract；对外订阅编码依赖 Platform Protocol。
+**依赖状态**：WF-080 ~ WF-083依赖的DM-6、DM-9、DM-10、DM-15已由DR-DM-E-001批准；Sink确认与查询能力仍依赖未来Plugin Contract；处置映射和对外订阅逻辑分别受已批准的C-PROJECT/C-PROTOCOL Gate A最小范围约束，具体Plugin能力与线编码仍开放。
 
 ---
 
@@ -405,7 +405,7 @@ WF-CF-09 的吞吐与延迟等价区间必须在测试前按硬件、构建模�
 
 ## 12. A-102 提升条件
 
-以下是`A-102 Minimal Workflow Contract`候选进入Human批准前必须满足的条件。机器候选与向量已经建立，但DM-E/DM-S、独立审查和Human批准仍未闭合：
+以下是`A-102 Minimal Workflow Contract`进入Human批准前的条件；这些条件已经由收口包证据与[DR-WORKFLOW-GATEA-001](./decisions/DR-WORKFLOW-GATEA-001.md)闭合，保留本节作为批准依据与后续回归检查：
 
 1. WF-001 ~ WF-091 均由指定 Contract Editor 保持单一写入所有权，并经过独立 Sol XHigh Reviewer；
 2. DC-1 ~ DC-14、DM-1 ~ DM-16 的人类批准结果已经逐项回填，所有依赖条款完成差异检查；
@@ -416,11 +416,11 @@ WF-CF-09 的吞吐与延迟等价区间必须在测试前按硬件、构建模�
 7. 与 A-103 的 Workflow Schema、A-104 的 Error/Protocol 面以及后续 Plugin Contract 不存在双重权威定义；
 8. Reviewer 结论、未决项、来源文档版本/哈希和 Evidence Pack 均可追踪；Reviewer `PASS` 后仍须由 Human Contract Owner 按 Decision Record 流程批准，才能形成可供生产实现消费的版本快照。
 
-本工作项已形成机器候选与向量，但在DM-E/DM-S批准、独立Reviewer完成且Human Contract Owner签署Gate A范围Decision Record前，仍只允许文档评审、Bootstrap和不固化公共布局的隔离Spike。
+本工作项已形成机器候选、向量和Human Gate A范围Decision Record。该契约入口已满足，但A-2xx仍须等待Gate A其余环境、数据、硬件、MODULE/Work Item与Review Eval入口。
 
-## 12.1 拟批准的Gate A范围
+## 12.1 已批准的Gate A范围
 
-拟批准范围为WF-001～WF-091及其在`contracts/workflow/**`中的机器投影，限于Source/Process/Sink、端口/DAG、状态事实、取消/Deadline/重试、ExecutionInputSet、七类Delivery Profile、DataPublicationPort、ExternalEffect/EvidenceGap和最小执行事实。明确排除调度/线程/队列实现、容量与时长数值、Plugin ABI、RunRecord物理格式和完整Job Orchestration。Human批准前本节只是一份范围建议。
+经[DR-WORKFLOW-GATEA-001](./decisions/DR-WORKFLOW-GATEA-001.md)批准的范围为WF-001～WF-091及其在`contracts/workflow/**`中的机器投影，限于Source/Process/Sink、端口/DAG、状态事实、取消/Deadline/重试、ExecutionInputSet、七类Delivery Profile、DataPublicationPort、ExternalEffect/EvidenceGap和最小执行事实。明确排除调度/线程/队列实现、容量与时长数值、Plugin ABI、RunRecord物理格式、Transport和完整Job Orchestration；不等于完整Workflow Contract v1.0。
 
 ---
 
@@ -446,6 +446,7 @@ WF-CF-09 的吞吐与延迟等价区间必须在测试前按硬件、构建模�
 
 | 版本 | 变更 |
 |---|---|
+| v0.1 Gate A批准状态同步 | DR-WORKFLOW-GATEA-001限范围批准WF-001～WF-091及机器投影；绑定全部DM批准状态并关闭FD-WF051-DM6；保留实现与完整v1.0排除项 |
 | v0.1 Gate A独立审查修订 | 将Publication Admission/Completion投影为独立机器消息并强化WF-CF-10；把Run/Node状态枚举与Registry绑定，拒绝拼写错误状态；不选择线程、队列、IDL或Transport实现 |
 | v0.1 A-102候选提升 | 增加Workflow JSON Schema、Registry、状态竞争表和WF-CF-01～14语言无关向量；关闭Gate A所需开放项并登记后续归属；保持未批准 |
 | v0.1 DM-L一致性修订 | 收紧WF-060：调度线程发布有界非阻塞且不内联订阅者工作；明确DM-16不提前批准DM-6的Profile分类或accepted/rejected语义 |
