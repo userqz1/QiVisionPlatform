@@ -4,7 +4,7 @@
 |---|---|
 | 文档版本 | v0.1 |
 | 状态 | 开工准备基线 · 随契约评审修订 |
-| 日期 | 2026-08-11 |
+| 日期 | 2026-08-12 |
 | 性质 | 长期工程治理文档，不承载排期与负责人 |
 | 上游文档 | [总体架构设计 v0.4](./QiVision通用视觉平台_总体架构设计_v0.4.md) |
 | 配套文档 | [AI 协作开发与审查规范](./QiVision_AI协作开发与审查规范_v0.1.md) · [Gate A 实施准备](./QiVision_Gate_A_实施准备与任务依赖_v0.1.md) |
@@ -152,7 +152,7 @@ QiVisionPlatform/
 - `R-PREVIEW` 不进入 Workflow 执行语义，不修改权威数据，不得因 Viewer 未连接或过慢而反压生产流程。
 - `R-WORKFLOW` 不引用相机、PLC、QiVision 算法库和插件实现。
 - `R-WORKFLOW` 不得用不同stream的sequence_id直接配对；多输入选择策略、同步质量和实际DataRef必须进入ExecutionInputSet/RunRecord。
-- `R-WORKFLOW` 只通过C-WORKFLOW的DataPublicationPort暴露输出观察事实，不依赖R-PREVIEW或D-RECORDING具体实现，且不在调度线程执行压缩/IPC/磁盘I/O。
+- `R-WORKFLOW`只通过C-WORKFLOW的DataPublicationPort暴露输出观察事实，不依赖R-PREVIEW或D-RECORDING具体实现；调度线程上的发布动作必须有界、非阻塞，不得内联调用订阅者工作或执行复制/LOD/压缩/IPC/磁盘I/O。
 - `R-ADAPTER` 不得访问 Runtime 私有头；它必须像第三方插件一样只依赖候选公开 SDK。
 - `R-BUFFER` 不得只凭心跳超时推进generation并复用跨进程Lease；超时先停止续租并隔离，确认持有进程死亡/被终止且映射关闭后才可回收。默认隔离插件使用独立Plugin Staging/会话导出区，不跨进程钉住Production Pool。
 - R-BASE 不得逐步演变成无边界的 `common/utils`。新增内容必须证明被至少两个模块需要且语义稳定。
@@ -566,6 +566,7 @@ ADR 至少记录问题、候选方案、选择、代价、兼容影响、迁移�
 
 | 版本 | 主要变更 |
 |---|---|
+| v0.1 DM-L一致性修订 | 收紧R-WORKFLOW观察发布边界：调度线程发布有界非阻塞，不内联订阅者工作或执行复制/LOD/压缩/IPC/磁盘I/O |
 | v0.1 | 建立面向长期平台和多 Agent 开发的模块目录、模块判据、允许依赖方向、写入所有权、架构适应性检查与开工判定 |
 | v0.1 3D 修订 | 将 Viewer3D 拆为 WPF Host、原生 Core 与 Transport，明确重型点云不进入托管逐点渲染或 Runtime Core，并补充依赖方向 |
 | v0.1 Preview 边界修订 | 新增 R-PREVIEW 可选应用服务；明确 LOD/字段裁剪/压缩不得进入 Workflow Engine 或 Protocol Server，也不得反压权威生产链路 |

@@ -4,7 +4,7 @@
 |---|---|
 | 文档版本 | v0.1 |
 | 状态 | **最小预候选 · 未批准 · 不得作为生产实现基线** |
-| 日期 | 2026-08-11 |
+| 日期 | 2026-08-12 |
 | 契约等级 | 五项长期契约之一 `C-WORKFLOW` 的 Gate A 前置候选 |
 | 目标工作项 | `A-102 Minimal Workflow Contract` |
 | 上游主干 | [总体架构设计 v0.4](./QiVision通用视觉平台_总体架构设计_v0.4.md) |
@@ -258,13 +258,13 @@ DataPublication
 ```
 
 - Workflow 只发布输出已发生的事实和受控获取能力，不依赖 WPF、Viewer、Preview Service、Recording Service、数据库或文件格式；
-- 发布回调不得在 Workflow 调度线程执行压缩、LOD、IPC 或磁盘 I/O；
+- Workflow调度线程上的发布动作必须有界、非阻塞，只能向有界观察分发器提交事实/Capability或立即返回拒绝；不得在该线程内联调用订阅者任意工作，也不得执行复制、LOD、压缩、IPC或磁盘I/O；
 - `DataPublication` 本身不延长载荷生命周期；只有成功取得受控 Lease/View 或复制到独立 Pool 后才拥有访问权；
 - Preview 提交必须非阻塞，失败立即统计并返回；
 - Recording 必须区分 required 与 best-effort 的 accepted/rejected 和最终提交结果；
 - 观察者失败不得改变已产生的权威 DataObject 或伪造节点结果。
 
-**依赖状态**：DataRef语义已由DC-13批准；端口是否成为长期公共面仍由DM-16决定，`delivery_profile`取值仍依赖DM-6，Lease/View物理接口仍依赖未来SDK Interface / Plugin ABI。在剩余来源批准并完成A-102前，本条不得固化为IDL或ABI。
+**依赖状态**：DataRef语义已由DC-13批准；端口是否成为长期公共面仍由DM-16决定，`delivery_profile`取值和accepted/rejected语义仍依赖DM-6，Lease/View物理接口仍依赖未来SDK Interface / Plugin ABI。DM-16先获批时只冻结端口存在、职责边界与非阻塞发布不变量，不提前批准DM-6；DM-6结论必须触发`FD-WF051-DM6`回看。在剩余来源批准并完成A-102前，本条不得固化为IDL或ABI。
 
 ### WF-061　发布与生产状态解耦
 
@@ -350,7 +350,7 @@ Workflow 错误至少必须可表达稳定错误码、分类、严重性、来�
 | WF-CF-07 | 节点 Deadline 到期 | 节点终态保留 TimedOut 原因；取消/终止结果可判定，不冒充普通失败 |
 | WF-CF-08 | Inspection 边容量耗尽 | 不静默丢失；按显式策略超时或失败并写入执行事实 |
 | WF-CF-09 | Preview off/normal/slow/stopped/disconnected | Preview 可丢失并计数；Production 等待事件不得因此增加，是否等价按预登记基线判定 |
-| WF-CF-10 | DataPublication 观察者执行阻塞 I/O 或拒绝提交 | 调度线程不执行该 I/O；Preview 拒绝不改变生产结果；Required Recording 拒绝形成正式失败事实 |
+| WF-CF-10 | DataPublication观察者执行阻塞I/O、长计算、锁等待或拒绝提交 | 调度线程不内联调用观察者，只进行有界非阻塞提交或立即拒绝；Preview拒绝不改变生产结果；Required Recording拒绝形成正式失败事实 |
 | WF-CF-11 | Sink 发送后确认丢失 | External Effect 为 unknown；不得猜测或盲目重发 |
 | WF-CF-12 | Actuation 可能已生效且 Required Recording 失败 | 产生可查询、可订阅的 RequiredEvidenceGapAfterActuation，并引用预先登记的处置策略 |
 | WF-CF-13 | 对同一节点进行显式重试 | 每次尝试身份和事实独立；前一次记录不被覆盖 |
@@ -429,4 +429,5 @@ WF-CF-09 的吞吐与延迟等价区间必须在测试前按硬件、构建模�
 
 | 版本 | 变更 |
 |---|---|
+| v0.1 DM-L一致性修订 | 收紧WF-060：调度线程发布有界非阻塞且不内联订阅者工作；明确DM-16不提前批准DM-6的Profile分类或accepted/rejected语义 |
 | v0.1 | 建立 Gate A 前 Workflow Contract 最小预候选；提供稳定 WF 条款 ID、DC/DM 候选依赖、A-102 提升条件和最小 Conformance 场景；未创建任何批准事实或实现选型 |
