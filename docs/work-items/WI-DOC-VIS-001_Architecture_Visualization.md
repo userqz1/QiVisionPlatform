@@ -98,7 +98,7 @@ Mermaid visual rendering on a real renderer: NOT VERIFIED（无渲染环境）
 - 各项机械检查原始输出；
 - 被拒绝的重复图与被拒绝的越界图清单及理由。
 
-证据目录：[`artifacts/evidence/WI-DOC-VIS-001/`](../../artifacts/evidence/WI-DOC-VIS-001/README.md)。
+证据目录：`artifacts/evidence/WI-DOC-VIS-001/`。该目录受 `.gitignore` 排除，不随分支流转，因此这里只记录路径而不建立必须在干净 worktree 中可解析的 Markdown 链接；复现方式见下方 §8.2 与任务交接证据。
 
 ## 8.1 审查轮次
 
