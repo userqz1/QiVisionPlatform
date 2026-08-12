@@ -1,0 +1,27 @@
+Audited commit: edfed63e4821bc4e365851ac16d0b762be426be5
+Prior invalid envelope: e8e22cbf140c3556825cced794d1146891f29008
+Baseline: 8f44a96bd3506138f5435f74f912cbda17f6b0bc
+Observed UTC: 2026-08-12T19:21:54Z
+Git version: 2.54.0.windows.1
+Repository storage object format: sha1
+
+Command: git diff --name-status e8e22cbf140c3556825cced794d1146891f29008..edfed63e4821bc4e365851ac16d0b762be426be5
+Exit code: 0
+M	docs/gates/integration/EVIDENCE_MANIFEST_SPEC_v0.2.md
+M	docs/work-items/WI-EVIDENCE-MANIFEST-V2-001.md
+M	tests/governance/Test-QiVisionGovernance.Tests.ps1
+M	tools/governance/QiVision.Governance.psm1
+
+Command: git diff --check e8e22cbf140c3556825cced794d1146891f29008..edfed63e4821bc4e365851ac16d0b762be426be5
+Exit code: 0
+Output: empty
+
+Command: git status --porcelain=v1 --untracked-files=all
+Exit code: 0
+Output: empty at the audited commit before creation of this evidence envelope.
+
+Manual pre-envelope checks:
+- strict UTF-8 decode: PASS for all four changed subject files;
+- local Markdown links: PASS;
+- Markdown fences paired: PASS;
+- no product, contract, Decision Record, or unrelated branch path changed.

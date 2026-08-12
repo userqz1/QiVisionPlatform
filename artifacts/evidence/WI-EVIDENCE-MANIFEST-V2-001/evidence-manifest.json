@@ -1,22 +1,27 @@
 {
   "schema_version": "qivision.evidence-manifest/2",
   "work_item": "WI-EVIDENCE-MANIFEST-V2-001",
-  "audited_commit": "6c0932b4edd2ba51eca80e196eddac27bda14cfe",
+  "audited_commit": "edfed63e4821bc4e365851ac16d0b762be426be5",
   "artifacts": [
     {
-      "id": "governance-tests",
-      "path": "artifacts/evidence/WI-EVIDENCE-MANIFEST-V2-001/governance-tests.log",
-      "sha256": "6312FE31B8A438DBA2F9CEFC202504A4609032C81B6BA2244C81CA458C25A405"
+      "id": "review-repair-tests",
+      "path": "artifacts/evidence/WI-EVIDENCE-MANIFEST-V2-001/review-repair-tests.log",
+      "sha256": "08B1B93D31F63BA9C6E6D8DFF7D95A8DA9B51FCA148E73C35D4D03B89F0F85CE"
     },
     {
-      "id": "subject-governance",
-      "path": "artifacts/evidence/WI-EVIDENCE-MANIFEST-V2-001/subject-governance.log",
-      "sha256": "57E0E24A6C7F84585519632F11F5238175F27A257252622EE320BCEC494C92F4"
+      "id": "review-repair-subject-governance",
+      "path": "artifacts/evidence/WI-EVIDENCE-MANIFEST-V2-001/review-repair-subject-governance.log",
+      "sha256": "7878D17C8621133FEF2D2CF359430A6575B5B6D826E80DF00D3F36A29E861869"
     },
     {
-      "id": "subject-diff-audit",
-      "path": "artifacts/evidence/WI-EVIDENCE-MANIFEST-V2-001/subject-diff-audit.log",
-      "sha256": "1134D6354BA251ADA9E8A063EE81194C6DE5B907EA88B06871C94BEBF2B7B59E"
+      "id": "review-repair-old-envelope-block",
+      "path": "artifacts/evidence/WI-EVIDENCE-MANIFEST-V2-001/review-repair-old-envelope-block.log",
+      "sha256": "E54C971CABCB3C4F7EDFF42935E36300E048E5D645891ADC7B56277E9E5AD2BF"
+    },
+    {
+      "id": "review-repair-diff-audit",
+      "path": "artifacts/evidence/WI-EVIDENCE-MANIFEST-V2-001/review-repair-diff-audit.log",
+      "sha256": "0E488F4AD8363980B59BAA79A04E2F8DE4073E6D4C805F57133D7415FF2599E0"
     }
   ],
   "required_checks": [
@@ -26,21 +31,21 @@
       "command": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File tests\\governance\\Test-QiVisionGovernance.Tests.ps1",
       "exit_code": 0,
       "status": "PASS",
-      "evidence_ids": ["governance-tests"]
+      "evidence_ids": ["review-repair-tests"]
     },
     {
       "id": "REQ-FINAL-SCOPED-GOVERNANCE",
       "kind": "command",
       "status": "NOT_VERIFIED",
-      "reason": "The final evidence-envelope HEAD does not exist until this Manifest is committed; its post-commit result is reported externally and cannot be added to the same envelope without extending HEAD again."
+      "reason": "The final evidence-envelope HEAD does not exist until this Manifest is committed; its post-commit result is external layer-3 attestation and cannot be added recursively to this envelope."
     },
     {
       "id": "REQ-DIFF-CLEAN",
       "kind": "command",
-      "command": "git diff --check 8f44a96bd3506138f5435f74f912cbda17f6b0bc..6c0932b4edd2ba51eca80e196eddac27bda14cfe; git status --porcelain",
+      "command": "git diff --check e8e22cbf140c3556825cced794d1146891f29008..edfed63e4821bc4e365851ac16d0b762be426be5; git status --porcelain=v1 --untracked-files=all",
       "exit_code": 0,
       "status": "PASS",
-      "evidence_ids": ["subject-diff-audit"]
+      "evidence_ids": ["review-repair-diff-audit"]
     },
     {
       "id": "REQ-UTF8-DOCS",
@@ -48,49 +53,54 @@
       "command": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools\\governance\\Invoke-QiVisionGovernanceCheck.ps1 -RepositoryRoot <worktree> -BaseRef 8f44a96bd3506138f5435f74f912cbda17f6b0bc -WorkItemPath docs\\work-items\\WI-EVIDENCE-MANIFEST-V2-001.md -EnforceBootstrapIsolation",
       "exit_code": 0,
       "status": "PASS",
-      "evidence_ids": ["subject-governance"]
+      "evidence_ids": ["review-repair-subject-governance"]
     },
     {
       "id": "REQ-INDEPENDENT-REVIEW",
       "status": "NOT_VERIFIED",
-      "reason": "Independent Reviewer has not reviewed this Builder branch."
+      "reason": "Independent Reviewer has not reviewed the replacement audited/envelope commits."
     }
   ],
   "acceptance": [
     {
       "id": "AC-01",
       "status": "PASS",
-      "evidence_ids": ["governance-tests"]
+      "evidence_ids": ["review-repair-tests"]
     },
     {
       "id": "AC-02",
       "status": "PASS",
-      "evidence_ids": ["governance-tests"]
+      "evidence_ids": ["review-repair-tests", "review-repair-diff-audit"]
     },
     {
       "id": "AC-03",
       "status": "PASS",
-      "evidence_ids": ["governance-tests"]
+      "evidence_ids": ["review-repair-tests"]
     },
     {
       "id": "AC-04",
       "status": "PASS",
-      "evidence_ids": ["governance-tests"]
+      "evidence_ids": ["review-repair-tests"]
     },
     {
       "id": "AC-05",
       "status": "PASS",
-      "evidence_ids": ["governance-tests"]
+      "evidence_ids": ["review-repair-tests"]
     },
     {
       "id": "AC-06",
       "status": "PASS",
-      "evidence_ids": ["governance-tests"]
+      "evidence_ids": ["review-repair-tests"]
     },
     {
       "id": "AC-07",
       "status": "NOT_VERIFIED",
-      "reason": "Final v2 validation is executed only after the evidence envelope becomes a clean committed HEAD."
+      "reason": "Final v2 validation is executed only after the evidence envelope becomes a clean committed HEAD and is reported externally."
+    },
+    {
+      "id": "AC-08",
+      "status": "PASS",
+      "evidence_ids": ["review-repair-tests"]
     }
   ]
 }
