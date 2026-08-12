@@ -1,27 +1,27 @@
 {
   "schema_version": "qivision.evidence-manifest/2",
   "work_item": "WI-EVIDENCE-MANIFEST-V2-001",
-  "audited_commit": "edfed63e4821bc4e365851ac16d0b762be426be5",
+  "audited_commit": "61fb98dff9c23a4390edb6d715aabd3395577a4b",
   "artifacts": [
     {
-      "id": "review-repair-tests",
-      "path": "artifacts/evidence/WI-EVIDENCE-MANIFEST-V2-001/review-repair-tests.log",
-      "sha256": "08B1B93D31F63BA9C6E6D8DFF7D95A8DA9B51FCA148E73C35D4D03B89F0F85CE"
+      "id": "round2-route-tests",
+      "path": "artifacts/evidence/WI-EVIDENCE-MANIFEST-V2-001/round2-route-tests.log",
+      "sha256": "241D3D37B3A2B8413C2B05B933B00814C499CB134099AF7339278A8C09A7449D"
     },
     {
-      "id": "review-repair-subject-governance",
-      "path": "artifacts/evidence/WI-EVIDENCE-MANIFEST-V2-001/review-repair-subject-governance.log",
-      "sha256": "7878D17C8621133FEF2D2CF359430A6575B5B6D826E80DF00D3F36A29E861869"
+      "id": "round2-subject-governance",
+      "path": "artifacts/evidence/WI-EVIDENCE-MANIFEST-V2-001/round2-subject-governance.log",
+      "sha256": "0E295365EF7C878279F9F7A8B10816B102FD671F2486FB20AD6D2DE380D334E0"
     },
     {
-      "id": "review-repair-old-envelope-block",
-      "path": "artifacts/evidence/WI-EVIDENCE-MANIFEST-V2-001/review-repair-old-envelope-block.log",
-      "sha256": "E54C971CABCB3C4F7EDFF42935E36300E048E5D645891ADC7B56277E9E5AD2BF"
+      "id": "round2-old-envelope-block",
+      "path": "artifacts/evidence/WI-EVIDENCE-MANIFEST-V2-001/round2-old-envelope-block.log",
+      "sha256": "74674B2CC8EC90A6118450AAE725FD81DAFAB648D4A634168AC9BDEE1D838DA1"
     },
     {
-      "id": "review-repair-diff-audit",
-      "path": "artifacts/evidence/WI-EVIDENCE-MANIFEST-V2-001/review-repair-diff-audit.log",
-      "sha256": "0E488F4AD8363980B59BAA79A04E2F8DE4073E6D4C805F57133D7415FF2599E0"
+      "id": "round2-diff-audit",
+      "path": "artifacts/evidence/WI-EVIDENCE-MANIFEST-V2-001/round2-diff-audit.log",
+      "sha256": "A29E5BFB10EF19EE5DC6B0BA18B959902DD46D58E7C6F439497742D702EB56A4"
     }
   ],
   "required_checks": [
@@ -31,7 +31,7 @@
       "command": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File tests\\governance\\Test-QiVisionGovernance.Tests.ps1",
       "exit_code": 0,
       "status": "PASS",
-      "evidence_ids": ["review-repair-tests"]
+      "evidence_ids": ["round2-route-tests"]
     },
     {
       "id": "REQ-FINAL-SCOPED-GOVERNANCE",
@@ -42,10 +42,10 @@
     {
       "id": "REQ-DIFF-CLEAN",
       "kind": "command",
-      "command": "git diff --check e8e22cbf140c3556825cced794d1146891f29008..edfed63e4821bc4e365851ac16d0b762be426be5; git status --porcelain=v1 --untracked-files=all",
+      "command": "git diff --check e81b9e58ee9235770ae60760ad4e7986f7c019e4..61fb98dff9c23a4390edb6d715aabd3395577a4b; git status --porcelain=v1 --untracked-files=all",
       "exit_code": 0,
       "status": "PASS",
-      "evidence_ids": ["review-repair-diff-audit"]
+      "evidence_ids": ["round2-diff-audit"]
     },
     {
       "id": "REQ-UTF8-DOCS",
@@ -53,44 +53,44 @@
       "command": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools\\governance\\Invoke-QiVisionGovernanceCheck.ps1 -RepositoryRoot <worktree> -BaseRef 8f44a96bd3506138f5435f74f912cbda17f6b0bc -WorkItemPath docs\\work-items\\WI-EVIDENCE-MANIFEST-V2-001.md -EnforceBootstrapIsolation",
       "exit_code": 0,
       "status": "PASS",
-      "evidence_ids": ["review-repair-subject-governance"]
+      "evidence_ids": ["round2-subject-governance"]
     },
     {
       "id": "REQ-INDEPENDENT-REVIEW",
       "status": "NOT_VERIFIED",
-      "reason": "Independent Reviewer has not reviewed the replacement audited/envelope commits."
+      "reason": "Independent Reviewer has not reviewed the Round 2 replacement audited/envelope commits."
     }
   ],
   "acceptance": [
     {
       "id": "AC-01",
       "status": "PASS",
-      "evidence_ids": ["review-repair-tests"]
+      "evidence_ids": ["round2-route-tests"]
     },
     {
       "id": "AC-02",
       "status": "PASS",
-      "evidence_ids": ["review-repair-tests", "review-repair-diff-audit"]
+      "evidence_ids": ["round2-route-tests", "round2-diff-audit"]
     },
     {
       "id": "AC-03",
       "status": "PASS",
-      "evidence_ids": ["review-repair-tests"]
+      "evidence_ids": ["round2-route-tests"]
     },
     {
       "id": "AC-04",
       "status": "PASS",
-      "evidence_ids": ["review-repair-tests"]
+      "evidence_ids": ["round2-route-tests"]
     },
     {
       "id": "AC-05",
       "status": "PASS",
-      "evidence_ids": ["review-repair-tests"]
+      "evidence_ids": ["round2-route-tests"]
     },
     {
       "id": "AC-06",
       "status": "PASS",
-      "evidence_ids": ["review-repair-tests"]
+      "evidence_ids": ["round2-route-tests"]
     },
     {
       "id": "AC-07",
@@ -100,7 +100,7 @@
     {
       "id": "AC-08",
       "status": "PASS",
-      "evidence_ids": ["review-repair-tests"]
+      "evidence_ids": ["round2-route-tests"]
     }
   ]
 }
