@@ -273,7 +273,8 @@ function Test-QiVisionBootstrapIsolation {
     foreach ($file in $files) {
         $text = [System.IO.File]::ReadAllText($file.FullName, [System.Text.Encoding]::UTF8)
         if ($text -match '(?im)^\s*(target_link_libraries|add_dependencies)\s*\(' -or $text -match '(?i)<ProjectReference\b') {
-            $relative = $file.FullName.Substring(([System.IO.Path]::GetFullPath($RepositoryRoot)).Length).TrimStart('\\', '/').Replace('\\', '/')
+            $trimChars = [char[]]@([char]'\', [char]'/')
+            $relative = $file.FullName.Substring(([System.IO.Path]::GetFullPath($RepositoryRoot)).Length).TrimStart($trimChars).Replace('\', '/')
             $violations.Add($relative)
         }
     }

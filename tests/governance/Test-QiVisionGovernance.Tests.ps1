@@ -142,6 +142,21 @@ Stop.
     }
     $nonAsciiChecks = @(Test-QiVisionWorkItemChanges -ChangedFiles $changedFiles -Scope $nonAsciiScope)
     Assert-True (@($nonAsciiChecks | Where-Object { $_.id -eq 'SCOPE-002' -and $_.status -eq 'BLOCK' }).Count -eq 1) 'A changed protected non-ASCII path must BLOCK SCOPE-002.'
+
+    # Regression: Windows PowerShell 5.1 must pass a char array to TrimStart.
+    # A two-character string such as '\\' cannot bind to System.Char and used
+    # to crash Bootstrap isolation as soon as any build file was enumerated.
+    $bootstrapRoot = Join-Path $tempRoot 'bootstrap-isolation'
+    $bootstrapModule = Join-Path $bootstrapRoot $nonAsciiName
+    New-Item -ItemType Directory -Path $bootstrapModule -Force | Out-Null
+    $bootstrapCMake = Join-Path $bootstrapModule 'CMakeLists.txt'
+    "add_library(test_target INTERFACE)" | Set-Content -LiteralPath $bootstrapCMake -Encoding UTF8
+    $bootstrapPass = Test-QiVisionBootstrapIsolation -RepositoryRoot $bootstrapRoot
+    Assert-True ($bootstrapPass.status -eq 'PASS') 'Bootstrap isolation must run under Windows PowerShell 5.1 and accept an isolated target in a non-ASCII path.'
+
+    "target_link_libraries(test_target INTERFACE forbidden_target)" | Add-Content -LiteralPath $bootstrapCMake -Encoding UTF8
+    $bootstrapBlock = Test-QiVisionBootstrapIsolation -RepositoryRoot $bootstrapRoot
+    Assert-True ($bootstrapBlock.status -eq 'BLOCK') 'Bootstrap isolation must report a dependency declaration after path normalization.'
 }
 finally {
     $resolvedTemp = [System.IO.Path]::GetFullPath($tempRoot)
