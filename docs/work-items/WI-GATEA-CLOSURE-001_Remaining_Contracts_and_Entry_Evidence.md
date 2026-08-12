@@ -157,4 +157,4 @@ Product build: NOT APPLICABLE（本工作项不含产品代码）
 | RV-GAC-005 | Schema拒绝与行为拒绝样本使用不同后缀 | Project/Protocol样本名与验证脚本 |
 | RV-GAC-006 | `run-state`与`node-state`按Registry投影为Schema枚举，并增加拼写错误负向样本 | Workflow Schema、Registry一致性检查与样本 |
 
-修复后必须重新生成不可变候选commit、四组Manifest和五份Decision Record草稿绑定；原Reviewer只需有限复审上述六项及新哈希，不得把C-PROTOCOL的首轮PASS误写为Human Approval。
+最终修复候选为`782284a2c7eadea5e3d0a177750276304b0e969c`；其Project负向样本额外满足“移除唯一目标缺陷后与正常样本逐对象相同”的敏感性检查。必须以该commit重新生成四组Manifest和五份Decision Record草稿绑定；原Reviewer只需有限复审上述六项及新哈希，不得把C-PROTOCOL的首轮PASS误写为Human Approval。

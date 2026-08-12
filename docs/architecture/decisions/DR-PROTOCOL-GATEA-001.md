@@ -12,7 +12,7 @@
 
 | 输入 | Commit / SHA-256 |
 |---|---|
-| Candidate commit | `85cf3d6d7b7ed4795be8d74ebb767387a42dc2af` |
+| Candidate commit | `782284a2c7eadea5e3d0a177750276304b0e969c` |
 | Platform Protocol候选正文 | `49b38c9e983e869a8b80861527bf2b435cdf6860b5d8a67222ebe23dd8242970` |
 | Protocol组Manifest | `a8d06aec204f4727ca1630182fc436aa4b4693dc02ff0fc3c9076b5c0a2faecf`；[完整清单](../../gates/preparation/GATE_A_CANDIDATE_HASHES.md) |
 | Conformance vectors | `6766479db5ca3e0707b62443224751219e7f5e2b403b7a89adcfe8801c7fa363` |

@@ -16,7 +16,7 @@
 | 字段 | 值 |
 |---|---|
 | Source document | `docs/architecture/QiVision_数据模型与数据管理架构_v0.1.md` |
-| Candidate commit | `85cf3d6d7b7ed4795be8d74ebb767387a42dc2af` |
+| Candidate commit | `782284a2c7eadea5e3d0a177750276304b0e969c` |
 | Source SHA-256 | `704ac319aa469497e29423c15912efe939070979244bbad19367436d9bb7a8f4` |
 | Hash manifest | [Gate A候选哈希清单](../../gates/preparation/GATE_A_CANDIDATE_HASHES.md) |
 | Reviewed decisions | DM-7、DM-8、DM-11、DM-12、DM-13 |

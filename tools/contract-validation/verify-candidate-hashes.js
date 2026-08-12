@@ -5,7 +5,7 @@ const { spawnSync } = require('child_process');
 const path = require('path');
 
 const root = path.resolve(process.argv[2] || process.cwd());
-const commit = '85cf3d6d7b7ed4795be8d74ebb767387a42dc2af';
+const commit = '782284a2c7eadea5e3d0a177750276304b0e969c';
 
 function git(args) {
   const result = spawnSync('git', ['-C', root, ...args], { encoding: null, windowsHide: true });
@@ -84,7 +84,7 @@ const groups = {
 const expected = {
   dm: '11794c180d6129a00e47a2037f16e8e2b0fbcf7974cadaef100950a40de2838d',
   workflow: '46ba2442444bf4abb360e6c1bfab316aa1bb22d66c8cadf584b931f094bda7b1',
-  project: '8cd7a689768acde330eed20659343a2278e0b69598276a0a4d1f90618c813a91',
+  project: '755d72bd4b4cef71f2159ae6322b323314459098b88cd4a98c67c7ee00ccb18c',
   protocol: 'a8d06aec204f4727ca1630182fc436aa4b4693dc02ff0fc3c9076b5c0a2faecf',
 };
 

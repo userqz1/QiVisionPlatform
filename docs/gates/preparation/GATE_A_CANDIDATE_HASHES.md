@@ -2,10 +2,10 @@
 
 | 项目 | 值 |
 |---|---|
-| 候选Commit | `85cf3d6d7b7ed4795be8d74ebb767387a42dc2af` |
+| 候选Commit | `782284a2c7eadea5e3d0a177750276304b0e969c` |
 | 基线 | `main@e44df6bfe7257de30494cd11274ca1979003ee36` |
 | 状态 | **Round 1修复后的不可变审查输入；尚未批准** |
-| 取代 | `75c44413be3d6cf2a2608cdd43b45cee37a10d78`及其哈希（被RV-GAC-001～006取代，不得签署） |
+| 取代 | `75c44413be3d6cf2a2608cdd43b45cee37a10d78`及中间修复候选`85cf3d6d7b7ed4795be8d74ebb767387a42dc2af`（均不得签署） |
 | 算法 | SHA-256，小写十六进制 |
 
 目录Manifest摘要按如下规范计算：取该组下方列出的全部文件，按仓库相对路径执行**区分大小写的Unicode ordinal升序**；每行编码为`<lowercase_sha256><两个空格><path>\n`；对全部UTF-8无BOM字节再次计算SHA-256。该算法不包含本清单自身。
@@ -50,12 +50,12 @@ Workflow组Manifest SHA-256：`46ba2442444bf4abb360e6c1bfab316aa1bb22d66c8cadf58
 | `tests/contract/project-schema/conformance-vectors.json` | `de3706dded48eaf1c3371afc3789973f4856211a3aaa71748aeae6bfa75b1881` |
 | `tests/contract/project-schema/samples/migration.migrated-copy.valid.json` | `f60b82592cbb00418a7f0eac6d5f98e5c661abbec8e96bc1da4750e84d8ba6d3` |
 | `tests/contract/project-schema/samples/migration.rejected.valid.json` | `92294f185030c4fd8b6cb50adcf9eb8b15079f139b98b7c76d61dcd04e22b1d7` |
-| `tests/contract/project-schema/samples/project.absolute-path.schema-reject.json` | `b98dd04b54cc6c0410eabee2e63c72ef113bdd85a71b90780420d9c1861f168d` |
+| `tests/contract/project-schema/samples/project.absolute-path.schema-reject.json` | `535de1492970b64fc290f9b9ea389f9f3a95cc99a57835f9f700c4aae70a2385` |
 | `tests/contract/project-schema/samples/project.current.valid.json` | `4bfb10f5d43cdfecf38894692facd2de9e071d2b5181ff8f0721b7c07c2820ab` |
 | `tests/contract/project-schema/samples/project.same-major-old.input.json` | `03cb8d5767b1b1f8073940bd943a316fadca65f866e03cf339d38d6dce57246f` |
-| `tests/contract/project-schema/samples/project.unknown-required.schema-reject.json` | `8283dadba3347c77bba209c5e859a0d81d7f9a0f3736c5e921ad05f8095e7311` |
+| `tests/contract/project-schema/samples/project.unknown-required.schema-reject.json` | `da58233c9f77853ece6b9341a5ec3dd1a0a857c9db04ae7176b212f077569656` |
 
-Project组Manifest SHA-256：`8cd7a689768acde330eed20659343a2278e0b69598276a0a4d1f90618c813a91`
+Project组Manifest SHA-256：`755d72bd4b4cef71f2159ae6322b323314459098b88cd4a98c67c7ee00ccb18c`
 
 ## C-PROTOCOL Gate A输入
 

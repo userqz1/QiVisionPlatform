@@ -12,7 +12,7 @@
 
 | 输入 | Commit / SHA-256 |
 |---|---|
-| Candidate commit | `85cf3d6d7b7ed4795be8d74ebb767387a42dc2af` |
+| Candidate commit | `782284a2c7eadea5e3d0a177750276304b0e969c` |
 | Workflow候选正文 | `a7a94c427e45716dae97e48d62830b88b23b47c22d0d8159aa0eec57bd63c63a` |
 | Workflow组Manifest | `46ba2442444bf4abb360e6c1bfab316aa1bb22d66c8cadf584b931f094bda7b1`；[完整清单](../../gates/preparation/GATE_A_CANDIDATE_HASHES.md) |
 | Conformance vectors | `701fa60ad86082e1dadc306f7a1540f826e55fa906a0bebdf9c5d083c5d9b00b` |
