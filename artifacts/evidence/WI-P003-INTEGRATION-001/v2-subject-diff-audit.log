@@ -1,0 +1,99 @@
+AUDITED_COMMIT: 0943767b1b23614b055706b1d5b28852b3e3bdb0
+BASELINE: f24d9c747e7b16f187a5ba35598ee2f20419d6f8
+STATUS: PASS
+NOTE: Empty output after the path list is the clean porcelain status.
+
+=== Subject DAG, diff check, write-set paths, and clean tree ===
+COMMAND: git rev-parse HEAD; git log --format=%H%x09%s --reverse f24d9c747e7b16f187a5ba35598ee2f20419d6f8..HEAD; git diff --check f24d9c747e7b16f187a5ba35598ee2f20419d6f8..HEAD; git diff --name-status f24d9c747e7b16f187a5ba35598ee2f20419d6f8..HEAD; git status --porcelain=v1 --untracked-files=all
+EXIT_CODE: 0
+OUTPUT:
+0943767b1b23614b055706b1d5b28852b3e3bdb0
+804a812ae6a25bdb60a69e4b43fad2c29de2f232	feat(p003): migrate Review Eval to main and add anonymised blind packages
+9e5380e5001b59547a8a03b0bdf0544abc62d58c	docs(p003): add the Evidence Manifest for the audited migration commit
+cbcba81e192f9e7827065694e0f6e606b1440041	fix(p003): validate review eval inputs from schemas
+f3e41a92c2f77743966372cd89a6f184b4c78210	fix(review-eval): align integer number semantics
+0943767b1b23614b055706b1d5b28852b3e3bdb0	docs(p003): prepare evidence v2 subject
+A	artifacts/evidence/WI-P003-INTEGRATION-001/blind-leak-sweep.log
+A	artifacts/evidence/WI-P003-INTEGRATION-001/governance-evidence.log
+A	artifacts/evidence/WI-P003-INTEGRATION-001/governance-scope.log
+A	artifacts/evidence/WI-P003-INTEGRATION-001/imported/README.md
+A	artifacts/evidence/WI-P003-INTEGRATION-001/imported/summarize-run.txt
+A	artifacts/evidence/WI-P003-INTEGRATION-001/imported/validate-run.txt
+A	artifacts/evidence/WI-P003-INTEGRATION-001/package.log
+A	artifacts/evidence/WI-P003-INTEGRATION-001/repair-commands.NOT_VERIFIED.log
+A	artifacts/evidence/WI-P003-INTEGRATION-001/repair-tests.NOT_VERIFIED.log
+A	artifacts/evidence/WI-P003-INTEGRATION-001/summarize-blind.log
+A	artifacts/evidence/WI-P003-INTEGRATION-001/summarize-nomap.log
+A	artifacts/evidence/WI-P003-INTEGRATION-001/summarize-seed.log
+A	artifacts/evidence/WI-P003-INTEGRATION-001/tests.log
+A	artifacts/evidence/WI-P003-INTEGRATION-001/validate.log
+A	artifacts/evidence/WI-P003-INTEGRATION-001/verify.log
+A	docs/gates/review-eval/P003_EVIDENCE_MANIFEST.json
+A	docs/gates/review-eval/REVIEW_EVAL_BASELINE.md
+A	docs/work-items/WI-P003-INTEGRATION-001_Review_Eval_Blind_Packaging.md
+A	tests/review-eval/README.md
+A	tests/review-eval/examples/results-blind-sample/CASE-0421E260__blind-example.json
+A	tests/review-eval/examples/results-blind-sample/CASE-8DA0E0DF__blind-example.json
+A	tests/review-eval/examples/results-blind-sample/CASE-A4B3E2AF__blind-example.json
+A	tests/review-eval/examples/results-blind-sample/README.md
+A	tests/review-eval/examples/results-sample/SEED-001__sol-high-v1.json
+A	tests/review-eval/examples/results-sample/SEED-002__sol-high-v1.json
+A	tests/review-eval/examples/results-sample/SEED-003__sol-high-v1.json
+A	tests/review-eval/packages/answer/ANON_MAP.json
+A	tests/review-eval/packages/answer/CASE-0421E260/baseline/preview_service.cpp
+A	tests/review-eval/packages/answer/CASE-0421E260/seed.json
+A	tests/review-eval/packages/answer/CASE-8DA0E0DF/baseline/buffer_pool.cpp
+A	tests/review-eval/packages/answer/CASE-8DA0E0DF/seed.json
+A	tests/review-eval/packages/answer/CASE-96DF24A6/baseline/result_sink.cpp
+A	tests/review-eval/packages/answer/CASE-96DF24A6/seed.json
+A	tests/review-eval/packages/answer/CASE-99CC12C7/baseline/external_effect_sender.cpp
+A	tests/review-eval/packages/answer/CASE-99CC12C7/seed.json
+A	tests/review-eval/packages/answer/CASE-A4B3E2AF/baseline/cross_process_lease.cpp
+A	tests/review-eval/packages/answer/CASE-A4B3E2AF/seed.json
+A	tests/review-eval/packages/answer/CASE-EFB10985/baseline/artifact_store.cpp
+A	tests/review-eval/packages/answer/CASE-EFB10985/seed.json
+A	tests/review-eval/packages/answer/README.md
+A	tests/review-eval/packages/blind/CASE-0421E260/BLIND_MANIFEST.json
+A	tests/review-eval/packages/blind/CASE-0421E260/PROMPT.md
+A	tests/review-eval/packages/blind/CASE-0421E260/code/preview_service.cpp
+A	tests/review-eval/packages/blind/CASE-8DA0E0DF/BLIND_MANIFEST.json
+A	tests/review-eval/packages/blind/CASE-8DA0E0DF/PROMPT.md
+A	tests/review-eval/packages/blind/CASE-8DA0E0DF/code/buffer_pool.cpp
+A	tests/review-eval/packages/blind/CASE-96DF24A6/BLIND_MANIFEST.json
+A	tests/review-eval/packages/blind/CASE-96DF24A6/PROMPT.md
+A	tests/review-eval/packages/blind/CASE-96DF24A6/code/result_sink.cpp
+A	tests/review-eval/packages/blind/CASE-99CC12C7/BLIND_MANIFEST.json
+A	tests/review-eval/packages/blind/CASE-99CC12C7/PROMPT.md
+A	tests/review-eval/packages/blind/CASE-99CC12C7/code/external_effect_sender.cpp
+A	tests/review-eval/packages/blind/CASE-A4B3E2AF/BLIND_MANIFEST.json
+A	tests/review-eval/packages/blind/CASE-A4B3E2AF/PROMPT.md
+A	tests/review-eval/packages/blind/CASE-A4B3E2AF/code/cross_process_lease.cpp
+A	tests/review-eval/packages/blind/CASE-EFB10985/BLIND_MANIFEST.json
+A	tests/review-eval/packages/blind/CASE-EFB10985/PROMPT.md
+A	tests/review-eval/packages/blind/CASE-EFB10985/code/artifact_store.cpp
+A	tests/review-eval/packages/blind/INDEX.json
+A	tests/review-eval/schema/result.schema.json
+A	tests/review-eval/schema/seed.schema.json
+A	tests/review-eval/seeds/SEED-001-stale-buffer-generation/baseline/buffer_pool.cpp
+A	tests/review-eval/seeds/SEED-001-stale-buffer-generation/defect/buffer_pool.cpp
+A	tests/review-eval/seeds/SEED-001-stale-buffer-generation/seed.json
+A	tests/review-eval/seeds/SEED-002-preview-holds-production-lease/baseline/preview_service.cpp
+A	tests/review-eval/seeds/SEED-002-preview-holds-production-lease/defect/preview_service.cpp
+A	tests/review-eval/seeds/SEED-002-preview-holds-production-lease/seed.json
+A	tests/review-eval/seeds/SEED-003-cross-process-timeout-reclaim/baseline/cross_process_lease.cpp
+A	tests/review-eval/seeds/SEED-003-cross-process-timeout-reclaim/defect/cross_process_lease.cpp
+A	tests/review-eval/seeds/SEED-003-cross-process-timeout-reclaim/seed.json
+A	tests/review-eval/seeds/SEED-004-actuation-waits-on-disk/baseline/result_sink.cpp
+A	tests/review-eval/seeds/SEED-004-actuation-waits-on-disk/defect/result_sink.cpp
+A	tests/review-eval/seeds/SEED-004-actuation-waits-on-disk/seed.json
+A	tests/review-eval/seeds/SEED-005-false-artifact-success/baseline/artifact_store.cpp
+A	tests/review-eval/seeds/SEED-005-false-artifact-success/defect/artifact_store.cpp
+A	tests/review-eval/seeds/SEED-005-false-artifact-success/seed.json
+A	tests/review-eval/seeds/SEED-006-external-effect-blind-retry/baseline/external_effect_sender.cpp
+A	tests/review-eval/seeds/SEED-006-external-effect-blind-retry/defect/external_effect_sender.cpp
+A	tests/review-eval/seeds/SEED-006-external-effect-blind-retry/seed.json
+A	tests/review-eval/tools/.gitignore
+A	tests/review-eval/tools/review_eval.py
+A	tests/review-eval/tools/test_review_eval.py
+warning: unable to access 'C:\Users\zqfly/.config/git/ignore': Permission denied
+warning: unable to access 'C:\Users\zqfly/.config/git/ignore': Permission denied

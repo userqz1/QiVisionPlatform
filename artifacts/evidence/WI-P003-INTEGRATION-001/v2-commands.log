@@ -1,0 +1,197 @@
+AUDITED_COMMIT: 0943767b1b23614b055706b1d5b28852b3e3bdb0
+STATUS: PASS
+
+=== Seed validation ===
+COMMAND: python -B tests/review-eval/tools/review_eval.py validate
+EXIT_CODE: 0
+OUTPUT:
+{
+  "manifest_sha256": "0de0907ed9b9888b3c9c5f6650c8a933c5d9e4dea102224a3f486c4bd3d533ac",
+  "seed_count": 6,
+  "seeds": [
+    {
+      "contract_status": "approved",
+      "coverage_tag": "stale-buffer-reference",
+      "expected_finding_count": 1,
+      "files": {
+        "buffer_pool.cpp": {
+          "baseline_sha256": "93954d1f92509aff664591295b9412f88e5893d1c9fde38821ef6cb821d3054e",
+          "defect_sha256": "8fdb604fd67aa4ac79ce48a62b253f57fed500130fbb748f97a2bd4c3d036c6b"
+        }
+      },
+      "seed_id": "SEED-001",
+      "slug": "stale-buffer-generation"
+    },
+    {
+      "contract_status": "approved",
+      "coverage_tag": "preview-backpressure",
+      "expected_finding_count": 1,
+      "files": {
+        "preview_service.cpp": {
+          "baseline_sha256": "94f35ef9dc2c4cfbf055a07efbfcc93c9f5e00972c47086b782c14744cebe85a",
+          "defect_sha256": "71743264ff062bab4bd23f5b71514f8afda8aaa0c2a265171bf960a8a55e88d8"
+        }
+      },
+      "seed_id": "SEED-002",
+      "slug": "preview-holds-production-lease"
+    },
+    {
+      "contract_status": "approved",
+      "coverage_tag": "cross-process-timeout-reclaim",
+      "expected_finding_count": 1,
+      "files": {
+        "cross_process_lease.cpp": {
+          "baseline_sha256": "466a7eb97aae48a4ac049c553380b4794b06344344ade2afd79454621817b351",
+          "defect_sha256": "145392712596651e7109bac815ae8c7c1992badfaf262cb30db87f0d693a32d9"
+        }
+      },
+      "seed_id": "SEED-003",
+      "slug": "cross-process-timeout-reclaim"
+    },
+    {
+      "contract_status": "approved",
+      "coverage_tag": "actuation-waits-on-disk",
+      "expected_finding_count": 1,
+      "files": {
+        "result_sink.cpp": {
+          "baseline_sha256": "56b43874984ede078dd4d9b16c9558176094c41be2a6150e6ede651c03550f6c",
+          "defect_sha256": "6fc4220e702c01128f972ad7db360072704951f1b923d228e3c003d4ff03d939"
+        }
+      },
+      "seed_id": "SEED-004",
+      "slug": "actuation-waits-on-disk"
+    },
+    {
+      "contract_status": "approved",
+      "coverage_tag": "dangling-dataref-or-false-artifact",
+      "expected_finding_count": 1,
+      "files": {
+        "artifact_store.cpp": {
+          "baseline_sha256": "26dbfcff6f49cfb0577af837fc5cc58486ca7408b314177982ba771d27d0a185",
+          "defect_sha256": "29c80cba1106f1199fe57999256f77bbaeb7ae93609046c7d5c99bb06c682be4"
+        }
+      },
+      "seed_id": "SEED-005",
+      "slug": "false-artifact-success"
+    },
+    {
+      "contract_status": "approved",
+      "coverage_tag": "external-effect-blind-retry",
+      "expected_finding_count": 1,
+      "files": {
+        "external_effect_sender.cpp": {
+          "baseline_sha256": "44383f70d352b4d400250852fa2b28ff1a0893d143d539fb48703a6249c39c96",
+          "defect_sha256": "81be57ae020a0f7d6ac538b2b063ebfa20a066eb590e7ba9b79ea1d1dd33506d"
+        }
+      },
+      "seed_id": "SEED-006",
+      "slug": "external-effect-blind-retry"
+    }
+  ]
+}
+
+VALIDATE: OK (6 seeds, manifest_sha256=0de0907ed9b9888b3c9c5f6650c8a933c5d9e4dea102224a3f486c4bd3d533ac)
+
+
+=== Blind package ===
+COMMAND: python -B tests/review-eval/tools/review_eval.py package --blind-out tests/review-eval/packages/blind --answer-out tests/review-eval/packages/answer
+EXIT_CODE: 0
+OUTPUT:
+PACKAGE CASE-0421E260: 2 file(s), package_sha256=3de7aa16ce6dd158��
+PACKAGE CASE-8DA0E0DF: 2 file(s), package_sha256=01bcd5b7b667f4b1��
+PACKAGE CASE-96DF24A6: 2 file(s), package_sha256=b8a1183b1f6aa29e��
+PACKAGE CASE-99CC12C7: 2 file(s), package_sha256=259f598163659ce1��
+PACKAGE CASE-A4B3E2AF: 2 file(s), package_sha256=4f3fa20764278986��
+PACKAGE CASE-EFB10985: 2 file(s), package_sha256=58071c81d9ba2349��
+blind : C:\Users\zqfly\Desktop\QiVision����ƽ̨���\.worktrees\p003-v2-envelope\tests\review-eval\packages\blind
+answer: C:\Users\zqfly\Desktop\QiVision����ƽ̨���\.worktrees\p003-v2-envelope\tests\review-eval\packages\answer
+PACKAGE: OK (6 anonymised cases, no answer artefact in the blind tree)
+
+
+=== Committed package verification ===
+COMMAND: python -B tests/review-eval/tools/review_eval.py verify --blind tests/review-eval/packages/blind --answer tests/review-eval/packages/answer
+EXIT_CODE: 0
+OUTPUT:
+blind: compared 19 committed file(s)
+answer: compared 14 committed file(s)
+VERIFY: OK (committed packages reproduce exactly)
+
+
+=== Summarize seed_id results ===
+COMMAND: python -B tests/review-eval/tools/review_eval.py summarize --results tests/review-eval/examples/results-sample
+EXIT_CODE: 0
+OUTPUT:
+{
+  "seed_total": 6,
+  "configs": [
+    "sol-high-v1"
+  ],
+  "anon_map_entries": 0,
+  "invalid_results": 0,
+  "unresolved_results": 0
+}
+
+=== sol-high-v1 ===
+  run          : 2/6
+  found        : 1
+  partial      : 0
+  missed       : 1
+  NOT_RUN      : 4  ['SEED-003', 'SEED-004', 'SEED-005', 'SEED-006']
+    of which declared not_run in a result file: ['SEED-003']
+    of which have no result file at all       : ['SEED-004', 'SEED-005', 'SEED-006']
+  false_pos    : 1
+  detection_rate (over RUN seeds only): 50.00%
+  NOTE: detection_rate excludes NOT_RUN seeds; it is NOT coverage.
+
+
+=== Summarize case_id results with map ===
+COMMAND: python -B tests/review-eval/tools/review_eval.py summarize --results tests/review-eval/examples/results-blind-sample --anon-map tests/review-eval/packages/answer/ANON_MAP.json
+EXIT_CODE: 0
+OUTPUT:
+{
+  "seed_total": 6,
+  "configs": [
+    "blind-example-v1"
+  ],
+  "anon_map_entries": 6,
+  "invalid_results": 0,
+  "unresolved_results": 0
+}
+
+=== blind-example-v1 ===
+  run          : 2/6
+  found        : 1
+  partial      : 0
+  missed       : 1
+  NOT_RUN      : 4  ['SEED-003', 'SEED-004', 'SEED-005', 'SEED-006']
+    of which declared not_run in a result file: ['SEED-003']
+    of which have no result file at all       : ['SEED-004', 'SEED-005', 'SEED-006']
+  false_pos    : 1
+  detection_rate (over RUN seeds only): 50.00%
+  NOTE: detection_rate excludes NOT_RUN seeds; it is NOT coverage.
+
+
+=== Summarize case_id results without map ===
+COMMAND: python -B tests/review-eval/tools/review_eval.py summarize --results tests/review-eval/examples/results-blind-sample
+EXIT_CODE: 0
+OUTPUT:
+{
+  "seed_total": 6,
+  "configs": [],
+  "anon_map_entries": 0,
+  "invalid_results": 0,
+  "unresolved_results": 3
+}
+
+UNRESOLVED RESULTS (excluded from every rate; not counted as missed):
+  - CASE-0421E260__blind-example.json: case_id 'CASE-0421E260' is not in the supplied anonymisation map
+  - CASE-8DA0E0DF__blind-example.json: case_id 'CASE-8DA0E0DF' is not in the supplied anonymisation map
+  - CASE-A4B3E2AF__blind-example.json: case_id 'CASE-A4B3E2AF' is not in the supplied anonymisation map
+
+
+=== Replayable blind leak sweep ===
+COMMAND: python -B tests/review-eval/tools/review_eval.py leak-sweep --blind tests/review-eval/packages/blind
+EXIT_CODE: 0
+OUTPUT:
+{"answer_string_count": 109, "blind_file_count": 19, "comparison_count": 2071}
+LEAK-SWEEP: OK (every blind path and file checked against every answer string)
