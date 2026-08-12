@@ -4,7 +4,7 @@
 |---|---|
 | Work Item | `WI-P003-INTEGRATION-001` |
 | 标题 | 把 P-003 Review Eval 种子、Schema 与工具迁移到当前 main，并产出匿名盲审包 |
-| 状态 | Builder 完成，待独立 Reviewer |
+| 状态 | 交叉修复完成，待原 Reviewer 复审；repair Evidence 待治理 v2 封装 |
 | Builder | Claude（本卡） |
 | Reviewer | 独立 Reviewer，必须与 Builder 隔离；**本卡执行者不得充当盲审 Reviewer** |
 | 依赖 | `WI-P003-001` 候选（`claude/wi-p003-001@d7c252c`）；`DR-DM-L-001`、`DR-DM-E-001`、`DR-DM-S-001`、`DR-DC-S-001`、`DR-DC-T-001` |
@@ -91,6 +91,7 @@ protected:
 Seed corpus validation (schema + coverage + leak scan): REQUIRED
 Contract status migration check (approved must cite a DR): REQUIRED
 Anonymised blind packaging with leak scan: REQUIRED
+Replayable shipped-tree blind leak sweep: REQUIRED
 Committed package reproducibility (verify): REQUIRED
 Summarize over seed_id results: REQUIRED
 Summarize over case_id results with the anonymisation map: REQUIRED
@@ -107,9 +108,11 @@ Product build: NOT APPLICABLE (P-002 Bootstrap)
 - 工具：`tests/review-eval/tools/review_eval.py`（validate / package / verify / summarize）；
 - 匿名盲审包：`tests/review-eval/packages/blind/**`（含 `INDEX.json` 与逐包 `BLIND_MANIFEST.json`）；
 - 答案包：`tests/review-eval/packages/answer/**`（含 `ANON_MAP.json`，禁止交付）；
-- 反向测试：`tests/review-eval/tools/test_review_eval.py`（23 项）；
+- 反向测试：`tests/review-eval/tools/test_review_eval.py`（31 项）；
 - Gate 文档：`docs/gates/review-eval/REVIEW_EVAL_BASELINE.md`；
 - 原始日志与 Evidence Manifest：`artifacts/evidence/WI-P003-INTEGRATION-001/**`、`docs/gates/review-eval/P003_EVIDENCE_MANIFEST.json`。
+- 交叉修复未绑定记录：`repair-tests.NOT_VERIFIED.log`、
+  `repair-commands.NOT_VERIFIED.log`；仅供治理 v2 封装，不构成当前 Evidence PASS。
 
 ## 9. 停止条件
 
@@ -131,3 +134,27 @@ Product build: NOT APPLICABLE (P-002 Bootstrap)
 - [x] Evidence Manifest 与原始日志
 - [ ] 独立盲审执行（**不由本卡完成**）
 - [ ] 独立 Reviewer PASS
+
+## 11. RV-P003-INTEGRATION-001 交叉修复
+
+本次修复只处理 `P1-02`、`P2-01`、`P2-02`，不处理 Evidence 提交绑定
+`P1-01`，也不修改治理规范：
+
+- `review_eval.py` 必须实际加载并执行 `seed.schema.json` 与
+  `result.schema.json`。标准库实现只覆盖当前 Schema 使用的受控关键字子集，
+  遇到未支持关键字必须闭门失败，不宣称通用 Draft 2020-12 实现；
+- `summarize` 必须在解析身份及进入任何统计前完成整份 result Schema 验证；
+  无效文件必须排除并使命令非零退出；
+- 负向测试必须证明 seed/result 的 `additionalProperties`、`required` 和类型
+  规则具备目标敏感性：删除对应 Schema 约束后，同一候选必须从 reject 翻转为 accept；
+- `SEED-004.notes` 恢复迁移前的 `Exactly one primary root cause.`，因此种子值
+  差异继续严格限于 `contract_status` 与 `contract_ref`；
+- 独立盲包泄漏扫描的可重放命令为：
+
+  ```text
+  python -B tests/review-eval/tools/review_eval.py leak-sweep --blind tests/review-eval/packages/blind
+  ```
+
+本 repair commit 的 Evidence 状态保持 `NOT_VERIFIED`，等待独立治理 v2 任务完成
+最终提交绑定。这里不得把旧 Evidence Manifest 的历史 PASS 冒充为 repair commit 的
+绑定证据，也不得宣称关闭 `P1-01`。

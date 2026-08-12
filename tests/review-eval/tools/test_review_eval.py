@@ -12,7 +12,10 @@ proving nothing.
 
 from __future__ import annotations
 
+import contextlib
+import copy
 import importlib.util
+import io
 import json
 import shutil
 import tempfile
@@ -73,6 +76,9 @@ class Sandbox:
         for d in tool.iter_seed_dirs():
             tool.validate_seed(d, errors, seen)
         return (1 if errors else 0), errors
+
+    def schema(self, filename: str) -> dict:
+        return tool.load_controlled_schema(filename)
 
     def package(self, salt: str | None = None) -> tuple[dict, list[str]]:
         out = Path(self._temp.name) / "out"
@@ -166,6 +172,30 @@ class SeedValidationTests(SandboxTestCase):
             for finding in seed["expected_findings"]:
                 self.assertRegex(finding["contract_ref"], r"DR-[A-Z0-9-]+", d.name)
 
+    def test_seed_extra_property_is_schema_target_sensitive(self) -> None:
+        seed_dir, seed = self.sandbox.read_seed("SEED-001")
+        seed["unexpected_field"] = True
+        self.sandbox.write_seed(seed_dir, seed)
+        rc, errors = self.sandbox.validate()
+        self.assertEqual(1, rc)
+        self.assertEqual(1, len(errors), errors)
+        self.assertIn("additional property 'unexpected_field'", errors[0])
+
+        schema_path = self.sandbox.root / "schema/seed.schema.json"
+        relaxed = self.sandbox.schema("seed.schema.json")
+        relaxed.pop("additionalProperties")
+        schema_path.write_text(json.dumps(relaxed, ensure_ascii=False), encoding="utf-8")
+        rc, errors = self.sandbox.validate()
+        self.assertEqual(0, rc, errors)
+
+    def test_unsupported_schema_keyword_fails_closed(self) -> None:
+        schema_path = self.sandbox.root / "schema/seed.schema.json"
+        schema = json.loads(schema_path.read_text(encoding="utf-8"))
+        schema["properties"]["slug"]["maxLength"] = 10
+        schema_path.write_text(json.dumps(schema, ensure_ascii=False), encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "unsupported schema keyword 'maxLength'"):
+            tool.load_controlled_schema("seed.schema.json")
+
 
 # --------------------------------------------------------------------- blind packaging
 
@@ -253,6 +283,23 @@ class BlindPackagingTests(SandboxTestCase):
             salt=tool.DEFAULT_SALT))
         self.assertEqual(0, rc)
 
+    def test_replayable_blind_leak_sweep_is_target_sensitive(self) -> None:
+        self.sandbox.package()
+        blind, answer = self.sandbox.package_dirs()
+        summary, problems = tool.sweep_blind_root(blind)
+        self.assertEqual([], problems)
+        self.assertGreater(summary["comparison_count"], 0)
+
+        mapping = json.loads((answer / "ANON_MAP.json").read_text(encoding="utf-8"))["mapping"]
+        entry = next(item for item in mapping if item["seed_id"] == "SEED-001")
+        seed_dir, seed = self.sandbox.read_seed("SEED-001")
+        code_name = seed["defect_files"][0]
+        target = blind / entry["case_id"] / "code" / code_name
+        target.write_text(target.read_text(encoding="utf-8")
+                          + f"\n// {seed['coverage_tag']}\n", encoding="utf-8")
+        _, problems = tool.sweep_blind_root(blind)
+        self.assertTrue(any(seed["coverage_tag"] in problem for problem in problems), problems)
+
 
 # --------------------------------------------------------------------- summarize
 
@@ -294,6 +341,82 @@ class SummarizeTests(SandboxTestCase):
         resolved, problem = tool.resolve_seed_id({"outcome": "found"}, {})
         self.assertIsNone(resolved)
         self.assertIn("neither seed_id nor case_id", problem)
+
+    def _sample_result(self) -> dict:
+        path = sorted((self.sandbox.root / "examples/results-sample").glob("*.json"))[0]
+        return json.loads(path.read_text(encoding="utf-8"))
+
+    def test_result_missing_required_is_schema_target_sensitive(self) -> None:
+        result = self._sample_result()
+        result.pop("wall_clock_seconds")
+        schema = self.sandbox.schema("result.schema.json")
+        errors = tool.validate_json_instance(result, schema)
+        self.assertEqual(1, len(errors), errors)
+        self.assertIn("missing required property 'wall_clock_seconds'", errors[0])
+
+        relaxed = copy.deepcopy(schema)
+        relaxed["required"].remove("wall_clock_seconds")
+        self.assertEqual([], tool.validate_json_instance(result, relaxed))
+
+    def test_result_extra_property_is_schema_target_sensitive(self) -> None:
+        result = self._sample_result()
+        result["unexpected_field"] = "must fail"
+        schema = self.sandbox.schema("result.schema.json")
+        errors = tool.validate_json_instance(result, schema)
+        self.assertEqual(1, len(errors), errors)
+        self.assertIn("additional property 'unexpected_field'", errors[0])
+
+        relaxed = copy.deepcopy(schema)
+        relaxed.pop("additionalProperties")
+        self.assertEqual([], tool.validate_json_instance(result, relaxed))
+
+    def test_result_type_error_is_schema_target_sensitive(self) -> None:
+        result = self._sample_result()
+        result["wall_clock_seconds"] = "not-a-number"
+        schema = self.sandbox.schema("result.schema.json")
+        errors = tool.validate_json_instance(result, schema)
+        self.assertEqual(1, len(errors), errors)
+        self.assertIn("expected type number", errors[0])
+
+        relaxed = copy.deepcopy(schema)
+        relaxed["properties"]["wall_clock_seconds"].pop("type")
+        self.assertEqual([], tool.validate_json_instance(result, relaxed))
+
+    def test_result_schema_executes_enum_pattern_anyof_and_array_items(self) -> None:
+        schema = self.sandbox.schema("result.schema.json")
+        mutations = [
+            (lambda result: result.update(outcome="not-an-outcome"), "is not one of"),
+            (lambda result: result.update(seed_id="seed-001"), "does not match"),
+            (lambda result: (result.pop("seed_id", None), result.pop("case_id", None)),
+             "does not satisfy anyOf"),
+            (lambda result: result.update(false_positives=[42]),
+             "$.false_positives[0]: expected type string"),
+        ]
+        for mutate, expected in mutations:
+            with self.subTest(expected=expected):
+                result = self._sample_result()
+                mutate(result)
+                errors = tool.validate_json_instance(result, schema)
+                self.assertTrue(any(expected in error for error in errors), errors)
+
+    def test_invalid_result_is_excluded_before_statistics(self) -> None:
+        results = self.sandbox.root / "invalid-result-sample"
+        results.mkdir()
+        valid = self._sample_result()
+        valid.update(reviewer_config_id="schema-sensitive", outcome="missed")
+        invalid = copy.deepcopy(valid)
+        invalid.pop("wall_clock_seconds")
+        (results / "valid.json").write_text(json.dumps(valid), encoding="utf-8")
+        (results / "invalid.json").write_text(json.dumps(invalid), encoding="utf-8")
+
+        stdout, stderr = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
+            rc = self._summarize(results)
+        self.assertEqual(1, rc)
+        self.assertIn('"invalid_results": 1', stdout.getvalue())
+        self.assertIn("missed       : 1", stdout.getvalue())
+        self.assertNotIn("missed       : 2", stdout.getvalue())
+        self.assertIn("invalid files were not scored", stderr.getvalue())
 
 
 class _Args:  # a tiny stand-in for argparse.Namespace

@@ -4,6 +4,10 @@
   "builder_commit": "960e61621d7937e3a92635e355aca8dcc463ce60",
   "base_commit": "8f44a96bd3506138f5435f74f912cbda17f6b0bc",
   "note": "Documents the audited commit listed in builder_commit. A manifest cannot hash itself, so this file and its verification log land in the NEXT commit. When governance-evidence.log was captured, EVIDENCE-003 passed against the audited HEAD and GIT-001 reported exactly one uncommitted file: this manifest. A Reviewer should audit builder_commit, not the tip.",
+  "repair_evidence_status": {
+    "status": "NOT_VERIFIED",
+    "reason": "The P1-02/P2-01/P2-02 cross-repair is intentionally not commit-bound by this v1 manifest. Evidence binding P1-01 remains open for the independent governance v2 task; historical PASS entries below apply only to builder_commit 960e61621d7937e3a92635e355aca8dcc463ce60."
+  },
   "artifacts": [
     {
       "id": "validate",
@@ -106,12 +110,10 @@
       "id": "REQ-BLIND-SWEEP",
       "title": "Independent sweep of the shipped blind tree for answer strings",
       "kind": "command",
-      "status": "PASS",
-      "evidence_ids": [
-        "blind-leak-sweep"
-      ],
-      "command": "python - <<'PY' ... 19 blind files x 96 answer strings, contents and paths ... PY",
-      "exit_code": 0
+      "status": "NOT_VERIFIED",
+      "evidence_ids": [],
+      "command": "python -B tests/review-eval/tools/review_eval.py leak-sweep --blind tests/review-eval/packages/blind",
+      "reason": "The executable command replaces the unreplayable pseudo-command. Its repair-commit Evidence remains NOT_VERIFIED until the independent governance v2 task binds it."
     },
     {
       "id": "REQ-PACKAGE-REPRO",

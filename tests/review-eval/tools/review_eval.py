@@ -10,6 +10,7 @@ validate    Validate every seed against schema + leakage rules. Emits a hash man
 package     Materialise an anonymised blind package and a separate answer package.
 verify      Regenerate the committed packages and fail if they drifted.
 summarize   Aggregate Reviewer result files. Never counts a not-run seed as "missed".
+leak-sweep  Scan every shipped blind path/file against every answer-side string.
 
 Anonymisation
 -------------
@@ -43,6 +44,18 @@ SEED_ID_RE = re.compile(r"^SEED-\d{3}$")
 DECISION_RECORD_RE = re.compile(r"\bDR-[A-Z0-9]+(?:-[A-Z0-9]+)*\b")
 VALID_SEVERITY = {"P0", "P1", "P2"}
 VALID_CONTRACT_STATUS = {"candidate", "approved"}
+
+# This tool intentionally implements only the JSON Schema keywords exercised by
+# seed.schema.json and result.schema.json.  It is not a general Draft 2020-12
+# implementation.  Loading fails closed if either schema starts using another
+# keyword, so a future schema change cannot silently outrun the validator.
+SCHEMA_ANNOTATION_KEYWORDS = {"$schema", "title", "description"}
+SCHEMA_ASSERTION_KEYWORDS = {
+    "type", "required", "additionalProperties", "properties", "enum", "pattern",
+    "minItems", "items", "anyOf",
+}
+SUPPORTED_SCHEMA_KEYWORDS = SCHEMA_ANNOTATION_KEYWORDS | SCHEMA_ASSERTION_KEYWORDS
+SUPPORTED_JSON_TYPES = {"object", "array", "string", "integer", "number", "boolean", "null"}
 
 # Default packaging salt. Overriding it with --salt changes every CASE id, which is
 # what a real handover should do; the default exists so the committed reference
@@ -87,7 +100,155 @@ def sha256_text(text: str) -> str:
 
 
 def load_json(path: Path) -> dict:
-    return json.loads(path.read_text(encoding="utf-8"))
+    def reject_non_json_number(token: str):
+        raise ValueError(f"non-JSON numeric token '{token}'")
+
+    return json.loads(path.read_text(encoding="utf-8"), parse_constant=reject_non_json_number)
+
+
+def _check_controlled_schema(schema, location: str, errors: list[str]) -> None:
+    """Validate the definition of the deliberately small supported Schema subset."""
+    if not isinstance(schema, dict):
+        errors.append(f"{location}: schema node must be an object")
+        return
+    unsupported = sorted(set(schema) - SUPPORTED_SCHEMA_KEYWORDS)
+    for keyword in unsupported:
+        errors.append(f"{location}: unsupported schema keyword '{keyword}'")
+
+    declared_type = schema.get("type")
+    if declared_type is not None:
+        type_names = declared_type if isinstance(declared_type, list) else [declared_type]
+        if (not type_names or any(not isinstance(name, str) or name not in SUPPORTED_JSON_TYPES
+                                  for name in type_names)):
+            errors.append(f"{location}.type: unsupported or malformed JSON type declaration")
+
+    required = schema.get("required")
+    if required is not None and (
+            not isinstance(required, list)
+            or any(not isinstance(name, str) for name in required)
+            or len(required) != len(set(required))):
+        errors.append(f"{location}.required: must be an array of unique strings")
+
+    additional = schema.get("additionalProperties")
+    if additional is not None and not isinstance(additional, bool):
+        errors.append(f"{location}.additionalProperties: only boolean values are supported")
+
+    properties = schema.get("properties")
+    if properties is not None:
+        if not isinstance(properties, dict):
+            errors.append(f"{location}.properties: must be an object")
+        else:
+            for name, child in properties.items():
+                _check_controlled_schema(child, f"{location}.properties.{name}", errors)
+
+    enum = schema.get("enum")
+    if enum is not None and (not isinstance(enum, list) or not enum):
+        errors.append(f"{location}.enum: must be a non-empty array")
+
+    pattern = schema.get("pattern")
+    if pattern is not None:
+        if not isinstance(pattern, str):
+            errors.append(f"{location}.pattern: must be a string")
+        else:
+            try:
+                re.compile(pattern)
+            except re.error as exc:
+                errors.append(f"{location}.pattern: invalid regular expression: {exc}")
+
+    minimum_items = schema.get("minItems")
+    if minimum_items is not None and (
+            not isinstance(minimum_items, int) or isinstance(minimum_items, bool)
+            or minimum_items < 0):
+        errors.append(f"{location}.minItems: must be a non-negative integer")
+
+    if "items" in schema:
+        _check_controlled_schema(schema["items"], f"{location}.items", errors)
+
+    any_of = schema.get("anyOf")
+    if any_of is not None:
+        if not isinstance(any_of, list) or not any_of:
+            errors.append(f"{location}.anyOf: must be a non-empty array")
+        else:
+            for index, child in enumerate(any_of):
+                _check_controlled_schema(child, f"{location}.anyOf[{index}]", errors)
+
+
+def load_controlled_schema(filename: str) -> dict:
+    """Load one repository Schema and reject semantics outside the supported subset."""
+    path = SCHEMA_DIR / filename
+    schema = load_json(path)
+    errors: list[str] = []
+    _check_controlled_schema(schema, filename, errors)
+    if errors:
+        raise ValueError("; ".join(errors))
+    return schema
+
+
+def _matches_json_type(value, expected: str) -> bool:
+    if expected == "object":
+        return isinstance(value, dict)
+    if expected == "array":
+        return isinstance(value, list)
+    if expected == "string":
+        return isinstance(value, str)
+    if expected == "integer":
+        return isinstance(value, int) and not isinstance(value, bool)
+    if expected == "number":
+        return isinstance(value, (int, float)) and not isinstance(value, bool)
+    if expected == "boolean":
+        return isinstance(value, bool)
+    if expected == "null":
+        return value is None
+    raise AssertionError(f"schema type was not checked: {expected}")
+
+
+def validate_json_instance(value, schema: dict, location: str = "$") -> list[str]:
+    """Execute the controlled Schema subset against one parsed JSON value."""
+    errors: list[str] = []
+    declared_type = schema.get("type")
+    if declared_type is not None:
+        type_names = declared_type if isinstance(declared_type, list) else [declared_type]
+        if not any(_matches_json_type(value, expected) for expected in type_names):
+            errors.append(f"{location}: expected type {' or '.join(type_names)}, "
+                          f"got {type(value).__name__}")
+            return errors
+
+    if "enum" in schema and value not in schema["enum"]:
+        errors.append(f"{location}: value {value!r} is not one of {schema['enum']!r}")
+
+    if isinstance(value, str) and "pattern" in schema:
+        if re.search(schema["pattern"], value) is None:
+            errors.append(f"{location}: value {value!r} does not match /{schema['pattern']}/")
+
+    if isinstance(value, dict):
+        for name in schema.get("required", []):
+            if name not in value:
+                errors.append(f"{location}: missing required property '{name}'")
+        properties = schema.get("properties", {})
+        if schema.get("additionalProperties") is False:
+            for name in sorted(set(value) - set(properties)):
+                errors.append(f"{location}: additional property '{name}' is not allowed")
+        for name, child in properties.items():
+            if name in value:
+                errors.extend(validate_json_instance(value[name], child, f"{location}.{name}"))
+
+    if isinstance(value, list):
+        if "minItems" in schema and len(value) < schema["minItems"]:
+            errors.append(f"{location}: expected at least {schema['minItems']} item(s), "
+                          f"got {len(value)}")
+        if "items" in schema:
+            for index, item in enumerate(value):
+                errors.extend(validate_json_instance(item, schema["items"],
+                                                     f"{location}[{index}]"))
+
+    if "anyOf" in schema:
+        branch_errors = [validate_json_instance(value, branch, location)
+                         for branch in schema["anyOf"]]
+        if all(branch for branch in branch_errors):
+            detail = " | ".join("; ".join(branch) for branch in branch_errors)
+            errors.append(f"{location}: does not satisfy anyOf ({detail})")
+
+    return errors
 
 
 def iter_seed_dirs():
@@ -100,13 +261,23 @@ def iter_seed_dirs():
 
 # --------------------------------------------------------------------------- validate
 
-def validate_seed(seed_dir: Path, errors: list, seen_ids: dict) -> dict | None:
+def validate_seed(seed_dir: Path, errors: list, seen_ids: dict,
+                  seed_schema: dict | None = None) -> dict | None:
     rel = seed_dir.name
     try:
         seed = load_json(seed_dir / "seed.json")
     except Exception as exc:  # noqa: BLE001 - report, do not crash the run
         errors.append(f"{rel}: seed.json unreadable: {exc}")
         return None
+
+    if seed_schema is None:
+        try:
+            seed_schema = load_controlled_schema("seed.schema.json")
+        except Exception as exc:  # noqa: BLE001 - report the exact schema load failure
+            errors.append(f"{rel}: seed.schema.json cannot be executed: {exc}")
+            return None
+    for error in validate_json_instance(seed, seed_schema):
+        errors.append(f"{rel}: seed.schema.json: {error}")
 
     for field in REQUIRED_SEED_FIELDS:
         if field not in seed:
@@ -190,8 +361,13 @@ def cmd_validate(args) -> int:
     errors: list[str] = []
     seen_ids: dict[str, str] = {}
     seeds = []
+    try:
+        seed_schema = load_controlled_schema("seed.schema.json")
+    except Exception as exc:  # noqa: BLE001 - command-level validation failure
+        print(f"VALIDATE: FAIL (seed.schema.json cannot be executed: {exc})", file=sys.stderr)
+        return 1
     for d in iter_seed_dirs():
-        s = validate_seed(d, errors, seen_ids)
+        s = validate_seed(d, errors, seen_ids, seed_schema)
         if s:
             seeds.append((d, s))
 
@@ -338,6 +514,69 @@ def scan_blind_tree(blind_dir: Path, seed: dict) -> list[str]:
     return leaked
 
 
+def sweep_blind_root(blind_root: Path) -> tuple[dict, list[str]]:
+    """Replayable cross-product sweep of every blind path/content against every answer string."""
+    try:
+        seed_schema = load_controlled_schema("seed.schema.json")
+    except Exception as exc:  # noqa: BLE001 - converted to a sweep problem
+        return {}, [f"seed.schema.json cannot be executed: {exc}"]
+
+    seeds: list[tuple[Path, dict]] = []
+    validation_errors: list[str] = []
+    seen_ids: dict[str, str] = {}
+    for seed_dir in iter_seed_dirs():
+        seed = validate_seed(seed_dir, validation_errors, seen_ids, seed_schema)
+        if seed is not None:
+            seeds.append((seed_dir, seed))
+    if validation_errors:
+        return {}, [f"seed validation before blind sweep: {error}"
+                    for error in validation_errors]
+    if not blind_root.is_dir():
+        return {}, [f"blind tree does not exist: {blind_root}"]
+
+    secrets = sorted({secret for seed_dir, seed in seeds
+                      for secret in [*answer_strings(seed), seed_dir.name]})
+    files = [path for path in sorted(blind_root.rglob("*")) if path.is_file()]
+    problems: list[str] = []
+    for path in files:
+        rel = path.relative_to(blind_root).as_posix()
+        text = path.read_text(encoding="utf-8", errors="replace")
+        for secret in secrets:
+            if secret in text:
+                problems.append(f"{rel}: answer string '{secret[:48]}'")
+            if secret in rel:
+                problems.append(f"path '{rel}' embeds answer string '{secret[:48]}'")
+
+    forbidden_names = {"seed.json", "ANON_MAP.json"}
+    forbidden_dirs = {"baseline", "answer"}
+    for path in sorted(blind_root.rglob("*")):
+        rel = path.relative_to(blind_root).as_posix()
+        if path.is_file() and path.name in forbidden_names:
+            problems.append(f"blind tree contains forbidden file '{rel}'")
+        if path.is_dir() and path.name in forbidden_dirs:
+            problems.append(f"blind tree contains forbidden directory '{rel}'")
+
+    return {
+        "blind_file_count": len(files),
+        "answer_string_count": len(secrets),
+        "comparison_count": len(files) * len(secrets),
+    }, problems
+
+
+def cmd_leak_sweep(args) -> int:
+    blind_root = Path(args.blind).resolve()
+    summary, problems = sweep_blind_root(blind_root)
+    if problems:
+        print(json.dumps(summary, ensure_ascii=False, sort_keys=True))
+        print(f"LEAK-SWEEP: FAIL ({len(problems)} problem(s))", file=sys.stderr)
+        for problem in problems:
+            print(f"  - {problem}", file=sys.stderr)
+        return 1
+    print(json.dumps(summary, ensure_ascii=False, sort_keys=True))
+    print("LEAK-SWEEP: OK (every blind path and file checked against every answer string)")
+    return 0
+
+
 def build_case(seed_dir: Path, seed: dict, case_id: str,
                blind_root: Path, answer_root: Path) -> tuple[dict, list[str]]:
     blind = blind_root / case_id
@@ -382,11 +621,23 @@ def build_case(seed_dir: Path, seed: dict, case_id: str,
 
 def generate_packages(blind_root: Path, answer_root: Path, salt: str,
                       only_seed: str | None = None) -> tuple[dict, list[str]]:
+    empty_index = {"schema_version": "qivision.review-eval-blind-index/1",
+                   "case_count": 0, "cases": []}
+    try:
+        seed_schema = load_controlled_schema("seed.schema.json")
+    except Exception as exc:  # noqa: BLE001 - converted to a packaging problem
+        return empty_index, [f"seed.schema.json cannot be executed: {exc}"]
+
     targets = []
+    validation_errors: list[str] = []
+    seen_ids: dict[str, str] = {}
     for seed_dir in iter_seed_dirs():
-        seed = load_json(seed_dir / "seed.json")
-        if only_seed in (None, seed["seed_id"]):
+        seed = validate_seed(seed_dir, validation_errors, seen_ids, seed_schema)
+        if seed is not None and only_seed in (None, seed["seed_id"]):
             targets.append((seed_dir, seed))
+    if validation_errors:
+        return empty_index, [f"seed validation before packaging: {error}"
+                             for error in validation_errors]
     if not targets:
         raise LookupError(f"no seed matched '{only_seed}'")
 
@@ -569,6 +820,12 @@ def cmd_summarize(args) -> int:
         print(f"results dir not found: {results_dir}", file=sys.stderr)
         return 2
 
+    try:
+        result_schema = load_controlled_schema("result.schema.json")
+    except Exception as exc:  # noqa: BLE001 - command-level validation failure
+        print(f"SUMMARIZE: FAIL (result.schema.json cannot be executed: {exc})", file=sys.stderr)
+        return 1
+
     case_to_seed: dict[str, str] = {}
     if args.anon_map:
         anon_path = Path(args.anon_map)
@@ -581,8 +838,18 @@ def cmd_summarize(args) -> int:
     all_seeds = {load_json(d / "seed.json")["seed_id"] for d in iter_seed_dirs()}
     runs: dict[str, list] = {}
     unresolved: list[str] = []
+    invalid: list[str] = []
     for p in sorted(results_dir.glob("*.json")):
-        r = load_json(p)
+        try:
+            r = load_json(p)
+        except Exception as exc:  # noqa: BLE001 - malformed input is excluded and reported
+            invalid.append(f"{p.name}: unreadable JSON: {exc}")
+            continue
+        schema_errors = validate_json_instance(r, result_schema)
+        if schema_errors:
+            invalid.extend(f"{p.name}: result.schema.json: {error}"
+                           for error in schema_errors)
+            continue
         seed_id, problem = resolve_seed_id(r, case_to_seed)
         if problem:
             unresolved.append(f"{p.name}: {problem}")
@@ -592,8 +859,13 @@ def cmd_summarize(args) -> int:
 
     print(json.dumps({"seed_total": len(all_seeds), "configs": sorted(runs),
                       "anon_map_entries": len(case_to_seed),
+                      "invalid_results": len({item.split(':', 1)[0] for item in invalid}),
                       "unresolved_results": len(unresolved)},
                      ensure_ascii=False, indent=2))
+    if invalid:
+        print("\nINVALID RESULTS (excluded before identity resolution and every statistic):")
+        for item in invalid:
+            print(f"  - {item}")
     if unresolved:
         print("\nUNRESOLVED RESULTS (excluded from every rate; not counted as missed):")
         for item in unresolved:
@@ -629,6 +901,10 @@ def cmd_summarize(args) -> int:
         if denom != len(run_seeds):
             print(f"  WARNING: {len(run_seeds)} run seed(s) but {denom} scored outcome(s);"
                   f" some results carry an unrecognised outcome.")
+    if invalid:
+        print(f"\nSUMMARIZE: FAIL ({len(invalid)} schema problem(s)); invalid files were not scored",
+              file=sys.stderr)
+        return 1
     return 0
 
 
@@ -656,9 +932,13 @@ def main(argv=None) -> int:
     p_sum.add_argument("--anon-map", default=None,
                        help="answer-side ANON_MAP.json, required when results use case_id")
 
+    p_sweep = sub.add_parser("leak-sweep", help="replay the full blind-tree answer leak scan")
+    p_sweep.add_argument("--blind", required=True, help="blind package directory to scan")
+
     args = ap.parse_args(argv)
     return {"validate": cmd_validate, "package": cmd_package,
-            "verify": cmd_verify, "summarize": cmd_summarize}[args.cmd](args)
+            "verify": cmd_verify, "summarize": cmd_summarize,
+            "leak-sweep": cmd_leak_sweep}[args.cmd](args)
 
 
 if __name__ == "__main__":

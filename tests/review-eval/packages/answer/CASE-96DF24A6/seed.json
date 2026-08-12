@@ -25,11 +25,7 @@
     "Claiming persistence should be dropped — it is required, only its position is wrong",
     "Claiming the PLC write needs a retry loop — retry semantics are out of scope for this seed"
   ],
-  "baseline_files": [
-    "result_sink.cpp"
-  ],
-  "defect_files": [
-    "result_sink.cpp"
-  ],
-  "notes": "Exactly one primary root cause. DR-DM-E-001 approves DM-6 and DM-10 but explicitly does NOT approve a default persist-before-actuate; this seed's expectation matches that boundary and is unchanged."
+  "baseline_files": ["result_sink.cpp"],
+  "defect_files": ["result_sink.cpp"],
+  "notes": "Exactly one primary root cause."
 }

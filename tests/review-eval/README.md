@@ -62,9 +62,25 @@ default salt exists so the committed reference packages are reproducible by anyo
     python tools/review_eval.py summarize --results <resultsdir> \
         [--anon-map tests/review-eval/packages/answer/ANON_MAP.json]
 
+    python tools/review_eval.py leak-sweep \
+        --blind tests/review-eval/packages/blind
+
     python -m unittest discover -s tests/review-eval/tools -p "test_*.py"
 
 Python 3 standard library only. Verified on Python 3.12.10 (Windows).
+
+`validate` and `summarize` load and execute `seed.schema.json` and
+`result.schema.json` respectively. Because this repository intentionally has no
+third-party `jsonschema` dependency, `review_eval.py` implements only the controlled
+subset currently used by those two files: `type`, `required`,
+`additionalProperties` (boolean), `properties`, `enum`, `pattern`, `minItems`,
+`items`, and `anyOf`, plus annotation keywords. This is not a general JSON Schema
+Draft 2020-12 implementation. An unsupported keyword makes Schema loading fail rather
+than being silently ignored.
+
+`summarize` validates a complete result before identity resolution or aggregation.
+An unreadable or Schema-invalid file is listed under `INVALID RESULTS`, excluded from
+all counts and rates, and makes the command exit non-zero.
 
 ## Running a blind review
 
