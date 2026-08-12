@@ -108,6 +108,7 @@ protected:
 ```text
 JSON parse and reference validation: REQUIRED
 Contract vector manifest validation: REQUIRED
+Frozen candidate commit/hash validation: REQUIRED
 UTF-8 / Markdown links / fences: REQUIRED
 DM decision-count and approval-boundary scan: REQUIRED
 Gate A entry evidence scan: REQUIRED
@@ -133,10 +134,10 @@ Product build: NOT APPLICABLE（本工作项不含产品代码）
 
 ## 10. Done Checklist
 
-- [ ] DM-E与DM-S候选完成且建议逐项可判定；
-- [ ] A-102～A-104机器候选和测试向量完成；
-- [ ] 五份Decision Record草稿绑定最终候选；
-- [ ] Gate A入口证据表只反映真实状态；
+- [x] DM-E与DM-S候选完成且建议逐项可判定；
+- [x] A-102～A-104机器候选和测试向量完成；
+- [x] 五份Decision Record草稿绑定候选commit与哈希；
+- [x] Gate A入口证据表只反映真实状态；
 - [ ] 必须验证取得真实结果；
 - [ ] 独立Reviewer完成；
 - [ ] Human Owner完成一次性批准后另行发布记录。

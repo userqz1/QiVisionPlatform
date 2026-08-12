@@ -12,9 +12,10 @@
 
 | 输入 | Commit / SHA-256 |
 |---|---|
-| Workflow候选正文 | 独立审查闭合后填写 |
-| `contracts/workflow/**` | 独立审查闭合后填写目录Manifest |
-| Conformance vectors | 独立审查闭合后填写 |
+| Candidate commit | `75c44413be3d6cf2a2608cdd43b45cee37a10d78` |
+| Workflow候选正文 | `5367eb3d844222ff55d90558ef4f0295daa1469b5c3bf1711d3136d44877a577` |
+| Workflow组Manifest | `a31d7b3e477b046a7715dd663677e0036a006f818c22471febf3655c9358302d`；[完整清单](../../gates/preparation/GATE_A_CANDIDATE_HASHES.md) |
+| Conformance vectors | `ba6615a50ff77dee15e0ea5588238c95aa2ddc85187edd2462df52b2ae1c449f` |
 
 ## 2. 候选Outcome
 

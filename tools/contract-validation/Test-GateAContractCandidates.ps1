@@ -4,6 +4,7 @@ param(
     [string]$RepositoryRoot = (Get-Location).Path
 )
 
+Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path -LiteralPath $RepositoryRoot).Path
 $utf8 = New-Object System.Text.UTF8Encoding($false, $true)
@@ -52,7 +53,7 @@ foreach ($entry in $expected.GetEnumerator()) {
     $ids = @($manifest.vectors | ForEach-Object { $_.id })
     Assert-True ($ids.Count -eq $entry.Value.Count) "Vector count mismatch: $($entry.Key)"
     Assert-True ((@($ids | Select-Object -Unique)).Count -eq $ids.Count) "Duplicate vector IDs: $($entry.Key)"
-    Assert-True ((Compare-Object $ids $entry.Value).Count -eq 0) "Vector ID coverage mismatch: $($entry.Key)"
+    Assert-True (@(Compare-Object $ids $entry.Value).Count -eq 0) "Vector ID coverage mismatch: $($entry.Key)"
     foreach ($vector in $manifest.vectors) {
         Assert-True (@($vector.clauses).Count -gt 0) "Missing clause mapping: $($vector.id)"
         Assert-True ($null -ne $vector.case) "Missing case: $($vector.id)"
@@ -61,8 +62,8 @@ foreach ($entry in $expected.GetEnumerator()) {
     $manifestPath = Join-Path $root $entry.Key
     $manifestDir = Split-Path -Parent $manifestPath
     foreach ($property in @('schema','state_race_table','registry','migration_report_schema','namespace_registry')) {
-        $value = $manifest.$property
-        if ($null -ne $value) {
+        if ($manifest.PSObject.Properties.Name -contains $property) {
+            $value = $manifest.$property
             $resolved = [System.IO.Path]::GetFullPath((Join-Path $manifestDir $value))
             Assert-True (Test-Path -LiteralPath $resolved -PathType Leaf) "Broken manifest reference: $($entry.Key) -> $value"
         }
@@ -123,7 +124,7 @@ Write-Output "[PASS] SAMPLE-001: $($requiredSamples.Count) required current/lega
 
 $workflowRegistry = Read-StrictJson 'contracts/workflow/registries.json'
 $workflowProfileEnums = @($workflowSchema.'$defs'.deliveryProfileKind.enum)
-Assert-True ((Compare-Object @($workflowRegistry.delivery_profiles) $workflowProfileEnums).Count -eq 0) 'Workflow delivery profile registry and schema enum differ.'
+Assert-True (@(Compare-Object @($workflowRegistry.delivery_profiles) $workflowProfileEnums).Count -eq 0) 'Workflow delivery profile registry and schema enum differ.'
 $workflowSample = Read-StrictJson 'tests/contract/workflow/samples/replay-mock-sink.valid.json'
 $nodeIds = @($workflowSample.nodes | ForEach-Object { $_.node_instance_id })
 Assert-True ($nodeIds.Count -eq (@($nodeIds | Select-Object -Unique)).Count) 'Workflow sample has duplicate node IDs.'
@@ -137,8 +138,8 @@ foreach ($edge in $workflowSample.edges) {
 $protocolRegistry = Read-StrictJson 'contracts/platform-protocol/namespaces.json'
 $protocolVectors = Read-StrictJson 'tests/contract/platform-protocol/conformance-vectors.json'
 $commandVector = @($protocolVectors.vectors | Where-Object id -eq 'PP-CT-07')[0]
-Assert-True ((Compare-Object @($protocolRegistry.gatea_commands) @($protocolSchema.'$defs'.command.properties.command_type.enum)).Count -eq 0) 'Protocol command registry and schema enum differ.'
-Assert-True ((Compare-Object @($protocolRegistry.gatea_commands) @($commandVector.case.commands)).Count -eq 0) 'PP-CT-07 does not cover every Gate A command.'
+Assert-True (@(Compare-Object @($protocolRegistry.gatea_commands) @($protocolSchema.'$defs'.command.properties.command_type.enum)).Count -eq 0) 'Protocol command registry and schema enum differ.'
+Assert-True (@(Compare-Object @($protocolRegistry.gatea_commands) @($commandVector.case.commands)).Count -eq 0) 'PP-CT-07 does not cover every Gate A command.'
 foreach ($definition in @('resultDescriptor','diagnosticQuery','diagnosticPage')) {
     Assert-True ($null -ne $protocolSchema.'$defs'.$definition) "Protocol machine model is missing $definition."
 }
@@ -146,8 +147,8 @@ Assert-True (([string](Read-StrictJson 'tests/contract/project-schema/samples/pr
 Assert-True ((Read-StrictJson 'tests/contract/project-schema/samples/project.unknown-required.reject.json').unknown_required_semantics.required -eq $true) 'Unknown-required negative sample does not mark the semantics required.'
 $migrationSuccess = Read-StrictJson 'tests/contract/project-schema/samples/migration.migrated-copy.valid.json'
 $migrationRejected = Read-StrictJson 'tests/contract/project-schema/samples/migration.rejected.valid.json'
-Assert-True ($migrationSuccess.outcome -eq 'migrated-copy' -and -not [string]::IsNullOrWhiteSpace($migrationSuccess.output_revision_id) -and $null -eq $migrationSuccess.failure_reason) 'Migrated-copy sample must have an output revision and no failure reason.'
-Assert-True ($migrationRejected.outcome -eq 'rejected' -and -not [string]::IsNullOrWhiteSpace($migrationRejected.failure_reason) -and $null -eq $migrationRejected.output_revision_id) 'Rejected migration sample must have a failure reason and no output revision.'
+Assert-True ($migrationSuccess.outcome -eq 'migrated-copy' -and -not [string]::IsNullOrWhiteSpace($migrationSuccess.output_revision_id) -and -not ($migrationSuccess.PSObject.Properties.Name -contains 'failure_reason')) 'Migrated-copy sample must have an output revision and no failure reason.'
+Assert-True ($migrationRejected.outcome -eq 'rejected' -and -not [string]::IsNullOrWhiteSpace($migrationRejected.failure_reason) -and -not ($migrationRejected.PSObject.Properties.Name -contains 'output_revision_id')) 'Rejected migration sample must have a failure reason and no output revision.'
 $majorMismatch = Read-StrictJson 'tests/contract/platform-protocol/samples/major-mismatch.reject.json'
 Assert-True (@($majorMismatch.supported_protocol_versions | Where-Object { $_ -match '^0\.' }).Count -eq 0) 'Major-mismatch sample unexpectedly offers the Gate A protocol major.'
 Write-Output '[PASS] CONSISTENCY-001: profile/command registries, command coverage, sample references and negative-sample preconditions are internally consistent.'

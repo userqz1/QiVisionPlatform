@@ -12,9 +12,10 @@
 
 | 输入 | Commit / SHA-256 |
 |---|---|
-| Platform Protocol候选正文 | 独立审查闭合后填写 |
-| `contracts/platform-protocol/**` | 独立审查闭合后填写目录Manifest |
-| Conformance vectors/samples | 独立审查闭合后填写 |
+| Candidate commit | `75c44413be3d6cf2a2608cdd43b45cee37a10d78` |
+| Platform Protocol候选正文 | `49b38c9e983e869a8b80861527bf2b435cdf6860b5d8a67222ebe23dd8242970` |
+| Protocol组Manifest | `15c58359d3396a1b0d2e200499966d042f461d0bc8a5765526313b309be08d5e`；[完整清单](../../gates/preparation/GATE_A_CANDIDATE_HASHES.md) |
+| Conformance vectors | `6766479db5ca3e0707b62443224751219e7f5e2b403b7a89adcfe8801c7fa363` |
 
 ## 2. 候选Outcome
 
