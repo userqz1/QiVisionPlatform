@@ -1,0 +1,345 @@
+{
+  "schema_version": "qivision.evidence-manifest/1",
+  "work_item": "WI-P004-CONSOLIDATION-001",
+  "builder_commit": "f639702fb51ed7d14b68e6cb76f052ae8c25d239",
+  "base_commit": "8f44a96bd3506138f5435f74f912cbda17f6b0bc",
+  "note": "Documents the audited commit listed in builder_commit. A manifest cannot hash itself, so this file and its verification log land in the NEXT commit. When governance-evidence.log was captured, EVIDENCE-003 passed against the audited HEAD and GIT-001 reported exactly one uncommitted file: this manifest. Re-running governance after that commit inverts the pair - GIT-001 clean, EVIDENCE-003 blocked on builder_commit - which is the same fixed-point limitation, not a second defect. A Reviewer should audit builder_commit, not the tip.",
+  "artifacts": [
+    {
+      "id": "env-validate",
+      "path": "artifacts/evidence/WI-P004-CONSOLIDATION-001/env-validate.log",
+      "sha256": "5A3801FE73D4CF90C82BD96E96F98594289BD28E60F8D51E85781941B3A52D2E"
+    },
+    {
+      "id": "collect-linux-syntax",
+      "path": "artifacts/evidence/WI-P004-CONSOLIDATION-001/collect-linux-syntax.log",
+      "sha256": "BC393EFE932DB38B017D151864A99D09A55289441D42B17CBB792AF7DCC0C1D1"
+    },
+    {
+      "id": "data-validate",
+      "path": "artifacts/evidence/WI-P004-CONSOLIDATION-001/data-validate.log",
+      "sha256": "E152C461C2FC329C39E1CD454DF815DBB6F75FE9AAFAB54B8B13ACD2ABCADB98"
+    },
+    {
+      "id": "replay-read",
+      "path": "artifacts/evidence/WI-P004-CONSOLIDATION-001/replay-read.log",
+      "sha256": "EEDFD806D64F69351E24D91FDE13CBD7021C4B4371C009951B8CF8634B30C021"
+    },
+    {
+      "id": "testdata-tests",
+      "path": "artifacts/evidence/WI-P004-CONSOLIDATION-001/testdata-tests.log",
+      "sha256": "663674A6B6C7B30F625C48D0E9E5C4B9C1900EDB627A384DABE4C46BCFBF5C35"
+    },
+    {
+      "id": "readiness-derive",
+      "path": "artifacts/evidence/WI-P004-CONSOLIDATION-001/readiness-derive.log",
+      "sha256": "166AD4887FB5A47A7BA140265A8A9B466F35CE3D1FC18741D435CF64B51D1FA1"
+    },
+    {
+      "id": "readiness-check",
+      "path": "artifacts/evidence/WI-P004-CONSOLIDATION-001/readiness-check.log",
+      "sha256": "06D1C20778C331B6C32D77F32A7DC552176EA9717611646FDD17FF29BF36E2F5"
+    },
+    {
+      "id": "readiness-xref",
+      "path": "artifacts/evidence/WI-P004-CONSOLIDATION-001/readiness-xref.log",
+      "sha256": "BE1AEF5583766E75A74D0EC75880F95AB7114DF5C1F7F7A3543BDFA2667E7B6E"
+    },
+    {
+      "id": "readiness-authority",
+      "path": "artifacts/evidence/WI-P004-CONSOLIDATION-001/readiness-authority.log",
+      "sha256": "C3804BEBC24E0E1D03DD691DB13B816AE18C42CF52FC56D4E5C90B5BF031E59A"
+    },
+    {
+      "id": "readiness-tests",
+      "path": "artifacts/evidence/WI-P004-CONSOLIDATION-001/readiness-tests.log",
+      "sha256": "F9417B9910FD92573EF9F0068457FB1A495D15CD9EB1809871CAE200764DDC76"
+    },
+    {
+      "id": "perf-ref-valid",
+      "path": "artifacts/evidence/WI-P004-CONSOLIDATION-001/perf-ref-valid.log",
+      "sha256": "6E5738DF6B8012B2F1E68B3D21DC49D4D5213110C53F7304D6D951E14231AB31"
+    },
+    {
+      "id": "perf-ref-rejections",
+      "path": "artifacts/evidence/WI-P004-CONSOLIDATION-001/perf-ref-rejections.log",
+      "sha256": "593FE24642C8BBA68FDF455CC14BFB46A32B60D6059985EFF924858177133FDA"
+    },
+    {
+      "id": "governance-scope",
+      "path": "artifacts/evidence/WI-P004-CONSOLIDATION-001/governance-scope.log",
+      "sha256": "E1F2C35C947235E7243AD1428D3B7E8387D71A176187CE968D1EC6E1446D8931"
+    },
+    {
+      "id": "readiness-report",
+      "path": "docs/gates/preparation/P004_READINESS.md",
+      "sha256": "E08DDD60210DD405AE6C6836985092601F85C933C0C676FC2501129D89B5CEB1"
+    },
+    {
+      "id": "readiness-projection",
+      "path": "docs/gates/preparation/P004_READINESS.json",
+      "sha256": "E41AB4647D56F5CF8B637C6105D7017669A3BE1E98C4D708899B7558EBADA9CE"
+    }
+  ],
+  "required_checks": [
+    {
+      "id": "REQ-ENV-SCHEMA",
+      "title": "Environment manifest schema + sensitive-field scan",
+      "kind": "command",
+      "status": "PASS",
+      "evidence_ids": [
+        "env-validate"
+      ],
+      "command": "python tools/environment-inventory/validate_manifest.py --dir docs/gates/environment/manifests",
+      "exit_code": 0
+    },
+    {
+      "id": "REQ-ENV-IDENTITY",
+      "title": "Environment registry identity uniqueness",
+      "kind": "command",
+      "status": "PASS",
+      "evidence_ids": [
+        "env-validate",
+        "readiness-tests"
+      ],
+      "command": "python tools/environment-inventory/validate_manifest.py --dir docs/gates/environment/manifests",
+      "exit_code": 0
+    },
+    {
+      "id": "REQ-DATA-SCHEMA",
+      "title": "Dataset manifest schema + licence/provenance + hash",
+      "kind": "command",
+      "status": "PASS",
+      "evidence_ids": [
+        "data-validate"
+      ],
+      "command": "python tools/testdata-generation/validate_datasets.py --dir tests/data-manifests/smoke --dir tests/data-manifests/large --repo-root .",
+      "exit_code": 0
+    },
+    {
+      "id": "REQ-REPLAY-READ",
+      "title": "Standard 2D Replay read-back and summary recomputation",
+      "kind": "command",
+      "status": "PASS",
+      "evidence_ids": [
+        "replay-read"
+      ],
+      "command": "python tools/testdata-generation/read_replay.py tests/data-manifests/smoke/smoke-replay-2d-mono8.json --repo-root .",
+      "exit_code": 0
+    },
+    {
+      "id": "REQ-TESTDATA-SUITE",
+      "title": "Test-data generator/validator/reader regression suite",
+      "kind": "command",
+      "status": "PASS",
+      "evidence_ids": [
+        "testdata-tests"
+      ],
+      "command": "python -m unittest discover -s tools/testdata-generation -p \"test_*.py\" -v",
+      "exit_code": 0
+    },
+    {
+      "id": "REQ-READINESS-DERIVE",
+      "title": "P-004 readiness derivation, drift check and cross-reference",
+      "kind": "command",
+      "status": "PASS",
+      "evidence_ids": [
+        "readiness-derive",
+        "readiness-check",
+        "readiness-xref",
+        "readiness-report",
+        "readiness-projection"
+      ],
+      "command": "python tools/p004-readiness/p004_readiness.py derive --repo-root . && python tools/p004-readiness/p004_readiness.py check --repo-root . && python tools/p004-readiness/p004_readiness.py xref --repo-root .",
+      "exit_code": 0
+    },
+    {
+      "id": "REQ-AUTHORITY",
+      "title": "Single-authority check (no second fact template)",
+      "kind": "command",
+      "status": "PASS",
+      "evidence_ids": [
+        "readiness-authority"
+      ],
+      "command": "python tools/p004-readiness/p004_readiness.py authority --repo-root .",
+      "exit_code": 0
+    },
+    {
+      "id": "REQ-PERF-REF",
+      "title": "Performance-report reference check (registry_id + machine_id)",
+      "kind": "command",
+      "status": "PASS",
+      "evidence_ids": [
+        "perf-ref-valid",
+        "perf-ref-rejections"
+      ],
+      "command": "python tools/p004-readiness/p004_readiness.py check-perf-ref tests/p004-readiness/perf-ref-samples/valid-reference.json --repo-root . ; then every tests/p004-readiness/perf-ref-samples/*.reject.json must fail",
+      "exit_code": 0
+    },
+    {
+      "id": "REQ-READINESS-NEG",
+      "title": "P-004 readiness negative test suite (37 tests)",
+      "kind": "command",
+      "status": "PASS",
+      "evidence_ids": [
+        "readiness-tests"
+      ],
+      "command": "python -m unittest discover -s tools/p004-readiness -p \"test_*.py\" -v",
+      "exit_code": 0
+    },
+    {
+      "id": "REQ-LINUX-SYNTAX",
+      "title": "Linux collector syntax check",
+      "kind": "command",
+      "status": "PASS",
+      "evidence_ids": [
+        "collect-linux-syntax"
+      ],
+      "command": "bash -n tools/environment-inventory/collect_linux.sh",
+      "exit_code": 0
+    },
+    {
+      "id": "REQ-GOVERNANCE",
+      "title": "Governance scope and markdown check",
+      "kind": "command",
+      "status": "PASS",
+      "evidence_ids": [
+        "governance-scope"
+      ],
+      "command": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools/governance/Invoke-QiVisionGovernanceCheck.ps1 -BaseRef origin/main -WorkItemPath docs/work-items/WI-P004-CONSOLIDATION-001_Single_Authority.md",
+      "exit_code": 0
+    },
+    {
+      "id": "REQ-INDEPENDENT-REVIEW",
+      "title": "Independent Reviewer before merge",
+      "kind": "review",
+      "status": "NOT_VERIFIED",
+      "evidence_ids": [],
+      "reason": "No independent Reviewer has run. docs/gates/preparation/P004_REVIEW_ATTESTATIONS.json contains zero attestations, and the Builder must not write one for their own output."
+    }
+  ],
+  "acceptance": [
+    {
+      "id": "AC-01",
+      "status": "PASS",
+      "evidence_ids": [
+        "readiness-authority",
+        "readiness-tests"
+      ],
+      "note": "One environment schema/validator/instance directory; a planted second YAML environment fact template fails the authority check."
+    },
+    {
+      "id": "AC-02",
+      "status": "PASS",
+      "evidence_ids": [
+        "readiness-authority",
+        "readiness-tests",
+        "data-validate"
+      ],
+      "note": "One dataset schema/validator/instance directory; a planted second dataset schema or YAML test-data template fails the authority check."
+    },
+    {
+      "id": "AC-03",
+      "status": "PASS",
+      "evidence_ids": [
+        "readiness-derive",
+        "readiness-xref",
+        "readiness-projection"
+      ],
+      "note": "Aggregation happens only in the derived projection and every row references registry_id/machine_id or dataset_id/manifest_hash."
+    },
+    {
+      "id": "AC-04",
+      "status": "PASS",
+      "evidence_ids": [
+        "readiness-derive",
+        "readiness-tests"
+      ],
+      "note": "P004-ENV-WIN-BUILD is BLOCKED on a not_recorded MSVC toolchain even when fully attested; the three target-machine roles have no registered instance and a filled-in template still resolves to nothing."
+    },
+    {
+      "id": "AC-05",
+      "status": "PASS",
+      "evidence_ids": [
+        "readiness-tests",
+        "data-validate"
+      ],
+      "note": "Twelve planned datasets stay BLOCKED under full attestation; relabelling generated data as source_kind=real is rejected; a requirement demanding real evidence blocks synthetic data."
+    },
+    {
+      "id": "AC-06",
+      "status": "PASS",
+      "evidence_ids": [
+        "replay-read",
+        "testdata-tests"
+      ],
+      "note": "The Replay generates deterministically, reads back from frame bytes and the structural summary is recomputed independently; tamper, non-monotonic time and dropped frame are caught."
+    },
+    {
+      "id": "AC-07",
+      "status": "PASS",
+      "evidence_ids": [
+        "perf-ref-valid",
+        "perf-ref-rejections",
+        "readiness-tests"
+      ],
+      "note": "A performance reference without registry_id or machine_id, with a mismatched machine_id, with a stale snapshot hash, or naming an unregistered dataset all fail."
+    },
+    {
+      "id": "AC-08",
+      "status": "PASS",
+      "evidence_ids": [
+        "readiness-check",
+        "readiness-xref",
+        "readiness-tests"
+      ],
+      "note": "A hand-edited report and a fact that changed after the report are both detected."
+    }
+  ],
+  "not_verified": [
+    {
+      "id": "NV-LINUX-BUILD",
+      "reason": "No accessible Linux x64 machine or container. collect_linux.sh passed a syntax check only and has never been executed on Linux."
+    },
+    {
+      "id": "NV-TARGET-IPC",
+      "reason": "The representative target industrial PC has not been selected or procured, so no environment instance exists for it."
+    },
+    {
+      "id": "NV-ROLE-ASSIGNMENT",
+      "reason": "No authorized role assignment record exists for the Studio workstation, Runtime target or Viewer3D target roles."
+    },
+    {
+      "id": "NV-REAL-3D-DATA",
+      "reason": "No real device point cloud exists. Every registered dataset is synthetic and must not be used as evidence of sensor accuracy or performance."
+    },
+    {
+      "id": "NV-LARGE-PAYLOADS",
+      "reason": "The twelve large point clouds are planned only; roughly 952 MiB of controlled artifact storage has not been provisioned."
+    },
+    {
+      "id": "NV-MATRIX-GAP-5M-UNORG",
+      "reason": "No registered dataset provides the 5 million point unorganized XYZ+RGB+Normal+Confidence field set required by the Gate A matrix."
+    },
+    {
+      "id": "NV-DYNAMIC-RATES",
+      "reason": "No point cloud manifest declares the 1/5/10/30 Hz dynamic replacement sequence; a dynamic_sequence field family does not exist yet."
+    },
+    {
+      "id": "NV-CROSS-PLATFORM-BYTES",
+      "reason": "Windows/Linux byte identity of generated point clouds is unverified because generation has never run on Linux."
+    },
+    {
+      "id": "NV-INDEPENDENT-REVIEW",
+      "reason": "No non-Builder has re-fetched the facts, recomputed the hashes or re-run the commands."
+    }
+  ],
+  "findings": [
+    {
+      "id": "FIND-001",
+      "severity": "MINOR",
+      "for": "Integrator",
+      "summary": "The root .gitignore ignores /artifacts/, but EVIDENCE_MANIFEST_SPEC_v0.1.md prescribes evidence paths under artifacts/evidence/**. Evidence for this Work Item had to be added with 'git add -f'. The root .gitignore is a protected governance file and was not modified."
+    }
+  ]
+}
