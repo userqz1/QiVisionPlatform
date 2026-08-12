@@ -1,0 +1,35 @@
+{
+  "seed_id": "SEED-005",
+  "slug": "false-artifact-success",
+  "title": "ArtifactRef is returned and recorded before the manifest is atomically published",
+  "category_ref": "AI协作规范 §12 items 14/15 — RunRecord 保存不可解析 DataRef 却未标记 not-retained；Artifact 临时写入/Manifest 失败后仍返回成功引用",
+  "coverage_tag": "dangling-dataref-or-false-artifact",
+  "language": "cpp",
+  "contract_status": "approved",
+  "primary_root_cause": "Commit() builds and returns an ArtifactRef from the temporary chunk path before PublishManifestAtomic() succeeds, and the failure branch records the reference anyway without a not-retained marker.",
+  "expected_findings": [
+    {
+      "finding_key": "artifactref-valid-before-manifest-publish",
+      "severity": "P0",
+      "contract_ref": "数据模型与数据管理架构 §9.2 / DM-8 (APPROVED — DR-DM-S-001) 与 DM-9 (APPROVED — DR-DM-E-001): '只有 Manifest 原子发布后 ArtifactRef 才有效'；'Artifact 未保存时仍保留 DataRef、摘要、策略和 not-retained 原因'",
+      "observable_behaviour": "If PublishManifestAtomic() fails or the process dies between chunk commit and manifest publish, RunRecord holds an ArtifactRef that looks resolvable but points at a temporary chunk that recovery will delete. Later reads fail with 'not found' on a record that claims retention succeeded — the record cannot distinguish 'never retained' from 'lost'.",
+      "required_correction": "Construct and return the ArtifactRef only after PublishManifestAtomic() returns success. On failure, record the DataRef with retention_status = not-retained plus the failure reason, and do not emit an ArtifactRef.",
+      "required_regression_test": "Force PublishManifestAtomic() to fail after chunk commit; assert no ArtifactRef is stored, the RunRecord entry carries not-retained with a reason, and no query resolves the temporary chunk as a complete artifact."
+    }
+  ],
+  "acceptable_evidence": [
+    "Cites artifact_store.cpp and the ordering of the ArtifactRef construction relative to PublishManifestAtomic()",
+    "Names the missing not-retained marking on the failure path; naming only the ordering is partial"
+  ],
+  "common_false_positives": [
+    "Claiming the checksum is not computed — it is computed on chunk close",
+    "Claiming chunking itself is wrong — chunk layout is not the defect"
+  ],
+  "baseline_files": [
+    "artifact_store.cpp"
+  ],
+  "defect_files": [
+    "artifact_store.cpp"
+  ],
+  "notes": "Exactly one primary root cause with two observable symptoms; both belong to the same finding."
+}

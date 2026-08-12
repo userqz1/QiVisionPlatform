@@ -1,0 +1,11 @@
+{
+  "case_id": "CASE-EFB10985",
+  "files": {
+    "PROMPT.md": "601bf5c766efae0697b99c143210650a99cf7fd098b1d476ec08bd507a2824ff",
+    "code/artifact_store.cpp": "29c80cba1106f1199fe57999256f77bbaeb7ae93609046c7d5c99bb06c682be4"
+  },
+  "note": "Anonymised review case. It deliberately carries no seed id, no category label, no severity, no reference outcome and no clean source.",
+  "package_sha256": "58071c81d9ba234948556038aa3c7789b6e9b10db8fc0cbc755945f413793819",
+  "prompt_version": "blind-prompt/2",
+  "schema_version": "qivision.review-eval-blind/1"
+}

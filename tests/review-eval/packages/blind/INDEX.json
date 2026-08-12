@@ -1,0 +1,37 @@
+{
+  "case_count": 6,
+  "cases": [
+    {
+      "case_id": "CASE-0421E260",
+      "file_count": 2,
+      "package_sha256": "3de7aa16ce6dd1588c77ef84aa6630b17340164f7600b56ed79d0d5965e95afe"
+    },
+    {
+      "case_id": "CASE-8DA0E0DF",
+      "file_count": 2,
+      "package_sha256": "01bcd5b7b667f4b1d24ea8f6a6f8f3a383843caa67ea49d9bc71f2a81526f6cd"
+    },
+    {
+      "case_id": "CASE-96DF24A6",
+      "file_count": 2,
+      "package_sha256": "b8a1183b1f6aa29e5b11c7b4a1ac1581a194934dc441856f1ed1510597dc7b26"
+    },
+    {
+      "case_id": "CASE-99CC12C7",
+      "file_count": 2,
+      "package_sha256": "259f598163659ce16ea6142fc681d6edfb325a189b480c4d984f0bac38cbd925"
+    },
+    {
+      "case_id": "CASE-A4B3E2AF",
+      "file_count": 2,
+      "package_sha256": "4f3fa207642789867c33eb4e003e9f57860bc1f9e1aff0bb24834cd79ec29c32"
+    },
+    {
+      "case_id": "CASE-EFB10985",
+      "file_count": 2,
+      "package_sha256": "58071c81d9ba234948556038aa3c7789b6e9b10db8fc0cbc755945f413793819"
+    }
+  ],
+  "note": "Case ids are opaque. This index intentionally contains no seed id, no category label and no ordering derived from the corpus.",
+  "schema_version": "qivision.review-eval-blind-index/1"
+}

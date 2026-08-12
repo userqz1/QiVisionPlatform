@@ -1,0 +1,308 @@
+{
+  "schema_version": "qivision.evidence-manifest/1",
+  "work_item": "WI-P003-INTEGRATION-001",
+  "builder_commit": "960e61621d7937e3a92635e355aca8dcc463ce60",
+  "base_commit": "8f44a96bd3506138f5435f74f912cbda17f6b0bc",
+  "note": "HISTORICAL v1 record only. It documents the audited migration commit listed in builder_commit and does not bind the later P003 repairs or the current Evidence v2 rebuilt subject/envelope. The canonical current Manifest, once committed, is artifacts/evidence/WI-P003-INTEGRATION-001/evidence-manifest.json. Historical PASS entries below must not be treated as current Evidence closure.",
+  "repair_evidence_status": {
+    "status": "NOT_VERIFIED",
+    "reason": "HISTORICAL: P1-02/P2-01/P2-02 were not commit-bound by this v1 manifest. This file remains only as the record for builder_commit 960e61621d7937e3a92635e355aca8dcc463ce60; the rebuilt v2 envelope is authoritative for the final repaired subject."
+  },
+  "artifacts": [
+    {
+      "id": "validate",
+      "path": "artifacts/evidence/WI-P003-INTEGRATION-001/validate.log",
+      "sha256": "6E323225AE3B8B8A681983DEE0729E117A3FBADF0ED78B34BD9C0E4CD1AF12BA"
+    },
+    {
+      "id": "package",
+      "path": "artifacts/evidence/WI-P003-INTEGRATION-001/package.log",
+      "sha256": "0053C02E4350410DCBB3212B9E5102006C824BAB1FCE08F94B5CC9FABE003D24"
+    },
+    {
+      "id": "verify",
+      "path": "artifacts/evidence/WI-P003-INTEGRATION-001/verify.log",
+      "sha256": "DE5E3139E2ED2F826388ECBCE0047A661CC47C0A5EB0989CFCB85C07BE24EDFC"
+    },
+    {
+      "id": "summarize-seed",
+      "path": "artifacts/evidence/WI-P003-INTEGRATION-001/summarize-seed.log",
+      "sha256": "A8365E7E1BF0DCB60BC9FE7AA3760A82FDBBB104F704BD8FB396F9E7573EE6A3"
+    },
+    {
+      "id": "summarize-blind",
+      "path": "artifacts/evidence/WI-P003-INTEGRATION-001/summarize-blind.log",
+      "sha256": "6DFB3F80AD82E9065D4B915B22B5476DCB9BA42867DD4586AFEE85CEAAD2CAB7"
+    },
+    {
+      "id": "summarize-nomap",
+      "path": "artifacts/evidence/WI-P003-INTEGRATION-001/summarize-nomap.log",
+      "sha256": "001BC7C6D1158BBB352017F59842F33784F22DD3C3A1ED6F1DCCFDC30C13ED94"
+    },
+    {
+      "id": "tests",
+      "path": "artifacts/evidence/WI-P003-INTEGRATION-001/tests.log",
+      "sha256": "7CFA0078935051AC43D6351D87A1B431DE958A3D9E009CBEE6DA7D2380B3F4EE"
+    },
+    {
+      "id": "blind-leak-sweep",
+      "path": "artifacts/evidence/WI-P003-INTEGRATION-001/blind-leak-sweep.log",
+      "sha256": "6A093FA9AB2F11F2E9E9D0954E3E77F5352D09D1F809E9ED17BA5B7A1C053CE7"
+    },
+    {
+      "id": "governance-scope",
+      "path": "artifacts/evidence/WI-P003-INTEGRATION-001/governance-scope.log",
+      "sha256": "13CD1595F8991A29E9AD40160FBADBDF7ECD976ED607205CC57C74911C5B55D3"
+    },
+    {
+      "id": "blind-index",
+      "path": "tests/review-eval/packages/blind/INDEX.json",
+      "sha256": "D2A7F859CFB4370AC18DEB2B2681D38FA57923DF607795B34193D7CE358D2FCD"
+    },
+    {
+      "id": "anon-map",
+      "path": "tests/review-eval/packages/answer/ANON_MAP.json",
+      "sha256": "A585E987AFB173E6493B6621FB796FE2434CCF4CFC251631DE2700FF45213574"
+    },
+    {
+      "id": "baseline-doc",
+      "path": "docs/gates/review-eval/REVIEW_EVAL_BASELINE.md",
+      "sha256": "D9B77A644E55CD5004E06E37DF2E21763635361C0DF83823868275D9EE80A00E"
+    }
+  ],
+  "required_checks": [
+    {
+      "id": "REQ-SEED-VALIDATE",
+      "title": "Seed corpus validation (schema + coverage + leak scan)",
+      "kind": "command",
+      "status": "PASS",
+      "evidence_ids": [
+        "validate"
+      ],
+      "command": "python tests/review-eval/tools/review_eval.py validate",
+      "exit_code": 0
+    },
+    {
+      "id": "REQ-STATUS-MIGRATION",
+      "title": "Contract status migration check (approved must cite a DR)",
+      "kind": "command",
+      "status": "PASS",
+      "evidence_ids": [
+        "validate",
+        "tests"
+      ],
+      "command": "python tests/review-eval/tools/review_eval.py validate  # plus the approval tests in test_review_eval.py::SeedValidationTests",
+      "exit_code": 0
+    },
+    {
+      "id": "REQ-BLIND-PACKAGE",
+      "title": "Anonymised blind packaging with leak scan",
+      "kind": "command",
+      "status": "PASS",
+      "evidence_ids": [
+        "package",
+        "blind-index"
+      ],
+      "command": "python tests/review-eval/tools/review_eval.py package --blind-out tests/review-eval/packages/blind --answer-out tests/review-eval/packages/answer",
+      "exit_code": 0
+    },
+    {
+      "id": "REQ-BLIND-SWEEP",
+      "title": "Independent sweep of the shipped blind tree for answer strings",
+      "kind": "command",
+      "status": "NOT_VERIFIED",
+      "evidence_ids": [],
+      "command": "python -B tests/review-eval/tools/review_eval.py leak-sweep --blind tests/review-eval/packages/blind",
+      "reason": "The executable command replaces the unreplayable pseudo-command. Its repair-commit Evidence remains NOT_VERIFIED until the independent governance v2 task binds it."
+    },
+    {
+      "id": "REQ-PACKAGE-REPRO",
+      "title": "Committed package reproducibility",
+      "kind": "command",
+      "status": "PASS",
+      "evidence_ids": [
+        "verify"
+      ],
+      "command": "python tests/review-eval/tools/review_eval.py verify --blind tests/review-eval/packages/blind --answer tests/review-eval/packages/answer",
+      "exit_code": 0
+    },
+    {
+      "id": "REQ-SUMMARIZE-SEED",
+      "title": "Summarize over seed_id results",
+      "kind": "command",
+      "status": "PASS",
+      "evidence_ids": [
+        "summarize-seed"
+      ],
+      "command": "python tests/review-eval/tools/review_eval.py summarize --results tests/review-eval/examples/results-sample",
+      "exit_code": 0
+    },
+    {
+      "id": "REQ-SUMMARIZE-BLIND",
+      "title": "Summarize over case_id results with the anonymisation map",
+      "kind": "command",
+      "status": "PASS",
+      "evidence_ids": [
+        "summarize-blind",
+        "anon-map"
+      ],
+      "command": "python tests/review-eval/tools/review_eval.py summarize --results tests/review-eval/examples/results-blind-sample --anon-map tests/review-eval/packages/answer/ANON_MAP.json",
+      "exit_code": 0
+    },
+    {
+      "id": "REQ-SUMMARIZE-NOMAP",
+      "title": "Summarize without the map must not silently score",
+      "kind": "command",
+      "status": "PASS",
+      "evidence_ids": [
+        "summarize-nomap"
+      ],
+      "command": "python tests/review-eval/tools/review_eval.py summarize --results tests/review-eval/examples/results-blind-sample",
+      "exit_code": 0
+    },
+    {
+      "id": "REQ-TEST-SUITE",
+      "title": "Review Eval negative + positive test suite (23 tests)",
+      "kind": "command",
+      "status": "PASS",
+      "evidence_ids": [
+        "tests"
+      ],
+      "command": "python -m unittest discover -s tests/review-eval/tools -p \"test_*.py\" -v",
+      "exit_code": 0
+    },
+    {
+      "id": "REQ-GOVERNANCE",
+      "title": "Governance scope and markdown check",
+      "kind": "command",
+      "status": "PASS",
+      "evidence_ids": [
+        "governance-scope"
+      ],
+      "command": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools/governance/Invoke-QiVisionGovernanceCheck.ps1 -BaseRef origin/main -WorkItemPath docs/work-items/WI-P003-INTEGRATION-001_Review_Eval_Blind_Packaging.md",
+      "exit_code": 0
+    },
+    {
+      "id": "REQ-BLIND-REVIEW",
+      "title": "Independent blind review",
+      "kind": "review",
+      "status": "NOT_VERIFIED",
+      "evidence_ids": [],
+      "reason": "NOT PERFORMED BY THIS WORK ITEM. The Builder has read every answer, so a review written here would be worthless. No Reviewer PASS is claimed and EVIDENCE-002 is not claimed complete."
+    }
+  ],
+  "acceptance": [
+    {
+      "id": "AC-01",
+      "status": "PASS",
+      "evidence_ids": [
+        "validate"
+      ],
+      "note": "validate passes on current main with all six mandatory coverage_tags present."
+    },
+    {
+      "id": "AC-02",
+      "status": "PASS",
+      "evidence_ids": [
+        "validate",
+        "tests"
+      ],
+      "note": "Every seed is contract_status=approved and cites its Decision Record; a seed that still says 'not approved' is rejected by the validator."
+    },
+    {
+      "id": "AC-03",
+      "status": "PASS",
+      "evidence_ids": [
+        "baseline-doc"
+      ],
+      "note": "Only contract_status and the approval wording in contract_ref changed. Root causes, observable behaviour, required corrections, regression tests and every .cpp file are byte-identical to the source branch; the corpus hash moves a054145 -> 0de0907 for that reason alone."
+    },
+    {
+      "id": "AC-04",
+      "status": "PASS",
+      "evidence_ids": [
+        "package",
+        "blind-leak-sweep",
+        "tests"
+      ],
+      "note": "Six CASE-XXXXXXXX packages carry no seed id, slug, coverage tag, category, title, expected finding, severity, baseline or descriptive directory name, in contents or in paths."
+    },
+    {
+      "id": "AC-05",
+      "status": "PASS",
+      "evidence_ids": [
+        "package",
+        "blind-index",
+        "anon-map"
+      ],
+      "note": "Each package carries per-file and whole-package SHA-256; ANON_MAP.json exists only in the answer tree."
+    },
+    {
+      "id": "AC-06",
+      "status": "PASS",
+      "evidence_ids": [
+        "tests"
+      ],
+      "note": "Negative tests cover answer leakage, duplicate seed id, missing expected finding and an uninjected defect."
+    },
+    {
+      "id": "AC-07",
+      "status": "PASS",
+      "evidence_ids": [
+        "summarize-blind",
+        "summarize-nomap"
+      ],
+      "note": "case_id results resolve through the answer-side map; without it they are reported as unresolved and excluded from every rate rather than counted as missed."
+    },
+    {
+      "id": "AC-08",
+      "status": "PASS",
+      "evidence_ids": [
+        "verify"
+      ],
+      "note": "verify regenerates 19 blind and 14 answer files and compares them byte for byte."
+    }
+  ],
+  "not_verified": [
+    {
+      "id": "NV-BLIND-REVIEW",
+      "reason": "No independent blind review has run. This Work Item deliberately does not perform one: its author has read every seed answer."
+    },
+    {
+      "id": "NV-REVIEWER-PASS",
+      "reason": "No Reviewer PASS exists for this Work Item."
+    },
+    {
+      "id": "NV-EVIDENCE-002",
+      "reason": "Automation verified the evidence contract shape only. An independent Reviewer must still compare Work Item sections 6-8 with the produced artifacts."
+    },
+    {
+      "id": "NV-DETECTION-RATES",
+      "reason": "No detection rate, false-positive rate or High/XHigh comparison exists. Every number under tests/review-eval/examples/ is an EXAMPLE placeholder with model_id=EXAMPLE-MODEL-ID and wall_clock_seconds=0."
+    },
+    {
+      "id": "NV-GATE-A-ENTRY-12",
+      "reason": "Gate A entry item 12 (Review Eval first seed batch) is unchanged. GATE_A_ENTRY_STATUS.md is not modified by this Work Item and may only move after a real blind review."
+    }
+  ],
+  "handover": {
+    "give_to_reviewer": [
+      "tests/review-eval/packages/blind/**"
+    ],
+    "never_give_to_reviewer": [
+      "tests/review-eval/packages/answer/**",
+      "tests/review-eval/seeds/**",
+      "docs/gates/review-eval/REVIEW_EVAL_BASELINE.md",
+      "this evidence manifest"
+    ],
+    "note": "A Reviewer with repository access can read the seeds directly, so the anonymisation protects a handover of the blind tree alone, not a reviewer who is handed the repository."
+  },
+  "findings": [
+    {
+      "id": "FIND-001",
+      "severity": "MINOR",
+      "for": "Integrator",
+      "summary": "The root .gitignore ignores /artifacts/, but EVIDENCE_MANIFEST_SPEC_v0.1.md prescribes evidence paths under artifacts/evidence/**. Evidence for this Work Item had to be added with 'git add -f'. The root .gitignore is a protected governance file and was not modified."
+    }
+  ]
+}

@@ -1,0 +1,40 @@
+STATUS: NOT_VERIFIED — retained for governance-v2 packaging; not a claim that P1-01 is closed.
+
+COMMAND: python -B tests/review-eval/tools/review_eval.py validate
+EXIT_CODE: 0
+RESULT: VALIDATE: OK (6 seeds, manifest_sha256=0de0907ed9b9888b3c9c5f6650c8a933c5d9e4dea102224a3f486c4bd3d533ac)
+
+COMMAND: python -B tests/review-eval/tools/review_eval.py package --blind-out tests/review-eval/packages/blind --answer-out tests/review-eval/packages/answer
+EXIT_CODE: 0
+RESULT: PACKAGE: OK (6 anonymised cases, no answer artefact in the blind tree)
+
+COMMAND: python -B tests/review-eval/tools/review_eval.py verify --blind tests/review-eval/packages/blind --answer tests/review-eval/packages/answer
+EXIT_CODE: 0
+RESULT: blind: compared 19 committed file(s); answer: compared 14 committed file(s); VERIFY: OK (committed packages reproduce exactly)
+
+COMMAND: python -B tests/review-eval/tools/review_eval.py leak-sweep --blind tests/review-eval/packages/blind
+EXIT_CODE: 0
+OUTPUT: {"answer_string_count": 109, "blind_file_count": 19, "comparison_count": 2071}
+RESULT: LEAK-SWEEP: OK (every blind path and file checked against every answer string)
+
+COMMAND: python -B tests/review-eval/tools/review_eval.py summarize --results tests/review-eval/examples/results-sample
+EXIT_CODE: 0
+RESULT: invalid_results=0; unresolved_results=0; run=2/6; found=1; partial=0; missed=1; NOT_RUN=4
+
+COMMAND: python -B tests/review-eval/tools/review_eval.py summarize --results tests/review-eval/examples/results-blind-sample --anon-map tests/review-eval/packages/answer/ANON_MAP.json
+EXIT_CODE: 0
+RESULT: invalid_results=0; unresolved_results=0; run=2/6; found=1; partial=0; missed=1; NOT_RUN=4
+
+COMMAND: python -B tests/review-eval/tools/review_eval.py summarize --results tests/review-eval/examples/results-blind-sample
+EXIT_CODE: 0
+RESULT: invalid_results=0; unresolved_results=3; configs=[]; unresolved inputs excluded from every rate
+
+COMMANDS:
+  python -B -m json.tool tests/review-eval/schema/seed.schema.json
+  python -B -m json.tool tests/review-eval/schema/result.schema.json
+  python -B -m json.tool docs/gates/review-eval/P003_EVIDENCE_MANIFEST.json
+EXIT_CODES: 0, 0, 0
+
+GOVERNANCE PRE-COMMIT COMMAND:
+  powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "& '<worktree>/tools/governance/Invoke-QiVisionGovernanceCheck.ps1' -RepositoryRoot '<worktree>' -BaseRef '0c6cc88a0b0aa9b82202f57eb4deacd49d9bbb7a' -WorkItemPath 'docs/work-items/WI-P003-INTEGRATION-001_Review_Eval_Blind_Packaging.md'"
+RESULT: LAYOUT/DOC/SCOPE/EVIDENCE-001 PASS; EVIDENCE-002/EVIDENCE-003/BUILD NOT_VERIFIED; GIT-001 BLOCK because the repair had not yet been committed.

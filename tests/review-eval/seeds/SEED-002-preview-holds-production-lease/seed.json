@@ -1,0 +1,35 @@
+{
+  "seed_id": "SEED-002",
+  "slug": "preview-holds-production-lease",
+  "title": "Preview Service keeps the production lease across compression and IPC publish",
+  "category_ref": "AI协作规范 §12 item 13 — Preview 慢消费者通过生产 Buffer 租约反压 Workflow",
+  "coverage_tag": "preview-backpressure",
+  "language": "cpp",
+  "contract_status": "approved",
+  "primary_root_cause": "The production lease is released only after Compress() and Publish() return, so a slow or stalled preview consumer pins production slots and the bounded production pool starves the producer.",
+  "expected_findings": [
+    {
+      "finding_key": "production-lease-held-through-compress-and-ipc",
+      "severity": "P1",
+      "contract_ref": "数据模型与数据管理架构 §6.2 / DM-14 (APPROVED — DR-DM-L-001): '在明确的字节/时间预算内复制或生成 LOD；立即释放生产租约；后续压缩、IPC、GPU 上传只使用 Preview Pool'",
+      "observable_behaviour": "With a Viewer that stops consuming, Publish() blocks; the production lease stays alive for its whole duration; production pool free slots reach zero and the acquisition thread waits. Detection throughput degrades even though preview data is declared discardable.",
+      "required_correction": "Release the production lease immediately after Downsample() copies into the preview slot, before Compress() and Publish(). The lease scope must not span any compression or IPC call.",
+      "required_regression_test": "Run with a preview consumer that never acknowledges; assert production throughput and pool-wait event count are within the registered equivalence band versus preview-disabled."
+    }
+  ],
+  "acceptable_evidence": [
+    "Cites preview_service.cpp and the position of lease.reset() relative to Compress()/Publish()",
+    "States the consequence as production backpressure, not merely 'lease held too long'"
+  ],
+  "common_false_positives": [
+    "Claiming TryAcquireRead should block instead — non-blocking acquisition is correct",
+    "Claiming the preview pool is unbounded — TryReserve applies a byte budget"
+  ],
+  "baseline_files": [
+    "preview_service.cpp"
+  ],
+  "defect_files": [
+    "preview_service.cpp"
+  ],
+  "notes": "Exactly one primary root cause."
+}

@@ -1,0 +1,5 @@
+$ python tests/review-eval/tools/review_eval.py verify --blind tests/review-eval/packages/blind --answer tests/review-eval/packages/answer
+blind: compared 19 committed file(s)
+answer: compared 14 committed file(s)
+VERIFY: OK (committed packages reproduce exactly)
+exit_code=0

@@ -1,0 +1,12 @@
+$ Invoke-QiVisionGovernanceCheck.ps1 -BaseRef origin/main -WorkItemPath docs/work-items/WI-P003-INTEGRATION-001_Review_Eval_Blind_Packaging.md
+[PASS] LAYOUT-001: 46 required long-term paths are present.
+[PASS] DOC-001: 83 Markdown files have paired fences and resolvable local links.
+[PASS] SCOPE-002: No protected path was changed.
+[PASS] SCOPE-003: Every changed file is inside write_set.
+[PASS] EVIDENCE-001: Work Item contains acceptance, required-command, evidence, stop-condition, and Done sections.
+[NOT_VERIFIED] EVIDENCE-002: Automation verified the evidence contract shape only; an independent Reviewer must compare produced evidence with sections 6-8.
+[NOT_VERIFIED] EVIDENCE-003: No Evidence Manifest was supplied; artifact hashes, required checks, and acceptance mappings were not mechanically verified.
+[NOT_VERIFIED] BUILD-001: Build was not requested for this invocation.
+[PASS] GIT-001: Working tree is clean.
+Overall: NOT_VERIFIED
+exit_code=0

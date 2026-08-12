@@ -1,0 +1,168 @@
+{
+  "schema_version": "qivision.evidence-manifest/2",
+  "work_item": "WI-P003-INTEGRATION-001",
+  "audited_commit": "0943767b1b23614b055706b1d5b28852b3e3bdb0",
+  "artifacts": [
+    {
+      "id": "v2-tests",
+      "path": "artifacts/evidence/WI-P003-INTEGRATION-001/v2-tests.log",
+      "sha256": "106FD0536A3F79AA07A1FA4A469F5906B7CD68B2E758EA0499629BAE9BB54619"
+    },
+    {
+      "id": "v2-commands",
+      "path": "artifacts/evidence/WI-P003-INTEGRATION-001/v2-commands.log",
+      "sha256": "E257D36A5601CDA71DC6527638D4FEEFB5B498F6E81B74365B031CB6DC78A801"
+    },
+    {
+      "id": "v2-subject-governance",
+      "path": "artifacts/evidence/WI-P003-INTEGRATION-001/v2-subject-governance.log",
+      "sha256": "9D92CFE20F37C8BEDCF77428603C22EA7EE291D4A3DD764307C106924F0F601F"
+    },
+    {
+      "id": "v2-subject-diff-audit",
+      "path": "artifacts/evidence/WI-P003-INTEGRATION-001/v2-subject-diff-audit.log",
+      "sha256": "C107AD3717A6A3FB3715206324F71C77DB1A9E0F7188605783905AFF97199DA8"
+    }
+  ],
+  "required_checks": [
+    {
+      "id": "REQ-SEED-VALIDATE",
+      "kind": "command",
+      "command": "python -B tests/review-eval/tools/review_eval.py validate",
+      "exit_code": 0,
+      "status": "PASS",
+      "evidence_ids": ["v2-commands"]
+    },
+    {
+      "id": "REQ-STATUS-MIGRATION",
+      "kind": "command",
+      "command": "python -B tests/review-eval/tools/review_eval.py validate; python -B -m unittest discover -s tests/review-eval/tools -p test_*.py -v",
+      "exit_code": 0,
+      "status": "PASS",
+      "evidence_ids": ["v2-commands", "v2-tests"]
+    },
+    {
+      "id": "REQ-BLIND-PACKAGE",
+      "kind": "command",
+      "command": "python -B tests/review-eval/tools/review_eval.py package --blind-out tests/review-eval/packages/blind --answer-out tests/review-eval/packages/answer",
+      "exit_code": 0,
+      "status": "PASS",
+      "evidence_ids": ["v2-commands"]
+    },
+    {
+      "id": "REQ-BLIND-SWEEP",
+      "kind": "command",
+      "command": "python -B tests/review-eval/tools/review_eval.py leak-sweep --blind tests/review-eval/packages/blind",
+      "exit_code": 0,
+      "status": "PASS",
+      "evidence_ids": ["v2-commands"]
+    },
+    {
+      "id": "REQ-PACKAGE-REPRO",
+      "kind": "command",
+      "command": "python -B tests/review-eval/tools/review_eval.py verify --blind tests/review-eval/packages/blind --answer tests/review-eval/packages/answer",
+      "exit_code": 0,
+      "status": "PASS",
+      "evidence_ids": ["v2-commands"]
+    },
+    {
+      "id": "REQ-SUMMARIZE-SEED",
+      "kind": "command",
+      "command": "python -B tests/review-eval/tools/review_eval.py summarize --results tests/review-eval/examples/results-sample",
+      "exit_code": 0,
+      "status": "PASS",
+      "evidence_ids": ["v2-commands"]
+    },
+    {
+      "id": "REQ-SUMMARIZE-BLIND",
+      "kind": "command",
+      "command": "python -B tests/review-eval/tools/review_eval.py summarize --results tests/review-eval/examples/results-blind-sample --anon-map tests/review-eval/packages/answer/ANON_MAP.json",
+      "exit_code": 0,
+      "status": "PASS",
+      "evidence_ids": ["v2-commands"]
+    },
+    {
+      "id": "REQ-SUMMARIZE-NOMAP",
+      "kind": "command",
+      "command": "python -B tests/review-eval/tools/review_eval.py summarize --results tests/review-eval/examples/results-blind-sample",
+      "exit_code": 0,
+      "status": "PASS",
+      "evidence_ids": ["v2-commands"]
+    },
+    {
+      "id": "REQ-TEST-SUITE",
+      "kind": "command",
+      "command": "python -B -m unittest discover -s tests/review-eval/tools -p test_*.py -v",
+      "exit_code": 0,
+      "status": "PASS",
+      "evidence_ids": ["v2-tests"]
+    },
+    {
+      "id": "REQ-GOVERNANCE",
+      "kind": "command",
+      "command": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools/governance/Invoke-QiVisionGovernanceCheck.ps1 -RepositoryRoot . -BaseRef f24d9c747e7b16f187a5ba35598ee2f20419d6f8 -WorkItemPath docs/work-items/WI-P003-INTEGRATION-001_Review_Eval_Blind_Packaging.md -EnforceBootstrapIsolation",
+      "exit_code": 0,
+      "status": "PASS",
+      "evidence_ids": ["v2-subject-governance", "v2-subject-diff-audit"]
+    },
+    {
+      "id": "REQ-FINAL-ENVELOPE-GOVERNANCE",
+      "kind": "command",
+      "status": "NOT_VERIFIED",
+      "reason": "The final evidence-envelope HEAD does not exist until this Manifest is committed. Its clean-HEAD validation is external layer-3 attestation and cannot be written recursively into this envelope."
+    },
+    {
+      "id": "REQ-INDEPENDENT-BLIND-REVIEW",
+      "kind": "review",
+      "status": "NOT_VERIFIED",
+      "reason": "No independent real blind review has run. The Builder has read the answer corpus and cannot perform this review."
+    },
+    {
+      "id": "REQ-PRODUCT-BUILD",
+      "status": "NOT_VERIFIED",
+      "reason": "Product build is not applicable during P-002 Bootstrap and was not run."
+    }
+  ],
+  "acceptance": [
+    {
+      "id": "AC-01",
+      "status": "PASS",
+      "evidence_ids": ["v2-commands"]
+    },
+    {
+      "id": "AC-02",
+      "status": "PASS",
+      "evidence_ids": ["v2-commands", "v2-tests"]
+    },
+    {
+      "id": "AC-03",
+      "status": "PASS",
+      "evidence_ids": ["v2-subject-diff-audit"]
+    },
+    {
+      "id": "AC-04",
+      "status": "PASS",
+      "evidence_ids": ["v2-commands", "v2-tests"]
+    },
+    {
+      "id": "AC-05",
+      "status": "PASS",
+      "evidence_ids": ["v2-commands"]
+    },
+    {
+      "id": "AC-06",
+      "status": "PASS",
+      "evidence_ids": ["v2-tests"]
+    },
+    {
+      "id": "AC-07",
+      "status": "PASS",
+      "evidence_ids": ["v2-commands"]
+    },
+    {
+      "id": "AC-08",
+      "status": "PASS",
+      "evidence_ids": ["v2-commands"]
+    }
+  ]
+}

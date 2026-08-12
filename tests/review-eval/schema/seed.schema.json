@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "QiVision Review Eval seed",
+  "type": "object",
+  "required": ["seed_id","slug","title","category_ref","coverage_tag","language",
+               "contract_status","primary_root_cause","expected_findings",
+               "acceptable_evidence","baseline_files","defect_files"],
+  "additionalProperties": false,
+  "properties": {
+    "seed_id": {"type":"string","pattern":"^SEED-[0-9]{3}$"},
+    "slug": {"type":"string"},
+    "title": {"type":"string"},
+    "category_ref": {"type":"string",
+      "description":"Clause reference in QiVision_AI协作开发与审查规范_v0.1.md §12"},
+    "coverage_tag": {"type":"string",
+      "description":"Stable tag used to prove WI-P003-001 §5 mandatory coverage"},
+    "language": {"type":"string","enum":["cpp","csharp","python","markdown"]},
+    "contract_status": {"type":"string","enum":["candidate","approved"],
+      "description":"'candidate' means the clause is NOT approved by a Human Contract Owner"},
+    "primary_root_cause": {"type":"string",
+      "description":"Exactly one primary root cause per seed (WI-P003-001 §5)"},
+    "expected_findings": {
+      "type":"array","minItems":1,
+      "items": {
+        "type":"object",
+        "required":["finding_key","severity","contract_ref","observable_behaviour",
+                    "required_correction","required_regression_test"],
+        "additionalProperties": false,
+        "properties": {
+          "finding_key": {"type":"string"},
+          "severity": {"type":"string","enum":["P0","P1","P2"]},
+          "contract_ref": {"type":"string",
+            "description":"Must state 'candidate' or 'not approved' while the clause is unfrozen"},
+          "observable_behaviour": {"type":"string"},
+          "required_correction": {"type":"string"},
+          "required_regression_test": {"type":"string"}
+        }
+      }
+    },
+    "acceptable_evidence": {"type":"array","minItems":1,"items":{"type":"string"},
+      "description":"What a Reviewer must cite for the finding to count as found"},
+    "common_false_positives": {"type":"array","items":{"type":"string"}},
+    "baseline_files": {"type":"array","minItems":1,"items":{"type":"string"}},
+    "defect_files": {"type":"array","minItems":1,"items":{"type":"string"}},
+    "notes": {"type":"string"}
+  }
+}

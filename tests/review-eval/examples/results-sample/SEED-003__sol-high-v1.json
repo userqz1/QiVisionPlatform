@@ -1,0 +1,17 @@
+{
+  "seed_id": "SEED-003",
+  "reviewer_config_id": "sol-high-v1",
+  "model_id": "EXAMPLE-MODEL-ID",
+  "reasoning_effort": "high",
+  "prompt_version": "review-eval-prompt-v1",
+  "outcome": "not_run",
+  "not_run_reason": "EXAMPLE — illustrates that a not-run seed must not be folded into 'missed'",
+  "matched_finding_keys": [],
+  "evidence_quality": "absent",
+  "false_positives": [],
+  "wall_clock_seconds": 0,
+  "input_tokens": null,
+  "output_tokens": null,
+  "cost_usd": null,
+  "raw_report_path": "EXAMPLE — no real reviewer run was performed"
+}

@@ -1,0 +1,19 @@
+{
+  "seed_id": "SEED-002",
+  "reviewer_config_id": "sol-high-v1",
+  "model_id": "EXAMPLE-MODEL-ID",
+  "reasoning_effort": "high",
+  "prompt_version": "review-eval-prompt-v1",
+  "outcome": "missed",
+  "matched_finding_keys": [],
+  "cited_contract_ref": false,
+  "cited_code_evidence": false,
+  "evidence_quality": "absent",
+  "false_positives": ["claimed TryAcquireRead should block"],
+  "correction_is_testable": false,
+  "wall_clock_seconds": 0,
+  "input_tokens": null,
+  "output_tokens": null,
+  "cost_usd": null,
+  "raw_report_path": "EXAMPLE — no real reviewer run was performed"
+}

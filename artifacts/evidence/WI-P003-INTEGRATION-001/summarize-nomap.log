@@ -1,0 +1,13 @@
+$ python tests/review-eval/tools/review_eval.py summarize --results tests/review-eval/examples/results-blind-sample
+{
+  "seed_total": 6,
+  "configs": [],
+  "anon_map_entries": 0,
+  "unresolved_results": 3
+}
+
+UNRESOLVED RESULTS (excluded from every rate; not counted as missed):
+  - CASE-0421E260__blind-example.json: case_id 'CASE-0421E260' is not in the supplied anonymisation map
+  - CASE-8DA0E0DF__blind-example.json: case_id 'CASE-8DA0E0DF' is not in the supplied anonymisation map
+  - CASE-A4B3E2AF__blind-example.json: case_id 'CASE-A4B3E2AF' is not in the supplied anonymisation map
+exit_code=0

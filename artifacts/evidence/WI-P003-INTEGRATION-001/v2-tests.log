@@ -1,0 +1,73 @@
+AUDITED_COMMIT: 0943767b1b23614b055706b1d5b28852b3e3bdb0
+STATUS: PASS
+
+=== Review Eval unit and negative-path suite ===
+COMMAND: python -B -m unittest discover -s tests/review-eval/tools -p test_*.py -v
+EXIT_CODE: 0
+OUTPUT:
+test_anon_map_reaches_the_answer_tree_only (test_review_eval.BlindPackagingTests.test_anon_map_reaches_the_answer_tree_only) ... ok
+test_blind_code_is_byte_identical_to_the_defect_source (test_review_eval.BlindPackagingTests.test_blind_code_is_byte_identical_to_the_defect_source) ... ok
+test_blind_tree_contains_no_answer_artefact (test_review_eval.BlindPackagingTests.test_blind_tree_contains_no_answer_artefact) ... ok
+test_blind_tree_never_names_a_seed (test_review_eval.BlindPackagingTests.test_blind_tree_never_names_a_seed) ... ok
+test_case_ids_are_deterministic_and_salt_dependent (test_review_eval.BlindPackagingTests.test_case_ids_are_deterministic_and_salt_dependent) ... ok
+test_committed_packages_reproduce (test_review_eval.BlindPackagingTests.test_committed_packages_reproduce)
+Guards the committed blind/answer trees against silent drift. ... ok
+test_index_exposes_only_opaque_case_ids (test_review_eval.BlindPackagingTests.test_index_exposes_only_opaque_case_ids) ... ok
+test_packaging_produces_six_clean_cases (test_review_eval.BlindPackagingTests.test_packaging_produces_six_clean_cases) ... ok
+test_planted_answer_string_fails_packaging (test_review_eval.BlindPackagingTests.test_planted_answer_string_fails_packaging) ... ok
+test_replayable_blind_leak_sweep_is_target_sensitive (test_review_eval.BlindPackagingTests.test_replayable_blind_leak_sweep_is_target_sensitive) ... ok
+test_answer_leak_in_defect_source_is_rejected (test_review_eval.SeedValidationTests.test_answer_leak_in_defect_source_is_rejected) ... ok
+test_approved_seed_still_claiming_not_approved_is_rejected (test_review_eval.SeedValidationTests.test_approved_seed_still_claiming_not_approved_is_rejected)
+The exact stale-status failure this migration had to fix. ... ok
+test_approved_seed_without_a_decision_record_is_rejected (test_review_eval.SeedValidationTests.test_approved_seed_without_a_decision_record_is_rejected) ... ok
+test_candidate_seed_without_a_candidate_marker_is_rejected (test_review_eval.SeedValidationTests.test_candidate_seed_without_a_candidate_marker_is_rejected) ... ok
+test_committed_corpus_validates (test_review_eval.SeedValidationTests.test_committed_corpus_validates)
+Positive control: the shipped seeds pass, so a rejection below means something. ... ok
+test_duplicate_seed_id_is_rejected (test_review_eval.SeedValidationTests.test_duplicate_seed_id_is_rejected) ... ok
+test_every_seed_cites_an_approved_decision_record (test_review_eval.SeedValidationTests.test_every_seed_cites_an_approved_decision_record) ... ok
+test_incomplete_finding_is_rejected (test_review_eval.SeedValidationTests.test_incomplete_finding_is_rejected) ... ok
+test_missing_expected_finding_is_rejected (test_review_eval.SeedValidationTests.test_missing_expected_finding_is_rejected) ... ok
+test_seed_extra_property_is_schema_target_sensitive (test_review_eval.SeedValidationTests.test_seed_extra_property_is_schema_target_sensitive) ... ok
+test_uninjected_defect_is_rejected (test_review_eval.SeedValidationTests.test_uninjected_defect_is_rejected) ... ok
+test_unsupported_schema_keyword_fails_closed (test_review_eval.SeedValidationTests.test_unsupported_schema_keyword_fails_closed) ... ok
+test_case_id_result_resolves_only_with_the_map (test_review_eval.SummarizeTests.test_case_id_result_resolves_only_with_the_map) ... ok
+test_integer_and_number_reject_bool_and_non_finite_values (test_review_eval.SummarizeTests.test_integer_and_number_reject_bool_and_non_finite_values) ... ok
+test_invalid_result_is_excluded_before_statistics (test_review_eval.SummarizeTests.test_invalid_result_is_excluded_before_statistics) ... ok
+test_load_json_rejects_non_finite_numbers (test_review_eval.SummarizeTests.test_load_json_rejects_non_finite_numbers) ... ok
+test_not_run_is_never_counted_as_missed (test_review_eval.SummarizeTests.test_not_run_is_never_counted_as_missed) ... ok
+test_result_extra_property_is_schema_target_sensitive (test_review_eval.SummarizeTests.test_result_extra_property_is_schema_target_sensitive) ... ok
+test_result_integer_accepts_integral_numbers_and_rejects_fractional_numbers (test_review_eval.SummarizeTests.test_result_integer_accepts_integral_numbers_and_rejects_fractional_numbers) ... ok
+test_result_missing_required_is_schema_target_sensitive (test_review_eval.SummarizeTests.test_result_missing_required_is_schema_target_sensitive) ... ok
+test_result_schema_executes_enum_pattern_anyof_and_array_items (test_review_eval.SummarizeTests.test_result_schema_executes_enum_pattern_anyof_and_array_items) ... ok
+test_result_type_error_is_schema_target_sensitive (test_review_eval.SummarizeTests.test_result_type_error_is_schema_target_sensitive) ... ok
+test_result_without_any_identity_is_reported (test_review_eval.SummarizeTests.test_result_without_any_identity_is_reported) ... ok
+test_unmapped_case_id_is_reported_not_scored (test_review_eval.SummarizeTests.test_unmapped_case_id_is_reported_not_scored) ... ok
+
+----------------------------------------------------------------------
+Ran 34 tests in 3.058s
+
+OK
+blind: compared 19 committed file(s)
+answer: compared 14 committed file(s)
+VERIFY: OK (committed packages reproduce exactly)
+{
+  "seed_total": 6,
+  "configs": [
+    "sol-high-v1"
+  ],
+  "anon_map_entries": 0,
+  "invalid_results": 0,
+  "unresolved_results": 0
+}
+
+=== sol-high-v1 ===
+  run          : 2/6
+  found        : 1
+  partial      : 0
+  missed       : 1
+  NOT_RUN      : 4  ['SEED-003', 'SEED-004', 'SEED-005', 'SEED-006']
+    of which declared not_run in a result file: ['SEED-003']
+    of which have no result file at all       : ['SEED-004', 'SEED-005', 'SEED-006']
+  false_pos    : 1
+  detection_rate (over RUN seeds only): 50.00%
+  NOTE: detection_rate excludes NOT_RUN seeds; it is NOT coverage.

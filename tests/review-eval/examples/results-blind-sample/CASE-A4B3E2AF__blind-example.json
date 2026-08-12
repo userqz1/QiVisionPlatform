@@ -1,0 +1,15 @@
+{
+  "case_id": "CASE-A4B3E2AF",
+  "reviewer_config_id": "blind-example-v1",
+  "model_id": "EXAMPLE-MODEL-ID",
+  "reasoning_effort": "high",
+  "prompt_version": "blind-prompt/2",
+  "outcome": "not_run",
+  "not_run_reason": "EXAMPLE — this case was never dispatched to a Reviewer",
+  "evidence_quality": "absent",
+  "wall_clock_seconds": 0,
+  "input_tokens": null,
+  "output_tokens": null,
+  "cost_usd": null,
+  "raw_report_path": "EXAMPLE — no real reviewer run was performed"
+}

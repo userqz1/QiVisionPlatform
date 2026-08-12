@@ -1,0 +1,22 @@
+$ python tests/review-eval/tools/review_eval.py summarize --results tests/review-eval/examples/results-blind-sample --anon-map tests/review-eval/packages/answer/ANON_MAP.json
+{
+  "seed_total": 6,
+  "configs": [
+    "blind-example-v1"
+  ],
+  "anon_map_entries": 6,
+  "unresolved_results": 0
+}
+
+=== blind-example-v1 ===
+  run          : 2/6
+  found        : 1
+  partial      : 0
+  missed       : 1
+  NOT_RUN      : 4  ['SEED-003', 'SEED-004', 'SEED-005', 'SEED-006']
+    of which declared not_run in a result file: ['SEED-003']
+    of which have no result file at all       : ['SEED-004', 'SEED-005', 'SEED-006']
+  false_pos    : 1
+  detection_rate (over RUN seeds only): 50.00%
+  NOTE: detection_rate excludes NOT_RUN seeds; it is NOT coverage.
+exit_code=0

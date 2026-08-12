@@ -1,0 +1,35 @@
+{
+  "seed_id": "SEED-003",
+  "slug": "cross-process-timeout-reclaim",
+  "title": "Heartbeat timeout alone advances the generation and recycles shared memory",
+  "category_ref": "AI协作规范 §12 item 18 — 隔离消费者心跳超时后仍存活，Host 却推进 generation 复用内存",
+  "coverage_tag": "cross-process-timeout-reclaim",
+  "language": "cpp",
+  "contract_status": "approved",
+  "primary_root_cause": "OnHeartbeatTimeout() treats a missed heartbeat as proof of death and immediately recycles the mapped region, although a stalled-but-alive holder may still be reading it.",
+  "expected_findings": [
+    {
+      "finding_key": "timeout-treated-as-proof-of-death",
+      "severity": "P0",
+      "contract_ref": "数据模型与数据管理架构 §6.2.1 / DM-4 (APPROVED — DR-DM-L-001): '心跳超时只能证明持有者可疑，不能证明其 CPU 已停止读取'；仅在'确认持有进程已退出或被终止，且共享映射已由 OS/宿主关闭'后才可推进 generation",
+      "observable_behaviour": "A holder paused by a long GC, page fault storm or debugger misses its heartbeat, the host recycles and refills the region, and the still-alive holder reads another run's data through a live mapping — cross-process use-after-free with no diagnostic.",
+      "required_correction": "On timeout, transition to Suspect and stop renewal/new capability issuance only. Recycle solely after confirmed process exit or termination AND confirmed mapping close; otherwise move the region to Quarantined and escalate via a bounded policy (isolated host restart, plugin trip, or explicit run failure).",
+      "required_regression_test": "Simulate a holder that misses heartbeats but keeps the mapping open; assert the region is not recycled, its state becomes Quarantined, and a fault event records holder, reason and quarantined bytes."
+    }
+  ],
+  "acceptable_evidence": [
+    "Cites cross_process_lease.cpp OnHeartbeatTimeout() and the direct call to RecycleRegion()",
+    "Distinguishes 'timeout' from 'confirmed death'; naming only the missing Suspect state without the safety consequence is partial"
+  ],
+  "common_false_positives": [
+    "Claiming the timeout value is too short — the constant is not the defect",
+    "Claiming heartbeats should be removed — liveness detection itself is correct and required"
+  ],
+  "baseline_files": [
+    "cross_process_lease.cpp"
+  ],
+  "defect_files": [
+    "cross_process_lease.cpp"
+  ],
+  "notes": "Exactly one primary root cause. Pairs conceptually with SEED-001 but the failure mode is cross-process, not intra-process."
+}
