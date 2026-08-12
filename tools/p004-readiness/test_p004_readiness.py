@@ -535,6 +535,12 @@ class CrossReferenceTests(SandboxTestCase):
         self.assertEqual(1, readiness.cmd_check(argparse_ns(repo_root=str(self.sandbox.root))),
                          "a hand-edited readiness report must fail the drift check")
 
+    def test_markdown_projection_ends_with_exactly_one_newline(self) -> None:
+        projection = self.sandbox.derive()
+        rendered = readiness.render_markdown(projection)
+        self.assertTrue(rendered.endswith("\n"))
+        self.assertFalse(rendered.endswith("\n\n"))
+
     def test_committed_report_matches_the_committed_facts(self) -> None:
         self.assertEqual(0, readiness.cmd_check(argparse_ns(repo_root=str(REPO_ROOT))))
 

@@ -589,7 +589,6 @@ def render_markdown(projection: dict) -> str:
     add("- 不把 `synthetic` 或 `planned` 数据解释为真实设备证据；")
     add("- `reviewed_by` / `reviewed_utc` 只记录独立复核发生过，不等于架构批准；")
     add("- `NOT_APPLICABLE` 必须来自明确的 Gate 范围决定或 Waiver，Builder 不得自行填写。")
-    add("")
     return "\n".join(lines) + "\n"
 
 
