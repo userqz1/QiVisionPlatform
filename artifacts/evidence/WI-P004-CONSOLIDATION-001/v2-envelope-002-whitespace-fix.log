@@ -1,0 +1,23 @@
+utc=2026-08-12T20:52:14.6776819Z
+audited_commit=b74c356f34b6af5857baed33d01fd213cf0ebe5a
+previous_envelope=6b644ea20decb6db4d58d570e40eef3c377c2403
+
+changed_paths_from_previous_envelope:
+M docs/gates/preparation/P004_READINESS.md
+M tools/p004-readiness/p004_readiness.py
+M tools/p004-readiness/test_p004_readiness.py
+
+command=python -B -m unittest discover -s tools/p004-readiness -p test_*.py
+result=PASS; Ran 47 tests; exit_code=0
+
+command=python -B tools/p004-readiness/p004_readiness.py derive --repo-root .
+result=PASS; aggregate=BLOCKED; exit_code=0
+
+command=python -B tools/p004-readiness/p004_readiness.py check --repo-root .
+result=CHECK: OK (report matches the facts; aggregate BLOCKED); exit_code=0
+
+command=git diff --check f24d9c747e7b16f187a5ba35598ee2f20419d6f8..b74c356f34b6af5857baed33d01fd213cf0ebe5a
+result=PASS; no output; exit_code=0
+
+P004_READINESS.md final bytes=E3-80-82-0A
+interpretation=UTF-8 full stop followed by exactly one LF; no trailing blank line

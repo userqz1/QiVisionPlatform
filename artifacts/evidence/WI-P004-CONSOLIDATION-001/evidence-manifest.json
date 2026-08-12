@@ -1,7 +1,7 @@
 {
   "schema_version": "qivision.evidence-manifest/2",
   "work_item": "WI-P004-CONSOLIDATION-001",
-  "audited_commit": "b3b599980a5da157438ff07891219a472daa5789",
+  "audited_commit": "b74c356f34b6af5857baed33d01fd213cf0ebe5a",
   "artifacts": [
     {
       "id": "migration-integrity",
@@ -47,6 +47,11 @@
       "id": "historical-v1-block",
       "path": "artifacts/evidence/WI-P004-CONSOLIDATION-001/v2-old-manifest-block.log",
       "sha256": "92154E70DBE1E203A35128B2BF7F635170798DB233222D62A231A2EFED3F77ED"
+    },
+    {
+      "id": "whitespace-fix",
+      "path": "artifacts/evidence/WI-P004-CONSOLIDATION-001/v2-envelope-002-whitespace-fix.log",
+      "sha256": "6F690A1CB89B6B458417F4B90186821B63EBD58F6D7460E62F15C5848F528B4E"
     }
   ],
   "required_checks": [
@@ -137,6 +142,14 @@
       "exit_code": 0,
       "status": "PASS",
       "evidence_ids": ["subject-governance", "migration-integrity", "historical-v1-block"]
+    },
+    {
+      "id": "REQ-WHITESPACE-CLEAN-GENERATION",
+      "kind": "command",
+      "command": "python -B -m unittest discover -s tools/p004-readiness -p test_*.py; python -B tools/p004-readiness/p004_readiness.py derive --repo-root .; python -B tools/p004-readiness/p004_readiness.py check --repo-root .; git diff --check f24d9c747e7b16f187a5ba35598ee2f20419d6f8..b74c356f34b6af5857baed33d01fd213cf0ebe5a",
+      "exit_code": 0,
+      "status": "PASS",
+      "evidence_ids": ["whitespace-fix"]
     },
     {
       "id": "REQ-INDEPENDENT-REVIEW",
