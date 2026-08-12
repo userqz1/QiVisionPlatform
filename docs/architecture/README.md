@@ -27,9 +27,9 @@ Algorithm SDK 现有 C ABI继续保留，并与Platform SDK严格区分
 | [Workflow Contract 最小预候选](./QiVision_Workflow_Contract_Minimal_Candidate_v0.1.md) | C-WORKFLOW评审靶子；稳定WF条款、依赖/开放项、Conformance场景与A-102提升条件，未批准 |
 | [Project / Recipe Contract 最小预候选](./QiVision_Project_Recipe_Contract_Minimal_Candidate_v0.1.md) | C-PROJECT评审靶子；身份/Revision、资源、迁移、策略和A-103提升条件，未批准 |
 | [Platform Protocol 最小预候选](./QiVision_Platform_Protocol_Minimal_Candidate_v0.1.md) | C-PROTOCOL评审靶子；服务面、会话、能力、错误、命令/事件和A-104提升条件，未批准且未选传输技术 |
-| **[数据模型与数据管理架构 v0.1](./QiVision_数据模型与数据管理架构_v0.1.md)** | **D12 候选**。DataObject生命周期、三种引用、资源池隔离、Artifact/RunRecord/Recording/Catalog/Retention/Replay，DM-1 ~ DM-16待批准，GC算法OD-1开放 |
+| **[数据模型与数据管理架构 v0.1](./QiVision_数据模型与数据管理架构_v0.1.md)** | **D12部分批准**。DM-L七项由[DR-DM-L-001](./decisions/DR-DM-L-001.md)冻结；DM-E/DM-S九项待批准，GC算法OD-1开放 |
 | [WPF Studio 与 C++ Runtime 技术方案](./QiVisionStudio_WPF与CPlusPlusRuntime技术方案_v0.1.md) | Studio 模块划分、MVVM 规则、通信协议、Viewer 分阶段、组件选型与许可证清单、原型验收 |
-| **[3D Viewer 架构与验证方案](./QiVision_3D_Viewer架构与验证方案_v0.1.md)** | **D8 待评审**：WPF Host、Native Core、Transport、本机/远程路径、静态/动态点云与宿主对照测试 |
+| **[3D Viewer 架构与验证方案](./QiVision_3D_Viewer架构与验证方案_v0.1.md)** | **D8-A责任边界已批准，D8-B待实测**：WPF Host、Native Core、Transport、本机/远程路径、静态/动态点云与宿主对照测试 |
 | [第三方插件体系设计](./QiVision第三方插件体系设计_v0.1.md) | 五类插件、信任分级、隔离模型、插件 ABI、版本兼容、认证测试、开放阶段 |
 | **[硬件集成层架构](./QiVision_硬件集成层架构_v0.1.md)** | **设备长期生命周期候选**：R-DEVICE、Capability组合、Session/重连代次、配置、采集、触发、工业I/O、诊断与跨平台部署 |
 | [Device & Industrial I/O Plugin Profile最小候选](./QiVision_Device_Industrial_IO_Plugin_Profile_Minimal_Candidate_v0.1.md) | C-PLUGIN下的硬件Profile评审靶子；HW条款、20项Conformance和6项开放项，未批准且不定义ABI |
@@ -73,15 +73,15 @@ flowchart LR
 
 ## 当前实施状态
 
-**尚未进入平台代码实现。** 当前已经具备总体架构、Data决策草案、Workflow/Project/Protocol最小预候选、硬件集成层与Device/I/O Profile候选、模块边界、AI 协作门禁、模板和 Gate A 任务依赖；这些是开工准备，不代表 Gate A 已启动、长期契约已批准或任何模块已经完成。
+**尚未进入平台代码实现。** 当前已经具备总体架构、已批准Data Contract v1.0、部分批准的数据管理边界、Workflow/Project/Protocol最小预候选、硬件集成层与Device/I/O Profile候选、模块边界、AI协作门禁、模板和Gate A任务依赖；这些是开工准备，不代表Gate A已启动、其余契约已批准或任何模块已经完成。
 
 ## 当前最高优先级
 
 **D7 — Data Contract**：[Data Contract Specification v1.0](./QiVision_Data_Contract_Specification_v1.0.md)的 **DC-1～DC-14全部批准**。DC-S负责单位、坐标、无效值、深度、精度与旋转；DC-T负责时间、来源与等价。Data Contract单项入口已满足，但消费者生产实现仍等待DM、三份Gate A契约范围及环境/数据等其余入口。
 
-**D12 — 数据模型与管理**：候选规格已出，DM-1 ~ DM-16 尚待评审。它明确不建设全局万能 `DataManager`，并把 Production/Preview/Recording 资源隔离、跨进程Lease安全回收、Actuation磁盘隔离、`ExternalEffectRecord`与Actuation后Required Recording证据缺口、Artifact/RunRecord边界、DataPublicationPort、录制完整性、保留和Replay纳入Gate A入口；具体GC算法作为OD-1留到生产Retention实现前单独批准。
+**D12 — 数据模型与管理**：DM-L（DM-1～DM-5、DM-14、DM-16）已由[DR-DM-L-001](./decisions/DR-DM-L-001.md)批准，冻结发布/放弃生命周期、身份分离、热路径、Lease/Pool/Preview安全和DataPublicationPort责任边界；DM-E与DM-S九项仍待评审。因此完整DM入口和A-2xx生产实现仍被阻塞。具体GC算法继续作为OD-1留到生产Retention实现前单独批准。
 
-**评审方式**：不要一次评30项。Gate A准备文档将其拆为DC-S（DC-1~8、11~12）、DC-T（DC-9~10、13~14）、DM-L（DM-1~5、14、16）、DM-E（DM-6、9、10、15）和DM-S（DM-7~8、11~13）五批；每批逐项形成带人类批准人、UTC时间和源文档哈希的Decision Record。D8-A已由[DR-D8-A-001](./decisions/DR-D8-A-001.md)批准，其他产品决策按各自Gate处理。
+**评审方式**：DC-S、DC-T和DM-L已经逐批批准；下一步依次评审DM-E（DM-6、DM-9、DM-10、DM-15）与DM-S（DM-7～DM-8、DM-11～DM-13），每批继续形成带批准人、UTC时间和源文档哈希的Decision Record。D8-A已由[DR-D8-A-001](./decisions/DR-D8-A-001.md)批准，其他产品决策按各自Gate处理。
 
 **三份最小预候选**：C-WORKFLOW、C-PROJECT、C-PROTOCOL现已有带稳定条款ID的评审靶子，避免A-102～A-104从空白页起草。它们只登记核心语义、上游依赖、开放项和Conformance入口；DC/DM批准后仍须由各A-1xx工作项补机器可读定义和测试向量，经过独立审查及Human Contract Owner对Gate A最小范围的Decision Record批准，才能关闭A-2xx生产实现入口。有限范围批准不等于完整契约v1.0发布。
 

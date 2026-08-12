@@ -4,7 +4,7 @@
 |---|---|
 | 文档版本 | v0.4 |
 | 状态 | **当前架构基线（唯一主干）** |
-| 日期 | 2026-08-11 |
+| 日期 | 2026-08-12 |
 | 取代 | **v0.2 与 v0.3 全部内容**。v0.2 的领域模型与 v0.3 的技术决策已合并至本文，二者转为历史版本 |
 | 详细子文档 | [Data Contract v1.0](./QiVision_Data_Contract_Specification_v1.0.md) · [Workflow Contract最小预候选](./QiVision_Workflow_Contract_Minimal_Candidate_v0.1.md) · [Project/Recipe Contract最小预候选](./QiVision_Project_Recipe_Contract_Minimal_Candidate_v0.1.md) · [Platform Protocol最小预候选](./QiVision_Platform_Protocol_Minimal_Candidate_v0.1.md) · [数据模型与数据管理架构](./QiVision_数据模型与数据管理架构_v0.1.md) · [WPF Studio 与 C++ Runtime 技术方案](./QiVisionStudio_WPF与CPlusPlusRuntime技术方案_v0.1.md) · [3D Viewer 架构与验证方案](./QiVision_3D_Viewer架构与验证方案_v0.1.md) · [第三方插件体系设计](./QiVision第三方插件体系设计_v0.1.md) · [模块边界与依赖规则](./QiVision_模块边界与依赖规则_v0.1.md) · [商业平台跨平台策略调研](./商业工业视觉平台_跨平台策略调研_v0.1.md) |
 | 产品定位 | 面向工业 2D/3D 视觉应用的开发、调试、部署与生产运行平台 |
@@ -835,7 +835,7 @@ Linux Studio · 完整HMI Designer · 云端协作 · 公共插件市场 · 任�
 | D6 | 首个参考工业通信适配器及协议 | 阶段C参考应用、平台能力覆盖与测试设备 | 中·阶段C前 |
 | D10 | .NET 版本与发布形态（self-contained / framework-dependent） | 安装包体积、LTSC/IoT 兼容、离线部署与安全补丁 | 中·阶段 B 前 |
 | **D11** | **平台性能预算**：调度、协议往返、预览、复制、RunRecord、资源上限 | 防止框架开销被真实算法耗时掩盖 | **高·阶段A测基线，阶段B前冻结** |
-| **D12** | **数据模型与管理 DM-1~DM-16**：不可变发布、身份/引用、资源池、跨进程Lease、ExternalEffect/Actuation隔离、Artifact/RunRecord/Recording/Catalog/Retention/Replay、DataPublicationPort | 阻塞Buffer、Workflow背压、外部副作用、持久化和Preview隔离的生产实现；GC算法OD-1另行设计 | **最高·Gate A入口条件** |
+| **D12** | **数据模型与管理 DM-1～DM-16**：DM-L七项已由[DR-DM-L-001](./decisions/DR-DM-L-001.md)批准；DM-E/DM-S九项仍待批准 | 生命周期、资源池、Preview与DataPublicationPort边界已冻结；交付/执行事实、持久化/保留/Replay仍阻塞生产实现，GC算法OD-1另行设计 | **最高·部分批准，Gate仍未关闭** |
 
 ---
 
@@ -879,6 +879,7 @@ Linux Studio · 完整HMI Designer · 云端协作 · 公共插件市场 · 任�
 | **v0.4 Gate A 入口一致性修订** | 统一 D7 时序：Data Contract v1.0 是 Gate A 消费者生产实现的入口条件；阶段 A 负责消费并形成一致性测试证据，批准前只允许文档、Bootstrap 与隔离 Spike |
 | **v0.4 数据模型与管理修订** | 新增数据管理专题和D12；定义不可变DataObject、三种引用、无全局DataManager、Production/Preview/Recording资源隔离、Artifact/RunRecord边界、最小崩溃恢复与Gate A验证 |
 | **v0.4 数据管理审查修订** | D7扩为DC-1~DC-14并增加ComparisonProfile；D12扩为DM-1~DM-16；补跨进程Lease安全回收、Actuation磁盘隔离、ExternalEffect/Evidence Gap、Artifact身份规范化与GC开放设计OD-1 |
+| **v0.4 DM-L批准状态同步** | 登记DR-DM-L-001：冻结发布/放弃生命周期、身份/热路径、Lease/Pool/Preview安全与DataPublicationPort边界；DM-E/DM-S和完整Gate继续开放 |
 | **v0.4 契约预候选索引修订** | 为Workflow、Project/Recipe、Platform Protocol三份最小预候选建立主干链接；明确其仍是A-102～A-104输入而非已冻结契约 |
 | **v0.4 Bootstrap目录一致性修订** | 将总体架构的`operator-web/`与模块规则的`operator/gateway/`统一为`operator/{gateway,web}`产品域，不改变Operator Web HMI优先与Gateway安全边界 |
 | v0.3 | 确定 Windows WPF Studio + 跨平台 C++ Runtime；后续修订补 3D 前置冒烟、devicectl、Debug/Production Runtime、版本兼容规则、插件隔离原则 |

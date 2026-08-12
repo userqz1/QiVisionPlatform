@@ -30,7 +30,8 @@ Both tasks are read-only with respect to contract and architecture source docume
 2. [`WI-DCS-APPROVAL-001`](./WI-DCS-APPROVAL-001_Publish_Decision_Record.md) — publishes the Human Architecture Owner approval for DC-1～8 and DC-11～12 while leaving DC-T and the complete Data Contract Gate open.
 3. [`WI-DCT-PREAPPROVAL-001`](./WI-DCT-PREAPPROVAL-001_Time_Lineage_Comparison.md) — closes clock-mapping, event-time, stream-instance, and ComparisonProfile ambiguities while leaving all four DC-T items unapproved.
 4. [`WI-DCT-APPROVAL-001`](./WI-DCT-APPROVAL-001_Publish_v1_Snapshot.md) — publishes DC-T approval and the composed Data Contract v1.0 semantic snapshot without satisfying the remaining Gate A conditions.
-5. [`WI-DML-PREAPPROVAL-001`](./WI-DML-PREAPPROVAL-001_Lifecycle_Pools_Publication.md) — closes DM-L Seal/Publish, cross-process reuse, shared-pool capacity, and non-blocking publication ambiguities while leaving all seven DM-L items unapproved.
+5. [`WI-DML-PREAPPROVAL-001`](./WI-DML-PREAPPROVAL-001_Lifecycle_Pools_Publication.md) — closed DM-L Seal/Publish/abandonment, cross-process reuse, shared-pool capacity, and non-blocking publication ambiguities; candidate approved by `DR-DM-L-001`.
+6. [`WI-DML-APPROVAL-001`](./WI-DML-APPROVAL-001_Publish_Decision_Record.md) — publishes Human Approval for DM-1～DM-5, DM-14 and DM-16 while leaving DM-E/DM-S and Gate A open.
 
 ## Integrator and architecture work
 

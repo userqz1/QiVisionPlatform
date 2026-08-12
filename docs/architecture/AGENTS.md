@@ -25,7 +25,7 @@
 | `QiVision_Workflow_Contract_Minimal_Candidate_v0.1.md` | C-WORKFLOW最小预候选；稳定WF条款、Conformance靶点与A-102提升条件，未批准且不得用于生产实现 |
 | `QiVision_Project_Recipe_Contract_Minimal_Candidate_v0.1.md` | C-PROJECT最小预候选；Project/Workflow/Recipe/Deployment身份、Revision、策略与A-103提升条件，未批准 |
 | `QiVision_Platform_Protocol_Minimal_Candidate_v0.1.md` | C-PROTOCOL最小预候选；服务面、会话、能力、错误、命令/事件与A-104提升条件，未批准且未选择传输/序列化 |
-| `QiVision_数据模型与数据管理架构_v0.1.md` | D12候选；生命周期、资源池、Artifact/RunRecord/Recording/Catalog/Retention/Replay，DM-1 ~ DM-16待批准，GC算法OD-1开放 |
+| `QiVision_数据模型与数据管理架构_v0.1.md` | D12部分批准；DM-L七项由DR-DM-L-001冻结，DM-E/DM-S九项待批准，GC算法OD-1开放 |
 | `QiVisionStudio_WPF与CPlusPlusRuntime技术方案_v0.1.md` | Studio/Runtime 实施专题 |
 | `QiVision_3D_Viewer架构与验证方案_v0.1.md` | D8 候选：WPF Host、原生 Core、Transport 与性能验证 |
 | `QiVision第三方插件体系设计_v0.1.md` | 插件类型、隔离、ABI 与开放策略专题 |
@@ -87,7 +87,7 @@ SDK Interface、Platform Protocol Payload、Plugin ABI和Recording Format现在�
 
 ## 数据模型与管理当前状态
 
-`QiVision_数据模型与数据管理架构_v0.1.md` 的 DM-1 ~ DM-16 尚未批准，引用图GC算法OD-1仍开放。实现者不得自行创建全局万能 `DataManager`，也不得让数据库、文件格式或第三方存储产品反向定义公共数据语义。
+[`QiVision_数据模型与数据管理架构_v0.1.md`](./QiVision_数据模型与数据管理架构_v0.1.md)的DM-L（DM-1～DM-5、DM-14、DM-16）已由[`DR-DM-L-001`](./decisions/DR-DM-L-001.md)批准；DM-E（DM-6、DM-9、DM-10、DM-15）与DM-S（DM-7、DM-8、DM-11～DM-13）仍未批准，引用图GC算法OD-1仍开放。实现者不得自行创建全局万能`DataManager`，也不得让数据库、文件格式或第三方存储产品反向定义公共数据语义。
 
 候选规则：
 
@@ -99,7 +99,7 @@ SDK Interface、Platform Protocol Payload、Plugin ABI和Recording Format现在�
 - Required与Best-effort Recording的失败语义分开，缺失不得静默；
 - generation检测已安全释放后的陈旧引用；跨进程心跳超时只能隔离，确认持有进程死亡/映射关闭后才可复用；
 - Actuation关键路径不等待磁盘；Artifact身份排除创建时间、存储位置和物理分块布局；
-- `DataPublicationPort`属于DM-16候选公共契约面，批准前不得被实现者私自固化。
+- `DataPublicationPort`的存在、职责与非阻塞发布不变量已由DM-16批准；其Profile取值仍等待DM-6，机器定义/IDL/ABI仍等待A-102与对应契约批准。
 
 ## AI 开发准备规则
 
@@ -131,9 +131,9 @@ SDK Interface、Platform Protocol Payload、Plugin ABI和Recording Format现在�
 | DC-9～DC-10 | SDK Interface、Platform Protocol、Plugin ABI、Recording Format | 时钟域、时间质量、事件语义、ClockMapping、TemporalModel与Conformance | **来源已批准：DR-DC-T-001；目标待落地与独立批准** |
 | DC-13 | DataHeader/lineage编码、Workflow Contract、RunRecord Schema | producer、直接输入角色、多输入实际来源、流实例与序号边界 | **来源已批准：DR-DC-T-001；Workflow/Protocol预候选已登记依赖，机器定义与RunRecord待落地** |
 | DC-14 | Algorithm/Node Manifest、Conformance向量、Gate验收规格 | `ComparisonProfile` ID/版本/哈希、用途、字段规则、NaN/旋转/集合/非确定性与not_comparable判定 | **来源已批准：DR-DC-T-001；Workflow/Protocol已有测试入口，Manifest与向量待落地** |
-| DM-4 | SDK Interface、Plugin ABI、隔离Plugin Protocol | View/Lease作用域、holder/session、超时隔离、确认死亡/解绑后回收 | 来源待批准；目标待起草 |
+| DM-4 | SDK Interface、Plugin ABI、隔离Plugin Protocol | View/Lease作用域、holder/session、超时隔离、确认死亡/解绑后回收 | **来源已批准：DR-DM-L-001；目标待起草与独立批准** |
 | DM-6、DM-9、DM-10、DM-15 | Workflow Contract、Sink/Plugin Contract、RunRecord Schema、Platform Protocol事件、Project/Recipe Contract | `ExternalEffectRecord`、确认语义、unknown/幂等、`RequiredEvidenceGapAfterActuation`及处置策略映射 | 来源待批准；Workflow/Protocol/Project预候选已登记条款，Plugin/RunRecord机器定义待起草 |
-| DM-16 | Workflow Contract | `DataPublicationPort`、受控获取能力、回调线程与禁止I/O规则 | 来源待批准；Workflow预候选已有WF-060/061，机器定义与测试待A-102落地 |
+| DM-16 | Workflow Contract | `DataPublicationPort`、受控获取能力、调度线程有界非阻塞且不内联订阅者 | **来源已批准：DR-DM-L-001；Workflow预候选已有WF-060/061，机器定义与测试待A-102落地，Profile仍依赖DM-6** |
 | DM-7~DM-8、DM-11~DM-13 | Recording Format、Storage MODULE、Project/Recipe Contract | Artifact引用、Catalog、Retention、Replay与持久化边界 | 来源待批准；Project/Protocol预候选已登记边界，Recording/Storage目标待起草 |
 | D8-A | Viewer3D Core/Host/Transport MODULE | WPF Host与原生渲染责任边界，不夹带GPU API或宿主选择 | **来源已批准：DR-D8-A-001；目标MODULE待落地** |
 | OD-1 | Retention ADR/RFC | 根集合、并发一致性、资源预算、恢复、Legal Hold与误删防护 | 开放；生产自动删除前必须关闭 |

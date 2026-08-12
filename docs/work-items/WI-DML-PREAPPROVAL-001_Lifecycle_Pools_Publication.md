@@ -5,7 +5,7 @@
 | Work Item | `WI-DML-PREAPPROVAL-001` |
 | 风险等级 | L3 · 生命周期 / 跨进程内存 / Workflow公共面 |
 | Builder | Codex root |
-| 状态 | Active |
+| 状态 | Completed · 候选已由DR-DM-L-001批准 |
 | 基线 | `main@a1f32bb` |
 
 ## 1. 目标
@@ -83,7 +83,7 @@ UTF-8 / local links / Markdown fences: REQUIRED
 Unsafe session-region reuse wording absent: REQUIRED
 Sealed-before-publish abandonment is explicit and attributed: REQUIRED
 DM-16 no-inline-subscriber rule cross-document consistent: REQUIRED
-DM-L approved count remains zero before Human Approval: REQUIRED
+Preapproval snapshot has DM-L approved count zero before Human Approval: REQUIRED
 Governance write-set/protected-path check: REQUIRED
 Product build: NOT APPLICABLE
 ```
@@ -104,8 +104,8 @@ Product build: NOT APPLICABLE
 
 ## 10. Done Checklist
 
-- [ ] 四项批准前修订完成；
-- [ ] 直接关联文档语义一致；
-- [ ] 必须验证取得真实结果；
-- [ ] 候选commit与SHA-256已冻结；
-- [ ] Human Owner仍需逐项批准。
+- [x] 四项批准前修订完成；
+- [x] 直接关联文档语义一致；
+- [x] 必须验证取得真实结果；
+- [x] 候选commit与三份SHA-256已冻结；
+- [x] Human Owner已通过[DR-DM-L-001](../architecture/decisions/DR-DM-L-001.md)逐项批准。

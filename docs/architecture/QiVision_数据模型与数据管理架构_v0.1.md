@@ -3,7 +3,7 @@
 | 项目 | 内容 |
 |---|---|
 | 文档版本 | v0.1 |
-| 状态 | **候选规格，DM-1 ~ DM-16 待评审；OD-1 待后续实现设计** |
+| 状态 | **部分批准：DM-L七项由DR-DM-L-001冻结；DM-E/DM-S九项待评审；OD-1待后续实现设计** |
 | 日期 | 2026-08-12 |
 | 规格定位 | 跨模块数据生命周期、内存、持久化、索引、保留与 Replay 架构 |
 | 上游规格 | [总体架构设计 v0.4](./QiVision通用视觉平台_总体架构设计_v0.4.md) · [Data Contract v1.0](./QiVision_Data_Contract_Specification_v1.0.md) |
@@ -140,7 +140,7 @@ flowchart LR
 >
 > `data_id` 是逻辑发生身份；`buffer_handle` 是有作用域的物理访问能力；`artifact_id` 是 **Artifact 语义身份**，由版本化 `ArtifactIdentityDescriptor` 派生；`content_hash` 是 **物理内容身份**，只用于底层相同载荷块的物理去重。两者是不同的身份，本图刻意画成两个节点：**即使两个相机帧字节完全相同，只有当规范 Artifact 身份描述也相同时才可以引用同一 `artifact_id`**，存储实现不得把载荷哈希当作 Artifact 语义身份。
 >
-> 图中两条「可能存在 / 可能不存在」表示：Buffer 回收后 `DataRef` 仍可存在（§4 末条），而未被 Recording Policy 选中的数据没有 `ArtifactRef`，此时 RunRecord 必须标 `not-retained`（上一段）。**字段集合与编码权威以 §3.3 表格的第三列为准**，本图不定义任何字段。虚线是本规格明令禁止的方向。**相关决策 DM-2 仍为候选，见 §21 待批准清单。**
+> 图中两条「可能存在 / 可能不存在」表示：Buffer 回收后 `DataRef` 仍可存在（§4 末条），而未被 Recording Policy 选中的数据没有 `ArtifactRef`，此时 RunRecord 必须标 `not-retained`（上一段）。**字段集合与编码权威以 §3.3 表格的第三列为准**，本图不定义任何字段。虚线是本规格明令禁止的方向。**身份分离边界DM-2已由[DR-DM-L-001](./decisions/DR-DM-L-001.md)批准；ArtifactIdentityDescriptor规范编码仍属于未批准的DM-8。**
 
 ### 3.4 平台数据族
 
@@ -257,7 +257,7 @@ flowchart LR
 
 ### 5.3 `DataPublicationPort`
 
-Preview/Recording不能轮询Buffer Pool，也不能让Workflow Engine依赖具体服务。**候选的**Workflow Contract定义窄观察端口；该公共面须由DM-16单独批准：
+Preview/Recording不能轮询Buffer Pool，也不能让Workflow Engine依赖具体服务。DM-16已由[DR-DM-L-001](./decisions/DR-DM-L-001.md)批准窄观察端口的存在与责任边界；**候选的**Workflow Contract仍须在A-102中落地机器定义并独立批准：
 
 ```text
 DataPublication
@@ -399,7 +399,7 @@ flowchart TB
 >
 > **阅读说明**　本图只表达一条主干：**超时只能证明持有者「可疑」，不能证明其 CPU 已停止读取；复用同一物理区域必须另外取得死亡与映射关闭证明。** 可整体废弃的会话区域只允许换用不同`region/epoch`恢复服务，不能把旧区域改名为reclaimed后复用；不具备任一安全恢复路径时按规则3保持隔离。
 >
-> **规范性判定以上方五条规则为准**：规则 3 定义 `quarantined` 的处置；规则 4 要求强制失效必须作为故障恢复事件记录，不得计为正常回收；规则 5 定义「活跃读者」并明确**超期不等于死亡**。图中不表达预算数值、超时时长或重启策略——本规格未定义这些。**相关决策 DM-4「跨进程超时先隔离，确认死亡/解绑后才复用」仍为候选，见 §21 待批准清单。**
+> **规范性判定以上方五条规则为准**：规则3定义`quarantined`的处置；规则4要求强制失效必须作为故障恢复事件记录，不得计为正常回收；规则5定义「活跃读者」并明确**超期不等于死亡**。图中不表达预算数值、超时时长或宿主处置实现——本规格未定义这些。**DM-4已由[DR-DM-L-001](./decisions/DR-DM-L-001.md)批准；状态编码、超时数值与共享内存协议仍未冻结。**
 
 ### 6.3 复制不是天然失败
 
@@ -874,15 +874,15 @@ Gate A 不建设完整商业 Recording/Catalog，但必须验证不会把错误�
 
 ## 21. 待批准决策清单
 
-`批准`列只是索引：当前`☐`表示未批准；人类批准后必须改为指向长期Decision Record的`☑ DR-...`。记录须绑定本文版本/哈希、批准人、UTC时间和逐项结果；Reviewer PASS不构成批准。
+`批准`列只是索引：`☐`表示未批准，`☑`必须指向长期Decision Record。记录须绑定本文版本/哈希、批准人、UTC时间和逐项结果；Reviewer PASS不构成批准。DM-L七项已批准，DM-E/DM-S九项仍不得用于生产实现。
 
 | # | 决策 | 推荐值 | 批准 |
 |---|---|---|---|
-| DM-1 | 发布模型 | Payload只在Filling可写，Seal后载荷只读；DataObject在Publish前组装、Publish后整体逻辑不可变；Seal后未发布的载荷显式放弃并归因回收 | ☐ |
-| DM-2 | 身份模型 | data_id、buffer_handle、artifact_id、content_hash 严格分离 | ☐ |
-| DM-3 | 热路径路由 | 受控句柄沿有界 Workflow Edge 传递；不经全局 Data Manager/数据库 | ☐ |
-| DM-4 | 生命周期 | View/Lease有限作用域；generation只检测安全释放后的陈旧访问；跨进程超时先隔离，只有确认死亡与映射关闭后才复用同一区域 | ☐ |
-| DM-5 | 资源池 | Production、Preview、Recording Staging及按需Plugin/Export Session预算与队列隔离；共享Allocator必须证明Production保留能力不被侵蚀 | ☐ |
+| DM-1 | 发布模型 | Payload只在Filling可写，Seal后载荷只读；DataObject在Publish前组装、Publish后整体逻辑不可变；Seal后未发布的载荷显式放弃并归因回收 | ☑ [DR-DM-L-001](./decisions/DR-DM-L-001.md) |
+| DM-2 | 身份模型 | data_id、buffer_handle、artifact_id、content_hash 严格分离 | ☑ [DR-DM-L-001](./decisions/DR-DM-L-001.md) |
+| DM-3 | 热路径路由 | 受控句柄沿有界 Workflow Edge 传递；不经全局 Data Manager/数据库 | ☑ [DR-DM-L-001](./decisions/DR-DM-L-001.md) |
+| DM-4 | 生命周期 | View/Lease有限作用域；generation只检测安全释放后的陈旧访问；跨进程超时先隔离，只有确认死亡与映射关闭后才复用同一区域 | ☑ [DR-DM-L-001](./decisions/DR-DM-L-001.md) |
+| DM-5 | 资源池 | Production、Preview、Recording Staging及按需Plugin/Export Session预算与队列隔离；共享Allocator必须证明Production保留能力不被侵蚀 | ☑ [DR-DM-L-001](./decisions/DR-DM-L-001.md) |
 | DM-6 | 交付与多输入 | 各Profile分别声明背压与丢失；Actuation不等磁盘并产生ExternalEffectRecord；多输入由ExecutionInputSet记录实际选择 | ☐ |
 | DM-7 | 持久化引用 | 大载荷进入 Artifact；RunRecord/Catalog 只存摘要和引用 | ☐ |
 | DM-8 | Artifact | 不可变、内容寻址、Manifest 成功发布后引用才有效 | ☐ |
@@ -891,9 +891,9 @@ Gate A 不建设完整商业 Recording/Catalog，但必须验证不会把错误�
 | DM-11 | Catalog | 仅做可重建元数据索引，不进入热路径、不作为载荷唯一真相 | ☐ |
 | DM-12 | Retention | 显式 Retention Class、水位退化、Tombstone与引用图安全清理 | ☐ |
 | DM-13 | Replay | 区分Data Replay与Execution Reproduction；新身份/新时钟域映射ReplayOrigin，缺失条件诚实声明 | ☐ |
-| DM-14 | Preview隔离 | 非阻塞获取、独立池、有界latest-wins；压缩/IPC不持有生产租约 | ☐ |
+| DM-14 | Preview隔离 | 非阻塞获取、独立池、有界latest-wins；压缩/IPC不持有生产租约 | ☑ [DR-DM-L-001](./decisions/DR-DM-L-001.md) |
 | DM-15 | 崩溃一致性 | 分块/Manifest幂等提交；不完整数据不冒充成功；外部副作用不确定性显式且不得盲目重发 | ☐ |
-| DM-16 | Workflow观察端口 | Workflow Contract增设DataPublicationPort；只发布事实与受控获取能力；调度线程发布有界非阻塞且不内联订阅者工作；Profile分类仍归DM-6 | ☐ |
+| DM-16 | Workflow观察端口 | Workflow Contract增设DataPublicationPort；只发布事实与受控获取能力；调度线程发布有界非阻塞且不内联订阅者工作；Profile分类仍归DM-6 | ☑ [DR-DM-L-001](./decisions/DR-DM-L-001.md) |
 
 ---
 
@@ -915,21 +915,21 @@ DM-1 ~ DM-16 批准后，以下规格才能冻结：
 
 ## 23. 评审清单
 
-- [ ] 同意不建设全局万能 DataManager
-- [ ] 同意 DataObject 发布后不可变
-- [ ] 同意逻辑身份、内存句柄和持久化身份分离
-- [ ] 同意 Production/Preview/Recording核心资源及按需Plugin/Export Session资源隔离
+- [x] 同意不建设全局万能DataManager（[DR-DM-L-001](./decisions/DR-DM-L-001.md)）
+- [x] 同意DataObject发布/放弃生命周期与发布后不可变（[DR-DM-L-001](./decisions/DR-DM-L-001.md)）
+- [x] 同意逻辑身份、内存句柄和持久化身份分离（[DR-DM-L-001](./decisions/DR-DM-L-001.md)）
+- [x] 同意Production/Preview/Recording核心资源及按需Plugin/Export Session资源隔离（[DR-DM-L-001](./decisions/DR-DM-L-001.md)）
 - [ ] 同意 Recording Required 与 Best-effort 的失败语义分开
 - [ ] 同意 RunRecord 不存大 BLOB，缺失载荷必须显式
 - [ ] 同意 Artifact 不可变、Manifest 原子发布
 - [ ] 同意 Artifact身份派生排除时间、位置和物理分块布局
 - [ ] 同意 Retention 只删除不可达内容，并将具体GC算法保留为OD-1而非假装已决定
 - [ ] 同意 Replay 分级，不夸大完全可复现性
-- [ ] 同意跨进程租约不能仅凭心跳超时复用内存
+- [x] 同意跨进程租约不能仅凭心跳超时复用内存（[DR-DM-L-001](./decisions/DR-DM-L-001.md)）
 - [ ] 同意Actuation关键路径不等待磁盘持久化
 - [ ] 同意ExternalEffect独立建模，且Actuation后Required Recording失败产生正式Evidence Gap事件
-- [ ] 同意DataPublicationPort作为DM-16单独批准
-- [ ] 同意 Gate A 增加 Preview 反压对照和最小崩溃恢复验证
+- [x] 同意DataPublicationPort作为DM-16单独批准（[DR-DM-L-001](./decisions/DR-DM-L-001.md)）
+- [x] 同意Gate A增加Preview反压对照和最小崩溃恢复验证（[DR-DM-L-001](./decisions/DR-DM-L-001.md)）
 
 ---
 

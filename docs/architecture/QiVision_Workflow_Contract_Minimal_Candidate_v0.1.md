@@ -14,7 +14,7 @@
 
 > **本文档的性质**：本文是供 `A-102` 使用的最小评审靶子，不是完整 Workflow Contract，也不是已批准的 v1.0 快照。`WF-xxx` 是稳定条款 ID；后续可以补充条款，但不得把已有 ID 静默改作其他语义。
 >
-> **批准边界**：本文引用的DC-1～DC-14已由Data Contract v1.0冻结；DM-1～DM-16仍待人类批准。A-102必须绑定已批准C-DATA并回看相关条款，但Reviewer `PASS`、上游获批、实现通过或示例可运行均不构成Workflow Contract批准。
+> **批准边界**：本文引用的DC-1～DC-14已由Data Contract v1.0冻结；DM-L（DM-1～DM-5、DM-14、DM-16）已由[DR-DM-L-001](./decisions/DR-DM-L-001.md)批准，DM-E/DM-S九项仍未批准。A-102必须绑定这些已批准上游并回看其余候选条款，但Reviewer `PASS`、上游获批、实现通过或示例可运行均不构成Workflow Contract批准。
 
 ---
 
@@ -29,7 +29,7 @@
 - 有界数据边的交付、背压、丢失、取消与超时语义；
 - 多输入节点每次调用的 `ExecutionInputSet`；
 - 显式重试与外部副作用的不确定性边界；
-- 经 DM-16 批准后才可冻结的 `DataPublicationPort`；
+- 经DM-16批准责任边界、仍须A-102冻结机器定义的`DataPublicationPort`；
 - Workflow Engine 向 RunRecord、Protocol、Preview、Recording 和 Sink/Plugin 暴露的最小事实面。
 
 本候选不得自行批准其上游 DC/DM 决策，也不得替代 Plugin、Project/Recipe、Platform Protocol 或 Recording Format Contract。
@@ -246,7 +246,7 @@ Preview、Recording、通知或外部消费者不得借助无界队列隐藏容�
 
 ### WF-060　`DataPublicationPort` 候选
 
-若 DM-16 获批，C-WORKFLOW 必须提供窄观察端口：
+DM-16已由[DR-DM-L-001](./decisions/DR-DM-L-001.md)批准：C-WORKFLOW必须提供窄观察端口，但本节仍是待A-102提升和独立批准的机器定义候选：
 
 ```text
 DataPublication
@@ -264,7 +264,7 @@ DataPublication
 - Recording 必须区分 required 与 best-effort 的 accepted/rejected 和最终提交结果；
 - 观察者失败不得改变已产生的权威 DataObject 或伪造节点结果。
 
-**依赖状态**：DataRef语义已由DC-13批准；端口是否成为长期公共面仍由DM-16决定，`delivery_profile`取值和accepted/rejected语义仍依赖DM-6，Lease/View物理接口仍依赖未来SDK Interface / Plugin ABI。DM-16先获批时只冻结端口存在、职责边界与非阻塞发布不变量，不提前批准DM-6；DM-6结论必须触发`FD-WF051-DM6`回看。在剩余来源批准并完成A-102前，本条不得固化为IDL或ABI。
+**依赖状态**：DataRef语义已由DC-13批准；端口存在、职责边界与非阻塞发布不变量已由DM-16批准。`delivery_profile`取值和accepted/rejected语义仍依赖未批准的DM-6，Lease/View物理接口仍依赖未来SDK Interface / Plugin ABI；DM-6结论必须触发`FD-WF051-DM6`回看。在剩余来源批准并完成A-102前，本条不得固化为IDL或ABI，且不得把DM-16批准外推为Workflow Contract已批准。
 
 ### WF-061　发布与生产状态解耦
 

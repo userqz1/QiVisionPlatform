@@ -4,7 +4,7 @@
 |---|---|
 | 文档版本 | v0.1 |
 | 状态 | **准备计划，不代表已开始实现** |
-| 日期 | 2026-08-11 |
+| 日期 | 2026-08-12 |
 | Gate 目标 | 可执行架构骨架：Replay → Mock → Sink + Studio/Debug Runtime + RunRecord/最小Artifact/Recording Staging + 隔离Preview + 基线证据 |
 | 上游文档 | [总体架构设计 v0.4 §18](./QiVision通用视觉平台_总体架构设计_v0.4.md) |
 | 工程规则 | [模块边界与依赖规则](./QiVision_模块边界与依赖规则_v0.1.md) · [AI 协作开发与审查规范](./QiVision_AI协作开发与审查规范_v0.1.md) |
@@ -48,7 +48,7 @@ Gate A 不是一次性 MVP。除明确标记为 Spike 的 3D 宿主实验外，�
 |---|---|---|
 | DC-S 空间/数值基础 | DC-1~DC-8、DC-11~DC-12 | **已批准：[DR-DC-S-001](./decisions/DR-DC-S-001.md)**；单位、坐标、深度、无效值、精度和旋转/变换已冻结，但不单独解锁生产实现 |
 | DC-T 时间/来源/等价 | DC-9~DC-10、DC-13~DC-14 | **已批准：[DR-DC-T-001](./decisions/DR-DC-T-001.md)**；时钟、事件语义、lineage与ComparisonProfile已冻结，但不单独解锁生产实现 |
-| DM-L 生命周期/观察 | DM-1~DM-5、DM-14、DM-16 | Buffer、资源池、Preview与DataPublicationPort直接共同约束Gate A热路径 |
+| DM-L 生命周期/观察 | DM-1~DM-5、DM-14、DM-16 | **已批准：[DR-DM-L-001](./decisions/DR-DM-L-001.md)**；Buffer、资源池、Preview与DataPublicationPort责任边界已冻结，但不单独解锁生产实现 |
 | DM-E 交付/执行事实 | DM-6、DM-9、DM-10、DM-15 | 多输入与交付、ExternalEffect、RunRecord、Recording和部分副作用崩溃语义必须一起审 |
 | DM-S 存储/保留/Replay | DM-7~DM-8、DM-11~DM-13 | Artifact引用、Catalog、Retention与Replay按DM-E已冻结的运行事实继续评审 |
 
@@ -64,7 +64,7 @@ D8-A可以独立先审；D8-B必须等待Gate A Spike证据。D4、D6、D9、D10
 
 | 类别 | 当前已有 | 尚缺 / 关闭证据 |
 |---|---|---|
-| 人类评审 | D8-A与完整Data Contract已批准；DM各批仍有可评审清单和Decision Record模板 | Human Contract/Architecture Owner继续完成DM-L、DM-E、DM-S的签署记录 |
+| 人类评审 | D8-A、完整Data Contract与DM-L已批准；DM-E/DM-S仍有可评审清单 | Human Contract/Architecture Owner继续完成DM-E、DM-S的签署记录 |
 | 长期契约输入 | Data Contract v1.0已批准并发布；Workflow、Project/Recipe、Platform Protocol最小预候选 | A-102～A-104绑定Data Contract v1.0，补机器可读候选、测试向量、独立审查和人类Gate A范围批准；Plugin Contract不属于Gate A首批冻结范围 |
 | 仓库与集成 | 平台单仓库Bootstrap、根AGENTS、任务/审查模板和Git历史已建立 | 指定Integrator；完成P-002空构建证据并启用worktree机制。Decision Record仍须引用可恢复commit/tag或SHA-256不可变快照 |
 | 目标环境 | 跨平台目标与验证内容已定义 | 登记Windows x64、Linux x64构建环境和代表性目标工控机；3D/性能Gate必须使用被登记环境 |
@@ -483,6 +483,7 @@ Gate-A-Evidence/
 
 | 版本 | 主要变更 |
 |---|---|
+| v0.1 DM-L批准状态同步 | 登记DR-DM-L-001与七项批准边界；DM-E/DM-S及完整DM入口继续未关闭，A-2xx仍未授权 |
 | v0.1 | 将总体架构 Gate A 拆为准备、契约、实现和集成四个波次；定义入口/退出条件、任务 DAG、写集示例、模型审查层级和必备证据制品 |
 | v0.1 3D 修订 | 接入 3D Viewer 专题；补充 D8-A 入口、字段组合、静态驻留与 1/5/10/30 Hz 动态更新、本机共享内存/远程 LOD 分离，以及复制、GPU 上传和背压证据 |
 | v0.1 数据管理与审核修订 | 接入DM-1~DM-16与DC-14；新增五批契约评审与Decision Record；补最小Artifact、隔离Preview、跨进程Lease死亡/挂起、Actuation磁盘隔离、ExternalEffect/Evidence Gap、Artifact/RunRecord崩溃验证、D8-B双路径证据或人类Waiver |
