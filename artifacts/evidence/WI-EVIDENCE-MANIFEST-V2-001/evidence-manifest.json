@@ -1,27 +1,27 @@
 {
   "schema_version": "qivision.evidence-manifest/2",
   "work_item": "WI-EVIDENCE-MANIFEST-V2-001",
-  "audited_commit": "61fb98dff9c23a4390edb6d715aabd3395577a4b",
+  "audited_commit": "586b83691cd28a8b30e04035665b549ca0f6bbd6",
   "artifacts": [
     {
-      "id": "round2-route-tests",
-      "path": "artifacts/evidence/WI-EVIDENCE-MANIFEST-V2-001/round2-route-tests.log",
-      "sha256": "241D3D37B3A2B8413C2B05B933B00814C499CB134099AF7339278A8C09A7449D"
+      "id": "round3-utf8-tests",
+      "path": "artifacts/evidence/WI-EVIDENCE-MANIFEST-V2-001/round3-utf8-tests.log",
+      "sha256": "0A382607755860E970B679686A5BB24D8569A9805DAB28AA521432C5FD3B012E"
     },
     {
-      "id": "round2-subject-governance",
-      "path": "artifacts/evidence/WI-EVIDENCE-MANIFEST-V2-001/round2-subject-governance.log",
-      "sha256": "0E295365EF7C878279F9F7A8B10816B102FD671F2486FB20AD6D2DE380D334E0"
+      "id": "round3-subject-governance",
+      "path": "artifacts/evidence/WI-EVIDENCE-MANIFEST-V2-001/round3-subject-governance.log",
+      "sha256": "E07FDCE8932F3AED6E75214B4C27E8A8F2D770060A65B7C3407CFAF2C1F19F55"
     },
     {
-      "id": "round2-old-envelope-block",
-      "path": "artifacts/evidence/WI-EVIDENCE-MANIFEST-V2-001/round2-old-envelope-block.log",
-      "sha256": "74674B2CC8EC90A6118450AAE725FD81DAFAB648D4A634168AC9BDEE1D838DA1"
+      "id": "round3-old-envelope-block",
+      "path": "artifacts/evidence/WI-EVIDENCE-MANIFEST-V2-001/round3-old-envelope-block.log",
+      "sha256": "36D3A4032C89BF45623232F0488521D5E8FC817D080EEC460DE790B9CB749FF3"
     },
     {
-      "id": "round2-diff-audit",
-      "path": "artifacts/evidence/WI-EVIDENCE-MANIFEST-V2-001/round2-diff-audit.log",
-      "sha256": "A29E5BFB10EF19EE5DC6B0BA18B959902DD46D58E7C6F439497742D702EB56A4"
+      "id": "round3-diff-audit",
+      "path": "artifacts/evidence/WI-EVIDENCE-MANIFEST-V2-001/round3-diff-audit.log",
+      "sha256": "D120E2F54CA015CA155A41921282A7AD3789CE657749ED6CC692A9DB3C314821"
     }
   ],
   "required_checks": [
@@ -31,7 +31,7 @@
       "command": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File tests\\governance\\Test-QiVisionGovernance.Tests.ps1",
       "exit_code": 0,
       "status": "PASS",
-      "evidence_ids": ["round2-route-tests"]
+      "evidence_ids": ["round3-utf8-tests"]
     },
     {
       "id": "REQ-FINAL-SCOPED-GOVERNANCE",
@@ -42,10 +42,10 @@
     {
       "id": "REQ-DIFF-CLEAN",
       "kind": "command",
-      "command": "git diff --check e81b9e58ee9235770ae60760ad4e7986f7c019e4..61fb98dff9c23a4390edb6d715aabd3395577a4b; git status --porcelain=v1 --untracked-files=all",
+      "command": "git diff --check bfd31b200afaa8a84dd9b93f79284fb700860ee8..586b83691cd28a8b30e04035665b549ca0f6bbd6; git status --porcelain=v1 --untracked-files=all",
       "exit_code": 0,
       "status": "PASS",
-      "evidence_ids": ["round2-diff-audit"]
+      "evidence_ids": ["round3-diff-audit"]
     },
     {
       "id": "REQ-UTF8-DOCS",
@@ -53,44 +53,44 @@
       "command": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools\\governance\\Invoke-QiVisionGovernanceCheck.ps1 -RepositoryRoot <worktree> -BaseRef 8f44a96bd3506138f5435f74f912cbda17f6b0bc -WorkItemPath docs\\work-items\\WI-EVIDENCE-MANIFEST-V2-001.md -EnforceBootstrapIsolation",
       "exit_code": 0,
       "status": "PASS",
-      "evidence_ids": ["round2-subject-governance"]
+      "evidence_ids": ["round3-subject-governance"]
     },
     {
       "id": "REQ-INDEPENDENT-REVIEW",
       "status": "NOT_VERIFIED",
-      "reason": "Independent Reviewer has not reviewed the Round 2 replacement audited/envelope commits."
+      "reason": "Independent Reviewer has not reviewed the Round 3 replacement audited/envelope commits."
     }
   ],
   "acceptance": [
     {
       "id": "AC-01",
       "status": "PASS",
-      "evidence_ids": ["round2-route-tests"]
+      "evidence_ids": ["round3-utf8-tests"]
     },
     {
       "id": "AC-02",
       "status": "PASS",
-      "evidence_ids": ["round2-route-tests", "round2-diff-audit"]
+      "evidence_ids": ["round3-utf8-tests", "round3-diff-audit"]
     },
     {
       "id": "AC-03",
       "status": "PASS",
-      "evidence_ids": ["round2-route-tests"]
+      "evidence_ids": ["round3-utf8-tests"]
     },
     {
       "id": "AC-04",
       "status": "PASS",
-      "evidence_ids": ["round2-route-tests"]
+      "evidence_ids": ["round3-utf8-tests"]
     },
     {
       "id": "AC-05",
       "status": "PASS",
-      "evidence_ids": ["round2-route-tests"]
+      "evidence_ids": ["round3-utf8-tests"]
     },
     {
       "id": "AC-06",
       "status": "PASS",
-      "evidence_ids": ["round2-route-tests"]
+      "evidence_ids": ["round3-utf8-tests"]
     },
     {
       "id": "AC-07",
@@ -100,7 +100,7 @@
     {
       "id": "AC-08",
       "status": "PASS",
-      "evidence_ids": ["round2-route-tests"]
+      "evidence_ids": ["round3-utf8-tests"]
     }
   ]
 }
