@@ -37,7 +37,8 @@ Both tasks are read-only with respect to contract and architecture source docume
 ## Integrator and architecture work
 
 1. [`WI-P002-INT-001`](./WI-P002-INT-001_Integrator_Governance.md) — repeatable mechanical review harness and first-batch integration gate.
-2. [`WI-HW-ARCH-001`](./WI-HW-ARCH-001_Hardware_Integration_Candidate.md) — hardware integration architecture and Device/Industrial I/O Profile candidate.
+2. [`WI-EVIDENCE-MANIFEST-V2-001`](./WI-EVIDENCE-MANIFEST-V2-001.md) — separates the audited subject commit from its strictly path-confined, tracked evidence-envelope HEAD without changing Evidence Manifest v1.
+3. [`WI-HW-ARCH-001`](./WI-HW-ARCH-001_Hardware_Integration_Candidate.md) — hardware integration architecture and Device/Industrial I/O Profile candidate.
 
 Both remain in Review until an independent Reviewer evaluates their evidence. Candidate architecture and profile text do not authorize A-2xx implementation.
 
