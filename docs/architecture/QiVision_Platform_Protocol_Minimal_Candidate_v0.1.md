@@ -9,13 +9,13 @@
 | 权威范围 | Studio、Operator、Platform SDK、诊断 CLI 与 Runtime 之间的服务面、会话、能力协商、错误、命令和事件语义 |
 | 上游架构 | [总体架构设计 v0.4](./QiVision通用视觉平台_总体架构设计_v0.4.md) |
 | 实施专题 | [WPF 与 C++ Runtime 技术方案](./QiVisionStudio_WPF与CPlusPlusRuntime技术方案_v0.1.md) |
-| 直接依赖 | [Data Contract 草案](./QiVision_Data_Contract_Specification_v0.1.md) · [数据模型与数据管理架构候选](./QiVision_数据模型与数据管理架构_v0.1.md) |
+| 直接依赖 | [Data Contract v1.0](./QiVision_Data_Contract_Specification_v1.0.md) · [数据模型与数据管理架构候选](./QiVision_数据模型与数据管理架构_v0.1.md) |
 | 模块边界 | [模块边界与依赖规则](./QiVision_模块边界与依赖规则_v0.1.md) |
 | 提升工作项 | [Gate A A-104](./QiVision_Gate_A_实施准备与任务依赖_v0.1.md) |
 
 > **阅读边界**：本文给 A-104 一个可以审查的语义靶子，不是完整协议规格，也不批准任何推荐值。所有 `PP-xxx` 是稳定条款 ID；后续可以新增条款，但不得通过重编号复用旧 ID 的含义。
 >
-> **依赖边界**：DC-1 ~ DC-14、DM-1 ~ DM-16 当前均未获人类批准。本文凡依赖它们的语义都标为候选依赖；来源变化时必须回看相关 `PP-xxx`，不能把本文反向当作批准 DC/DM 的依据。
+> **依赖边界**：DC-1～DC-14已由Data Contract v1.0冻结；DM-1～DM-16仍未获人类批准。A-104必须绑定C-DATA v1.0并落地协议投影和往返测试，但上游获批不等于本文或DM已批准。
 
 ---
 
@@ -280,11 +280,11 @@ PreviewDescriptor (logical)
 
 ---
 
-## 11. 候选依赖台账
+## 11. 上游依赖台账
 
-本表只登记“若来源获批，A-104 必须如何消费”。当前来源仍为候选，不能用“必须落入”表述冒充批准事实。
+本表登记A-104必须如何消费上游。DC来源已批准，DM来源仍为候选；两者都不能反向证明本Protocol候选已经批准。
 
-| 来源候选 | 影响的协议条款 | A-104 所需落地 |
+| 上游来源 | 影响的协议条款 | A-104 所需落地 |
 |---|---|---|
 | DC-1 ~ DC-12 | PP-010、PP-423、PP-501、PP-521、PP-607 | 使用唯一 C-DATA 类型/单位/坐标/无效值/时间/精度定义；协议 Schema 只编码，不复制语义 |
 | DC-13 | PP-420、PP-521、PP-600 ~ PP-601 | DataHeader、producer、lineage 与多输入实际来源的协议投影和往返向量 |

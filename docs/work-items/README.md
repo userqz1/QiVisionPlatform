@@ -29,6 +29,7 @@ Both tasks are read-only with respect to contract and architecture source docume
 1. [`WI-DCS-PREAPPROVAL-001`](./WI-DCS-PREAPPROVAL-001_Semantic_Clarifications.md) — the single-writer DC-S pre-approval edit that narrows DC-1, defines camera/projection origins, completes organized-point invalidity, and records the DC-12 to DC-14 dependency. It keeps every DC item unapproved.
 2. [`WI-DCS-APPROVAL-001`](./WI-DCS-APPROVAL-001_Publish_Decision_Record.md) — publishes the Human Architecture Owner approval for DC-1～8 and DC-11～12 while leaving DC-T and the complete Data Contract Gate open.
 3. [`WI-DCT-PREAPPROVAL-001`](./WI-DCT-PREAPPROVAL-001_Time_Lineage_Comparison.md) — closes clock-mapping, event-time, stream-instance, and ComparisonProfile ambiguities while leaving all four DC-T items unapproved.
+4. [`WI-DCT-APPROVAL-001`](./WI-DCT-APPROVAL-001_Publish_v1_Snapshot.md) — publishes DC-T approval and the composed Data Contract v1.0 semantic snapshot without satisfying the remaining Gate A conditions.
 
 ## Integrator and architecture work
 

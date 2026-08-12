@@ -6,7 +6,7 @@
 | 状态 | **当前架构基线（唯一主干）** |
 | 日期 | 2026-08-11 |
 | 取代 | **v0.2 与 v0.3 全部内容**。v0.2 的领域模型与 v0.3 的技术决策已合并至本文，二者转为历史版本 |
-| 详细子文档 | [Data Contract](./QiVision_Data_Contract_Specification_v0.1.md) · [Workflow Contract最小预候选](./QiVision_Workflow_Contract_Minimal_Candidate_v0.1.md) · [Project/Recipe Contract最小预候选](./QiVision_Project_Recipe_Contract_Minimal_Candidate_v0.1.md) · [Platform Protocol最小预候选](./QiVision_Platform_Protocol_Minimal_Candidate_v0.1.md) · [数据模型与数据管理架构](./QiVision_数据模型与数据管理架构_v0.1.md) · [WPF Studio 与 C++ Runtime 技术方案](./QiVisionStudio_WPF与CPlusPlusRuntime技术方案_v0.1.md) · [3D Viewer 架构与验证方案](./QiVision_3D_Viewer架构与验证方案_v0.1.md) · [第三方插件体系设计](./QiVision第三方插件体系设计_v0.1.md) · [模块边界与依赖规则](./QiVision_模块边界与依赖规则_v0.1.md) · [商业平台跨平台策略调研](./商业工业视觉平台_跨平台策略调研_v0.1.md) |
+| 详细子文档 | [Data Contract v1.0](./QiVision_Data_Contract_Specification_v1.0.md) · [Workflow Contract最小预候选](./QiVision_Workflow_Contract_Minimal_Candidate_v0.1.md) · [Project/Recipe Contract最小预候选](./QiVision_Project_Recipe_Contract_Minimal_Candidate_v0.1.md) · [Platform Protocol最小预候选](./QiVision_Platform_Protocol_Minimal_Candidate_v0.1.md) · [数据模型与数据管理架构](./QiVision_数据模型与数据管理架构_v0.1.md) · [WPF Studio 与 C++ Runtime 技术方案](./QiVisionStudio_WPF与CPlusPlusRuntime技术方案_v0.1.md) · [3D Viewer 架构与验证方案](./QiVision_3D_Viewer架构与验证方案_v0.1.md) · [第三方插件体系设计](./QiVision第三方插件体系设计_v0.1.md) · [模块边界与依赖规则](./QiVision_模块边界与依赖规则_v0.1.md) · [商业平台跨平台策略调研](./商业工业视觉平台_跨平台策略调研_v0.1.md) |
 | 产品定位 | 面向工业 2D/3D 视觉应用的开发、调试、部署与生产运行平台 |
 
 > **为什么合并**：v0.2 持有领域模型，v0.3 持有技术与部署决策，二者都自称基线，导致「读 v0.3 学不到数据契约，读 v0.2 拿到已被取代的选型结论」。本文档是唯一主干；细节下钻到对应契约与专题子文档，不在此重复。
@@ -467,18 +467,18 @@ stateDiagram-v2
         PassFailResult / ErrorResult
 ```
 
-所有数据对象具有统一逻辑头，至少表达 `data_id`、类型、流内序号、时钟域与事件时间、坐标 frame、producer 和多输入 lineage。这里不复制具体字段和布局；权威定义见 [Data Contract Specification](./QiVision_Data_Contract_Specification_v0.1.md)。C ABI 结构、Buffer 对齐和共享内存编码属于下游规格，不在总体架构中冻结。
+所有数据对象具有统一逻辑头，至少表达`data_id`、类型、流内序号、时钟域与事件时间、坐标frame、producer和多输入lineage。这里不复制具体字段和布局；权威定义见[Data Contract v1.0](./QiVision_Data_Contract_Specification_v1.0.md)。C ABI结构、Buffer对齐和共享内存编码属于下游规格，不在总体架构中冻结。
 
-### 🔴 必须先定死的四项（当前最高优先级）
+### 已冻结的四组核心数据语义
 
 | 契约项 | 需明确的内容 | 状态 |
 |---|---|---|
-| 长度与精度 | mm 还是 m；像素/公制类型；载荷与几何精度 | **修订草案已有推荐，待批准** |
-| 坐标与变换 | X/Y/Z、手性、frame 拓扑、变换方向与旋转表示 | **修订草案已有推荐，待批准** |
-| 无效值表达 | NaN / Mask / Confidence；DepthMap/PointCloud 规则 | **修订草案已有推荐，待批准** |
-| 时间与来源 | 时钟域、质量、设备原始时间、多输入 lineage | **修订草案已有推荐，待批准** |
+| 长度与精度 | mm；像素/公制类型分离；载荷与几何精度分层 | **Data Contract v1.0 已批准** |
+| 坐标与变换 | X/Y/Z、手性、frame 拓扑、变换方向与旋转表示 | **Data Contract v1.0 已批准** |
+| 无效值表达 | NaN / Confidence；DepthMap/PointCloud 规则 | **Data Contract v1.0 已批准** |
+| 时间与来源 | 时钟域、质量、事件语义、设备原始时间、多输入 lineage | **Data Contract v1.0 已批准** |
 
-这四组核心语义连同来源追踪、数据访问不变量与等价判定，已在《Data Contract Specification》展开为 DC-1 ~ DC-14。DC-S（DC-1～8、DC-11～12）已由[DR-DC-S-001](./decisions/DR-DC-S-001.md)批准；DC-T（DC-9、DC-10、DC-13、DC-14）仍待批准，因此仍**阻塞 Gate A 的消费者生产实现**，包括 SDK/Protocol Payload、Plugin ABI、Recording Format、正式 3D Viewer 与算法适配。当前只允许文档评审、仓库 Bootstrap，以及不固化长期语义的隔离宿主 Spike。Data Contract 必须与 Viewer 和具体 Buffer 实现解耦并在 Gate A 开工前完整冻结。跨平台验证区分结构严格等价与按版本化ComparisonProfile判定的数值等价，不设平台全局隐式浮点容差。
+这四组核心语义连同来源追踪、数据访问不变量与等价判定，已在[Data Contract v1.0](./QiVision_Data_Contract_Specification_v1.0.md)展开为DC-1～DC-14，并由[DR-DC-S-001](./decisions/DR-DC-S-001.md)与[DR-DC-T-001](./decisions/DR-DC-T-001.md)全部批准。Data Contract单项入口已满足，但SDK/Protocol Payload、Plugin ABI、Recording Format、正式3D Viewer与算法适配等消费者生产实现仍等待DM、三份Gate A契约范围和其余入口条件。跨平台验证区分结构严格等价与按预绑定、版本化ComparisonProfile判定的数值等价，不设平台全局隐式浮点容差。
 
 ### 11.1 数据模型与管理
 
@@ -594,7 +594,7 @@ Studio 与 Runtime 分离部署后，**版本错配是正常状态**，不能依
 
 | 五项长期契约 | 可自由替换的实现 |
 |---|---|
-| **[数据契约](./QiVision_Data_Contract_Specification_v0.1.md)**（类型、单位、坐标系、时间语义；当前为决策草案） | WPF 与全部 UI 框架、Viewer 宿主和渲染后端 |
+| **[Data Contract v1.0](./QiVision_Data_Contract_Specification_v1.0.md)**（类型、单位、坐标系、时间、来源与等价语义；已批准） | WPF 与全部 UI 框架、Viewer 宿主和渲染后端 |
 | **[Platform Protocol](./QiVision_Platform_Protocol_Minimal_Candidate_v0.1.md)**（服务面、错误模型、能力协商；当前为最小预候选） | 节点画布组件 |
 | **[工作流执行语义](./QiVision_Workflow_Contract_Minimal_Candidate_v0.1.md)**（INode、端口、状态、取消、超时；当前为最小预候选） | 2D / 3D Viewer 渲染实现 |
 | **插件契约**（五类插件 SPI + Manifest） | 算法库实现（含现有 QiVision 算法 DLL） |
@@ -607,7 +607,7 @@ Studio 与 Runtime 分离部署后，**版本错配是正常状态**，不能依
 ```mermaid
 flowchart LR
     subgraph CONTRACTS["五项长期契约"]
-        DATA["数据契约<br/>（决策草案 · 待批准）"]
+        DATA["Data Contract v1.0<br/>（DC-1～DC-14 · 已批准）"]
         PROTO["Platform Protocol<br/>（最小预候选 · 待批准）"]
         WF["工作流执行语义<br/>（最小预候选 · 待批准）"]
         PLUG["插件契约<br/>（尚无正式草案 · 待批准）"]
@@ -636,7 +636,7 @@ flowchart LR
 
 > **阅读说明**　本图是上方表格的导航摘要，画的是**选定的主要消费者，不是完整消费者清单**；它同时说明 Platform Protocol 为何在进程分离后升为第五项——它是 Studio、Operator、SDK 三类客户端的共同依赖。表现层侧的数据契约消费来自 §8 的 `FrameDescriptor`（其中包含数据类型、坐标系与单位），Studio 侧的工作流语义消费来自 §4 中「修改工作流结构」的产品职责划分。**完整的契约与可替换实现对照以上方表格为准，跨层依赖约束以 §16 为准。**
 >
-> **批准状态以 §19 决策登记表为准。五项契约无一获得 Human Contract Owner 批准**：数据契约对应 DC-1~DC-14 决策草案，Platform Protocol、工作流执行语义、项目与配方契约为最小预候选，插件契约**连正式草案都尚未合入主干**。**箭头表示消费关系，不表示任何一项已经冻结。** 可替换实现清单以上方表格右列为准。
+> **批准状态以 §19 决策登记表为准。五项契约中仅 Data Contract v1.0 已获得 Human Architecture Owner 批准**：DC-1～DC-14分别由 `DR-DC-S-001` 与 `DR-DC-T-001` 冻结；Platform Protocol、工作流执行语义、项目与配方契约仍为未批准的最小预候选，插件契约**连正式草案都尚未合入主干**。**箭头表示消费关系，不得把 Data Contract 的批准外推为其他契约已冻结。** 可替换实现清单以上方表格右列为准。
 
 ---
 
@@ -827,7 +827,7 @@ Linux Studio · 完整HMI Designer · 云端协作 · 公共插件市场 · 任�
 
 | 编号 | 决策 | 影响 | 优先级 |
 |---|---|---|---|
-| **D7** | **Data Contract DC-1~DC-14**：DC-S 10项已由[DR-DC-S-001](./decisions/DR-DC-S-001.md)批准；DC-T 4项待批准 | 继续阻塞Gate A消费者生产实现、正式3D Viewer、录制格式和算法适配；不阻塞Bootstrap/隔离Spike | **最高·DC-T待批准** |
+| **D7** | **Data Contract v1.0**：DC-1～DC-14已由[DR-DC-S-001](./decisions/DR-DC-S-001.md)与[DR-DC-T-001](./decisions/DR-DC-T-001.md)批准 | 数据契约入口已满足；消费者生产实现仍等待DM、其他契约和Gate条件 | **已关闭·v1.0已发布** |
 | **D8-A** | **3D Viewer 责任边界**：WPF Host + 原生 C++/GPU Core + 独立 Transport；Viewer 不进入 Runtime Core；不包含GPU API、宿主、渲染库、性能预算、隔离等级及具体Transport机制 | 防止托管逐点渲染和 Runtime/UI 耦合 | **已批准：[DR-D8-A-001](./decisions/DR-D8-A-001.md)** |
 | **D8-B** | 3D Viewer 宿主：`HwndHost` / `D3DImage`合成 / 独立Viewer进程；前两者需可比较证据或明确人类Waiver | 性能、airspace、隔离与工程量 | **高·由阶段 A 冒烟结论决定** |
 | **D9** | 节点画布组件：yFiles / Syncfusion / 自研 | 阶段 B 工期与采购预算 | 高·阶段 B 前 |

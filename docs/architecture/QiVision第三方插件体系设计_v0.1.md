@@ -6,7 +6,7 @@
 | 状态 | 架构设计草案 |
 | 日期 | 2026-08-11 |
 | 目标 | 支持第三方设备、控制卡、算法和工业集成，同时保护Runtime稳定性与ABI兼容性 |
-| 数据边界 | [Data Contract](./QiVision_Data_Contract_Specification_v0.1.md) · [数据模型与数据管理架构](./QiVision_数据模型与数据管理架构_v0.1.md) |
+| 数据边界 | [Data Contract v1.0](./QiVision_Data_Contract_Specification_v1.0.md) · [数据模型与数据管理架构](./QiVision_数据模型与数据管理架构_v0.1.md) |
 
 ## 1. 决策结论
 

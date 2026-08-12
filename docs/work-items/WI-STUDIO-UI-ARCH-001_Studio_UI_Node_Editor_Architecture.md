@@ -7,7 +7,7 @@
 | 状态 | Ready |
 | Builder | Claude（唯一 Builder） |
 | Reviewer | Codex（独立语义 Reviewer；第一轮只读） |
-| 依赖 | `main@13c266f`；只消费现有架构与未批准契约候选，不要求其先获批准 |
+| 依赖 | 初始基线`main@13c266f`；Data Contract现已发布v1.0，其余契约仍为未批准候选；本任务不得把上游批准外推为Studio生产实现授权 |
 | 风险等级 | Architecture / Contract-adjacent |
 
 ## 1. 目标
@@ -37,8 +37,8 @@
 | `QiVisionStudio_WPF与CPlusPlusRuntime技术方案_v0.1.md` §3～§7/§16 | 现有 WPF 分层、Documents/WorkflowEditor/PropertyEditor、500节点原型场景和 D9 候选；不得复制整节 |
 | `QiVision_Workflow_Contract_Minimal_Candidate_v0.1.md` WF-001～WF-091 | 节点、端口、DAG、状态、取消、超时和发布事实的候选语义；文件未批准且明确排除 UI |
 | `QiVision_Project_Recipe_Contract_Minimal_Candidate_v0.1.md` §2～§5 | Draft/Revision/Deployment、参数与Artifact引用候选；Studio Workspace 私有状态明确非范围 |
-| `QiVision_Data_Contract_Specification_v0.1.md` DC-1～DC-14 | Viewer、端口和属性所投影的数据类型候选；不得写成已批准事实 |
-| `QiVision_3D_Viewer架构与验证方案_v0.1.md` | `S-VIEW3D-HOST` 与 Native Core/Transport 边界；D8-A/D8-B均未批准 |
+| `QiVision_Data_Contract_Specification_v1.0.md` DC-1～DC-14 | Viewer、端口和属性必须投影的已批准数据语义；不得复制或重定义，也不因该上游获批而宣称Studio或其他契约已批准 |
+| `QiVision_3D_Viewer架构与验证方案_v0.1.md` | `S-VIEW3D-HOST` 与 Native Core/Transport 边界；D8-A已批准责任边界，D8-B宿主与性能路线仍待实测 |
 | `QiVision第三方插件体系设计_v0.1.md` | Runtime Plugin 与未来 Studio Extension 的边界；不得混成一个 SDK |
 
 发生冲突时停止并形成 Finding，不自行选择一份“更方便实现”的解释。候选条款只能写成“消费/投影的候选语义”，不得描述为冻结事实。
@@ -60,7 +60,7 @@ read_only:
   - docs/architecture/QiVisionStudio_WPF与CPlusPlusRuntime技术方案_v0.1.md
   - docs/architecture/QiVision_Workflow_Contract_Minimal_Candidate_v0.1.md
   - docs/architecture/QiVision_Project_Recipe_Contract_Minimal_Candidate_v0.1.md
-  - docs/architecture/QiVision_Data_Contract_Specification_v0.1.md
+  - docs/architecture/QiVision_Data_Contract_Specification_v1.0.md
   - docs/architecture/QiVision_3D_Viewer架构与验证方案_v0.1.md
   - docs/architecture/QiVision第三方插件体系设计_v0.1.md
 protected:
@@ -72,7 +72,7 @@ protected:
   - docs/architecture/QiVisionStudio_WPF与CPlusPlusRuntime技术方案_v0.1.md
   - docs/architecture/QiVision_Workflow_Contract_Minimal_Candidate_v0.1.md
   - docs/architecture/QiVision_Project_Recipe_Contract_Minimal_Candidate_v0.1.md
-  - docs/architecture/QiVision_Data_Contract_Specification_v0.1.md
+  - docs/architecture/QiVision_Data_Contract_Specification_v1.0.md
   - CMakeLists.txt
   - CMakePresets.json
   - QiVisionPlatform.sln
@@ -231,4 +231,3 @@ Real Mermaid rendering: run if an existing renderer is available; otherwise NOT_
 - [ ] 所有验收场景有对应条款或明确后续 Spike
 - [ ] Evidence Pack 完整并绑定最终 commit
 - [ ] 独立 Reviewer PASS
-

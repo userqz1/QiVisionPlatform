@@ -8,13 +8,13 @@
 | 契约等级 | 五项长期契约之一 `C-WORKFLOW` 的 Gate A 前置候选 |
 | 目标工作项 | `A-102 Minimal Workflow Contract` |
 | 上游主干 | [总体架构设计 v0.4](./QiVision通用视觉平台_总体架构设计_v0.4.md) |
-| 候选依赖 | [Data Contract Specification](./QiVision_Data_Contract_Specification_v0.1.md)、[数据模型与数据管理架构](./QiVision_数据模型与数据管理架构_v0.1.md) |
+| 上游依赖 | [Data Contract v1.0](./QiVision_Data_Contract_Specification_v1.0.md)、[数据模型与数据管理架构候选](./QiVision_数据模型与数据管理架构_v0.1.md) |
 | 工程边界 | [模块边界与依赖规则](./QiVision_模块边界与依赖规则_v0.1.md) |
 | Gate 入口 | [Gate A 实施准备与任务依赖](./QiVision_Gate_A_实施准备与任务依赖_v0.1.md) |
 
 > **本文档的性质**：本文是供 `A-102` 使用的最小评审靶子，不是完整 Workflow Contract，也不是已批准的 v1.0 快照。`WF-xxx` 是稳定条款 ID；后续可以补充条款，但不得把已有 ID 静默改作其他语义。
 >
-> **批准边界**：本文引用的 DC-1 ~ DC-14、DM-1 ~ DM-16 当前全部待人类批准。带有“依赖候选”的条款只描述预期落点；来源结论改变时必须回看本候选。Reviewer `PASS`、实现通过或示例可运行均不构成人类批准。
+> **批准边界**：本文引用的DC-1～DC-14已由Data Contract v1.0冻结；DM-1～DM-16仍待人类批准。A-102必须绑定已批准C-DATA并回看相关条款，但Reviewer `PASS`、上游获批、实现通过或示例可运行均不构成Workflow Contract批准。
 
 ---
 
@@ -111,7 +111,7 @@ Run 必须绑定启动时的不可变 Workflow Revision 和 Project/Recipe Snaps
 
 输出 DataObject 的直接 lineage 必须引用本次实际使用的输入，而不是仅引用图定义上的上游端口。
 
-**依赖候选**：DataRef、producer 和 lineage 的权威语义来自 DC-13；DC-13 获批前，本条不得冻结字段布局。
+**上游状态**：DataRef、producer和lineage的权威语义来自已批准的DC-13；本候选仍须在A-102中落地机器字段、版本规则和Conformance，不能因上游获批而冒充Workflow Contract已批准。
 
 ---
 
@@ -141,7 +141,7 @@ ExecutionInputSet
 - 缺失、迟到、丢弃和超时必须进入 `ExecutionInputSet`、Node Execution 与指标；不得使用空 DataRef 或伪造时间掩盖；
 - 输出 lineage 和 RunRecord 必须引用实际输入集合。
 
-**依赖候选**：本条依赖 DC-9、DC-10、DC-13 与 DM-6；取值、时钟字段及质量枚举在来源批准后由 A-102 固化。
+**上游状态**：DC-9、DC-10、DC-13已批准，DM-6仍为候选；A-102必须投影Data Contract v1.0的时间、事件语义、映射和lineage，并等待DM-6后再冻结交付策略。
 
 **待定 `WF-OD-03`**：最小选择策略的规范参数、冲突优先级和确定性要求尚未冻结，不得由调度器私自创造全局默认值。
 
@@ -190,7 +190,7 @@ Completed -> Ready     （准备下一周期的新 Run）
 
 节点超时与取消请求是不同事实：超时可以触发取消流程，但最终必须保留 `TimedOut` 原因及取消/终止结果。
 
-**依赖候选**：时钟域和时间质量依赖 DC-9；批准前不冻结字段编码。
+**上游状态**：时钟域、时间质量、事件语义和映射依赖已批准的DC-9/DC-10；字段机器编码仍由A-102定义并评审。
 
 ### WF-044　重试语义
 
@@ -264,7 +264,7 @@ DataPublication
 - Recording 必须区分 required 与 best-effort 的 accepted/rejected 和最终提交结果；
 - 观察者失败不得改变已产生的权威 DataObject 或伪造节点结果。
 
-**依赖候选**：端口是否成为长期公共面由 DM-16 决定；`delivery_profile` 取值依赖 DM-6；DataRef 语义依赖 DC-13；Lease/View 物理接口依赖未来 SDK Interface / Plugin ABI。上述来源全部批准前，本条不得固化为 IDL 或 ABI。
+**依赖状态**：DataRef语义已由DC-13批准；端口是否成为长期公共面仍由DM-16决定，`delivery_profile`取值仍依赖DM-6，Lease/View物理接口仍依赖未来SDK Interface / Plugin ABI。在剩余来源批准并完成A-102前，本条不得固化为IDL或ABI。
 
 ### WF-061　发布与生产状态解耦
 
@@ -360,14 +360,14 @@ WF-CF-09 的吞吐与延迟等价区间必须在测试前按硬件、构建模�
 
 ---
 
-## 11. 未批准依赖与开放项
+## 11. 上游依赖与开放项
 
-### 11.1 候选依赖矩阵
+### 11.1 依赖状态矩阵
 
-| 本文条款 | 上游候选 | 未批准时的限制 |
+| 本文条款 | 上游来源 | 当前限制/落地动作 |
 |---|---|---|
-| WF-021、WF-022、WF-030~031、WF-060 | DC-9、DC-10、DC-13 | 不冻结 DataRef、时间、lineage 或发布结构字段布局 |
-| WF-CF-14 | DC-14 | 不声明真实算法跨平台数值等价，不发明全局容差 |
+| WF-021、WF-022、WF-030~031、WF-060 | DC-9、DC-10、DC-13（已批准） | A-102绑定v1.0并定义DataRef、时间、lineage与发布结构的机器字段和往返测试 |
+| WF-CF-14 | DC-14（已批准） | A-102落地Profile引用与防绕测试；仍不得据此宣称真实算法已完成跨平台等价认证 |
 | WF-050~052 | DM-3~DM-6、DM-14 | 不冻结队列实现、容量数值或丢失策略枚举 |
 | WF-060~061 | DM-16、DM-6 | 不冻结 DataPublicationPort IDL/ABI；必须保留 FD-WF051-DM6 回看 |
 | WF-080~083、WF-090 | DM-6、DM-9、DM-10、DM-15 | 不冻结 External Effect、Evidence Gap 和 RunRecord 编码 |

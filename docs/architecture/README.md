@@ -23,7 +23,7 @@ Algorithm SDK 现有 C ABI继续保留，并与Platform SDK严格区分
 | 文档 | 角色 |
 |---|---|
 | **[总体架构设计 v0.4](./QiVision通用视觉平台_总体架构设计_v0.4.md)** | **唯一架构主干**，含决策登记表与验收原则 |
-| **[Data Contract Specification v0.1 修订稿](./QiVision_Data_Contract_Specification_v0.1.md)** | **长期规格部分批准**。DC-S 10项已由[DR-DC-S-001](./decisions/DR-DC-S-001.md)批准；DC-T 4项待批准，完整v1.0尚未发布 |
+| **[Data Contract Specification v1.0](./QiVision_Data_Contract_Specification_v1.0.md)** | **已发布长期规格**。DC-1～DC-14已由[DR-DC-S-001](./decisions/DR-DC-S-001.md)与[DR-DC-T-001](./decisions/DR-DC-T-001.md)逐项批准 |
 | [Workflow Contract 最小预候选](./QiVision_Workflow_Contract_Minimal_Candidate_v0.1.md) | C-WORKFLOW评审靶子；稳定WF条款、依赖/开放项、Conformance场景与A-102提升条件，未批准 |
 | [Project / Recipe Contract 最小预候选](./QiVision_Project_Recipe_Contract_Minimal_Candidate_v0.1.md) | C-PROJECT评审靶子；身份/Revision、资源、迁移、策略和A-103提升条件，未批准 |
 | [Platform Protocol 最小预候选](./QiVision_Platform_Protocol_Minimal_Candidate_v0.1.md) | C-PROTOCOL评审靶子；服务面、会话、能力、错误、命令/事件和A-104提升条件，未批准且未选传输技术 |
@@ -77,7 +77,7 @@ flowchart LR
 
 ## 当前最高优先级
 
-**D7 — Data Contract**：[Data Contract Specification v0.1](./QiVision_Data_Contract_Specification_v0.1.md)形成 **DC-1 ~ DC-14 共14项决策**。其中DC-S（单位、坐标、无效值、深度、精度与旋转）10项已由[DR-DC-S-001](./decisions/DR-DC-S-001.md)批准；DC-T（时间、来源与等价）4项仍待批准。完整v1.0和Gate A消费者生产实现继续阻塞，下一动作是评审DC-T。
+**D7 — Data Contract**：[Data Contract Specification v1.0](./QiVision_Data_Contract_Specification_v1.0.md)的 **DC-1～DC-14全部批准**。DC-S负责单位、坐标、无效值、深度、精度与旋转；DC-T负责时间、来源与等价。Data Contract单项入口已满足，但消费者生产实现仍等待DM、三份Gate A契约范围及环境/数据等其余入口。
 
 **D12 — 数据模型与管理**：候选规格已出，DM-1 ~ DM-16 尚待评审。它明确不建设全局万能 `DataManager`，并把 Production/Preview/Recording 资源隔离、跨进程Lease安全回收、Actuation磁盘隔离、`ExternalEffectRecord`与Actuation后Required Recording证据缺口、Artifact/RunRecord边界、DataPublicationPort、录制完整性、保留和Replay纳入Gate A入口；具体GC算法作为OD-1留到生产Retention实现前单独批准。
 

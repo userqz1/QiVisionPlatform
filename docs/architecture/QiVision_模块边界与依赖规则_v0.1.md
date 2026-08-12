@@ -117,7 +117,7 @@ QiVisionPlatform/
 
 | ID | 模块 | 权威内容 | 不包含 |
 |---|---|---|---|
-| C-DATA | [Data Contract](./QiVision_Data_Contract_Specification_v0.1.md) | 类型、单位、坐标、时间、来源追踪、数据访问不变量；DC-1~DC-14待批准 | C ABI 布局、共享内存编码、Viewer 类型 |
+| C-DATA | [Data Contract v1.0](./QiVision_Data_Contract_Specification_v1.0.md) | 类型、单位、坐标、时间、来源追踪、数据访问不变量；DC-1～DC-14已批准 | C ABI 布局、共享内存编码、Viewer 类型 |
 | C-PROTOCOL | [Platform Protocol](./QiVision_Platform_Protocol_Minimal_Candidate_v0.1.md) | 服务面、会话、能力协商、错误、命令和事件语义；当前仅最小预候选 | WPF ViewModel、Runtime 内部调用 |
 | C-WORKFLOW | [Workflow Contract](./QiVision_Workflow_Contract_Minimal_Candidate_v0.1.md) | 节点、端口、DAG、状态、取消、超时、重试语义；当前仅最小预候选 | 节点画布控件、具体算法 |
 | C-PROJECT | [Project/Recipe Contract](./QiVision_Project_Recipe_Contract_Minimal_Candidate_v0.1.md) | Project、Recipe、资源引用、迁移和部署包语义；当前仅最小预候选 | UI 布局私有状态、厂商 SDK 对象 |

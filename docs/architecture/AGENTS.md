@@ -9,7 +9,7 @@
 ## 权威文档层级
 
 1. `QiVision通用视觉平台_总体架构设计_v0.4.md`：唯一产品/架构主干。
-2. 五项长期契约规格：Data、Platform Protocol、Workflow、Plugin、Project/Recipe；当前 Data Contract 有决策草案，Platform Protocol、Workflow、Project/Recipe 已建立最小预候选，Plugin 尚无正式契约草案。
+2. 五项长期契约规格：Data、Platform Protocol、Workflow、Plugin、Project/Recipe；当前 Data Contract v1.0 已由 `DR-DC-S-001` 与 `DR-DC-T-001` 全部批准并发布，Platform Protocol、Workflow、Project/Recipe 已建立最小预候选，Plugin 尚无正式契约草案。
 3. 专题子文档：WPF/Runtime 技术方案、第三方插件体系、模块边界、AI 协作规范。
 4. Gate 实施准备和模板：执行层，不覆盖长期架构决定。
 5. 行业调研：决策证据，不是 QiVision 的规范来源。
@@ -21,7 +21,7 @@
 | 文档 | 角色 |
 |---|---|
 | `QiVision通用视觉平台_总体架构设计_v0.4.md` | 唯一架构主干、产品边界、Gate 与决策登记 |
-| `QiVision_Data_Contract_Specification_v0.1.md` | Data Contract 修订稿；DC-S 10项已由DR-DC-S-001批准，DC-T 4项待批准，完整v1.0尚未发布 |
+| `QiVision_Data_Contract_Specification_v1.0.md` | **已发布Data Contract v1.0**；DC-1～DC-14分别由DR-DC-S-001与DR-DC-T-001批准 |
 | `QiVision_Workflow_Contract_Minimal_Candidate_v0.1.md` | C-WORKFLOW最小预候选；稳定WF条款、Conformance靶点与A-102提升条件，未批准且不得用于生产实现 |
 | `QiVision_Project_Recipe_Contract_Minimal_Candidate_v0.1.md` | C-PROJECT最小预候选；Project/Workflow/Recipe/Deployment身份、Revision、策略与A-103提升条件，未批准 |
 | `QiVision_Platform_Protocol_Minimal_Candidate_v0.1.md` | C-PROTOCOL最小预候选；服务面、会话、能力、错误、命令/事件与A-104提升条件，未批准且未选择传输/序列化 |
@@ -63,14 +63,14 @@
 
 ## Gate A 开工边界
 
-- Data Contract DC-1 ~ DC-14 批准并形成 v1.0 语义快照后，才能启动依赖这些语义的消费者生产实现。
+- Data Contract DC-1～DC-14已批准并形成v1.0语义快照；**该单项入口已满足**，但消费者生产实现仍须等待DM、三份Gate A契约范围和其余入口条件。
 - 数据管理 DM-1 ~ DM-16 批准并形成Gate A依赖快照后，才能实现Buffer生命周期、Workflow背压、Preview隔离和持久化消费者。
 - Workflow、Project/Recipe、Platform Protocol最小预候选必须经A-102～A-104补全机器定义和Conformance，并由Human Contract Owner批准明确的Gate A条款范围后，A-2xx才能消费；Reviewer PASS或候选文件存在都不够。Gate A范围批准不等于完整契约v1.0发布。
 - 批准前只允许文档评审、仓库 Bootstrap，以及不固化 SDK/Protocol/Plugin/Recording 长期布局的隔离 Spike。
 
 ## Data Contract 当前状态
 
-`QiVision_Data_Contract_Specification_v0.1.md` 的 **DC-S（DC-1～8、DC-11～12）已由[`DR-DC-S-001`](./decisions/DR-DC-S-001.md)批准**；DC-T（DC-9、DC-10、DC-13、DC-14）尚未批准，完整Data Contract v1.0尚未发布。不得用DC-S部分批准启动消费者生产实现或把DC-T推荐值描述成已冻结事实。
+[`QiVision_Data_Contract_Specification_v1.0.md`](./QiVision_Data_Contract_Specification_v1.0.md)的DC-S（DC-1～8、DC-11～12）已由[`DR-DC-S-001`](./decisions/DR-DC-S-001.md)批准，DC-T（DC-9、DC-10、DC-13、DC-14）已由[`DR-DC-T-001`](./decisions/DR-DC-T-001.md)批准。14项共同构成Data Contract v1.0语义快照；不得因本契约完成而宣称DM、其他契约或Gate A全部满足。
 
 修订稿的关键边界：
 
@@ -83,7 +83,7 @@
 - DepthMap 不强制与其他图像同分辨率，映射必须显式；
 - 跨平台结构等价严格判定；数值等价只能引用版本化ComparisonProfile，不得使用平台全局隐式容差。
 
-在 DC-1 ~ DC-14 批准前，不得冻结依赖这些语义的 SDK Interface、Platform Protocol Payload、Plugin ABI 和 Recording Format。
+SDK Interface、Platform Protocol Payload、Plugin ABI和Recording Format现在必须绑定Data Contract v1.0起草其机器投影，但各自仍须独立评审、批准和Conformance，不能把C-DATA批准当作自身批准。
 
 ## 数据模型与管理当前状态
 
@@ -127,10 +127,10 @@
 
 | 来源约束 | 必须落入的目标 | 必须体现的内容 | 当前状态 |
 |---|---|---|---|
-| DC-1～DC-8、DC-11～DC-12 | SDK Interface、Platform Protocol、Plugin ABI、Recording Format | 单位/坐标/无效值/精度的字段、转换和Conformance | **来源已批准：DR-DC-S-001；目标只可准备落地设计，仍等待完整Data Contract Gate** |
-| DC-9～DC-10 | SDK Interface、Platform Protocol、Plugin ABI、Recording Format | 时钟域、时间质量、采集事件语义与Conformance | 来源待批准；Platform Protocol预候选已登记依赖，其余目标待起草 |
-| DC-13 | DataHeader/lineage编码、Workflow Contract、RunRecord Schema | producer、直接输入角色、多输入实际来源与序号边界 | 来源待批准；Workflow/Protocol预候选已登记依赖，机器定义与RunRecord待起草 |
-| DC-14 | Algorithm/Node Manifest、Conformance向量、Gate验收规格 | `ComparisonProfile` ID/版本、字段规则、NaN/旋转/集合/非确定性判定 | 来源待批准；Workflow/Protocol预候选已有测试入口，Manifest与向量待起草 |
+| DC-1～DC-8、DC-11～DC-12 | SDK Interface、Platform Protocol、Plugin ABI、Recording Format | 单位/坐标/无效值/精度的字段、转换和Conformance | **来源已批准：DR-DC-S-001；目标待落地与独立批准** |
+| DC-9～DC-10 | SDK Interface、Platform Protocol、Plugin ABI、Recording Format | 时钟域、时间质量、事件语义、ClockMapping、TemporalModel与Conformance | **来源已批准：DR-DC-T-001；目标待落地与独立批准** |
+| DC-13 | DataHeader/lineage编码、Workflow Contract、RunRecord Schema | producer、直接输入角色、多输入实际来源、流实例与序号边界 | **来源已批准：DR-DC-T-001；Workflow/Protocol预候选已登记依赖，机器定义与RunRecord待落地** |
+| DC-14 | Algorithm/Node Manifest、Conformance向量、Gate验收规格 | `ComparisonProfile` ID/版本/哈希、用途、字段规则、NaN/旋转/集合/非确定性与not_comparable判定 | **来源已批准：DR-DC-T-001；Workflow/Protocol已有测试入口，Manifest与向量待落地** |
 | DM-4 | SDK Interface、Plugin ABI、隔离Plugin Protocol | View/Lease作用域、holder/session、超时隔离、确认死亡/解绑后回收 | 来源待批准；目标待起草 |
 | DM-6、DM-9、DM-10、DM-15 | Workflow Contract、Sink/Plugin Contract、RunRecord Schema、Platform Protocol事件、Project/Recipe Contract | `ExternalEffectRecord`、确认语义、unknown/幂等、`RequiredEvidenceGapAfterActuation`及处置策略映射 | 来源待批准；Workflow/Protocol/Project预候选已登记条款，Plugin/RunRecord机器定义待起草 |
 | DM-16 | Workflow Contract | `DataPublicationPort`、受控获取能力、回调线程与禁止I/O规则 | 来源待批准；Workflow预候选已有WF-060/061，机器定义与测试待A-102落地 |

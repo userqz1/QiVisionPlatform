@@ -6,7 +6,7 @@
 | 状态 | **D8-A 已由 DR-D8-A-001 批准；D8-B 性能与宿主路线待 Gate A 实测** |
 | 日期 | 2026-08-11 |
 | 适用范围 | QiVision Studio 的 DepthMap、PointCloud、Mesh 与 3D Overlay 交互显示 |
-| 上游文档 | [总体架构设计 v0.4](./QiVision通用视觉平台_总体架构设计_v0.4.md) · [Data Contract](./QiVision_Data_Contract_Specification_v0.1.md) · [数据模型与数据管理架构](./QiVision_数据模型与数据管理架构_v0.1.md) |
+| 上游文档 | [总体架构设计 v0.4](./QiVision通用视觉平台_总体架构设计_v0.4.md) · [Data Contract v1.0](./QiVision_Data_Contract_Specification_v1.0.md) · [数据模型与数据管理架构](./QiVision_数据模型与数据管理架构_v0.1.md) |
 | 关联文档 | [WPF 与 C++ Runtime 技术方案](./QiVisionStudio_WPF与CPlusPlusRuntime技术方案_v0.1.md) · [Gate A 实施准备](./QiVision_Gate_A_实施准备与任务依赖_v0.1.md) |
 | 外部资料状态 | 官方公开资料，截至 2026-08-11；厂商未公开的内部 UI 技术不得推断 |
 

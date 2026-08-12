@@ -6,7 +6,7 @@
 | 状态 | **候选规格，DM-1 ~ DM-16 待评审；OD-1 待后续实现设计** |
 | 日期 | 2026-08-11 |
 | 规格定位 | 跨模块数据生命周期、内存、持久化、索引、保留与 Replay 架构 |
-| 上游规格 | [总体架构设计 v0.4](./QiVision通用视觉平台_总体架构设计_v0.4.md) · [Data Contract](./QiVision_Data_Contract_Specification_v0.1.md) |
+| 上游规格 | [总体架构设计 v0.4](./QiVision通用视觉平台_总体架构设计_v0.4.md) · [Data Contract v1.0](./QiVision_Data_Contract_Specification_v1.0.md) |
 | 关联规格 | [模块边界与依赖规则](./QiVision_模块边界与依赖规则_v0.1.md) · [3D Viewer 架构与验证方案](./QiVision_3D_Viewer架构与验证方案_v0.1.md) · [Gate A 实施准备](./QiVision_Gate_A_实施准备与任务依赖_v0.1.md) |
 
 > 本文回答“平台数据如何产生、拥有、流转、落盘、查询、保留、删除和 Replay”。Data Contract 继续回答“数据表示什么”。本文不冻结 C ABI 结构体、共享内存布局、数据库产品或录制文件编码。
@@ -105,7 +105,7 @@ DataObject
 
 | 引用 | 本规格只约束的用途 | 字段与编码权威 |
 |---|---|---|
-| `DataRef` | 逻辑来源、运行内引用和RunRecord关联；不是内存访问能力 | [Data Contract §2](./QiVision_Data_Contract_Specification_v0.1.md) |
+| `DataRef` | 逻辑来源、运行内引用和RunRecord关联；不是内存访问能力 | [Data Contract v1.0 §2](./QiVision_Data_Contract_Specification_v1.0.md) |
 | `BufferRef` | 临时物理访问、有限作用域、generation与安全回收；不可持久化 | SDK Interface / Plugin ABI |
 | `ArtifactRef` | 持久化定位、完整性校验和保留引用 | 本规格定义语义；Recording Format / Platform Protocol定义各自编码 |
 

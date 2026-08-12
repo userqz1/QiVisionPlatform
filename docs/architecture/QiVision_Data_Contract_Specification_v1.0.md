@@ -2,23 +2,24 @@
 
 | 项目 | 内容 |
 |---|---|
-| 文档版本 | v0.1 修订稿（**DC-S已批准，完整v1.0尚未发布**） |
-| 状态 | **DC-S（DC-1～8、11～12）已由DR-DC-S-001批准；DC-T（DC-9、10、13、14）待批准** · ABI/内存布局明确下沉 |
+| 文档版本 | **v1.0** |
+| 状态 | **RELEASED · DC-1～DC-14全部经人类批准** · ABI/内存布局明确下沉 |
 | 日期 | 2026-08-11 |
 | 规格等级 | **长期规格**，与 Platform Protocol、Plugin ABI 同级 |
-| 关联决策 | 关闭总体架构 **D7**；约束 D8（3D Viewer）、D11（性能预算） |
+| 批准记录 | [DR-DC-S-001](./decisions/DR-DC-S-001.md) · [DR-DC-T-001](./decisions/DR-DC-T-001.md) |
+| 关联决策 | **关闭总体架构D7的数据语义决策**；约束D8（3D Viewer）、D11（性能预算）；不单独解除其他Gate A条件 |
 | 上游文档 | [总体架构设计 v0.4](./QiVision通用视觉平台_总体架构设计_v0.4.md) |
 | 生命周期规格 | [数据模型与数据管理架构](./QiVision_数据模型与数据管理架构_v0.1.md) |
 
 > **本文档的性质**：数据契约是五项长期契约中**最先被所有代码依赖、最难事后更改**的一项。它先于 Platform Protocol 与 Plugin ABI 确定，因为后两者都要传输它定义的类型。
 >
-> **本文档的读法**：§1 给出长度、坐标、无效值和时间四组基础语义；§2～§4 补齐来源追踪、精度、数据访问不变量和等价判定；§7 汇总 **DC-1 ~ DC-14** 的正式批准项。评审以 §7 为清单，以对应正文为依据，不因推荐值存在而视为已批准。
+> **本文档的读法**：§1给出长度、坐标、无效值和时间四组基础语义；§2～§4补齐来源追踪、精度、数据访问不变量和等价判定；§7汇总 **DC-1～DC-14** 的正式批准索引。规范性批准输入与条件以两份Decision Record为准。
 >
 > **边界声明**：本文只定义跨进程、跨语言、跨插件都必须一致的**逻辑语义与不变量**。C 结构体布局、对齐、SoA/AoS、共享内存描述符、引用计数和序列化编码属于 SDK Interface、Platform Protocol 或 Plugin ABI，不在本文冻结。语义契约与物理表示可以分别演进，不得混为一个版本承诺。
 
 ---
 
-## 1. 四组基础语义（DC-S已批准；DC-T时间语义待批准）
+## 1. 四组基础语义（v1.0已批准）
 
 这四组语义决定了所有后续类型的基础。**它们一旦被代码依赖就极难更改**——不是改几个函数，而是所有算法、所有插件、所有录制包、所有客户集成同时受影响。
 
@@ -491,7 +492,7 @@ Gate A的Mock链路首先验证结构等价和ComparisonProfile执行机制；�
 
 ## 7. 决策批准清单
 
-评审时逐项确认。**批准后视同冻结**，变更须走架构评审。`批准`列只是索引：`☐`表示未批准，`☑`必须指向长期Decision Record。Decision Record须绑定批准前候选版本/哈希、批准人、UTC时间和逐项结果；Reviewer PASS或推荐值不构成批准。DC-S的部分批准不等于完整Data Contract v1.0发布，也不解除Gate A对14项全部批准的要求。
+以下14项已经逐项批准并视同冻结，变更须走架构评审。`批准`列只是索引，规范性范围、不可变候选哈希和条件以链接的Decision Record为准；Reviewer PASS或推荐值不构成批准。完整Data Contract入口条件已满足，但不单独解除DM、其他契约和Gate A的其余入口条件。
 
 | # | 决策项 | 推荐值 | 批准 |
 |---|---|---|---|
@@ -503,12 +504,12 @@ Gate A的Mock链路首先验证结构等价和ComparisonProfile执行机制；�
 | DC-6 | 深度无效值 | NaN 唯一权威；Confidence 独立 | ☑ [DR-DC-S-001](./decisions/DR-DC-S-001.md) |
 | DC-7 | 点云无效点 | unorganized 不含；organized 写 XYZ 全 NaN，读取时任一位置分量非有限即无效，辅助属性忽略 | ☑ [DR-DC-S-001](./decisions/DR-DC-S-001.md) |
 | DC-8 | 深度值语义 | 沿光轴 Z 距离，非欧氏距离 | ☑ [DR-DC-S-001](./decisions/DR-DC-S-001.md) |
-| DC-9 | 权威时钟 | 主机单调钟 + clock domain；UTC与设备原始时间可选并存；跨域推导引用不可变ClockMapping | ☐ |
-| DC-10 | 采集时间语义 | 时间质量与事件语义分离；全局快门目标曝光开始；滚动快门/线扫显式TemporalModel；禁止伪造 | ☐ |
+| DC-9 | 权威时钟 | 主机单调钟 + clock domain；UTC与设备原始时间可选并存；跨域推导引用不可变ClockMapping | ☑ [DR-DC-T-001](./decisions/DR-DC-T-001.md) |
+| DC-10 | 采集时间语义 | 时间质量与事件语义分离；全局快门目标曝光开始；滚动快门/线扫显式TemporalModel；禁止伪造 | ☑ [DR-DC-T-001](./decisions/DR-DC-T-001.md) |
 | DC-11 | 数值精度 | 载荷可 float32；标定、几何、测量与变换 float64 | ☑ [DR-DC-S-001](./decisions/DR-DC-S-001.md) |
 | DC-12 | 旋转与变换表示 | 有限单位四元数 `(x,y,z,w)`；欧拉角显式顺序；方向显式；归一化容差依赖 DC-14 | ☑ [DR-DC-S-001](./decisions/DR-DC-S-001.md) |
-| DC-13 | 来源追踪 | 新data_id + producer + 多输入lineage；stream_id标识流实例，重启/重连新建；序号流内递增但不要求连续 | ☐ |
-| DC-14 | 等价与容差 | 结构等价严格；Profile预绑定ID/版本/哈希并区分验证/等价用途；not_comparable不算PASS；无全局隐式容差 | ☐ |
+| DC-13 | 来源追踪 | 新data_id + producer + 多输入lineage；stream_id标识流实例，重启/重连新建；序号流内递增但不要求连续 | ☑ [DR-DC-T-001](./decisions/DR-DC-T-001.md) |
+| DC-14 | 等价与容差 | 结构等价严格；Profile预绑定ID/版本/哈希并区分验证/等价用途；not_comparable不算PASS；无全局隐式容差 | ☑ [DR-DC-T-001](./decisions/DR-DC-T-001.md) |
 
 ---
 
@@ -533,7 +534,7 @@ Gate A的Mock链路首先验证结构等价和ComparisonProfile执行机制；�
 - 插件侧的 Buffer 访问接口 → 《Plugin ABI Specification》
 - 录制包中数据的持久化格式与迁移 → 《Recording Format Specification》
 
-**这些下游规格都依赖 DC-1 ~ DC-14。在批准前可以做调研和非承诺原型，但不得冻结其正式公共语义或开始大规模消费者实现。**
+**这些下游规格必须引用Data Contract v1.0并完成各自的机器编码、版本规则和Conformance；Data Contract获批不替代它们自身的批准，也不单独授权消费者生产实现。**
 
 ---
 
@@ -545,5 +546,6 @@ Gate A的Mock链路首先验证结构等价和ComparisonProfile执行机制；�
 | v0.1 DC-S审批前澄清 | 收窄DC-1到物理长度量纲；补中心/非中心投影原点；完成organized点云无效占位；定义四元数非法输入并登记DC-12到DC-14的容差依赖 |
 | v0.1 DC-S批准索引修订 | 发布DR-DC-S-001，冻结DC-1～8、DC-11～12；DC-T四项和完整Data Contract v1.0继续保持未批准 |
 | v0.1 DC-T审批前澄清 | 增加ClockMappingRef、event_time_semantics与非均匀采集TemporalModel；定义stream实例重启规则；ComparisonProfile增加预绑定哈希、用途、四元数策略与not_comparable非通过语义 |
+| v1.0 | DR-DC-S-001与DR-DC-T-001完成DC-1～DC-14逐项批准；发布唯一当前权威语义快照，具体ABI、协议编码与下游契约继续独立演进和批准 |
 | v0.1 修订 | 修复开工前一致性问题：时间增加时钟域、质量和真实语义；DataHeader支持多输入来源；坐标关系改为允许未标定系统的有根森林并固定变换方向；分离逻辑语义与ABI/内存布局；区分像素/公制2D类型并冻结精度；DepthMap不再绑定其他图像分辨率 |
 | v0.1 | 首版草案。将总体架构 D7 的待定语义展开为可批准决策，各附可选方案、推荐值、理由与选错代价；定义 DataHeader、核心类型语义、内存所有权、版本规则与一致性测试清单 |

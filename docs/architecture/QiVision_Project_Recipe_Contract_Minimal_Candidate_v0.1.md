@@ -137,15 +137,15 @@ Project/Recipe 只声明“发生某事实时采取哪项已知策略”；它�
 
 ---
 
-## 6. 对未批准上游决策的显式依赖
+## 6. 上游决策的显式依赖
 
-本文不得把候选上游规则描述为事实。A-103 起草者必须绑定批准后的确切快照并回看受影响条款。
+本文必须区分已批准与候选上游。A-103起草者必须绑定Data Contract v1.0及未来DM批准快照，并回看受影响条款；上游获批不等于本Project/Recipe候选已批准。
 
-| 上游候选 | 本文受影响条款 | 依赖内容 | 当前状态 |
+| 上游来源 | 本文受影响条款 | 依赖内容 | 当前状态 |
 |---|---|---|---|
-| DC-1 ~ DC-12 | PRJ-009、PRJ-010、PRJ-012、PRJ-032 | Parameter/资源的单位、坐标、时间、精度和 Snapshot 引用语义 | **待批准** |
-| DC-13 | PRJ-010、PRJ-032 | lineage 与多输入实际来源；Replay/复现的来源可追溯 | **待批准** |
-| DC-14 | PRJ-032 | Execution Reproduction 的版本化 `ComparisonProfile` | **待批准** |
+| DC-1 ~ DC-12 | PRJ-009、PRJ-010、PRJ-012、PRJ-032 | Parameter/资源的单位、坐标、时间、精度和 Snapshot 引用语义 | **已批准：Data Contract v1.0；A-103机器投影待落地** |
+| DC-13 | PRJ-010、PRJ-032 | lineage 与多输入实际来源；Replay/复现的来源可追溯 | **已批准：Data Contract v1.0；A-103机器投影待落地** |
+| DC-14 | PRJ-032 | Execution Reproduction 的版本化 `ComparisonProfile` | **已批准：Data Contract v1.0；A-103引用位置与测试待落地** |
 | DM-6、DM-9、DM-10、DM-15 | PRJ-024 ~ PRJ-030 | `ExternalEffectRecord`、确认/unknown、Required Evidence Gap 与崩溃边界 | **待批准** |
 | DM-7、DM-8、DM-11、DM-12 | PRJ-012 ~ PRJ-018、PRJ-025、PRJ-031 | `ArtifactRef`、不可变 Artifact、Catalog/Retention 与不可达才可删除 | **待批准** |
 | DM-13 | PRJ-032 | ReplayOrigin、新身份/新时钟域、Replay 分级 | **待批准** |

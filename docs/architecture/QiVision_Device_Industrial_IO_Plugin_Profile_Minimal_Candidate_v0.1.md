@@ -6,7 +6,7 @@
 | 状态 | **最小候选，未批准，不是公共SDK承诺** |
 | 归属 | C-PLUGIN下的Device & Industrial I/O Profile；不是第六项长期契约 |
 | 架构说明 | [硬件集成层架构](./QiVision_硬件集成层架构_v0.1.md) |
-| 数据语义 | [Data Contract候选](./QiVision_Data_Contract_Specification_v0.1.md) |
+| 数据语义 | [Data Contract v1.0](./QiVision_Data_Contract_Specification_v1.0.md) |
 | 运行与持久化 | [数据模型与数据管理架构候选](./QiVision_数据模型与数据管理架构_v0.1.md) |
 
 ## 1. 规范定位
@@ -213,4 +213,3 @@ resource_exhausted
 7. Human Contract Owner签署带源文档哈希的Decision Record。
 
 在这些条件完成前，任何C ABI、IDL或SDK头文件都只能是可替换实验接口，不得对外承诺兼容。
-

@@ -7,7 +7,7 @@
 | Builder | Codex root |
 | Reviewer | Human Contract Owner 审批前核对；正式批准另建 Decision Record |
 | 基线 | `main@75f2437` |
-| 状态 | Active · DC-T未批准 |
+| 状态 | Candidate frozen at `6567e0d`；Human approval published by `WI-DCT-APPROVAL-001` |
 | 产品实现授权 | 无；完整Data Contract Gate仍关闭 |
 
 ## 1. 目标
@@ -98,8 +98,8 @@ Product build: NOT APPLICABLE
 
 ## 10. Done Checklist
 
-- [ ] 四项正文闭合与DataHeader同步；
-- [ ] Conformance与§7清单同步；
-- [ ] DC-S/ DC-T批准状态未被误改；
-- [ ] 必须验证取得真实结果；
-- [ ] 最终commit与SHA-256可供Human Owner签署。
+- [x] 四项正文闭合与DataHeader同步；
+- [x] Conformance与§7清单同步；
+- [x] 候选冻结时DC-S/ DC-T批准状态未被误改；
+- [x] 必须验证取得真实结果；
+- [x] 最终commit与SHA-256已供Human Owner签署。
