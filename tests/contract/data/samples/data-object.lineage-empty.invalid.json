@@ -1,0 +1,13 @@
+{
+  "case_id": "DATA-NEG-LINEAGE-EMPTY",
+  "expected_rule": "LINEAGE_DIRECT_INPUT",
+  "subject": {
+    "contract_version": "qivision.data.gatea/0.1",
+    "object_kind": "data-object",
+    "header": {"data_id":"data.depth.lineage-bad","type_id":"qivision.data.depth-map","stream_id":"stream.test","sequence_id":1,"event_time_ns":1,"clock_domain_id":"runtime.boot-001","time_quality":"derived","event_time_semantics":"derived-reference","coordinate_frame":"sensor:test","producer":{"node_instance_id":"depth","output_port_id":"out"},"lineage":[{"role":"primary","input_port_id":"in","data_ref":{"object_kind":"data-ref","data_id":""}}],"metadata":{}},
+    "shape": {"shape_model":"depth-map","dimensions":[1,1]},
+    "layout": {"representation":"payload","layout_id":"depth.single-plane","pixel_format":"Coord3D_C32f"},
+    "inline_fields": {},
+    "payload_refs": [{"payload_role":"depth","buffer_view_ref":"view.1"}]
+  }
+}

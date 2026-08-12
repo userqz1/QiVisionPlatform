@@ -1,0 +1,29 @@
+{
+  "case_id": "DATA-SAMPLE-DEPTH-VALID",
+  "subject": {
+    "contract_version": "qivision.data.gatea/0.1",
+    "object_kind": "data-object",
+    "header": {
+      "data_id": "data.depth.0002",
+      "type_id": "qivision.data.depth-map",
+      "stream_id": "stream.depth-process.boot-001",
+      "sequence_id": 7,
+      "event_time_ns": 1000000,
+      "clock_domain_id": "runtime.boot-001",
+      "time_quality": "derived",
+      "event_time_semantics": "derived-reference",
+      "coordinate_frame": "sensor:depth-a",
+      "calibration_revision": "calibration.depth-a.rev-3",
+      "producer": {"node_instance_id":"depth-process","output_port_id":"depth"},
+      "lineage": [{"role":"primary","input_port_id":"image","data_ref":{"object_kind":"data-ref","data_id":"data.image.0001","run_id":"run.0001"}}],
+      "metadata": {}
+    },
+    "shape": {"shape_model":"depth-map","dimensions":[240,320]},
+    "layout": {"representation":"payload","layout_id":"depth.single-plane","pixel_format":"Coord3D_C32f"},
+    "inline_fields": {"intrinsics_ref":"calibration.depth-a.rev-3"},
+    "payload_refs": [
+      {"payload_role":"depth","buffer_view_ref":"view.depth.0002"},
+      {"payload_role":"confidence","buffer_view_ref":"view.confidence.0002"}
+    ]
+  }
+}

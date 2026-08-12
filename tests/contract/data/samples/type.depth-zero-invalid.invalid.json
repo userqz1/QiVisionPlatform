@@ -1,0 +1,9 @@
+{
+  "case_id": "DATA-NEG-DEPTH-ZERO-INVALID",
+  "expected_rule": "DEPTH_NAN_ONLY",
+  "subject": {
+    "object_kind": "type-registration-proposal",
+    "data_type_id": "qivision.data.depth-map",
+    "invalid_value_policy": "zero-is-invalid"
+  }
+}

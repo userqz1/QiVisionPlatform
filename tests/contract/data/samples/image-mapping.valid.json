@@ -1,0 +1,13 @@
+{
+  "case_id": "DATA-SAMPLE-IMAGE-MAPPING-VALID",
+  "subject": {
+    "contract_version": "qivision.data.gatea/0.1",
+    "object_kind": "image-mapping",
+    "source_data_ref": {"object_kind":"data-ref","data_id":"data.depth.0002","run_id":"run.0001"},
+    "target_data_ref": {"object_kind":"data-ref","data_id":"data.image.0001","run_id":"run.0001"},
+    "source_resolution": [320,240],
+    "target_resolution": [640,480],
+    "mapping_model_ref": "mapping.depth-to-image.rev-3",
+    "calibration_revision": "calibration.depth-a.rev-3"
+  }
+}

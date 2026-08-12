@@ -1,0 +1,88 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.qivision.local/data/gatea/0.1/buffer-view-gatea.schema.json",
+  "title": "QiVision Gate A Buffer Access Logical Projection Candidate",
+  "description": "Logical responsibility and validation projection for BufferHandle, Lease and BufferView. It does not define C/C++ ABI, pointer layout, shared-memory handles, ref-counting, atomics or transport.",
+  "oneOf": [
+    {"$ref":"#/$defs/bufferHandle"},
+    {"$ref":"#/$defs/lease"},
+    {"$ref":"#/$defs/bufferView"}
+  ],
+  "$defs": {
+    "opaqueId":{"type":"string","minLength":1,"maxLength":256},
+    "contractVersion":{"type":"string","const":"qivision.data.gatea/0.1"},
+    "poolClass":{"type":"string","enum":["production","preview","recording-staging","plugin-export-session"]},
+    "bufferHandle": {
+      "type":"object","additionalProperties":false,
+      "required":["contract_version","object_kind","handle_id","pool_class","generation_token","runtime_epoch","access_authority"],
+      "properties": {
+        "contract_version":{"$ref":"#/$defs/contractVersion"},
+        "object_kind":{"const":"buffer-handle"},
+        "handle_id":{"$ref":"#/$defs/opaqueId"},
+        "pool_class":{"$ref":"#/$defs/poolClass"},
+        "generation_token":{"$ref":"#/$defs/opaqueId"},
+        "runtime_epoch":{"$ref":"#/$defs/opaqueId"},
+        "access_authority":{"const":false}
+      }
+    },
+    "leaseScope": {
+      "type":"object","additionalProperties":false,
+      "required":["kind","holder_id"],
+      "properties": {
+        "kind":{"type":"string","enum":["in-process","export-session"]},
+        "holder_id":{"$ref":"#/$defs/opaqueId"},
+        "holder_session_id":{"$ref":"#/$defs/opaqueId"},
+        "holder_process_identity":{"$ref":"#/$defs/opaqueId"}
+      }
+    },
+    "lease": {
+      "type":"object","additionalProperties":false,
+      "required":["contract_version","object_kind","lease_id","handle_ref","generation_token","runtime_epoch","scope","access_mode","state"],
+      "properties": {
+        "contract_version":{"$ref":"#/$defs/contractVersion"},
+        "object_kind":{"const":"lease"},
+        "lease_id":{"$ref":"#/$defs/opaqueId"},
+        "handle_ref":{"$ref":"#/$defs/opaqueId"},
+        "generation_token":{"$ref":"#/$defs/opaqueId"},
+        "runtime_epoch":{"$ref":"#/$defs/opaqueId"},
+        "scope":{"$ref":"#/$defs/leaseScope"},
+        "access_mode":{"type":"string","enum":["write-exclusive","read-only"]},
+        "state":{"type":"string","enum":["active","suspect","revoking","reclaimed","quarantined"]},
+        "issued_at_monotonic_ns":{"type":"integer"},
+        "deadline_monotonic_ns":{"type":"integer"}
+      }
+    },
+    "plane": {
+      "type":"object","additionalProperties":false,
+      "required":["plane_role","byte_offset","valid_byte_length"],
+      "properties": {
+        "plane_role":{"$ref":"#/$defs/opaqueId"},
+        "byte_offset":{"type":"integer","minimum":0},
+        "valid_byte_length":{"type":"integer","minimum":1}
+      }
+    },
+    "bufferView": {
+      "type":"object","additionalProperties":false,
+      "required":["contract_version","object_kind","view_id","handle_ref","lease_ref","generation_token","runtime_epoch","logical_element_type","element_size_bytes","shape","byte_strides","byte_offset","valid_byte_length","storage_domain","mapping_access","layout_id","planes"],
+      "properties": {
+        "contract_version":{"$ref":"#/$defs/contractVersion"},
+        "object_kind":{"const":"buffer-view"},
+        "view_id":{"$ref":"#/$defs/opaqueId"},
+        "handle_ref":{"$ref":"#/$defs/opaqueId"},
+        "lease_ref":{"$ref":"#/$defs/opaqueId"},
+        "generation_token":{"$ref":"#/$defs/opaqueId"},
+        "runtime_epoch":{"$ref":"#/$defs/opaqueId"},
+        "logical_element_type":{"type":"string","enum":["uint8","uint16","float32","float64","opaque-packed"]},
+        "element_size_bytes":{"type":"integer","minimum":1},
+        "shape":{"type":"array","minItems":1,"maxItems":8,"items":{"type":"integer","minimum":1}},
+        "byte_strides":{"type":"array","minItems":1,"maxItems":8,"items":{"type":"integer","minimum":1}},
+        "byte_offset":{"type":"integer","minimum":0},
+        "valid_byte_length":{"type":"integer","minimum":1},
+        "storage_domain":{"type":"string","enum":["cpu","shared-memory","gpu","external"]},
+        "mapping_access":{"type":"string","enum":["write-exclusive","read-only"]},
+        "layout_id":{"$ref":"#/$defs/opaqueId"},
+        "planes":{"type":"array","items":{"$ref":"#/$defs/plane"}}
+      }
+    }
+  }
+}

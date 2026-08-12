@@ -1,0 +1,13 @@
+{
+  "case_id": "DATA-NEG-UNKNOWN-TYPE",
+  "expected_rule": "DATA_TYPE_REGISTERED",
+  "subject": {
+    "contract_version": "qivision.data.gatea/0.1",
+    "object_kind": "data-object",
+    "header": {"data_id":"data.unknown.1","type_id":"qivision.data.unregistered","stream_id":"stream.test","sequence_id":1,"event_time_ns":1,"clock_domain_id":"runtime.boot-001","time_quality":"host-receive","event_time_semantics":"host-receive","coordinate_frame":"camera:test","producer":{"node_instance_id":"source","output_port_id":"out"},"lineage":[],"metadata":{}},
+    "shape": {"shape_model":"scalar-object","dimensions":[]},
+    "layout": {"representation":"inline","layout_id":"inline.test"},
+    "inline_fields": {},
+    "payload_refs": []
+  }
+}

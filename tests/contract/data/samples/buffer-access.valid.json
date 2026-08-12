@@ -1,0 +1,10 @@
+{
+  "case_id": "DATA-SAMPLE-BUFFER-VALID",
+  "subject": {
+    "object_kind": "buffer-access-bundle",
+    "usage": "published-data-object",
+    "handle": {"contract_version":"qivision.data.gatea/0.1","object_kind":"buffer-handle","handle_id":"handle.image.0001","pool_class":"production","generation_token":"generation.17","runtime_epoch":"runtime.boot-001","access_authority":false},
+    "lease": {"contract_version":"qivision.data.gatea/0.1","object_kind":"lease","lease_id":"lease.image.0001","handle_ref":"handle.image.0001","generation_token":"generation.17","runtime_epoch":"runtime.boot-001","scope":{"kind":"in-process","holder_id":"node.mock"},"access_mode":"read-only","state":"active"},
+    "view": {"contract_version":"qivision.data.gatea/0.1","object_kind":"buffer-view","view_id":"view.image.0001","handle_ref":"handle.image.0001","lease_ref":"lease.image.0001","generation_token":"generation.17","runtime_epoch":"runtime.boot-001","logical_element_type":"uint8","element_size_bytes":1,"shape":[480,640],"byte_strides":[640,1],"byte_offset":0,"valid_byte_length":307200,"storage_domain":"cpu","mapping_access":"read-only","layout_id":"image.interleaved.rows-top-down","planes":[{"plane_role":"image","byte_offset":0,"valid_byte_length":307200}]}
+  }
+}

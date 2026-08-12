@@ -1,0 +1,17 @@
+{
+  "document_version": "qivision.data.open-encodings/0.1",
+  "contract_version": "qivision.data.gatea/0.1",
+  "status": "OPEN",
+  "items": [
+    {"id":"DATA-ENC-01","topic":"C/C++ ABI","open":"Function signatures, struct/class layout, field order, sizeof, alignment, calling convention and exception boundary representation."},
+    {"id":"DATA-ENC-02","topic":"DataTypeId physical encoding","open":"Numeric tags, enum width, binary/text wire representation and generated-language type mapping. Logical string IDs are defined only by data-type-registry.json."},
+    {"id":"DATA-ENC-03","topic":"BufferHandle physical layout","open":"Slot encoding, generation width, wrap strategy representation, pointer packing and process-local handle implementation."},
+    {"id":"DATA-ENC-04","topic":"Lease implementation","open":"Reference counting, atomics, lock strategy, callback API, RAII class layout and cross-process lease protocol."},
+    {"id":"DATA-ENC-05","topic":"Storage-domain handles","open":"Windows HANDLE, Linux fd/memfd, shared-memory names, GPU handles, ownership transfer and Transport encoding."},
+    {"id":"DATA-ENC-06","topic":"Payload layout","open":"Concrete SoA/AoS/interleaved/planar byte packing, padding, alignment, packed pixel representation and GPU layout."},
+    {"id":"DATA-ENC-07","topic":"Region and contour encoding","open":"RLE, bitmap, polygon chunking and compression; logical set/ordered-point semantics remain governed by Data Contract v1.0."},
+    {"id":"DATA-ENC-08","topic":"Metadata encoding","open":"Canonical byte encoding, extension namespace registry, ordering and hashing. Metadata cannot shadow required core fields."},
+    {"id":"DATA-ENC-09","topic":"ComparisonProfile artifact format","open":"File/container format and hash algorithm selection; execution must still pre-bind ID, version and immutable content hash."},
+    {"id":"DATA-ENC-10","topic":"Persistence and transport","open":"Platform Protocol payload encoding, Plugin ABI, Recording Format, ArtifactRef encoding and database schema."}
+  ]
+}

@@ -1,0 +1,5 @@
+{
+  "case_id": "DATA-NEG-VIEW-NO-LEASE",
+  "expected_rule": "BUFFER_VIEW_REQUIRES_LEASE",
+  "subject": {"contract_version":"qivision.data.gatea/0.1","object_kind":"buffer-view","view_id":"view.bad","handle_ref":"handle.1","generation_token":"generation.1","runtime_epoch":"runtime.boot-001","logical_element_type":"uint8","element_size_bytes":1,"shape":[1],"byte_strides":[1],"byte_offset":0,"valid_byte_length":1,"storage_domain":"cpu","mapping_access":"read-only","layout_id":"bytes","planes":[]}
+}

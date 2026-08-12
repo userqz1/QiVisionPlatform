@@ -1,0 +1,9 @@
+{
+  "case_id": "DATA-NEG-NOT-COMPARABLE-PASS",
+  "expected_rule": "NOT_COMPARABLE_NO_PASS",
+  "subject": {
+    "object_kind": "comparison-assertion",
+    "profile": {"contract_version":"qivision.data.gatea/0.1","object_kind":"comparison-profile","profile_id":"profile.non-deterministic","version":"1","content_hash":"sha256:fixed","profile_usage":"equivalence","applies_to":{"logical_type":"qivision.data.measurement-result","schema_range":"1.x","field_path":"$"},"rule":"not_comparable","nan_policy":"not-compared","infinity_policy":"not-compared","signed_zero_policy":"not-compared","collection_policy":"not-compared","determinism_class":"not_comparable"},
+    "claimed_result": "PASS"
+  }
+}

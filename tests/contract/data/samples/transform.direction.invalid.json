@@ -1,0 +1,5 @@
+{
+  "case_id": "DATA-NEG-TRANSFORM-DIRECTION",
+  "expected_rule": "TRANSFORM_CONVENTION",
+  "subject": {"contract_version":"qivision.data.gatea/0.1","object_kind":"transform","source_frame":"camera:test","target_frame":"world","direction":"T_source_target","vector_convention":"column-vector","translation_mm":[0,0,0],"rotation_xyzw":[0,0,0,1]}
+}
