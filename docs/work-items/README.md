@@ -28,3 +28,9 @@ Both tasks are read-only with respect to contract and architecture source docume
 2. [`WI-HW-ARCH-001`](./WI-HW-ARCH-001_Hardware_Integration_Candidate.md) — hardware integration architecture and Device/Industrial I/O Profile candidate.
 
 Both remain in Review until an independent Reviewer evaluates their evidence. Candidate architecture and profile text do not authorize A-2xx implementation.
+
+## Runtime module design work
+
+1. [`WI-RBASE-MOD-001`](./WI-RBASE-MOD-001_RBase_Module_Candidate.md) — proposed R-BASE stable-leaf boundary; prevents common/utils growth and does not authorize product implementation.
+
+The R-BASE item remains Active until its candidate and Evidence Manifest pass independent review. It does not authorize A-2xx product implementation.
