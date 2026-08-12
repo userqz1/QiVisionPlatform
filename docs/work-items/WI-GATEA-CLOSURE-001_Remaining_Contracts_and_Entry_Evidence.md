@@ -4,9 +4,9 @@
 |---|---|
 | Work Item | `WI-GATEA-CLOSURE-001` |
 | 标题 | 剩余DM与A-102～A-104候选及入口证据收口 |
-| 状态 | Active |
+| 状态 | Ready for Human Approval · `EVIDENCE-002` closed |
 | Builder / Contract Editor | Codex root |
-| Reviewer | 待指定的独立Sol XHigh；不得由Builder自审替代 |
+| Reviewer | 原独立Reviewer Round 1 + Round 2有限复审；五个范围最终PASS |
 | 依赖 | `main@e44df6b`、Data Contract v1.0、DR-DM-L-001、DR-D8-A-001 |
 | 风险等级 | Contract / Concurrency / Release |
 
@@ -138,8 +138,8 @@ Product build: NOT APPLICABLE（本工作项不含产品代码）
 - [x] A-102～A-104机器候选和测试向量完成；
 - [x] 五份Decision Record草稿绑定候选commit与哈希；
 - [x] Gate A入口证据表只反映真实状态；
-- [ ] 必须验证取得真实结果；
-- [ ] 独立Reviewer完成；
+- [x] 必须验证取得真实结果；
+- [x] 独立Reviewer完成；RV-GAC-001～006全部CLOSED，五个范围最终PASS；
 - [ ] Human Owner完成一次性批准后另行发布记录。
 
 ## 11. 独立审查Round 1闭环状态
@@ -158,3 +158,19 @@ Product build: NOT APPLICABLE（本工作项不含产品代码）
 | RV-GAC-006 | `run-state`与`node-state`按Registry投影为Schema枚举，并增加拼写错误负向样本 | Workflow Schema、Registry一致性检查与样本 |
 
 最终修复候选为`782284a2c7eadea5e3d0a177750276304b0e969c`；其Project负向样本额外满足“移除唯一目标缺陷后与正常样本逐对象相同”的敏感性检查。必须以该commit重新生成四组Manifest和五份Decision Record草稿绑定；原Reviewer只需有限复审上述六项及新哈希，不得把C-PROTOCOL的首轮PASS误写为Human Approval。
+
+## 12. 独立审查Round 2最终结论
+
+原独立Reviewer已对最终候选`782284a2c7eadea5e3d0a177750276304b0e969c`和证据绑定提交进行有限复审：
+
+| 范围 | 最终Verdict |
+|---|---|
+| DM-E（DM-6/9/10/15） | PASS |
+| DM-S（DM-7/8/11/12/13） | PASS |
+| C-WORKFLOW Gate A | PASS |
+| C-PROJECT Gate A | PASS |
+| C-PROTOCOL Gate A | PASS |
+
+`RV-GAC-001～006`全部CLOSED；Reviewer确认36个单文件SHA-256与4组Manifest独立复算零不符，并确认最终候选与后续绑定提交之间没有规范源差异。通用JSON Schema 2020-12执行仍为环境能力`NOT_VERIFIED`，但不属于本Work Item §7的REQUIRED检查；Reviewer通过受控目标求值器和变异验证覆盖了本轮Finding涉及的规则，因此判定`EVIDENCE-002`可以关闭。
+
+该PASS只关闭独立语义审查，不构成Human Approval。唯一可签署的规范输入仍是`782284a2c7eadea5e3d0a177750276304b0e969c`；Human批准必须另行发布五份Decision Record。
