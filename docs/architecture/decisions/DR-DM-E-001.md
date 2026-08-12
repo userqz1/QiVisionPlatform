@@ -16,8 +16,8 @@
 | 字段 | 值 |
 |---|---|
 | Source document | `docs/architecture/QiVision_数据模型与数据管理架构_v0.1.md` |
-| Candidate commit | `75c44413be3d6cf2a2608cdd43b45cee37a10d78` |
-| Source SHA-256 | `131bd41dc3e8b46a9b2220c5680e2349da1ca0bee2b33740fd2767a86faff5b6` |
+| Candidate commit | `85cf3d6d7b7ed4795be8d74ebb767387a42dc2af` |
+| Source SHA-256 | `704ac319aa469497e29423c15912efe939070979244bbad19367436d9bb7a8f4` |
 | Hash manifest | [Gate A候选哈希清单](../../gates/preparation/GATE_A_CANDIDATE_HASHES.md) |
 | Reviewed decisions | DM-6、DM-9、DM-10、DM-15 |
 | Review Report | **待独立Sol XHigh Reviewer；必须审候选commit，不得审本草稿的后续批准元信息** |

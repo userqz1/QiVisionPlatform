@@ -3,7 +3,7 @@
 | 项目 | 值 |
 |---|---|
 | 包版本 | v0.1 candidate |
-| 状态 | **候选已冻结于`75c44413be3d6cf2a2608cdd43b45cee37a10d78`；待独立Sol XHigh审查；不得签署** |
+| 状态 | **Round 1修复候选已冻结于`85cf3d6d7b7ed4795be8d74ebb767387a42dc2af`；待原独立Reviewer有限复审；不得签署** |
 | 人类操作 | 最终只需发送一次批准声明；仓库发布五份独立Decision Record |
 | 不包含 | D8-B结论、OD-1、Plugin ABI、Transport/Codec、数据库、GPU后端、性能/容量数值 |
 
@@ -37,13 +37,13 @@ Human Owner可以在同一次评审会话中批准五个范围，减少反复操
 > 候选commit和哈希已经冻结；`<REVIEW_REPORTS>`只能在独立审查完成后由发布者填入。Human Owner核对后发送，当前不得使用。
 
 ```text
-我批准QiVision Gate A开工收口包，批准人zqfly，角色QiVision Architecture Owner，批准输入为commit 75c44413be3d6cf2a2608cdd43b45cee37a10d78，独立审查记录为<REVIEW_REPORTS>：
+我批准QiVision Gate A开工收口包，批准人zqfly，角色QiVision Architecture Owner，批准输入为commit 85cf3d6d7b7ed4795be8d74ebb767387a42dc2af，独立审查记录为<REVIEW_REPORTS>：
 
-1. 批准DM-E：DM-6、DM-9、DM-10、DM-15，绑定《数据模型与数据管理架构》SHA-256 131bd41dc3e8b46a9b2220c5680e2349da1ca0bee2b33740fd2767a86faff5b6，范围与排除项以DR-DM-E-001草稿为准；
-2. 批准DM-S：DM-7、DM-8、DM-11、DM-12、DM-13，绑定同一文档SHA-256 131bd41dc3e8b46a9b2220c5680e2349da1ca0bee2b33740fd2767a86faff5b6，OD-1继续开放且不授权生产Artifact自动物理删除；
-3. 批准C-WORKFLOW Gate A最小范围，绑定正文SHA-256 5367eb3d844222ff55d90558ef4f0295daa1469b5c3bf1711d3136d44877a577、组Manifest SHA-256 a31d7b3e477b046a7715dd663677e0036a006f818c22471febf3655c9358302d及Conformance向量SHA-256 ba6615a50ff77dee15e0ea5588238c95aa2ddc85187edd2462df52b2ae1c449f，不等于完整Workflow Contract v1.0；
-4. 批准C-PROJECT Gate A最小范围，绑定正文SHA-256 300e8356001c23179d080ada3526ae249ad117b675239e66e80afff4ec01b166、组Manifest SHA-256 6d21b74f3d2da05e0a698ebb8200d64ce89d522a84a58dc08dea0ac0dac19f43及Conformance向量SHA-256 de3706dded48eaf1c3371afc3789973f4856211a3aaa71748aeae6bfa75b1881，不批准包格式、签名算法、数据库、秘密或UI Workspace格式；
-5. 批准C-PROTOCOL Gate A最小范围，绑定正文SHA-256 49b38c9e983e869a8b80861527bf2b435cdf6860b5d8a67222ebe23dd8242970、组Manifest SHA-256 15c58359d3396a1b0d2e200499966d042f461d0bc8a5765526313b309be08d5e及Conformance向量SHA-256 6766479db5ca3e0707b62443224751219e7f5e2b403b7a89adcfe8801c7fa363，不批准具体Transport/Codec、安全算法、大数据分块或完整命令面。
+1. 批准DM-E：DM-6、DM-9、DM-10、DM-15，绑定《数据模型与数据管理架构》SHA-256 704ac319aa469497e29423c15912efe939070979244bbad19367436d9bb7a8f4，范围与排除项以DR-DM-E-001草稿为准；
+2. 批准DM-S：DM-7、DM-8、DM-11、DM-12、DM-13，绑定同一文档SHA-256 704ac319aa469497e29423c15912efe939070979244bbad19367436d9bb7a8f4，OD-1继续开放且不授权生产Artifact自动物理删除；
+3. 批准C-WORKFLOW Gate A最小范围，绑定正文SHA-256 a7a94c427e45716dae97e48d62830b88b23b47c22d0d8159aa0eec57bd63c63a、组Manifest SHA-256 46ba2442444bf4abb360e6c1bfab316aa1bb22d66c8cadf584b931f094bda7b1及Conformance向量SHA-256 701fa60ad86082e1dadc306f7a1540f826e55fa906a0bebdf9c5d083c5d9b00b，不等于完整Workflow Contract v1.0；
+4. 批准C-PROJECT Gate A最小范围，绑定正文SHA-256 300e8356001c23179d080ada3526ae249ad117b675239e66e80afff4ec01b166、组Manifest SHA-256 8cd7a689768acde330eed20659343a2278e0b69598276a0a4d1f90618c813a91及Conformance向量SHA-256 de3706dded48eaf1c3371afc3789973f4856211a3aaa71748aeae6bfa75b1881，不批准包格式、签名算法、数据库、秘密或UI Workspace格式；
+5. 批准C-PROTOCOL Gate A最小范围，绑定正文SHA-256 49b38c9e983e869a8b80861527bf2b435cdf6860b5d8a67222ebe23dd8242970、组Manifest SHA-256 a8d06aec204f4727ca1630182fc436aa4b4693dc02ff0fc3c9076b5c0a2faecf及Conformance向量SHA-256 6766479db5ca3e0707b62443224751219e7f5e2b403b7a89adcfe8801c7fa363，不批准具体Transport/Codec、安全算法、大数据分块或完整命令面。
 
 我确认本次批准只关闭Gate A入口中的DM与三份最小契约范围；不批准D8-B、OD-1、Plugin ABI、Recording Format、Buffer ABI、GPU后端、具体容量/Deadline/性能数值，也不把尚未登记的Linux环境、Replay数据、目标工控机、3D数据或Review Eval标记为已完成。A-2xx生产实现只有在Gate A §2其余入口取得真实证据后才可启动。
 ```

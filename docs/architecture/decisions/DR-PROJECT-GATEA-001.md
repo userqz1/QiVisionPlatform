@@ -12,9 +12,9 @@
 
 | 输入 | Commit / SHA-256 |
 |---|---|
-| Candidate commit | `75c44413be3d6cf2a2608cdd43b45cee37a10d78` |
+| Candidate commit | `85cf3d6d7b7ed4795be8d74ebb767387a42dc2af` |
 | Project/Recipe候选正文 | `300e8356001c23179d080ada3526ae249ad117b675239e66e80afff4ec01b166` |
-| Project组Manifest | `6d21b74f3d2da05e0a698ebb8200d64ce89d522a84a58dc08dea0ac0dac19f43`；[完整清单](../../gates/preparation/GATE_A_CANDIDATE_HASHES.md) |
+| Project组Manifest | `8cd7a689768acde330eed20659343a2278e0b69598276a0a4d1f90618c813a91`；[完整清单](../../gates/preparation/GATE_A_CANDIDATE_HASHES.md) |
 | Conformance vectors | `de3706dded48eaf1c3371afc3789973f4856211a3aaa71748aeae6bfa75b1881` |
 
 ## 2. 候选Outcome

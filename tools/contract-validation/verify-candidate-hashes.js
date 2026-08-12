@@ -5,7 +5,7 @@ const { spawnSync } = require('child_process');
 const path = require('path');
 
 const root = path.resolve(process.argv[2] || process.cwd());
-const commit = '75c44413be3d6cf2a2608cdd43b45cee37a10d78';
+const commit = '85cf3d6d7b7ed4795be8d74ebb767387a42dc2af';
 
 function git(args) {
   const result = spawnSync('git', ['-C', root, ...args], { encoding: null, windowsHide: true });
@@ -46,7 +46,12 @@ const groups = {
     'contracts/workflow/workflow-gatea.schema.json',
     'docs/architecture/QiVision_Workflow_Contract_Minimal_Candidate_v0.1.md',
     'tests/contract/workflow/conformance-vectors.json',
+    'tests/contract/workflow/samples/publication-admission.accepted.valid.json',
+    'tests/contract/workflow/samples/publication-admission.rejected.valid.json',
+    'tests/contract/workflow/samples/publication-completion.committed.valid.json',
+    'tests/contract/workflow/samples/publication-completion.incomplete.valid.json',
     'tests/contract/workflow/samples/replay-mock-sink.valid.json',
+    'tests/contract/workflow/samples/run-fact.state-typo.schema-reject.json',
   ],
   project: [
     'contracts/project-schema/.gitkeep',
@@ -57,10 +62,10 @@ const groups = {
     'tests/contract/project-schema/conformance-vectors.json',
     'tests/contract/project-schema/samples/migration.migrated-copy.valid.json',
     'tests/contract/project-schema/samples/migration.rejected.valid.json',
-    'tests/contract/project-schema/samples/project.absolute-path.reject.json',
+    'tests/contract/project-schema/samples/project.absolute-path.schema-reject.json',
     'tests/contract/project-schema/samples/project.current.valid.json',
     'tests/contract/project-schema/samples/project.same-major-old.input.json',
-    'tests/contract/project-schema/samples/project.unknown-required.reject.json',
+    'tests/contract/project-schema/samples/project.unknown-required.schema-reject.json',
   ],
   protocol: [
     'contracts/platform-protocol/.gitkeep',
@@ -71,16 +76,16 @@ const groups = {
     'tests/contract/platform-protocol/conformance-vectors.json',
     'tests/contract/platform-protocol/samples/client-hello.valid.json',
     'tests/contract/platform-protocol/samples/diagnostic-page.valid.json',
-    'tests/contract/platform-protocol/samples/major-mismatch.reject.json',
+    'tests/contract/platform-protocol/samples/major-mismatch.behavior-reject.json',
     'tests/contract/platform-protocol/samples/result-not-retained.valid.json',
   ],
 };
 
 const expected = {
-  dm: '35c1ed5b12a84ee48f899cc54fc0003b78a45a0530f840c17c1c9ed41eca19c5',
-  workflow: 'a31d7b3e477b046a7715dd663677e0036a006f818c22471febf3655c9358302d',
-  project: '6d21b74f3d2da05e0a698ebb8200d64ce89d522a84a58dc08dea0ac0dac19f43',
-  protocol: '15c58359d3396a1b0d2e200499966d042f461d0bc8a5765526313b309be08d5e',
+  dm: '11794c180d6129a00e47a2037f16e8e2b0fbcf7974cadaef100950a40de2838d',
+  workflow: '46ba2442444bf4abb360e6c1bfab316aa1bb22d66c8cadf584b931f094bda7b1',
+  project: '8cd7a689768acde330eed20659343a2278e0b69598276a0a4d1f90618c813a91',
+  protocol: 'a8d06aec204f4727ca1630182fc436aa4b4693dc02ff0fc3c9076b5c0a2faecf',
 };
 
 for (const [name, files] of Object.entries(groups)) {

@@ -7,7 +7,7 @@ param(
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path -LiteralPath $RepositoryRoot).Path
-$candidateCommit = '75c44413be3d6cf2a2608cdd43b45cee37a10d78'
+$candidateCommit = '85cf3d6d7b7ed4795be8d74ebb767387a42dc2af'
 
 function Assert-True([bool]$Condition, [string]$Message) {
     if (-not $Condition) { throw $Message }
