@@ -113,6 +113,30 @@ DataObject
 
 RunRecord 若要保证以后可以重新打开原始图像，不能只保存 `DataRef`；它还必须通过 Recording Index 定位 `ArtifactRef`。若策略没有保存载荷，记录必须明确 `not-retained`，不能留下一个看似可解析但永远找不到的引用。
 
+#### 3.3.1 三种身份关系导航图
+
+```mermaid
+flowchart LR
+    OCCUR["一次数据发生"]
+    DID["data_id：逻辑发生身份"]
+    BH["buffer_handle：有作用域的物理访问能力"]
+    AID["artifact_id + content_hash：持久化与内容身份"]
+    RR["RunRecord / Catalog"]
+    STORE["Artifact Store"]
+
+    OCCUR --> DID
+    DID -->|"运行期，可能存在"| BH
+    DID -->|"按 Recording Policy，可能不存在"| AID
+    DID --> RR
+    AID --> STORE
+    AID --> RR
+    BH -. "🔴 不可持久化到 RunRecord" .-> RR
+```
+
+> **阅读说明**　本图是 §3.2 与 §3.3 两张表的导航摘要，只回答一件事：**三种身份互不替代**。`data_id` 是逻辑发生身份，`buffer_handle` 是有作用域的访问能力，`artifact_id`/`content_hash` 是持久化与内容身份。
+>
+> 图中两条「可能存在 / 可能不存在」表示：Buffer 回收后 `DataRef` 仍可存在（§4 末条），而未被 Recording Policy 选中的数据没有 `ArtifactRef`，此时 RunRecord 必须标 `not-retained`（上一段）。**字段集合与编码权威以 §3.3 表格的第三列为准**，本图不定义任何字段。虚线是本规格明令禁止的方向。
+
 ### 3.4 平台数据族
 
 | 数据族 | 代表对象 | 主要版本/生命周期 |
@@ -258,6 +282,30 @@ Preview Service完成字段裁剪/LOD后只依赖公开 `PreviewSink`：本机�
 
 前三类是每条检测链都必须考虑的核心池；Plugin/Export Session Pool只在跨进程消费者存在时启用。它们可使用同一底层分配器，但预算、队列、指标和所有权必须逻辑隔离，不能让Preview或隔离插件借用完生产池。
 
+#### 6.1.1 资源池隔离导航图
+
+```mermaid
+flowchart TB
+    ALLOC["同一底层分配器（允许）"]
+    PROD["Production Pool：采集 · 算法 · 热路径"]
+    PREV["Preview Pool：LOD · 缩略图 · 压缩前"]
+    REC["Recording Staging Pool：编码 · 分块 · 落盘前"]
+    PLUGEXP["Plugin / Export Session Pool：跨进程副本与会话映射"]
+
+    ALLOC --> PROD
+    ALLOC --> PREV
+    ALLOC --> REC
+    ALLOC --> PLUGEXP
+
+    PREV -. "🔴 不得借用" .-> PROD
+    REC -. "🔴 不得借用" .-> PROD
+    PLUGEXP -. "🔴 不得借用" .-> PROD
+```
+
+> **阅读说明**　本图是上表的导航摘要，只表达一条主干：**四类池可以共用底层分配器，但预算、队列、指标与所有权必须逻辑隔离**，Preview / Recording / 隔离插件都不得借用生产池。
+>
+> **各池的「满时行为」以上表为准**——它们互不相同（Production 交由 Workflow Edge 的交付策略、Preview 丢弃、Recording 按 Policy 明确失败或降级、Plugin/Export 按 Deadline 失败或熔断），本图刻意不重复。前三类是每条检测链的核心池，Plugin/Export 仅在跨进程消费者存在时启用。
+
 ### 6.2 Preview 获取机制
 
 默认流程：
@@ -307,6 +355,25 @@ CrossProcessLease
 5. “活跃读者”指持有者仍存活、Lease在有效期内且会话未撤销；死亡或已安全终止的持有者不再是活跃读者，但**超期本身不等于死亡**。
 
 这一规则允许系统从死亡消费者恢复容量，同时不以存活性检测替代内存安全证明。
+
+#### 6.2.2 跨进程 Lease 状态导航图
+
+```mermaid
+stateDiagram-v2
+    [*] --> active
+    active --> suspect : "超时 / 心跳丢失 / 无响应<br/>停止续租与新能力发放"
+    suspect --> active : "持有者恢复且会话有效"
+    suspect --> revoking : "宿主决定撤销能力或终止 Host"
+    revoking --> reclaimed : "已确认进程退出且映射关闭"
+    suspect --> quarantined : "无法确认死亡或解绑"
+    revoking --> quarantined : "无法确认死亡或解绑"
+    quarantined --> reclaimed : "事后取得安全回收证明"
+    reclaimed --> [*] : "推进 generation 后复用"
+```
+
+> **阅读说明**　本图是上方 `CrossProcessLease` 状态字段与五条安全规则的导航摘要，只表达一条主干：**从 `suspect` 到可复用，必须经过"确认死亡且映射关闭"这一证明**，超时本身不是证明。
+>
+> **规范性判定以上方五条规则为准**：规则 2 定义唯一允许推进 generation 的条件；规则 3 定义 `quarantined` 的处置（有界预算触发隔离宿主重启、插件熔断或本次 Run/Job 明确失败）；规则 4 要求强制失效必须作为故障恢复事件记录，不得计为正常回收；规则 5 定义「活跃读者」并明确**超期不等于死亡**。图中不表达预算数值、超时时长或重启策略——本规格未定义这些。
 
 ### 6.3 复制不是天然失败
 
@@ -370,6 +437,33 @@ ExternalEffectRecord
 - 目标支持时使用`effect_id/idempotency_key`查询或抑制重复；平台不对不支持幂等/回查的外部设备承诺“恰好一次”；
 - 低延迟策略允许先走内存路径、异步持久化，此时RunRecord必须声明`effect_journal_completeness`，崩溃恢复可能只能给出`possibly-missing/unknown`；要求崩溃后仍可证明副作用的产品必须显式选择`durable_intent`或“Required Evidence先提交再Actuation”的策略，并接受相应延迟；
 - 当副作用处于`dispatching/acknowledged/applied_confirmed/unknown`之一且Required Recording最终失败时，Runtime必须产生独立的`RequiredEvidenceGapAfterActuation`事件，携带Run、effect、Recording Policy和缺失范围。Project/Job Policy必须预先映射为停线、隔离批次、人工确认或其他明确动作；不得只留下普通Run失败。
+
+### 7.1 Actuation 与 Required Recording 交叉失败导航图
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant WF as "Workflow"
+    participant ACT as "Actuation Sink（PLC 等）"
+    participant EFF as "ExternalEffectRecord"
+    participant REC as "Recording Service"
+    participant RUN as "RunRecord / 事件面"
+
+    WF->>ACT: "投递 OK/NG（内存内有界，不等磁盘）"
+    WF->>EFF: "记录 dispatching"
+    ACT-->>EFF: "确认到达则 acknowledged/applied_confirmed"
+    Note over EFF: "确认丢失或崩溃时状态为 unknown，不得猜成成功或失败"
+    WF->>REC: "并行提交 Required Recording"
+    REC-->>RUN: "committed，或最终失败"
+    alt "副作用非 not_dispatched 且 Required Recording 最终失败"
+        RUN->>RUN: "产生 RequiredEvidenceGapAfterActuation"
+        Note over RUN: "携带 Run、effect、Recording Policy、缺失范围<br/>按 Project/Job Policy 预先映射的处置执行"
+    end
+```
+
+> **阅读说明**　本图是本节末尾若干条规则与 §10 RunRecord 模型的导航摘要，只表达一条主干：**Actuation 投递与结果持久化是两条并行路径**，二者交叉失败时必须产生独立事件，而不是退化成普通 `run_state=failed`。
+>
+> **规范性结论以本节正文为准**：投递不得等待磁盘 I/O；「先持久化再放行」只能作为显式、经批准且带 Deadline/失败动作的 `ActuationPolicy`，不是数据边的默认选项；`RequiredEvidenceGapAfterActuation` 是可查询、可订阅、可审计的正式事件（§10）。图中不表达超时数值、重试次数或具体 PLC 协议——本规格未定义这些。**相关决策 DM-6、DM-10 仍为候选，见 §21 待批准清单。**
 
 ---
 

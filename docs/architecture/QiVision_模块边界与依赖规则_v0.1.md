@@ -196,6 +196,38 @@ QiVisionPlatform/
 - R-PREVIEW 使用非阻塞短租约和独立 Preview Pool；压缩、IPC、Viewer等待不得持有 Production Buffer 租约。
 - generation 只检测已经安全释放的陈旧引用，不得强制撤销仍在读取的合法内存；跨进程超时本身不构成安全释放证明。
 
+### 7.1 进程级依赖导航图
+
+```mermaid
+flowchart LR
+    subgraph STUDIOPROC["Studio 进程"]
+        SDOMAIN["S-DOMAIN / S-SHELL / S-EDITOR"]
+        SCLIENT["S-CLIENT"]
+        VHOST["S-VIEW3D-HOST"]
+    end
+    subgraph NEUTRAL["宿主中立模块"]
+        VCORE["V3D-CORE"]
+        VTRANS["V3D-TRANSPORT"]
+    end
+    subgraph RTPROC["Runtime 进程"]
+        PROTO["R-PROTOCOL"]
+        PREVIEW["R-PREVIEW"]
+        RCORE["Runtime Core 其余模块"]
+    end
+
+    SDOMAIN --> SCLIENT
+    SCLIENT -->|"Platform Protocol"| PROTO
+    VHOST --> VCORE
+    VCORE --> VTRANS
+    VTRANS -->|"预览数据面"| PREVIEW
+    PROTO --> RCORE
+    PREVIEW --> RCORE
+```
+
+> **阅读说明**　本图是上表与强制规则的导航摘要，只表达三件事：Studio 经 `S-CLIENT` 与 Platform Protocol 接入 Runtime；`V3D-CORE` 与 `V3D-TRANSPORT` 是**宿主中立模块**，既不属于 Studio 也不进入 Runtime Core；预览数据面与控制面是两条独立通路。
+>
+> **规范性依赖以上方表格的「允许的核心依赖」列与强制规则为准**；模块间完整依赖 DAG 见 §10，本图不重复其内容。图中不表达渲染后端、宿主形态或线程模型——那些属于 D8-A / D8-B，**均未批准**。
+
 ---
 
 ## 8. 数据持久化与管理模块
@@ -237,6 +269,34 @@ QiVisionPlatform/
 | PLUG-* | 具体插件 | 五类插件之间不直接依赖；经契约或 Runtime 协调 |
 
 语言 SDK 的行为测试必须来自共同的语言无关测试向量。不得让不同语言 SDK 各自解释错误、超时或版本协商。
+
+### 9.1 插件与第三方 SDK 边界导航图
+
+```mermaid
+flowchart TB
+    RCORE["Runtime Core：R-BASE · R-BUFFER · R-WORKFLOW · R-PROTOCOL"]
+    PLUGSDK["Plugin SDK：公开 SPI · Manifest · Buffer 访问"]
+    ADAPTER["R-ADAPTER：设备 · 算法 · 通信适配实现"]
+    HWPLUG["硬件类插件：相机 · 3D 传感器 · IO · 光源"]
+    ALGOPLUG["算法类插件：定位 · 测量 · OCR · 点云 · DNN"]
+    VENDOR["厂商 SDK 与驱动"]
+    ALGOABI["Algorithm SDK：qivision_c"]
+
+    RCORE --> PLUGSDK
+    PLUGSDK --> ADAPTER
+    ADAPTER --> HWPLUG
+    ADAPTER --> ALGOPLUG
+    HWPLUG --> VENDOR
+    ALGOPLUG --> ALGOABI
+
+    VENDOR -. "🔴 厂商类型不得上浮" .-> RCORE
+    ALGOABI -. "🔴 算法私有 C++ 类型不得上浮" .-> RCORE
+    HWPLUG -. "🔴 插件之间不得直接依赖" .-> ALGOPLUG
+```
+
+> **阅读说明**　本图是上表的导航摘要，只表达一条主干：**Runtime Core 与第三方 SDK 之间隔着 Plugin SDK 与 R-ADAPTER 两道边界**，厂商与算法私有类型只能停留在最外层。
+>
+> `Algorithm SDK`（`qivision_c`）与 `Platform SDK` 是**不同产品**，见上表 `P-ALGO-SDK` 与 `P-SDK` 两行。虚线是本文档明令禁止的方向，不是可选路径；完整禁止清单以 §10 末尾的文本块为准。**五类插件的定义与信任分级不在本文档，属第三方插件体系设计专题。**
 
 ---
 
@@ -320,6 +380,33 @@ D-RUNSTORE/D-CATALOG → 图像或点云大BLOB
 D-RECORDING → Workflow私有状态/Preview Pool/无界队列
 D-CATALOG/D-RETENTION → Artifact Store私有文件或私有数据库表
 ```
+
+### 10.1 禁止依赖方向导航图
+
+```mermaid
+flowchart LR
+    WPF["WPF / .NET"]
+    VENDORSDK["厂商设备 SDK"]
+    ALGOPRIV["算法库私有 C++ 类型"]
+    RCORE["Runtime Core"]
+    CONTRACTS["五项 Contracts"]
+    STUDIO["Studio"]
+    PLUGINBIN["Plugin binary"]
+    PLUGA["Plugin A"]
+    PLUGB["Plugin B"]
+
+    WPF -. "🔴 禁止" .-> RCORE
+    VENDORSDK -. "🔴 禁止" .-> RCORE
+    ALGOPRIV -. "🔴 禁止" .-> RCORE
+    RCORE -. "🔴 禁止" .-> CONTRACTS
+    VENDORSDK -. "🔴 禁止" .-> STUDIO
+    PLUGINBIN -. "🔴 禁止" .-> STUDIO
+    PLUGA -. "🔴 禁止" .-> PLUGB
+```
+
+> **阅读说明**　本图是上方文本块中若干条禁令的导航摘要，**只覆盖其中最常被违反的七条**，不是完整清单。**完整且规范的禁止依赖清单以上方文本块为准**（其中还包括 `Public SDK → Runtime private headers`、`Workflow Engine → Operator Gateway/PLC/MES`、`Viewer3D.Core → Runtime private headers`、`R-PREVIEW → WPF/Viewer3D.Core`、`D-RUNSTORE/D-CATALOG → 大 BLOB` 等条目）。
+>
+> 图中所有连线都是**被禁止的方向**；本图不表达任何允许的依赖，允许方向见 §10 上方的 DAG。这三条与 `AGENTS.md`「Architecture invariants」中「WPF、厂商 SDK、算法内部不进入 Runtime Core 与长期契约」一致。
 
 ---
 

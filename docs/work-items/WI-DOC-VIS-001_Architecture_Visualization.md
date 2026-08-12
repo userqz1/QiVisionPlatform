@@ -1,0 +1,116 @@
+# WI-DOC-VIS-001 — Architecture Visualization
+
+| 项目 | 内容 |
+|---|---|
+| Work Item | `WI-DOC-VIS-001` |
+| 标题 | 为三份架构文档增加辅助理解的 Mermaid 导航图，不改变任何架构语义 |
+| 状态 | Ready |
+| Builder | Claude（单一独立任务会话） |
+| Reviewer | 另行指定，必须与 Builder 隔离 |
+| 依赖 | 无；不消费任何待批准决策 |
+| 风险等级 | Documentation |
+
+## 1. 目标
+
+为总体架构、模块边界与数据管理三份文档补充 Mermaid 导航图，降低新读者的入门成本。图只复述既有条款与表格已经确定的关系，**不新增、不合并、不重述任何规范性结论**。
+
+## 2. 非目标
+
+- 不改变任何架构语义、产品边界、条款含义或决策编号。
+- 不改变任何批准状态；DC、DM、D8-A 等候选项在图中必须标注为候选/待批准。
+- 不新增实现细节、性能数值、协议编码、GPU API、线程模型或第三方技术选型。
+- 不为同一规则制造第二张权威图；已有权威图的位置只做链接引用。
+- 不生成 PNG/SVG 二进制附件。
+- 不修改 `AGENTS.md`、`contracts/**`、3D Viewer 文档、Gate A 文档、Decision Record、代码、构建文件或任何 `MODULE.md`。
+
+## 3. 输入与权威依据
+
+| 输入 | 用途 |
+|---|---|
+| `AGENTS.md` | 权威顺序、架构不变量、写集规则（只读） |
+| `docs/architecture/QiVision通用视觉平台_总体架构设计_v0.4.md` | 产品/进程/契约/流量/阶段的规范来源 |
+| `docs/architecture/QiVision_模块边界与依赖规则_v0.1.md` | 模块、允许与禁止依赖的规范来源 |
+| `docs/architecture/QiVision_数据模型与数据管理架构_v0.1.md` | 身份、资源池、Lease 状态、持久化事实的规范来源 |
+| `docs/architecture/QiVision_Gate_A_实施准备与任务依赖_v0.1.md` | 阶段与开工边界（只读，不修改） |
+
+## 4. 写入范围
+
+```yaml
+write_set:
+  - docs/architecture/QiVision通用视觉平台_总体架构设计_v0.4.md
+  - docs/architecture/QiVision_模块边界与依赖规则_v0.1.md
+  - docs/architecture/QiVision_数据模型与数据管理架构_v0.1.md
+  - docs/work-items/WI-DOC-VIS-001_Architecture_Visualization.md
+  - docs/work-items/README.md
+  - artifacts/evidence/WI-DOC-VIS-001/**
+read_only:
+  - AGENTS.md
+  - docs/architecture/QiVision_Gate_A_实施准备与依赖_v0.1.md
+  - docs/architecture/**
+protected:
+  - AGENTS.md
+  - contracts/**
+  - decisions/**
+  - docs/architecture/QiVision_3D_Viewer架构与验证方案_v0.1.md
+  - docs/architecture/QiVision_Gate_A_实施准备与任务依赖_v0.1.md
+  - docs/modules/**
+  - CMakeLists.txt
+  - CMakePresets.json
+  - QiVisionPlatform.sln
+```
+
+## 5. 实现约束
+
+- 每张图必须能逐条追溯到同文档的既有条款或表格；无对应条款的关系不得入图。
+- 每张图 8–15 个核心节点；关系复杂时拆图，不画蜘蛛网。
+- 含中文、空格、括号或标点的节点文本必须使用引号。
+- 不依赖颜色表达唯一语义；状态与分类靠文字与结构表达。
+- 每张图下必须有「阅读说明」，声明该图是导航摘要，规范性结论以对应条款和表格为准。
+- 候选/待批准项在图中必须带明确标记，不得画成已批准事实。
+- 若请求的图与既有权威图重复，**不新增第二张**，在报告中说明并指向既有图。
+- 若请求的图需要引入本文档未定义的状态或模块，**停止并报告**，不得自行补入。
+
+## 6. 验收场景
+
+1. 三份文档新增图全部渲染有效，围栏成对，节点 ID 合法。
+2. `git diff` 中不存在对既有正文、表格、条款编号、批准状态的修改；新增内容只有 Mermaid 图块与其阅读说明。
+3. 每张新增图可指出其依据条款/表格位置。
+4. 候选项在图中带候选标记。
+5. 无重复权威图。
+
+## 7. 必须运行
+
+```text
+UTF-8 decode check: REQUIRED
+Markdown local link check: REQUIRED
+Mermaid fence pairing check: REQUIRED
+Mermaid node-id and diagram-type syntax check: REQUIRED
+git diff --check: REQUIRED
+Governance write_set / protected / Evidence Manifest check: REQUIRED
+Product build: NOT APPLICABLE
+Mermaid visual rendering on a real renderer: NOT VERIFIED（无渲染环境）
+```
+
+## 8. 完成证据
+
+- 新增图清单与其依据条款位置；
+- 语义未改动的证明（正文行级 diff 说明）；
+- 各项机械检查原始输出；
+- 被拒绝的重复图与被拒绝的越界图清单及理由。
+
+证据目录：[`artifacts/evidence/WI-DOC-VIS-001/`](../../artifacts/evidence/WI-DOC-VIS-001/README.md)。
+
+## 9. 停止条件
+
+- 需要引入本文档未定义的模块、状态或术语；
+- 需要修改任何规范性文字、表格或决策状态；
+- 需要触碰受保护路径；
+- 请求的图与既有权威图冲突且无法用链接解决。
+
+## 10. Done Checklist
+
+- [ ] 图全部可追溯到既有条款
+- [ ] 规范语义零改动
+- [ ] 机械检查全部通过
+- [ ] 重复/越界请求已如实登记
+- [ ] 独立 Reviewer PASS（**尚未完成**）

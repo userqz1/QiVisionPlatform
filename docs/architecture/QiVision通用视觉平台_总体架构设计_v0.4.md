@@ -67,6 +67,27 @@ QiVision 是**横向工业视觉应用平台**，不是某一种产品的检测�
 
 选择 WPF 的代价是完整 Studio 不具备 Linux 桌面版本，该限制已被产品决策接受。行业参照见[跨平台策略调研](./商业工业视觉平台_跨平台策略调研_v0.1.md)——MVTec 自家的 MERLIC 即为「算法跨平台、Creator/Designer 仅 Windows」的先例。
 
+### 1.1 全栈导航图
+
+```mermaid
+flowchart TB
+    UI["表现层：Studio · Operator · 客户应用"]
+    PROTO["Platform Protocol：唯一跨进程接入面"]
+    CORE["Runtime Core：应用服务 · 工作流 · 基础内核"]
+    EXT["适配器与插件层：Device · Algorithm · Integration"]
+    WORLD["外部世界：相机 · PLC · 机器人 · 算法库"]
+
+    UI -->|"仅经此面"| PROTO
+    PROTO --> CORE
+    CORE --> EXT
+    EXT --> WORLD
+
+    UI -. "禁止直连（决策 1-8、§16）" .-> EXT
+    UI -. "禁止直连（决策 1-8、§16）" .-> WORLD
+```
+
+> **阅读说明**　本图是全栈导航摘要，只用于建立「表现层仅经 Platform Protocol 接入」这一条主干印象。**层与进程的规范性映射以 §3 的图和表为准**；产品职责以 §4 表格为准；依赖禁令以 §16 为准。虚线不表示一种依赖，而是本文档明令禁止的方向。
+
 ---
 
 ## 2. 主线：一次检测是怎么跑完的
@@ -198,6 +219,32 @@ flowchart LR
 
 **跨平台承诺的对象是契约，不是二进制**：项目格式、数据与坐标系契约、工作流语义、Platform Protocol、插件描述与能力发现、算法 ABI 行为规范。跨平台不代表同一个二进制运行在所有系统，也不代表所有设备插件在所有平台可用。
 
+### 5.1 产品与进程部署导航图
+
+```mermaid
+flowchart LR
+    subgraph WIN["Windows 工程机"]
+        STUDIO["Studio（WPF）"]
+        DEBUGRT["Debug Runtime：Studio 子进程"]
+    end
+    subgraph TARGET["生产机：Windows 或 Linux"]
+        PRODRT["Production Runtime：服务 / 守护进程"]
+        PLUGINS["设备与集成插件：按插件声明平台"]
+        DEVCTL["qivision-devicectl"]
+    end
+    BROWSER["Operator 浏览器：任意平台"]
+    CUSTAPP["客户应用 + Platform SDK"]
+
+    STUDIO --> DEBUGRT
+    STUDIO -->|"Platform Protocol"| PRODRT
+    BROWSER -->|"HTTPS / WebSocket"| PRODRT
+    CUSTAPP -->|"Platform Protocol"| PRODRT
+    DEVCTL --> PRODRT
+    PRODRT --> PLUGINS
+```
+
+> **阅读说明**　本图是部署形态的导航摘要：Studio 只在 Windows，Runtime 与 `devicectl` 跨平台，Operator 走浏览器，客户应用经 Platform SDK 接入。**各组件的平台支持阶段以上方表格为准**（表中区分「第一阶段支持」「生产集成阶段支持」「不承诺」「后续支持」，本图不重复这些限定）。两种 Runtime 宿主的差别见 §6。
+
 ---
 
 ## 6. 进程架构：两种 Runtime 宿主
@@ -228,6 +275,30 @@ flowchart TB
 ```
 
 生产设备可以只安装 Runtime、所需插件与部署包，**不安装 Studio 与 .NET Desktop Runtime**。
+
+### 6.1 两种宿主的生命周期对照图
+
+```mermaid
+stateDiagram-v2
+    direction LR
+    state "Debug Runtime" as D {
+        [*] --> D_Started : "Studio 启动子进程"
+        D_Started --> D_Session : "调试会话进行中"
+        D_Session --> D_Ended : "会话结束，按会话策略终止"
+        D_Session --> D_Crashed : "崩溃：不得带崩 Studio"
+        D_Crashed --> D_Started : "Studio 收集转储后可重启会话"
+        D_Ended --> [*]
+    }
+    state "Production Runtime" as P {
+        [*] --> P_Started : "服务管理器 / 自动启动"
+        P_Started --> P_Running : "生产运行"
+        P_Running --> P_Running : "Studio 关闭：不受影响"
+        P_Running --> P_Recover : "崩溃：看门狗与恢复策略"
+        P_Recover --> P_Running
+    }
+```
+
+> **阅读说明**　本图是上方对照表的导航摘要，只表达「谁启动、Studio 关闭时如何、崩溃后如何」三点差别。**规范性结论以上方表格为准**。两者共享同一 Runtime Core 与同一 Platform Protocol，本图刻意不重复该事实的实现细节。
 
 ---
 
@@ -293,6 +364,27 @@ public:
 **🔴 热路径禁止文件中转**：不允许「相机采集 → 存 BMP → 算法读 BMP」或「算法输出 → 存 PLY → 显示读 PLY」。一旦以文件为接口，实时流、有界复制优化与多相机融合会同时堵死。
 
 **🔴 禁止默认把每帧完整图像复制为托管数组**。托管侧持有句柄与受控作用域内的只读视图。
+
+### 8.1 控制流与数据流分离导航图
+
+```mermaid
+flowchart LR
+    CLIENT["Studio · Operator · 客户应用"]
+    RT["Runtime"]
+    SHM["共享内存 + FrameDescriptor"]
+    REMOTE["远程数据面：压缩 · 裁剪 · 降采样 · 按需订阅"]
+    FILE["文件中转（BMP / PLY）"]
+
+    CLIENT -->|"控制流：字节 ~ KB<br/>启动 · 停止 · 触发 · 参数 · 状态"| RT
+    RT -->|"控制流回送：状态 · 异常 · 取消 · 超时"| CLIENT
+    RT -->|"数据流：MB ~ 百 MB · 本机"| SHM
+    SHM --> CLIENT
+    RT -->|"数据流：远程"| REMOTE
+    REMOTE --> CLIENT
+    RT -. "🔴 热路径禁止" .-> FILE
+```
+
+> **阅读说明**　本图是上方表格的导航摘要：控制流与数据流走**两条不同通道**，量级相差数个数量级。**`FrameDescriptor` 的必备字段、远程传输手段与两条 🔴 禁令以上方正文为准**，本图不重复其内容。虚线代表被明令禁止的路径，不是可选方案。
 
 ---
 
@@ -496,6 +588,39 @@ Studio 与 Runtime 分离部署后，**版本错配是正常状态**，不能依
 | **[项目与配方契约](./QiVision_Project_Recipe_Contract_Minimal_Candidate_v0.1.md)**（Project / Recipe / Deployment Schema；当前为最小预候选） | 相机厂商与型号、具体工业通信协议 |
 
 只要不破坏这五项，UI 技术、渲染库、算法、硬件、通信协议都可以换。
+
+### 15.1 五项契约与消费者导航图
+
+```mermaid
+flowchart LR
+    subgraph CONTRACTS["五项长期契约"]
+        DATA["数据契约<br/>（决策草案 · 待批准）"]
+        PROTO["Platform Protocol<br/>（最小预候选 · 待批准）"]
+        WF["工作流执行语义<br/>（最小预候选 · 待批准）"]
+        PLUG["插件契约"]
+        PROJ["项目与配方契约<br/>（最小预候选 · 待批准）"]
+    end
+    STUDIO["Studio"]
+    OPERATOR["Operator"]
+    SDK["Platform SDK 客户应用"]
+    RUNTIME["Runtime"]
+    PLUGINS["五类插件"]
+
+    PROTO --> STUDIO
+    PROTO --> OPERATOR
+    PROTO --> SDK
+    DATA --> RUNTIME
+    DATA --> PLUGINS
+    WF --> RUNTIME
+    PLUG --> PLUGINS
+    PLUG --> RUNTIME
+    PROJ --> STUDIO
+    PROJ --> RUNTIME
+```
+
+> **阅读说明**　本图是上方表格的导航摘要，用于回答「哪一项契约被谁消费」，并说明 Platform Protocol 为何在进程分离后升为第五项——它同时是 Studio、Operator、SDK 三类客户端的共同依赖。
+>
+> **批准状态以 §19 决策登记表为准**：图中标注「待批准」的四项分别对应 DC-1~DC-14、Platform Protocol / Workflow / Project-Recipe 最小预候选，**均未获 Human Contract Owner 批准**；插件契约的正式版本亦未合入主干。**箭头表示消费关系，不表示任何一项已经冻结。** 可替换实现清单以上方表格右列为准。
 
 ---
 
