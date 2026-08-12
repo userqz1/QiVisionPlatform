@@ -32,5 +32,6 @@ Both remain in Review until an independent Reviewer evaluates their evidence. Ca
 ## Runtime module design work
 
 1. [`WI-RBASE-MOD-001`](./WI-RBASE-MOD-001_RBase_Module_Candidate.md) — proposed R-BASE stable-leaf boundary; prevents common/utils growth and does not authorize product implementation.
+2. [`WI-RBASE-REV-001`](./WI-RBASE-REV-001_RBase_Review_Remediation.md) — candidate remediation for the initial-capability authorization and first-Admission index gaps found by `RV-RBASE-001`; limited review only, not product implementation or `EVIDENCE-002` closure.
 
 The R-BASE item remains Active until its candidate and Evidence Manifest pass independent review. It does not authorize A-2xx product implementation.

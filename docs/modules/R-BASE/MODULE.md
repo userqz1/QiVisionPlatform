@@ -54,6 +54,17 @@ R-BASE为Windows/Linux C++ Runtime模块提供一致、可测试且不依赖业�
 
 规则适用于“实现细节”名义下的新队列、线程、缓存、注册表和SDK适配；改名、放入`detail/`或仅私有链接都不会豁免准入。代码重复本身不构成上移理由。
 
+### 2.2.1 首批种子能力不构成准入豁免
+
+§3列出的`StrongId/Clock/Deadline/Cancellation/Status/Diagnostics`等能力是随本MODULE首次提出的**种子候选集合**，不是已经通过`RB-ADM-01～06`的既成能力。Human Architecture Owner批准本MODULE职责边界时，只能批准“R-BASE可以成为这些机制的候选Owner”，不得把该批准解释为生产实现准入、公共接口冻结或对消费者证据的永久豁免。
+
+首批种子能力按以下规则收敛：
+
+1. 在任一能力的首个生产实现或首个消费者接入合并前，必须创建一个或多个`Bootstrap Admission Record`；记录使用普通Admission Record的全部字段、角色和裁决规则，不另造较弱流程。
+2. `RB-ADM-01`至少要绑定两个独立消费模块的可定位工作项、候选调用面和不同用例。只有设计期计划、没有真实构建或消费证据时，该项保持`NOT_VERIFIED`，可以支持边界评审与隔离Spike，但不得进入生产实现。
+3. R-BUFFER、R-WORKFLOW等消费者出现后，Integrator必须把实际include/link/调用与测试证据回填到对应记录；若最终只有一个消费者或存在更窄Owner，该能力必须留在消费者或重新归类。
+4. 种子集合以外的任何新增/扩展仍从第一次提案起执行普通Admission流程；首批种子规则不得被引用为后续豁免先例。
+
 ### 2.3 裁决职责与拒绝流程
 
 | 角色 | 职责 | 不得做 |
@@ -72,7 +83,11 @@ R-BASE为Windows/Linux C++ Runtime模块提供一致、可测试且不依赖业�
 4. 同一提案的范围、依赖、公共类型、资源模型或Owner实质变化后必须新建记录，不得沿用旧PASS。
 5. 公共头、根构建、依赖白名单和准入索引由Integrator独占写入；普通Builder只能提交候选记录与自己的实现写集。
 
-准入记录的权威目录为`docs/modules/R-BASE/admissions/`，文件名使用`RB-ADMISSION-<NNN>.md`；首次真实提案时才创建，不为不存在的能力伪造记录。Integrator维护同目录机器可读索引，至少登记Admission ID、fingerprint、状态、审计提交、记录哈希和supersedes；`REJECTED`记录永久保留。执行任务系统指定当次真实角色身份，长期MODULE只定义职责，不记录易过期负责人。
+准入记录的权威目录为`docs/modules/R-BASE/admissions/`，普通记录文件名使用`RB-ADMISSION-<NNN>.md`，首批种子记录使用`RB-BOOTSTRAP-ADMISSION-<NNN>.md`；首次真实提案时才创建，不为不存在的能力伪造记录。Integrator维护同目录机器可读索引，至少登记Admission ID、fingerprint、状态、审计提交、记录哈希和supersedes；`REJECTED`记录永久保留。
+
+**首次提案必须原子建立载体。** Integrator必须在接受第一份普通或Bootstrap Admission Record进入语义审查前，创建`admissions/`目录和机器可读索引，并在同一集成变更中登记首条记录。索引缺失、首条记录未登记、fingerprint不可比较或记录与索引哈希不一致时，Architecture Test必须失败关闭；不得先评审/合并记录、以后再补索引。索引的物理编码由治理工作项决定，不改变上述必需字段与失败语义。
+
+执行任务系统指定当次真实角色身份，长期MODULE只定义职责，不记录易过期负责人。
 
 ## 3. 公共边界与权威归属
 
@@ -352,7 +367,9 @@ protected:
 
 - [ ] R-BASE详细边界经独立Reviewer确认无P0/P1 BLOCK；Reviewer PASS不替代人类决定。
 - [ ] `RBAS-OD-01～06`关闭或明确分派到Gate前Owner。
+- [ ] 首批种子能力具有Bootstrap Admission Record；MODULE边界批准没有被冒充为生产准入，真实消费者尚未形成时相应`RB-ADM-01`保持`NOT_VERIFIED`。
 - [ ] 每项新增能力/依赖/内部设施具有完整Admission Record，`RB-ADM-01～06`均有证据和裁决。
+- [ ] 第一次真实Admission提案由Integrator在同一集成变更中建立`admissions/`机器索引并登记首条记录；缺失或不一致能够失败关闭。
 - [ ] Clock/Deadline、取消、Status、ID和诊断端口具备机器可读内部接口候选。
 - [ ] RB-CF-01～12与RB-ARC-01～08具有可重复证据和负向Fixture。
 - [ ] Thread/ASan/UBSan等可用矩阵覆盖取消回调与关闭竞态。
@@ -378,5 +395,6 @@ protected:
 
 | 版本 | 主要变更 |
 |---|---|
+| v0.1独立语义审查候选修订 | 响应RV-RB-001/002：首批能力改为不得绕过准入的种子候选，生产消费前须Bootstrap Admission；首次真实提案必须原子创建机器索引并登记首条记录；是否关闭Finding由独立有限复审判定 |
 | v0.1准入复审修订 | 将common/utils准入原则升级为RB-ADM-01～06；增加Admission Record、五方职责、拒绝/争议流程和RB-ARC-01～08负向Conformance |
 | v0.1候选 | 定义R-BASE为Runtime稳定叶子；覆盖准入规则、强类型ID、Clock/Deadline、取消、Status/Result、诊断端口、并发/关闭、Conformance和六项边界未决问题；明确禁止演化为common/utils或第六项契约 |
