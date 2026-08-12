@@ -5,10 +5,10 @@
 | Work Item | `WI-A101-DATA-MACHINE-PROJECTION-001` |
 | 风险等级 | L3 · 公共数据语义/缓冲生命周期 |
 | Builder | Codex root；唯一Builder |
-| Reviewer | Round 2 `RV-A101-R2-P2-01`为BLOCK；同一Finding的第二次Builder修复待有限复审；Builder不是Reviewer |
-| 基线 | `main@8f44a96bd3506138f5435f74f912cbda17f6b0bc` |
-| 分支 | `codex/wi-a101-machine-projection-001` |
-| 状态 | Round 2 Evidence台账机械修复完成；不改Finding编号；待独立Reviewer关闭`RV-A101-R2-P2-01` |
+| Reviewer | A-101领域最终独立有限复审PASS，`RV-A101-R2-P2-01`已CLOSED；Evidence v2封装仍待原Reviewer有限复审；Builder不是Reviewer |
+| 基线 | Evidence v2 `f24d9c747e7b16f187a5ba35598ee2f20419d6f8`；已审A-101来源`8e92e09c8e96929a5fc4dfb0de80fb29e39df8af` |
+| 分支 | `codex/wi-a101-v2-envelope-001` |
+| 状态 | A-101领域复审已通过；audited subject与Evidence v2封装候选构建中，不等于Human Approval |
 
 ## 1. 目标
 
@@ -91,34 +91,36 @@ Evidence目录由本Work Item明确授权；除生成的Evidence外，Builder不
 ```text
 node tests/contract/data/validate-data-contract.mjs: REQUIRED
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools/contract-validation/Test-GateAContractCandidates.ps1: REQUIRED
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File <absolute-worktree>/tools/governance/Invoke-QiVisionGovernanceCheck.ps1 -RepositoryRoot <absolute-worktree> -BaseRef main -WorkItemPath docs/work-items/WI-A101-DATA-MACHINE-PROJECTION-001.md: REQUIRED
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File <absolute-worktree>/tools/governance/Invoke-QiVisionGovernanceCheck.ps1 -RepositoryRoot <absolute-worktree> -BaseRef f24d9c747e7b16f187a5ba35598ee2f20419d6f8 -WorkItemPath docs/work-items/WI-A101-DATA-MACHINE-PROJECTION-001.md: REQUIRED
 UTF-8、Markdown本地链接、Mermaid围栏与JSON解析检查: REQUIRED
 git diff --check与受保护路径检查: REQUIRED
-Evidence Manifest哈希及audited HEAD绑定: REQUIRED
-Independent L3 semantic review: REQUIRED
+Evidence v2 Manifest、audited commit、纯Evidence envelope与HEAD Git blob哈希: REQUIRED
+Independent L3 semantic review: REQUIRED（已审来源`8e92e09`为PASS，迁入后领域字节必须保持一致）
+Independent Evidence v2 envelope review: REQUIRED before merge
 ```
 
 ## 8. 证据
 
 ```yaml
 artifacts:
-  - artifacts/evidence/WI-A101-DATA-MACHINE-PROJECTION-001/validation-summary.md
-  - artifacts/evidence/WI-A101-DATA-MACHINE-PROJECTION-001/repair-validation.md
-  - artifacts/evidence/WI-A101-DATA-MACHINE-PROJECTION-001/integrator-review.json
-  - artifacts/evidence/WI-A101-DATA-MACHINE-PROJECTION-001/integrator-review.md
-  - artifacts/evidence/WI-A101-DATA-MACHINE-PROJECTION-001/evidence-validation.md
+  - artifacts/evidence/WI-A101-DATA-MACHINE-PROJECTION-001/v2-migration-integrity.log
+  - artifacts/evidence/WI-A101-DATA-MACHINE-PROJECTION-001/v2-data-validation.log
+  - artifacts/evidence/WI-A101-DATA-MACHINE-PROJECTION-001/v2-contract-candidates.log
+  - artifacts/evidence/WI-A101-DATA-MACHINE-PROJECTION-001/v2-repository-integrity.log
+  - artifacts/evidence/WI-A101-DATA-MACHINE-PROJECTION-001/v2-subject-governance.log
 artifact_count: 5
 manifest: artifacts/evidence/WI-A101-DATA-MACHINE-PROJECTION-001/evidence-manifest.json
-required_check_count: 7
+manifest_schema: qivision.evidence-manifest/2
+required_check_count: 8
 acceptance_mapping_count: 10
 required_fields:
-  - builder_commit
-  - artifact_sha256
+  - audited_commit
+  - HEAD Git blob artifact_sha256
   - required_checks
   - acceptance_mapping
 ```
 
-Builder机械检查只证明候选的边界与可执行性，不替代独立Reviewer或Human Contract Owner。
+Builder机械检查只证明候选的边界与可执行性，不替代Evidence v2 envelope独立Reviewer或Human Contract Owner。原工作树中被Git忽略的v1 Evidence只作为历史执行输入，不迁入、不作为当前权威；当前唯一权威是上述canonical v2 Manifest。
 
 ### 8.1 第一轮Finding修复口径
 
@@ -133,7 +135,14 @@ Builder机械检查只证明候选的边界与可执行性，不替代独立Revi
 - Finding ID保持`RV-A101-R2-P2-01`；仍属同一Work Item的第二次Builder修复，不新建Work Item、不改Finding编号。
 - Work Item、最终治理报告与Manifest统一登记5个artifact、7个required checks和10个acceptance mappings。
 - 本次只修复Evidence台账与最终commit/hash绑定，不修改Schema、Registry、Conformance向量或验证语义。
-- Builder修复完成不等于Reviewer PASS；同一Finding仍待原Reviewer有限复审。
+- 原Reviewer最终有限复审已将`RV-A101-R2-P2-01`标记CLOSED并给出A-101领域PASS；该结论作为本次迁移的外部输入，不由Builder重新声明。
+
+### 8.3 Evidence v2迁移边界
+
+- 本候选从`codex/wi-evidence-manifest-v2-001@f24d9c747e7b16f187a5ba35598ee2f20419d6f8`建立，完整迁入`codex/wi-a101-machine-projection-001@8e92e09c8e96929a5fc4dfb0de80fb29e39df8af`的A-101主体与两轮修复；除本Work Item的证据状态同步外，DataTypeId、Schema、validator、vector和sample字节必须保持不变。
+- audited subject包含全部A-101领域内容与本状态同步；其后只能有一个单父纯Evidence envelope提交，且所有路径必须位于`artifacts/evidence/WI-A101-DATA-MACHINE-PROJECTION-001/**`。
+- canonical Manifest固定为该Evidence根下的`evidence-manifest.json`，使用`qivision.evidence-manifest/2`并对envelope HEAD中的Git blob字节取SHA-256。
+- 原A-101领域独立复审PASS不自动覆盖新的v2 envelope；最终`EVIDENCE-002`及envelope复审在原Reviewer实际执行前保持`NOT_VERIFIED`。
 
 ## 9. 停止条件
 
@@ -149,7 +158,8 @@ Builder机械检查只证明候选的边界与可执行性，不替代独立Revi
 
 - [x] §6第1～10项均有Evidence映射
 - [x] §7 Builder可执行检查全部PASS；独立Reviewer保持NOT_VERIFIED直至实际审查
-- [x] Evidence Manifest绑定最终修复Builder提交及制品哈希
+- [x] 原A-101领域独立有限复审PASS，`RV-A101-R2-P2-01`已CLOSED
+- [ ] Evidence v2 Manifest绑定audited subject及envelope HEAD Git blob哈希
 - [x] 无写集外修改；不合并、不push
 - [x] 候选状态未被误写为Human Approved或完整Data ABI v1.0
-- [ ] 独立Reviewer关闭Round 2 Finding `RV-A101-R2-P2-01`
+- [ ] 原Reviewer完成Evidence v2 envelope有限复审并外部关闭`EVIDENCE-002`
