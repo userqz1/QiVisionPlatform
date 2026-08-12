@@ -4,9 +4,9 @@
 |---|---|
 | Work Item | `WI-DOC-VIS-001` |
 | 标题 | 为三份架构文档增加辅助理解的 Mermaid 导航图，不改变任何架构语义 |
-| 状态 | Ready |
+| 状态 | Closed（已合入 `main@5d4909a`；语义复审 PASS；真实 Mermaid 渲染按 §8.2 Waiver 保持 NOT_VERIFIED） |
 | Builder | Claude（单一独立任务会话） |
-| Reviewer | 另行指定，必须与 Builder 隔离 |
+| Reviewer | Codex（Round 3 有限语义复审，与 Builder 隔离） |
 | 依赖 | 无；不消费任何待批准决策 |
 | 风险等级 | Documentation |
 
@@ -106,7 +106,7 @@ Mermaid visual rendering on a real renderer: NOT VERIFIED（无渲染环境）
 |---|---|---|---|
 | 1 | `RV-DOC-VIS-001` | **BLOCK**，`RV-DOCVIS-001`~`009` 为 P1，`010`、`011` 为 P2 | Builder 已完成一轮修复；九项 P1 经核对全部属实，无一项以改标题或改范围方式关闭。`011` 无渲染器，继续记为 `NOT_VERIFIED` |
 | 2 | 有限语义复审 | **仍不合并**：`001`、`003`、`004`、`005`、`006`、`008`、`010` 实质关闭，`002` 的方向问题关闭；`009`、`007` 未关闭，新增 `RV-DOCVIS-012` | Builder 已完成第二轮严格限定修复，只改这三张图与其阅读说明；另按 Reviewer 指示在《模块边界》新增 §17 文档绘图约定，不新建 Decision Record，不翻转 §10 权威 DAG |
-| 3 | 待原 Reviewer 有限复审 | — | **只复审 §1.1、数据模型 §7.1、模块边界 §7.1 与 §9.1 这三处**，不再全文审查 |
+| 3 | `RV-DOC-VIS-001` 有限语义复审 | **PASS**：`RV-DOCVIS-007`、`009`、`012` 实质关闭，无新增产品语义 Finding | 复审严格限定于 §1.1、数据模型 §7.1、模块边界 §7.1/§9.1；§17 已收窄为不追溯否定既有无歧义图；机械门与 Evidence Manifest 绑定复跑通过 |
 
 Finding ID 全程沿用，不重编号。修复轮次不重置审查轮次。
 
@@ -116,7 +116,7 @@ Finding ID 全程沿用，不重编号。修复轮次不重置审查轮次。
 |---|---|
 | Finding | `RV-DOCVIS-011` · Mermaid 真实渲染未执行 |
 | 状态 | `NOT_VERIFIED`，**已接受非阻塞 Waiver**，不升级为 PASS |
-| 授予人 | Reviewer（Round 3 有限复审结论） |
+| 授予人 | Human Owner 指示收口；Reviewer 在 Round 3 确认其仅为展示风险且保持 `NOT_VERIFIED` |
 | 范围 | 仅限 `WI-DOC-VIS-001` 在当前环境的本次交付 |
 
 **Waiver 正文**：接受 `WI-DOC-VIS-001` 在当前环境未执行真实 Mermaid 渲染；已完成 22 个图块的静态语法、围栏、节点 ID、标签引号、本地链接与变异验证。若目标文档渲染器发现兼容问题，作为**纯展示缺陷**修复，不改变任何规范语义。
@@ -134,8 +134,8 @@ Finding ID 全程沿用，不重编号。修复轮次不重置审查轮次。
 
 ## 10. Done Checklist
 
-- [ ] 图全部可追溯到既有条款
-- [ ] 规范语义零改动
-- [ ] 机械检查全部通过
-- [ ] 重复/越界请求已如实登记
-- [ ] 独立 Reviewer PASS（**尚未完成**）
+- [x] 图全部可追溯到既有条款
+- [x] 规范语义零改动
+- [x] 机械检查全部通过
+- [x] 重复/越界请求已如实登记
+- [x] 独立 Reviewer 语义 PASS；`RV-DOCVIS-011` 按 §8.2 Waiver 保持 `NOT_VERIFIED`
