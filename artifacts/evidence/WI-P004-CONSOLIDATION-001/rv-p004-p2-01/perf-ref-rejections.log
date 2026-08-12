@@ -1,0 +1,23 @@
+$ p004_readiness.py check-perf-ref <each *.reject.json>  # every one MUST fail
+--- free-text-hardware.reject.json: FAIL (1 problem(s))
+    - performance report has no environment_ref block: it must cite registry_id and machine_id, not a free-text hardware name
+PERF-REF: FAIL
+  -> tests/p004-readiness/perf-ref-samples/free-text-hardware.reject.json exit_code=1
+--- missing-machine-id.reject.json: FAIL (1 problem(s))
+    - performance report environment_ref.machine_id is missing
+PERF-REF: FAIL
+  -> tests/p004-readiness/perf-ref-samples/missing-machine-id.reject.json exit_code=1
+--- stale-snapshot.reject.json: FAIL (1 problem(s))
+    - environment_ref.manifest_hash does not match the current environment manifest: the report describes a snapshot that has since changed
+PERF-REF: FAIL
+  -> tests/p004-readiness/perf-ref-samples/stale-snapshot.reject.json exit_code=1
+--- unregistered-dataset.reject.json: FAIL (1 problem(s))
+    - dataset_ref 'pc-9m-imaginary' does not resolve to a registered dataset manifest
+PERF-REF: FAIL
+  -> tests/p004-readiness/perf-ref-samples/unregistered-dataset.reject.json exit_code=1
+--- wrong-machine-id.reject.json: FAIL (1 problem(s))
+    - environment_ref.machine_id 'ENV-M-0042' does not match registry_id 'ENV-REG-20260811-0001' (registered: 'ENV-M-0001')
+PERF-REF: FAIL
+  -> tests/p004-readiness/perf-ref-samples/wrong-machine-id.reject.json exit_code=1
+rejected 5 of 5 rejection vectors
+exit_code=0

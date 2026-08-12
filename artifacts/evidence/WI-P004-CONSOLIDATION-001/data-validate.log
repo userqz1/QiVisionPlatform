@@ -1,0 +1,21 @@
+$ python tools/testdata-generation/validate_datasets.py --dir tests/data-manifests/smoke --dir tests/data-manifests/large --repo-root .
+manifests   : 18
+  generated : 6
+  planned   : 12
+  source_kind=real : 0
+  pc-3m-organized-xyz-normal-conf.json: PLANNED ！ payload not generated (~80.1 MiB budget)
+  pc-3m-organized-xyz-rgb.json: PLANNED ！ payload not generated (~68.7 MiB budget)
+  pc-3m-organized-xyz.json: PLANNED ！ payload not generated (~34.3 MiB budget)
+  pc-3m-unorganized-xyz-normal-conf.json: PLANNED ！ payload not generated (~76.1 MiB budget)
+  pc-3m-unorganized-xyz-rgb.json: PLANNED ！ payload not generated (~65.2 MiB budget)
+  pc-3m-unorganized-xyz.json: PLANNED ！ payload not generated (~32.6 MiB budget)
+  pc-5m-organized-xyz-normal-conf.json: PLANNED ！ payload not generated (~133.5 MiB budget)
+  pc-5m-organized-xyz-rgb.json: PLANNED ！ payload not generated (~114.4 MiB budget)
+  pc-5m-organized-xyz.json: PLANNED ！ payload not generated (~57.2 MiB budget)
+  pc-5m-unorganized-xyz-normal-conf.json: PLANNED ！ payload not generated (~126.8 MiB budget)
+  pc-5m-unorganized-xyz-rgb.json: PLANNED ！ payload not generated (~108.7 MiB budget)
+  pc-5m-unorganized-xyz.json: PLANNED ！ payload not generated (~54.4 MiB budget)
+
+VALIDATE: OK
+NOTE: no real-device dataset is registered. Synthetic data must not be used as evidence of real sensor accuracy or performance (WI-P004-002 ′2).
+exit_code=0

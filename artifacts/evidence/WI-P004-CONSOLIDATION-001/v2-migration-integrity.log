@@ -1,0 +1,43 @@
+WI-P004-CONSOLIDATION-001 Evidence v2 migration integrity
+Recorded UTC: 2026-08-12T20:13:49Z
+Baseline: f24d9c747e7b16f187a5ba35598ee2f20419d6f8
+Reviewed source: 29f646bfc48b9a1a1a2a788f51e107b5efa593c8
+Audited subject: b3b599980a5da157438ff07891219a472daa5789
+
+Cherry-picks, in source order:
+  f639702 -> f85963c  P-004 consolidation
+  e8efc3e -> 13a0ea2  historical v1 evidence
+  1889234 -> 8b6a920  generation_status repair
+  29f646b -> 64acb56  repair evidence logs
+Result: PASS; all four cherry-picks completed without conflict.
+
+Before the Evidence-v2 status synchronization, every P-004 path changed by
+main..29f646b was byte-identical between the reviewed source and the migrated
+branch. After synchronization, this command reported no domain changes:
+
+  git diff --quiet 29f646bfc48b9a1a1a2a788f51e107b5efa593c8..b3b599980a5da157438ff07891219a472daa5789 -- docs/gates/test-data tests/data-manifests tests/p004-readiness tools/environment-inventory tools/testdata-generation tools/p004-readiness docs/gates/preparation/P004_READINESS.json docs/gates/preparation/P004_READINESS.md docs/gates/preparation/P004_REVIEW_ATTESTATIONS.json
+
+Exit code: 0
+Result: PASS.
+
+The corrected attestation path was also compared directly as a committed Git
+blob in the audited-commit worktree:
+
+  git rev-parse 29f646bfc48b9a1a1a2a788f51e107b5efa593c8:docs/gates/preparation/P004_REVIEW_ATTESTATIONS.json
+  1a53e6296279220e7e1dd24229ca667ebf8da528
+
+  git rev-parse b3b599980a5da157438ff07891219a472daa5789:docs/gates/preparation/P004_REVIEW_ATTESTATIONS.json
+  1a53e6296279220e7e1dd24229ca667ebf8da528
+
+The identical blob OIDs and the zero diff exit code prove that the real JSON
+attestation file is unchanged from the reviewed source.
+
+The only reviewed-source-to-audited-subject differences are Evidence-governance
+status/pointer synchronization in these four files:
+  artifacts/evidence/WI-P004-CONSOLIDATION-001/imported/README.md
+  docs/gates/environment/ENVIRONMENT_INVENTORY.md
+  docs/gates/preparation/README.md
+  docs/work-items/WI-P004-CONSOLIDATION-001_Single_Authority.md
+
+No P-004 domain semantics were changed. The old v1 Manifest and logs remain
+historical input and are not current closure evidence.

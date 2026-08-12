@@ -1,0 +1,18 @@
+WI-P004-CONSOLIDATION-001 environment validation
+Audited subject: b3b599980a5da157438ff07891219a472daa5789
+
+Command:
+  python tools/environment-inventory/validate_manifest.py --dir docs/gates/environment/manifests
+
+Exit code: 0
+Observed result:
+  Instances validated: 1
+  Templates validated: 2
+  Sensitive-field hits: 0
+  linux template SHA-256: 607b...
+  target template SHA-256: 175d...
+  windows instance SHA-256: e1bb...
+  Overall: PASS
+
+This validates the checked-in development-machine observation and templates.
+It does not claim Linux or representative target-machine execution.

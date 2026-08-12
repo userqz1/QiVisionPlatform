@@ -1,0 +1,12 @@
+$ Invoke-QiVisionGovernanceCheck.ps1 ... -EvidenceManifestPath docs/gates/preparation/P004_EVIDENCE_MANIFEST.json   # that manifest documents f639702, not this fix commit; Evidence stays NOT_VERIFIED pending Evidence Manifest v2
+[PASS] LAYOUT-001: 46 required long-term paths are present.
+[PASS] DOC-001: 81 Markdown files have paired fences and resolvable local links.
+[PASS] SCOPE-002: No protected path was changed.
+[PASS] SCOPE-003: Every changed file is inside write_set.
+[PASS] EVIDENCE-001: Work Item contains acceptance, required-command, evidence, stop-condition, and Done sections.
+[NOT_VERIFIED] EVIDENCE-002: Automation verified the evidence contract shape only; an independent Reviewer must compare produced evidence with sections 6-8.
+[BLOCK] EVIDENCE-003: builder_commit does not match audited HEAD 1889234aed310fd36a1733d0afc5e574cf2d6014; artifact hash mismatch: docs/gates/preparation/P004_READINESS.md; artifact hash mismatch: docs/gates/preparation/P004_READINESS.json
+[NOT_VERIFIED] BUILD-001: Build was not requested for this invocation.
+[PASS] GIT-001: Working tree is clean.
+Overall: BLOCK
+exit_code=1

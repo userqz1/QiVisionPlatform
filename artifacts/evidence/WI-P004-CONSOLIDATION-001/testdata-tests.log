@@ -1,0 +1,23 @@
+$ python -m unittest discover -s tools/testdata-generation -p test_*.py -v
+test_replay_is_deterministic_and_valid (test_validator.ReplayGenerationTests.test_replay_is_deterministic_and_valid) ... ok
+test_committed_replay_summary_is_reproducible (test_validator.ReplayReaderTests.test_committed_replay_summary_is_reproducible) ... ok
+test_generate_then_read_round_trip (test_validator.ReplayReaderTests.test_generate_then_read_round_trip) ... ok
+test_reader_detects_a_dropped_frame (test_validator.ReplayReaderTests.test_reader_detects_a_dropped_frame) ... ok
+test_reader_detects_a_non_monotonic_timeline (test_validator.ReplayReaderTests.test_reader_detects_a_non_monotonic_timeline) ... ok
+test_reader_detects_a_tampered_frame (test_validator.ReplayReaderTests.test_reader_detects_a_tampered_frame) ... ok
+test_artifact_output_is_not_reported_as_git_committed (test_validator.ValidatorRegressionTests.test_artifact_output_is_not_reported_as_git_committed) ... ok
+test_committed_flag_rejects_non_repo_uri (test_validator.ValidatorRegressionTests.test_committed_flag_rejects_non_repo_uri) ... ok
+test_mono8_byte_size_must_match_stride_and_height (test_validator.ValidatorRegressionTests.test_mono8_byte_size_must_match_stride_and_height) ... ok
+test_mono8_float32_description_is_rejected (test_validator.ValidatorRegressionTests.test_mono8_float32_description_is_rejected) ... ok
+test_non_unit_normal_is_rejected (test_validator.ValidatorRegressionTests.test_non_unit_normal_is_rejected) ... ok
+test_single_image_cannot_masquerade_as_replay (test_validator.ValidatorRegressionTests.test_single_image_cannot_masquerade_as_replay) ... ok
+
+----------------------------------------------------------------------
+Ran 12 tests in 0.197s
+
+OK
+deterministic-replay: frames=4 interval_ns=10000000 index_sha256=e94b534cdcb5b88aбн
+deterministic-replay: frames=4 interval_ns=10000000 index_sha256=e94b534cdcb5b88aбн
+roundtrip-replay: frames=6 interval_ns=20000000 index_sha256=2609033fa11cf299бн
+artifact-case: stored_points=12 bytes=144 sha256=45b31ad0e04a5690бн
+exit_code=0

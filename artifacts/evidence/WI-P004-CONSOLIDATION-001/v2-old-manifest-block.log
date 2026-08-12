@@ -1,0 +1,14 @@
+WI-P004-CONSOLIDATION-001 historical v1 Manifest check
+Audited subject: b3b599980a5da157438ff07891219a472daa5789
+
+Command:
+  powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools\governance\Invoke-QiVisionGovernanceCheck.ps1 -RepositoryRoot . -BaseRef f24d9c747e7b16f187a5ba35598ee2f20419d6f8 -WorkItemPath docs\work-items\WI-P004-CONSOLIDATION-001_Single_Authority.md -EvidenceManifestPath docs\gates\preparation\P004_EVIDENCE_MANIFEST.json -EnforceBootstrapIsolation
+
+Observed result:
+  EVIDENCE-003 BLOCK
+  builder commit mismatch and historical artifact hash mismatches
+  Overall: BLOCK
+
+This expected negative result proves that the retained v1 material cannot close
+the current candidate. The canonical v2 Manifest in this envelope replaces it
+as authority; original-Reviewer review of that envelope remains pending.

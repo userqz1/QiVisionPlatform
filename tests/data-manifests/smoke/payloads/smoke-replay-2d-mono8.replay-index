@@ -1,0 +1,130 @@
+{
+  "comparison_profile": {
+    "mode": "structural_exact",
+    "numeric_tolerance": "not_applicable_to_mono8_fixture",
+    "profile_id": "qivision.replay-structure/1",
+    "status": "CANDIDATE",
+    "strict_fields": [
+      "frame_index",
+      "frame_id",
+      "relative_time_ns",
+      "trigger_id",
+      "payload_uri",
+      "byte_size",
+      "sha256",
+      "shape"
+    ]
+  },
+  "dataset_id": "smoke-replay-2d-mono8",
+  "expected_structural_summary": {
+    "first_relative_time_ns": 0,
+    "frame_count": 5,
+    "frame_format": {
+      "component_type": "uint8",
+      "height": 48,
+      "pixel_format": "Mono8",
+      "stride_bytes": 64,
+      "width": 64
+    },
+    "interval_ns": 10000000,
+    "last_relative_time_ns": 40000000,
+    "strictly_monotonic": true,
+    "unique_frame_ids": true
+  },
+  "format_status": "TEST FIXTURE ONLY — NOT QiVision Recording Format",
+  "frames": [
+    {
+      "byte_size": 3072,
+      "frame_id": "smoke-replay-2d-mono8:frame:000",
+      "frame_index": 0,
+      "payload_uri": "repo:tests/data-manifests/smoke/payloads/smoke-replay-2d-mono8-frame-000.raw",
+      "relative_time_ns": 0,
+      "seed": 7001,
+      "sha256": "6d728f964840a994d4e1fa581c50b36b0b905d5fe9c168b3865b4c2526401558",
+      "shape": {
+        "height": 48,
+        "pixel_format": "Mono8",
+        "stride_bytes": 64,
+        "total_pixels": 3072,
+        "width": 64
+      },
+      "trigger_id": "synthetic-trigger-000"
+    },
+    {
+      "byte_size": 3072,
+      "frame_id": "smoke-replay-2d-mono8:frame:001",
+      "frame_index": 1,
+      "payload_uri": "repo:tests/data-manifests/smoke/payloads/smoke-replay-2d-mono8-frame-001.raw",
+      "relative_time_ns": 10000000,
+      "seed": 7002,
+      "sha256": "1747184222aa728485f8f2e421bfde6c1f5def321e2a448f07fe46a0421499ec",
+      "shape": {
+        "height": 48,
+        "pixel_format": "Mono8",
+        "stride_bytes": 64,
+        "total_pixels": 3072,
+        "width": 64
+      },
+      "trigger_id": "synthetic-trigger-001"
+    },
+    {
+      "byte_size": 3072,
+      "frame_id": "smoke-replay-2d-mono8:frame:002",
+      "frame_index": 2,
+      "payload_uri": "repo:tests/data-manifests/smoke/payloads/smoke-replay-2d-mono8-frame-002.raw",
+      "relative_time_ns": 20000000,
+      "seed": 7003,
+      "sha256": "b56917c212749dcbae9ce6469c3c2dede06c9a99b36d6d4a6064ccc8a38f42e5",
+      "shape": {
+        "height": 48,
+        "pixel_format": "Mono8",
+        "stride_bytes": 64,
+        "total_pixels": 3072,
+        "width": 64
+      },
+      "trigger_id": "synthetic-trigger-002"
+    },
+    {
+      "byte_size": 3072,
+      "frame_id": "smoke-replay-2d-mono8:frame:003",
+      "frame_index": 3,
+      "payload_uri": "repo:tests/data-manifests/smoke/payloads/smoke-replay-2d-mono8-frame-003.raw",
+      "relative_time_ns": 30000000,
+      "seed": 7004,
+      "sha256": "1a5a0adc6c250fd837569bd900d7929dcb9ef24cf4d4531dfca90bd5673cfe7e",
+      "shape": {
+        "height": 48,
+        "pixel_format": "Mono8",
+        "stride_bytes": 64,
+        "total_pixels": 3072,
+        "width": 64
+      },
+      "trigger_id": "synthetic-trigger-003"
+    },
+    {
+      "byte_size": 3072,
+      "frame_id": "smoke-replay-2d-mono8:frame:004",
+      "frame_index": 4,
+      "payload_uri": "repo:tests/data-manifests/smoke/payloads/smoke-replay-2d-mono8-frame-004.raw",
+      "relative_time_ns": 40000000,
+      "seed": 7005,
+      "sha256": "88848d661853793393f97c4bc75a3e85ea04e16910c485435c0dc15ce994a79f",
+      "shape": {
+        "height": 48,
+        "pixel_format": "Mono8",
+        "stride_bytes": 64,
+        "total_pixels": 3072,
+        "width": 64
+      },
+      "trigger_id": "synthetic-trigger-004"
+    }
+  ],
+  "replay_origin_candidate": {
+    "origin_kind": "synthetic_sequence",
+    "source_clock_domain": "synthetic_monotonic",
+    "source_recording_id": "synthetic:smoke-replay-2d-mono8:0.1.0",
+    "source_run_id": "synthetic:smoke-replay-2d-mono8:run:000",
+    "timestamp_semantics": "relative fixture time; not device or UTC time"
+  },
+  "schema_version": "qivision.synthetic-replay-index/1"
+}

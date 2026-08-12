@@ -1,0 +1,12 @@
+$ Invoke-QiVisionGovernanceCheck.ps1 -BaseRef origin/main -WorkItemPath docs/work-items/WI-P004-CONSOLIDATION-001_Single_Authority.md -EvidenceManifestPath docs/gates/preparation/P004_EVIDENCE_MANIFEST.json
+[PASS] LAYOUT-001: 46 required long-term paths are present.
+[PASS] DOC-001: 81 Markdown files have paired fences and resolvable local links.
+[PASS] SCOPE-002: No protected path was changed.
+[PASS] SCOPE-003: Every changed file is inside write_set.
+[PASS] EVIDENCE-001: Work Item contains acceptance, required-command, evidence, stop-condition, and Done sections.
+[NOT_VERIFIED] EVIDENCE-002: Automation verified the evidence contract shape only; an independent Reviewer must compare produced evidence with sections 6-8.
+[PASS] EVIDENCE-003: 15 artifacts, 12 required checks, and 8 acceptance mappings are complete and hash-bound to audited HEAD.
+[NOT_VERIFIED] BUILD-001: Build was not requested for this invocation.
+[BLOCK] GIT-001: Working tree has uncommitted changes: ?? docs/gates/preparation/P004_EVIDENCE_MANIFEST.json
+Overall: BLOCK
+exit_code=1

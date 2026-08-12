@@ -1,0 +1,265 @@
+$ python -m unittest discover -s tools/p004-readiness -p test_*.py -v
+test_aggregate_is_never_ready_while_one_row_blocks (test_p004_readiness.AttestationTests.test_aggregate_is_never_ready_while_one_row_blocks) ... ok
+test_attestation_stops_counting_when_the_fact_changes (test_p004_readiness.AttestationTests.test_attestation_stops_counting_when_the_fact_changes) ... ok
+test_attestation_written_by_the_builder_is_ignored (test_p004_readiness.AttestationTests.test_attestation_written_by_the_builder_is_ignored) ... ok
+test_full_attestation_reaches_ready (test_p004_readiness.AttestationTests.test_full_attestation_reaches_ready)
+Positive control: the machinery can produce READY, so BLOCKED means something. ... ok
+test_review_requirement_blocks_while_facts_are_unattested (test_p004_readiness.AttestationTests.test_review_requirement_blocks_while_facts_are_unattested) ... ok
+test_unattested_generated_dataset_is_not_verified_not_ready (test_p004_readiness.AttestationTests.test_unattested_generated_dataset_is_not_verified_not_ready) ... ok
+test_repository_has_one_authority_per_fact_kind (test_p004_readiness.AuthorityUniquenessTests.test_repository_has_one_authority_per_fact_kind) ... ok
+test_second_dataset_schema_is_rejected (test_p004_readiness.AuthorityUniquenessTests.test_second_dataset_schema_is_rejected) ... AUTHORITY: FAIL (3 problem(s))
+  - derived readiness report: expected authority path 'docs/gates/preparation/P004_READINESS.md' is missing
+  - derived readiness report: expected authority path 'docs/gates/preparation/P004_READINESS.json' is missing
+  - expected exactly one dataset fact schema, found 2
+ok
+test_second_yaml_environment_fact_template_is_rejected (test_p004_readiness.AuthorityUniquenessTests.test_second_yaml_environment_fact_template_is_rejected) ... AUTHORITY: FAIL (3 problem(s))
+  - derived readiness report: expected authority path 'docs/gates/preparation/P004_READINESS.md' is missing
+  - derived readiness report: expected authority path 'docs/gates/preparation/P004_READINESS.json' is missing
+  - second fact template found: docs/gates/preparation/GATE_A_ENVIRONMENT_REGISTRY_TEMPLATE.yaml ¡ª environment facts are JSON manifests and test-data facts are dataset manifests
+ok
+test_second_yaml_testdata_fact_template_is_rejected (test_p004_readiness.AuthorityUniquenessTests.test_second_yaml_testdata_fact_template_is_rejected) ... AUTHORITY: FAIL (3 problem(s))
+  - derived readiness report: expected authority path 'docs/gates/preparation/P004_READINESS.md' is missing
+  - derived readiness report: expected authority path 'docs/gates/preparation/P004_READINESS.json' is missing
+  - second fact template found: docs/gates/preparation/gate-a-testdata-registry.yaml ¡ª environment facts are JSON manifests and test-data facts are dataset manifests
+ok
+test_check_detects_a_hand_edited_markdown_report (test_p004_readiness.CrossReferenceTests.test_check_detects_a_hand_edited_markdown_report) ... CHECK: FAIL (1 problem(s))
+  - committed P004_READINESS.md does not match the rendered projection
+ok
+test_committed_report_matches_the_committed_facts (test_p004_readiness.CrossReferenceTests.test_committed_report_matches_the_committed_facts) ... ok
+test_xref_detects_a_fact_that_changed_after_the_report (test_p004_readiness.CrossReferenceTests.test_xref_detects_a_fact_that_changed_after_the_report) ... XREF: FAIL (1 problem(s))
+  - P004-DATA-REPLAY-2D: dataset manifest_hash drifted since the report was written
+ok
+test_xref_passes_on_a_freshly_derived_report (test_p004_readiness.CrossReferenceTests.test_xref_passes_on_a_freshly_derived_report) ... ok
+test_xref_rejects_a_hand_edited_ready (test_p004_readiness.CrossReferenceTests.test_xref_rejects_a_hand_edited_ready) ... XREF: FAIL (1 problem(s))
+  - P004-DATA-REPLAY-2D: status READY without a valid non-Builder attestation for the current fact hash
+ok
+test_xref_rejects_an_unresolvable_reference (test_p004_readiness.CrossReferenceTests.test_xref_rejects_an_unresolvable_reference) ... XREF: FAIL (1 problem(s))
+  - P004-ENV-WIN-BUILD: registry_id 'ENV-REG-20991231-9999' does not resolve to a registered environment instance
+ok
+test_duplicate_registry_id_is_rejected (test_p004_readiness.EnvironmentIdentityTests.test_duplicate_registry_id_is_rejected) ... ok
+test_hostname_shaped_machine_id_is_rejected (test_p004_readiness.EnvironmentIdentityTests.test_hostname_shaped_machine_id_is_rejected) ... ok
+test_machine_label_may_not_double_as_machine_id (test_p004_readiness.EnvironmentIdentityTests.test_machine_label_may_not_double_as_machine_id) ... ok
+test_one_machine_id_with_conflicting_roles_is_rejected (test_p004_readiness.EnvironmentIdentityTests.test_one_machine_id_with_conflicting_roles_is_rejected) ... authority paths checked: 6
+AUTHORITY: OK (one environment authority, one test-data authority, one derived readiness report)
+authority paths checked: 6
+authority paths checked: 6
+authority paths checked: 6
+  BLOCKED         P004-ENV-WIN-BUILD
+  BLOCKED         P004-ENV-LINUX-BUILD
+  BLOCKED         P004-ENV-STUDIO-HOST
+  BLOCKED         P004-ENV-RUNTIME-TARGET
+  BLOCKED         P004-ENV-VIEWER3D-TARGET
+  BLOCKED         P004-ENV-TARGET-IPC
+  NOT_VERIFIED    P004-DATA-REPLAY-2D
+  BLOCKED         P004-DATA-PC-3M-ORG
+  BLOCKED         P004-DATA-PC-3M-UNORG
+  BLOCKED         P004-DATA-PC-5M-ORG
+  BLOCKED         P004-DATA-PC-5M-UNORG
+  BLOCKED         P004-REVIEW-INDEPENDENT
+AGGREGATE: BLOCKED
+written: docs/gates/preparation/P004_READINESS.json
+written: docs/gates/preparation/P004_READINESS.md
+CHECK: OK (report matches the facts; aggregate BLOCKED)
+  BLOCKED         P004-ENV-WIN-BUILD
+  BLOCKED         P004-ENV-LINUX-BUILD
+  BLOCKED         P004-ENV-STUDIO-HOST
+  BLOCKED         P004-ENV-RUNTIME-TARGET
+  BLOCKED         P004-ENV-VIEWER3D-TARGET
+  BLOCKED         P004-ENV-TARGET-IPC
+  NOT_VERIFIED    P004-DATA-REPLAY-2D
+  BLOCKED         P004-DATA-PC-3M-ORG
+  BLOCKED         P004-DATA-PC-3M-UNORG
+  BLOCKED         P004-DATA-PC-5M-ORG
+  BLOCKED         P004-DATA-PC-5M-UNORG
+  BLOCKED         P004-REVIEW-INDEPENDENT
+AGGREGATE: BLOCKED
+written: docs/gates/preparation/P004_READINESS.json
+written: docs/gates/preparation/P004_READINESS.md
+resolved fact references: 5
+  BLOCKED         P004-ENV-WIN-BUILD
+  BLOCKED         P004-ENV-LINUX-BUILD
+  BLOCKED         P004-ENV-STUDIO-HOST
+  BLOCKED         P004-ENV-RUNTIME-TARGET
+  BLOCKED         P004-ENV-VIEWER3D-TARGET
+  BLOCKED         P004-ENV-TARGET-IPC
+  NOT_VERIFIED    P004-DATA-REPLAY-2D
+  BLOCKED         P004-DATA-PC-3M-ORG
+  BLOCKED         P004-DATA-PC-3M-UNORG
+  BLOCKED         P004-DATA-PC-5M-ORG
+  BLOCKED         P004-DATA-PC-5M-UNORG
+  BLOCKED         P004-REVIEW-INDEPENDENT
+AGGREGATE: BLOCKED
+written: docs/gates/preparation/P004_READINESS.json
+written: docs/gates/preparation/P004_READINESS.md
+resolved fact references: 5
+XREF: OK
+  BLOCKED         P004-ENV-WIN-BUILD
+  BLOCKED         P004-ENV-LINUX-BUILD
+  BLOCKED         P004-ENV-STUDIO-HOST
+  BLOCKED         P004-ENV-RUNTIME-TARGET
+  BLOCKED         P004-ENV-VIEWER3D-TARGET
+  BLOCKED         P004-ENV-TARGET-IPC
+  NOT_VERIFIED    P004-DATA-REPLAY-2D
+  BLOCKED         P004-DATA-PC-3M-ORG
+  BLOCKED         P004-DATA-PC-3M-UNORG
+  BLOCKED         P004-DATA-PC-5M-ORG
+  BLOCKED         P004-DATA-PC-5M-UNORG
+  BLOCKED         P004-REVIEW-INDEPENDENT
+AGGREGATE: BLOCKED
+written: docs/gates/preparation/P004_READINESS.json
+written: docs/gates/preparation/P004_READINESS.md
+resolved fact references: 5
+  BLOCKED         P004-ENV-WIN-BUILD
+  BLOCKED         P004-ENV-LINUX-BUILD
+  BLOCKED         P004-ENV-STUDIO-HOST
+  BLOCKED         P004-ENV-RUNTIME-TARGET
+  BLOCKED         P004-ENV-VIEWER3D-TARGET
+  BLOCKED         P004-ENV-TARGET-IPC
+  NOT_VERIFIED    P004-DATA-REPLAY-2D
+  BLOCKED         P004-DATA-PC-3M-ORG
+  BLOCKED         P004-DATA-PC-3M-UNORG
+  BLOCKED         P004-DATA-PC-5M-ORG
+  BLOCKED         P004-DATA-PC-5M-UNORG
+  BLOCKED         P004-REVIEW-INDEPENDENT
+AGGREGATE: BLOCKED
+written: docs/gates/preparation/P004_READINESS.json
+written: docs/gates/preparation/P004_READINESS.md
+resolved fact references: 4
+--- linux-x64-builder.template.json ---
+  manifest_kind   : template
+  template_id     : ENV-TPL-linux-x64-builder
+  role            : linux-builder
+  collected_at_utc: 2026-08-11T16:00:00Z
+  manifest_hash   : 607b16aa8e8a6e1902311971df1b80c22a8180ce3d02b1f7fb34a39f788623e0
+  not_recorded    : 19  ['os.distribution', 'os.kernel', 'os.architecture', 'os.glibc', 'cpu.model', 'cpu.cores', 'memory.total_kb', 'gpu.controllers', 'gpu.nvidia_driver', 'toolchain.gcc', 'toolchain.clang', 'toolchain.cmake', 'toolchain.ninja', 'toolchain.dotnet', 'toolchain.git', 'toolchain.python3', 'locale.lang', 'observability.perf', 'observability.strace']
+  sensitive hits  : 0
+  RESULT: PASS (schema valid, no sensitive fields)
+
+--- target-ipc.template.json ---
+  manifest_kind   : template
+  template_id     : ENV-TPL-target-ipc
+  role            : target-ipc
+  collected_at_utc: 2026-08-11T16:00:00Z
+  manifest_hash   : 175dd281e8e2844e551355014b3e7aedf7aa553f29f1416964b5da178f4ff802
+  not_recorded    : 22  ['os.distribution', 'os.kernel', 'os.architecture', 'os.glibc', 'cpu.model', 'cpu.cores', 'memory.total_kb', 'gpu.controllers', 'gpu.nvidia_driver', 'gpu.vram_bytes', 'display.panel', 'display.refresh_rate_hz', 'toolchain.gcc', 'toolchain.clang', 'toolchain.cmake', 'toolchain.ninja', 'toolchain.dotnet', 'toolchain.git', 'toolchain.python3', 'locale.lang', 'observability.perf', 'observability.strace']
+  sensitive hits  : 0
+  RESULT: PASS (schema valid, no sensitive fields)
+
+--- windows-dev-01-copy.json ---
+  manifest_kind   : instance
+  registry_id     : ENV-REG-20260811-0001
+  machine_id      : ENV-M-0001
+  machine_label   : dev-win-01  (display only)
+  role            : windows-dev
+  collected_at_utc: 2026-08-11T16:11:37Z
+  manifest_hash   : e1bb790a559dd7acd531d658b151efd866fb962b1f7d3349a8319c4d3d230f10
+  not_recorded    : 2  ['toolchain.ninja', 'toolchain.msvc_cl']
+  sensitive hits  : 0
+  RESULT: PASS (schema valid, no sensitive fields)
+
+--- windows-dev-01.json ---
+  manifest_kind   : instance
+  registry_id     : ENV-REG-20260811-0001
+  machine_id      : ENV-M-0001
+  machine_label   : dev-win-01  (display only)
+  role            : windows-dev
+  collected_at_utc: 2026-08-11T16:11:37Z
+  manifest_hash   : e1bb790a559dd7acd531d658b151efd866fb962b1f7d3349a8319c4d3d230f10
+  not_recorded    : 2  ['toolchain.ninja', 'toolchain.msvc_cl']
+  sensitive hits  : 0
+  RESULT: PASS (schema valid, no sensitive fields)
+
+--- registry identity ---
+    - duplicate registry_id 'ENV-REG-20260811-0001' in windows-dev-01.json and windows-dev-01-copy.json
+
+instances: 2   templates: 2 (templates are not environment facts)
+OVERALL: FAIL
+--- linux-x64-builder.template.json ---
+  manifest_kind   : template
+  template_id     : ENV-TPL-linux-x64-builder
+  role            : linux-builder
+  collected_at_utc: 2026-08-11T16:00:00Z
+  manifest_hash   : 607b16aa8e8a6e1902311971df1b80c22a8180ce3d02b1f7fb34a39f788623e0
+  not_recorded    : 19  ['os.distribution', 'os.kernel', 'os.architecture', 'os.glibc', 'cpu.model', 'cpu.cores', 'memory.total_kb', 'gpu.controllers', 'gpu.nvidia_driver', 'toolchain.gcc', 'toolchain.clang', 'toolchain.cmake', 'toolchain.ninja', 'toolchain.dotnet', 'toolchain.git', 'toolchain.python3', 'locale.lang', 'observability.perf', 'observability.strace']
+  sensitive hits  : 0
+  RESULT: PASS (schema valid, no sensitive fields)
+
+--- target-ipc.template.json ---
+  manifest_kind   : template
+  template_id     : ENV-TPL-target-ipc
+  role            : target-ipc
+  collected_at_utc: 2026-08-11T16:00:00Z
+  manifest_hash   : 175dd281e8e2844e551355014b3e7aedf7aa553f29f1416964b5da178f4ff802
+  not_recorded    : 22  ['os.distribution', 'os.kernel', 'os.architecture', 'os.glibc', 'cpu.model', 'cpu.cores', 'memory.total_kb', 'gpu.controllers', 'gpu.nvidia_driver', 'gpu.vram_bytes', 'display.panel', 'display.refresh_rate_hz', 'toolchain.gcc', 'toolchain.clang', 'toolchain.cmake', 'toolchain.ninja', 'toolchain.dotnet', 'toolchain.git', 'toolchain.python3', 'locale.lang', 'observability.perf', 'observability.strace']
+  sensitive hits  : 0
+  RESULT: PASS (schema valid, no sensitive fields)
+
+--- windows-dev-01.json ---
+  manifest_kind   : instance
+  registry_id     : ENV-REG-20260811-0001
+  machine_id      : ENV-M-0001
+  machine_label   : dev-win-01  (display only)
+  role            : windows-dev
+  collected_at_utc: 2026-08-11T16:11:37Z
+  manifest_hash   : e1bb790a559dd7acd531d658b151efd866fb962b1f7d3349a8319c4d3d230f10
+  not_recorded    : 2  ['toolchain.ninja', 'toolchain.msvc_cl']
+  sensitive hits  : 0
+  RESULT: PASS (schema valid, no sensitive fields)
+
+--- windows-dev-02.json ---
+  manifest_kind   : instance
+  registry_id     : ENV-REG-20260812-0001ok
+test_template_carrying_a_machine_id_is_rejected (test_p004_readiness.EnvironmentIdentityTests.test_template_carrying_a_machine_id_is_rejected) ... ok
+test_template_renamed_to_an_instance_is_rejected (test_p004_readiness.EnvironmentIdentityTests.test_template_renamed_to_an_instance_is_rejected) ... ok
+test_deleting_generation_status_fails_dataset_validation (test_p004_readiness.ExplicitGenerationStatusTests.test_deleting_generation_status_fails_dataset_validation) ... ok
+test_deleting_generation_status_fails_readiness_derivation (test_p004_readiness.ExplicitGenerationStatusTests.test_deleting_generation_status_fails_readiness_derivation) ...   - tests/data-manifests/smoke/smoke-replay-2d-mono8.json: generation_status must be stated explicitly as 'generated' or 'planned'; got None. The projection does not default it.
+DERIVE: FAIL (fact layer is inconsistent)
+ok
+test_deleting_generation_status_fails_the_schema_required_check (test_p004_readiness.ExplicitGenerationStatusTests.test_deleting_generation_status_fails_the_schema_required_check) ... ok
+test_every_shipped_manifest_states_generation_status (test_p004_readiness.ExplicitGenerationStatusTests.test_every_shipped_manifest_states_generation_status) ... ok
+test_generated_flipped_to_planned_is_not_derived_as_generated (test_p004_readiness.ExplicitGenerationStatusTests.test_generated_flipped_to_planned_is_not_derived_as_generated) ... ok
+test_generator_states_generation_status_on_a_fresh_manifest (test_p004_readiness.ExplicitGenerationStatusTests.test_generator_states_generation_status_on_a_fresh_manifest)
+A regenerated manifest must satisfy the new required field on its own. ... ok
+test_planned_flip_stays_blocked_even_when_attested (test_p004_readiness.ExplicitGenerationStatusTests.test_planned_flip_stays_blocked_even_when_attested)
+A payload hash still on disk must not rescue a manifest that declares planned. ... ok
+test_removing_the_schema_required_constraint_flips_the_verdict (test_p004_readiness.ExplicitGenerationStatusTests.test_removing_the_schema_required_constraint_flips_the_verdict)
+Proves the required constraint is what catches the omission, not something else. ... ok
+test_undeclared_manifest_is_not_counted_as_generated (test_p004_readiness.ExplicitGenerationStatusTests.test_undeclared_manifest_is_not_counted_as_generated) ... ok
+test_free_text_hardware_name_is_rejected (test_p004_readiness.PerformanceReferenceTests.test_free_text_hardware_name_is_rejected) ... ok
+test_fully_referenced_report_passes (test_p004_readiness.PerformanceReferenceTests.test_fully_referenced_report_passes) ... ok
+test_machine_id_not_matching_the_snapshot_is_rejected (test_p004_readiness.PerformanceReferenceTests.test_machine_id_not_matching_the_snapshot_is_rejected) ... ok
+test_missing_machine_id_is_rejected (test_p004_readiness.PerformanceReferenceTests.test_missing_machine_id_is_rejected) ... ok
+test_missing_registry_id_is_rejected (test_p004_readiness.PerformanceReferenceTests.test_missing_registry_id_is_rejected) ... ok
+test_snapshot_that_changed_after_the_report_is_rejected (test_p004_readiness.PerformanceReferenceTests.test_snapshot_that_changed_after_the_report_is_rejected) ... ok
+test_unregistered_dataset_reference_is_rejected (test_p004_readiness.PerformanceReferenceTests.test_unregistered_dataset_reference_is_rejected) ... ok
+test_five_million_cloud_does_not_satisfy_the_three_million_row (test_p004_readiness.PlannedAndNotRecordedTests.test_five_million_cloud_does_not_satisfy_the_three_million_row) ... ok
+test_missing_matrix_row_is_reported_not_silently_dropped (test_p004_readiness.PlannedAndNotRecordedTests.test_missing_matrix_row_is_reported_not_silently_dropped) ... ok
+test_not_recorded_required_field_stays_blocked_even_when_attested (test_p004_readiness.PlannedAndNotRecordedTests.test_not_recorded_required_field_stays_blocked_even_when_attested) ... ok
+test_planned_dataset_stays_blocked_even_when_fully_attested (test_p004_readiness.PlannedAndNotRecordedTests.test_planned_dataset_stays_blocked_even_when_fully_attested) ... ok
+test_template_cannot_satisfy_a_role_requirement (test_p004_readiness.PlannedAndNotRecordedTests.test_template_cannot_satisfy_a_role_requirement)
+Filling a template in does not turn it into a registered machine. ... ok
+test_dataset_validator_rejects_generated_data_relabelled_as_real (test_p004_readiness.SyntheticNeverRealTests.test_dataset_validator_rejects_generated_data_relabelled_as_real) ... ok
+test_requirement_demanding_real_evidence_blocks_synthetic_data (test_p004_readiness.SyntheticNeverRealTests.test_requirement_demanding_real_evidence_blocks_synthetic_data) ... ok
+test_synthetic_load_is_labelled_in_the_projection (test_p004_readiness.SyntheticNeverRealTests.test_synthetic_load_is_labelled_in_the_projection) ... ok
+
+----------------------------------------------------------------------
+Ran 46 tests in 4.457s
+
+OK
+
+  machine_id      : ENV-M-0001
+  machine_label   : dev-win-01  (display only)
+  role            : runtime-target
+  collected_at_utc: 2026-08-11T16:11:37Z
+  manifest_hash   : 0be45b94dec549a4ce021f0780f5b3593e390ec27a4652cf946c9997d11ec3ad
+  not_recorded    : 2  ['toolchain.ninja', 'toolchain.msvc_cl']
+  sensitive hits  : 0
+  RESULT: PASS (schema valid, no sensitive fields)
+
+--- registry identity ---
+    - machine_id 'ENV-M-0001' is registered with conflicting roles 'windows-dev' (windows-dev-01.json) and 'runtime-target' (windows-dev-02.json)
+
+instances: 2   templates: 2 (templates are not environment facts)
+OVERALL: FAIL
+status-roundtrip: frames=3 interval_ns=5000000 index_sha256=c58d0636412b0eb8¡­
+exit_code=0

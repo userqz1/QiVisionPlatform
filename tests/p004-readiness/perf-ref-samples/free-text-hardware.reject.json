@@ -1,0 +1,7 @@
+{
+  "schema_version": "qivision.env-reference/1",
+  "note": "Test vector for p004_readiness.py check-perf-ref. Contains no measurement and is not a performance result. Expected: FAIL (a hardware name is not an identity).",
+  "report_id": "SAMPLE-PERF-REF-FREE-TEXT",
+  "hardware": "AMD Ryzen 9 laptop with an RTX 5070 Ti, 16 GB RAM",
+  "build": "Release"
+}

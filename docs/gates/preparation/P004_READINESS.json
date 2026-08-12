@@ -1,0 +1,367 @@
+{
+  "schema_version": "qivision.p004-readiness/1",
+  "work_item": "WI-P004-CONSOLIDATION-001",
+  "requirements_spec_hash": "706aee57b6aaf15c1eecc865a1ad810d9be32e2b964aece3c7993492d44e465b",
+  "fact_inventory": {
+    "environment_instances": [
+      {
+        "registry_id": "ENV-REG-20260811-0001",
+        "machine_id": "ENV-M-0001",
+        "role": "windows-dev",
+        "manifest_hash": "e1bb790a559dd7acd531d658b151efd866fb962b1f7d3349a8319c4d3d230f10",
+        "path": "docs/gates/environment/manifests/windows-dev-01.json"
+      }
+    ],
+    "datasets": [
+      {
+        "dataset_id": "smoke-img-mono8",
+        "manifest_hash": "02fab9a52fbdde2720084438bfd32e48074f78d183ae275274aba501be41be06",
+        "source_kind": "synthetic",
+        "generation_status": "generated",
+        "path": "tests/data-manifests/smoke/smoke-img-mono8.json"
+      },
+      {
+        "dataset_id": "smoke-pc-organized-xyz-normal-conf",
+        "manifest_hash": "12ee38ce0c7cf144246a4327e511f3a09d3fcc844d8d61d6588336952cb2cb48",
+        "source_kind": "synthetic",
+        "generation_status": "generated",
+        "path": "tests/data-manifests/smoke/smoke-pc-organized-xyz-normal-conf.json"
+      },
+      {
+        "dataset_id": "smoke-pc-organized-xyz-rgb",
+        "manifest_hash": "c953ed0ba7014ba5425b41a7e79f3715d2cde933364ec47fe1fe602cb1644b1e",
+        "source_kind": "synthetic",
+        "generation_status": "generated",
+        "path": "tests/data-manifests/smoke/smoke-pc-organized-xyz-rgb.json"
+      },
+      {
+        "dataset_id": "smoke-pc-organized-xyz",
+        "manifest_hash": "b05494014b2ce5b98719abe34512aa75d81cdea1be732895019c175663b945b3",
+        "source_kind": "synthetic",
+        "generation_status": "generated",
+        "path": "tests/data-manifests/smoke/smoke-pc-organized-xyz.json"
+      },
+      {
+        "dataset_id": "smoke-pc-unorganized-xyz",
+        "manifest_hash": "614ee378d7874f72749697aee6212e4d4918bad281839d30570702d37acf455f",
+        "source_kind": "synthetic",
+        "generation_status": "generated",
+        "path": "tests/data-manifests/smoke/smoke-pc-unorganized-xyz.json"
+      },
+      {
+        "dataset_id": "smoke-replay-2d-mono8",
+        "manifest_hash": "4ce43162ddcec6168e75e41dfc433b6119d968bafee90109d89f1293ae68ac99",
+        "source_kind": "synthetic",
+        "generation_status": "generated",
+        "path": "tests/data-manifests/smoke/smoke-replay-2d-mono8.json"
+      },
+      {
+        "dataset_id": "pc-3m-organized-xyz-normal-conf",
+        "manifest_hash": "c6924146d3b1d1b3d93a9b76c1f7ef73ed3b1e66a91d85806699df61371480c6",
+        "source_kind": "synthetic",
+        "generation_status": "planned",
+        "path": "tests/data-manifests/large/pc-3m-organized-xyz-normal-conf.json"
+      },
+      {
+        "dataset_id": "pc-3m-organized-xyz-rgb",
+        "manifest_hash": "20f1d1ab4df4398cd88a17d808fecabf527ae7d1dad22de7099653c6bf596035",
+        "source_kind": "synthetic",
+        "generation_status": "planned",
+        "path": "tests/data-manifests/large/pc-3m-organized-xyz-rgb.json"
+      },
+      {
+        "dataset_id": "pc-3m-organized-xyz",
+        "manifest_hash": "a0d6f1ee13a7341a2c8c272533aeef358973f707196230e70b2f7b5146bc9a2d",
+        "source_kind": "synthetic",
+        "generation_status": "planned",
+        "path": "tests/data-manifests/large/pc-3m-organized-xyz.json"
+      },
+      {
+        "dataset_id": "pc-3m-unorganized-xyz-normal-conf",
+        "manifest_hash": "5e3d6c45fa0ceee41f42844692df1c9334bde7234c10ba8e76ee1c2e56bf3d26",
+        "source_kind": "synthetic",
+        "generation_status": "planned",
+        "path": "tests/data-manifests/large/pc-3m-unorganized-xyz-normal-conf.json"
+      },
+      {
+        "dataset_id": "pc-3m-unorganized-xyz-rgb",
+        "manifest_hash": "2153ffbca14907d8b3f9900f2ebd8e30ab0bf0dc6fd5ef017943b8da5fe03221",
+        "source_kind": "synthetic",
+        "generation_status": "planned",
+        "path": "tests/data-manifests/large/pc-3m-unorganized-xyz-rgb.json"
+      },
+      {
+        "dataset_id": "pc-3m-unorganized-xyz",
+        "manifest_hash": "8ce7b031d91ec55b32d77aa20ffd2b631531e6bad12e0e416dc158f4b4f196f8",
+        "source_kind": "synthetic",
+        "generation_status": "planned",
+        "path": "tests/data-manifests/large/pc-3m-unorganized-xyz.json"
+      },
+      {
+        "dataset_id": "pc-5m-organized-xyz-normal-conf",
+        "manifest_hash": "6c3973759c41aafa894138cdf92408f2bffa737a8d0130f4a22711e98aa37b9b",
+        "source_kind": "synthetic",
+        "generation_status": "planned",
+        "path": "tests/data-manifests/large/pc-5m-organized-xyz-normal-conf.json"
+      },
+      {
+        "dataset_id": "pc-5m-organized-xyz-rgb",
+        "manifest_hash": "be0fb6f07bb01cc2ef231f9686d06d57f4bf1d6916578ebc7c287d86d52cd82a",
+        "source_kind": "synthetic",
+        "generation_status": "planned",
+        "path": "tests/data-manifests/large/pc-5m-organized-xyz-rgb.json"
+      },
+      {
+        "dataset_id": "pc-5m-organized-xyz",
+        "manifest_hash": "0fcacc94b70252ff9aa13392245d0bae07041a5ca15bd70f8845a9c3acc0c7f5",
+        "source_kind": "synthetic",
+        "generation_status": "planned",
+        "path": "tests/data-manifests/large/pc-5m-organized-xyz.json"
+      },
+      {
+        "dataset_id": "pc-5m-unorganized-xyz-normal-conf",
+        "manifest_hash": "8422605922cf804832159174162cf34bcbee25d279af17601a4a42ace6605633",
+        "source_kind": "synthetic",
+        "generation_status": "planned",
+        "path": "tests/data-manifests/large/pc-5m-unorganized-xyz-normal-conf.json"
+      },
+      {
+        "dataset_id": "pc-5m-unorganized-xyz-rgb",
+        "manifest_hash": "9a77b4f508e04bc4f8288c2e471439c7c0102a06376a3cd4b685997f409b3e59",
+        "source_kind": "synthetic",
+        "generation_status": "planned",
+        "path": "tests/data-manifests/large/pc-5m-unorganized-xyz-rgb.json"
+      },
+      {
+        "dataset_id": "pc-5m-unorganized-xyz",
+        "manifest_hash": "442c6b1f34c16bd90364540b39f9e24df1b54734053e04dfbaf0dc6307287f89",
+        "source_kind": "synthetic",
+        "generation_status": "planned",
+        "path": "tests/data-manifests/large/pc-5m-unorganized-xyz.json"
+      }
+    ]
+  },
+  "rows": [
+    {
+      "requirement_id": "P004-ENV-WIN-BUILD",
+      "title": "Windows x64 build environment is registered and repeatable",
+      "scope_role_or_dataset": "windows-dev",
+      "fact_domain": "environment",
+      "fact_ref": {
+        "kind": "environment",
+        "registry_id": "ENV-REG-20260811-0001",
+        "machine_id": "ENV-M-0001",
+        "manifest_hash": "e1bb790a559dd7acd531d658b151efd866fb962b1f7d3349a8319c4d3d230f10",
+        "path": "docs/gates/environment/manifests/windows-dev-01.json"
+      },
+      "status": "BLOCKED",
+      "blocking_reasons": [
+        "required field 'toolchain.msvc_cl' is not_recorded (command produced no value)"
+      ],
+      "notes": [],
+      "evidence_refs": [],
+      "reviewed_by": null,
+      "reviewed_utc": null
+    },
+    {
+      "requirement_id": "P004-ENV-LINUX-BUILD",
+      "title": "Linux x64 build environment is registered and repeatable",
+      "scope_role_or_dataset": "linux-builder",
+      "fact_domain": "environment",
+      "fact_ref": null,
+      "status": "BLOCKED",
+      "blocking_reasons": [
+        "no registered environment instance declares role 'linux-builder'. A *.template.json shell carries no machine_id and is not a fact."
+      ],
+      "notes": [],
+      "evidence_refs": [],
+      "reviewed_by": null,
+      "reviewed_utc": null
+    },
+    {
+      "requirement_id": "P004-ENV-STUDIO-HOST",
+      "title": "Studio engineering workstation role is resolved",
+      "scope_role_or_dataset": "studio-workstation",
+      "fact_domain": "environment",
+      "fact_ref": null,
+      "status": "BLOCKED",
+      "blocking_reasons": [
+        "no registered environment instance declares role 'studio-workstation'. A *.template.json shell carries no machine_id and is not a fact."
+      ],
+      "notes": [],
+      "evidence_refs": [],
+      "reviewed_by": null,
+      "reviewed_utc": null
+    },
+    {
+      "requirement_id": "P004-ENV-RUNTIME-TARGET",
+      "title": "Runtime target machine role is resolved",
+      "scope_role_or_dataset": "runtime-target",
+      "fact_domain": "environment",
+      "fact_ref": null,
+      "status": "BLOCKED",
+      "blocking_reasons": [
+        "no registered environment instance declares role 'runtime-target'. A *.template.json shell carries no machine_id and is not a fact."
+      ],
+      "notes": [],
+      "evidence_refs": [],
+      "reviewed_by": null,
+      "reviewed_utc": null
+    },
+    {
+      "requirement_id": "P004-ENV-VIEWER3D-TARGET",
+      "title": "Viewer3D target machine role is resolved",
+      "scope_role_or_dataset": "viewer3d-target",
+      "fact_domain": "environment",
+      "fact_ref": null,
+      "status": "BLOCKED",
+      "blocking_reasons": [
+        "no registered environment instance declares role 'viewer3d-target'. A *.template.json shell carries no machine_id and is not a fact."
+      ],
+      "notes": [],
+      "evidence_refs": [],
+      "reviewed_by": null,
+      "reviewed_utc": null
+    },
+    {
+      "requirement_id": "P004-ENV-TARGET-IPC",
+      "title": "Representative target industrial PC is registered with a selection basis",
+      "scope_role_or_dataset": "target-ipc",
+      "fact_domain": "environment",
+      "fact_ref": null,
+      "status": "BLOCKED",
+      "blocking_reasons": [
+        "no registered environment instance declares role 'target-ipc'. A *.template.json shell carries no machine_id and is not a fact."
+      ],
+      "notes": [],
+      "evidence_refs": [],
+      "reviewed_by": null,
+      "reviewed_utc": null
+    },
+    {
+      "requirement_id": "P004-DATA-REPLAY-2D",
+      "title": "Standard 2D Replay is generated, hashed and structurally summarised",
+      "scope_role_or_dataset": "standard-2d-replay",
+      "fact_domain": "test_data",
+      "fact_ref": {
+        "kind": "test_data",
+        "dataset_id": "smoke-replay-2d-mono8",
+        "manifest_hash": "4ce43162ddcec6168e75e41dfc433b6119d968bafee90109d89f1293ae68ac99",
+        "path": "tests/data-manifests/smoke/smoke-replay-2d-mono8.json"
+      },
+      "status": "NOT_VERIFIED",
+      "blocking_reasons": [],
+      "notes": [
+        "SYNTHETIC: valid as an entry load, never as evidence of real sensor accuracy, noise or device performance",
+        "revalidation_required: the Data Contract snapshot this dataset was built against is a CANDIDATE"
+      ],
+      "evidence_refs": [],
+      "reviewed_by": null,
+      "reviewed_utc": null
+    },
+    {
+      "requirement_id": "P004-DATA-PC-3M-ORG",
+      "title": "3 million point organized cloud (XYZ, NaN policy, 1/5/10/30 Hz)",
+      "scope_role_or_dataset": "pointcloud-3m-organized",
+      "fact_domain": "test_data",
+      "fact_ref": {
+        "kind": "test_data",
+        "dataset_id": "pc-3m-organized-xyz",
+        "manifest_hash": "a0d6f1ee13a7341a2c8c272533aeef358973f707196230e70b2f7b5146bc9a2d",
+        "path": "tests/data-manifests/large/pc-3m-organized-xyz.json"
+      },
+      "status": "BLOCKED",
+      "blocking_reasons": [
+        "dataset is 'planned': no payload exists and no content hash can be recomputed",
+        "dynamic replacement rates [1, 5, 10, 30] Hz are not declared by the dataset manifest (dynamic_sequence.rates_hz)"
+      ],
+      "notes": [
+        "other candidates: pc-3m-organized-xyz-rgb, pc-3m-organized-xyz-normal-conf",
+        "SYNTHETIC: valid as an entry load, never as evidence of real sensor accuracy, noise or device performance",
+        "revalidation_required: the Data Contract snapshot this dataset was built against is a CANDIDATE"
+      ],
+      "evidence_refs": [],
+      "reviewed_by": null,
+      "reviewed_utc": null
+    },
+    {
+      "requirement_id": "P004-DATA-PC-3M-UNORG",
+      "title": "3 million point unorganized cloud (XYZ+RGB, 1/5/10/30 Hz)",
+      "scope_role_or_dataset": "pointcloud-3m-unorganized",
+      "fact_domain": "test_data",
+      "fact_ref": {
+        "kind": "test_data",
+        "dataset_id": "pc-3m-unorganized-xyz-rgb",
+        "manifest_hash": "2153ffbca14907d8b3f9900f2ebd8e30ab0bf0dc6fd5ef017943b8da5fe03221",
+        "path": "tests/data-manifests/large/pc-3m-unorganized-xyz-rgb.json"
+      },
+      "status": "BLOCKED",
+      "blocking_reasons": [
+        "dataset is 'planned': no payload exists and no content hash can be recomputed",
+        "dynamic replacement rates [1, 5, 10, 30] Hz are not declared by the dataset manifest (dynamic_sequence.rates_hz)"
+      ],
+      "notes": [
+        "SYNTHETIC: valid as an entry load, never as evidence of real sensor accuracy, noise or device performance",
+        "revalidation_required: the Data Contract snapshot this dataset was built against is a CANDIDATE"
+      ],
+      "evidence_refs": [],
+      "reviewed_by": null,
+      "reviewed_utc": null
+    },
+    {
+      "requirement_id": "P004-DATA-PC-5M-ORG",
+      "title": "5 million point organized cloud (XYZ+Normal+Confidence, NaN, 1/5/10/30 Hz)",
+      "scope_role_or_dataset": "pointcloud-5m-organized",
+      "fact_domain": "test_data",
+      "fact_ref": {
+        "kind": "test_data",
+        "dataset_id": "pc-5m-organized-xyz-normal-conf",
+        "manifest_hash": "6c3973759c41aafa894138cdf92408f2bffa737a8d0130f4a22711e98aa37b9b",
+        "path": "tests/data-manifests/large/pc-5m-organized-xyz-normal-conf.json"
+      },
+      "status": "BLOCKED",
+      "blocking_reasons": [
+        "dataset is 'planned': no payload exists and no content hash can be recomputed",
+        "dynamic replacement rates [1, 5, 10, 30] Hz are not declared by the dataset manifest (dynamic_sequence.rates_hz)"
+      ],
+      "notes": [
+        "SYNTHETIC: valid as an entry load, never as evidence of real sensor accuracy, noise or device performance",
+        "revalidation_required: the Data Contract snapshot this dataset was built against is a CANDIDATE"
+      ],
+      "evidence_refs": [],
+      "reviewed_by": null,
+      "reviewed_utc": null
+    },
+    {
+      "requirement_id": "P004-DATA-PC-5M-UNORG",
+      "title": "5 million point unorganized cloud (XYZ+RGB+Normal+Confidence, 1/5/10/30 Hz)",
+      "scope_role_or_dataset": "pointcloud-5m-unorganized",
+      "fact_domain": "test_data",
+      "fact_ref": null,
+      "status": "BLOCKED",
+      "blocking_reasons": [
+        "no registered dataset satisfies {\"logical_type\": \"PointCloud\", \"nominal_points\": 5000000, \"organized\": false, \"required_field_set\": [\"x\", \"y\", \"z\", \"r\", \"g\", \"b\", \"nx\", \"ny\", \"nz\", \"confidence\"]}"
+      ],
+      "notes": [],
+      "evidence_refs": [],
+      "reviewed_by": null,
+      "reviewed_utc": null
+    },
+    {
+      "requirement_id": "P004-REVIEW-INDEPENDENT",
+      "title": "Non-Builder review evidence covers every registered P-004 fact",
+      "scope_role_or_dataset": "all-registered-facts",
+      "fact_domain": "review",
+      "fact_ref": null,
+      "status": "BLOCKED",
+      "blocking_reasons": [
+        "0 of 19 registered facts carry a non-Builder review attestation (docs/gates/preparation/P004_REVIEW_ATTESTATIONS.json)"
+      ],
+      "notes": [],
+      "evidence_refs": [],
+      "reviewed_by": null,
+      "reviewed_utc": null
+    }
+  ],
+  "aggregate_status": "BLOCKED"
+}

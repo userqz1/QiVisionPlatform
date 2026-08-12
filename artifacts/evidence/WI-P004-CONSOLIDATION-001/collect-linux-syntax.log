@@ -1,0 +1,2 @@
+$ bash -n tools/environment-inventory/collect_linux.sh
+exit_code=0

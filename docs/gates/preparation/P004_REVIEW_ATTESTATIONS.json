@@ -1,0 +1,13 @@
+{
+  "schema_version": "qivision.p004-review-attestations/1",
+  "work_item": "WI-P004-CONSOLIDATION-001",
+  "description": "Non-Builder review attestations over registered P-004 facts. An attestation pins one fact identity AND that fact's manifest_hash: if the fact changes afterwards the attestation stops counting, so a reviewed status can never survive an unreviewed edit. The Builder of a fact must not write an attestation for it.",
+  "entry_rules": [
+    "reviewed_by names the independent Reviewer, who must not be the Builder of the fact.",
+    "reviewer_is_builder must be false; the readiness tool ignores any entry where it is not.",
+    "fact_ref.manifest_hash is the canonical-JSON SHA-256 reported by the fact validators.",
+    "evidence_refs point at raw command logs bound by hash in the Evidence Manifest.",
+    "An attestation records only that an independent re-check happened. It is not architecture approval and does not close a Gate."
+  ],
+  "attestations": []
+}

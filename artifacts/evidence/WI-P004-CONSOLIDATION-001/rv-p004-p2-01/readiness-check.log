@@ -1,0 +1,3 @@
+$ python tools/p004-readiness/p004_readiness.py check --repo-root .
+CHECK: OK (report matches the facts; aggregate BLOCKED)
+exit_code=0

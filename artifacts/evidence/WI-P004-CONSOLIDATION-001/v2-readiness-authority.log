@@ -1,0 +1,20 @@
+WI-P004-CONSOLIDATION-001 readiness, cross-reference, and authority checks
+Audited subject: b3b599980a5da157438ff07891219a472daa5789
+
+Commands executed independently:
+  python tools/p004-readiness/p004_readiness.py derive --repo-root .
+  python tools/p004-readiness/p004_readiness.py check --repo-root .
+  python tools/p004-readiness/p004_readiness.py xref --repo-root .
+  python tools/p004-readiness/p004_readiness.py authority --repo-root .
+
+Exit codes: 0, 0, 0, 0
+Observed results:
+  derive: aggregate status BLOCKED; generated projections unchanged
+  check: report matches source facts; aggregate BLOCKED
+  xref: 5 references checked; OK
+  authority: 6 paths checked; exactly one environment authority, one test-data
+             authority, and one derived readiness report; OK
+  git status after derivation: clean
+
+The BLOCKED aggregate is the intended fail-closed result for missing external
+Linux/target-machine/real-device inputs; it is not upgraded to READY.

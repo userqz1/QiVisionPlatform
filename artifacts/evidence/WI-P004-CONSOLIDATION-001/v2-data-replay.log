@@ -1,0 +1,32 @@
+WI-P004-CONSOLIDATION-001 dataset and Replay validation
+Audited subject: b3b599980a5da157438ff07891219a472daa5789
+
+Command:
+  python tools/testdata-generation/validate_datasets.py --dir tests/data-manifests/smoke --dir tests/data-manifests/large --repo-root .
+
+Exit code: 0
+Observed result:
+  Manifests: 18
+  generated: 6
+  planned: 12
+  undeclared generation_status: 0
+  real-device datasets: 0
+  VALIDATE OK
+
+Command:
+  python tools/testdata-generation/read_replay.py tests/data-manifests/smoke/smoke-replay-2d-mono8.json --repo-root .
+
+Exit code: 0
+Observed result:
+  frame_count: 5
+  first timestamp_ns: 0
+  last timestamp_ns: 40000000
+  interval_ns: 10000000
+  timestamps monotonic: true
+  frame identities unique: true
+  payload: Mono8, 64x48, stride 64
+  structural summary independently recomputed
+  READ-REPLAY OK
+
+All twelve large datasets remain planned/not generated. No real camera, 3D,
+Linux, GPU, or representative target evidence is claimed.
