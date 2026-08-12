@@ -39,5 +39,8 @@ The R-BASE item remains Active until its candidate and Evidence Manifest pass in
 ## Documentation work
 
 1. [`WI-DOC-VIS-001`](./WI-DOC-VIS-001_Architecture_Visualization.md) — Mermaid navigation diagrams for the trunk, module-boundary and data-management documents.
+2. [`WI-STUDIO-UI-ARCH-001`](./WI-STUDIO-UI-ARCH-001_Studio_UI_Node_Editor_Architecture.md) — Studio UI component ownership, graphical workflow/node editor, property editor, Undo/Redo, Viewer integration and replaceable canvas boundary.
 
 Diagrams only restate clauses and tables that already exist. This item changes no architecture semantics, approval state, decision id or product boundary, and authorizes no implementation.
+
+`WI-STUDIO-UI-ARCH-001` produces a contract-adjacent architecture candidate, not Studio code and not a D9 vendor decision. Its Builder may only consume unapproved Workflow/Project/Data semantics as explicitly labelled candidates; it must not create a sixth long-term contract or allow UI components to own Runtime execution semantics.
