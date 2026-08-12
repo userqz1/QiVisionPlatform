@@ -24,6 +24,10 @@ These two L3 tasks use separate worktrees and may run concurrently with the Clau
 
 Both tasks are read-only with respect to contract and architecture source documents. Their outputs are review inputs, not approvals or source corrections.
 
+## Contract source remediation
+
+1. [`WI-DCS-PREAPPROVAL-001`](./WI-DCS-PREAPPROVAL-001_Semantic_Clarifications.md) — the single-writer DC-S pre-approval edit that narrows DC-1, defines camera/projection origins, completes organized-point invalidity, and records the DC-12 to DC-14 dependency. It keeps every DC item unapproved.
+
 ## Integrator and architecture work
 
 1. [`WI-P002-INT-001`](./WI-P002-INT-001_Integrator_Governance.md) — repeatable mechanical review harness and first-batch integration gate.
