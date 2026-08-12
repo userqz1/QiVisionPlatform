@@ -17,6 +17,11 @@ public partial class App : Application
         smokeReportPath = smoke ? e.Args[1] : null;
         ulong smokePointCount = GetArgument(e.Args, "--points", 1_000_000UL);
         int smokeDynamicHz = GetArgument(e.Args, "--hz", 0);
+        string smokePath = GetStringArgument(e.Args, "--path", "both").ToLowerInvariant();
+        if (smokePath is not ("both" or "hwnd" or "d3dimage"))
+        {
+            throw new ArgumentException("--path must be both, hwnd or d3dimage");
+        }
         DispatcherUnhandledException += OnDispatcherUnhandledException;
 
         var window = new MainWindow();
@@ -33,6 +38,7 @@ public partial class App : Application
         window.Top = -20_000;
         window.Width = 1000;
         window.Height = 700;
+        window.ConfigurePath(smokePath);
         window.ApplyProfile(new ViewerProfile(smokePointCount, smokeDynamicHz));
         var runClock = Stopwatch.StartNew();
         window.Show();
@@ -46,20 +52,21 @@ public partial class App : Application
             timer.Stop();
             try
             {
-                (NativeMethods.NativeStats hwnd, NativeMethods.NativeStats d3dImage) = window.GetSmokeSnapshot();
+                (NativeMethods.NativeStats? hwnd, NativeMethods.NativeStats? d3dImage) = window.GetSmokeSnapshot();
                 double elapsedSeconds = runClock.Elapsed.TotalSeconds;
-                bool passed = hwnd.RenderedFrames > 0 && d3dImage.RenderedFrames > 0;
+                bool passed = (hwnd?.RenderedFrames ?? 1) > 0 && (d3dImage?.RenderedFrames ?? 1) > 0;
                 WriteSmokeReport(new
                 {
                     status = passed ? "PASS" : "BLOCK",
                     synthetic = true,
                     timing_scope = "CPU submission only",
-                    execution_model = "prototype WPF UI-thread submission; not the candidate production threading model",
+                    execution_model = "native render thread with bounded latest-value profile commands; WPF only pulses/presents",
                     requested_point_count = smokePointCount,
                     requested_dynamic_hz = smokeDynamicHz,
+                    requested_path = smokePath,
                     measurement_elapsed_seconds = elapsedSeconds,
-                    hwnd = ToSerializable(hwnd, elapsedSeconds),
-                    d3dimage = ToSerializable(d3dImage, elapsedSeconds)
+                    hwnd = hwnd.HasValue ? ToSerializable(hwnd.Value, elapsedSeconds) : null,
+                    d3dimage = d3dImage.HasValue ? ToSerializable(d3dImage.Value, elapsedSeconds) : null
                 });
                 window.Close();
                 Shutdown(passed ? 0 : 2);
@@ -106,6 +113,9 @@ public partial class App : Application
         rendered_frames = stats.RenderedFrames,
         uploaded_frames = stats.UploadedFrames,
         uploaded_bytes = stats.UploadedBytes,
+        ui_presented_frames = stats.UiPresentedFrames,
+        ui_present_skipped_frames = stats.UiPresentSkippedFrames,
+        requested_dynamic_hz_native = stats.RequestedDynamicHz,
         achieved_render_fps = stats.RenderedFrames / elapsedSeconds,
         achieved_dynamic_upload_hz = Math.Max(0UL, stats.UploadedFrames - 1) / elapsedSeconds,
         last_render_submit_ms = stats.LastRenderSubmitMs,
@@ -116,5 +126,11 @@ public partial class App : Application
     {
         int index = Array.FindIndex(args, value => string.Equals(value, name, StringComparison.OrdinalIgnoreCase));
         return index >= 0 && index + 1 < args.Length && T.TryParse(args[index + 1], null, out T value) ? value : fallback;
+    }
+
+    private static string GetStringArgument(string[] args, string name, string fallback)
+    {
+        int index = Array.FindIndex(args, value => string.Equals(value, name, StringComparison.OrdinalIgnoreCase));
+        return index >= 0 && index + 1 < args.Length ? args[index + 1] : fallback;
     }
 }

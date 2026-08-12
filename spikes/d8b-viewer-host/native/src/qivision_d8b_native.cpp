@@ -8,6 +8,7 @@
 #include <wrl/client.h>
 
 #include <algorithm>
+#include <atomic>
 #include <chrono>
 #include <cmath>
 #include <cstddef>
@@ -17,10 +18,13 @@
 #include <iterator>
 #include <limits>
 #include <memory>
+#include <mutex>
 #include <new>
 #include <stdexcept>
 #include <string>
+#include <thread>
 #include <utility>
+#include <vector>
 
 using Microsoft::WRL::ComPtr;
 
@@ -216,6 +220,10 @@ public:
         check_hresult(device_->CreateBuffer(&description, nullptr, &replacement), "ID3D11Device::CreateBuffer(vertex)");
         point_buffer_ = std::move(replacement);
         point_count_ = point_count;
+        source_frames_[0].resize(static_cast<size_t>(point_count_));
+        source_frames_[1].resize(static_cast<size_t>(point_count_));
+        generate_frame(source_frames_[0], 0);
+        generate_frame(source_frames_[1], 1);
         update_points(0);
     }
 
@@ -224,7 +232,17 @@ public:
         D3D11_MAPPED_SUBRESOURCE mapped{};
         check_hresult(context_->Map(point_buffer_.Get(), 0, D3D11_MAP_WRITE_DISCARD, 0, &mapped), "ID3D11DeviceContext::Map(points)");
 
-        auto* vertices = static_cast<Vertex*>(mapped.pData);
+        const auto& source = source_frames_[frame_index & 1u];
+        std::memcpy(mapped.pData, source.data(), source.size() * sizeof(Vertex));
+        context_->Unmap(point_buffer_.Get(), 0);
+
+        ++stats_.uploaded_frames;
+        stats_.uploaded_bytes += point_count_ * sizeof(Vertex);
+        stats_.last_upload_submit_ms = elapsed_ms(start);
+        stats_.point_count = point_count_;
+    }
+
+    void generate_frame(std::vector<Vertex>& vertices, uint64_t frame_index) const {
         const uint64_t side = static_cast<uint64_t>(std::ceil(std::sqrt(static_cast<double>(point_count_))));
         const float denominator = static_cast<float>(std::max<uint64_t>(side - 1, 1));
         const uint32_t frame_seed = static_cast<uint32_t>(frame_index * 0x9e3779b9u);
@@ -240,12 +258,6 @@ public:
             const uint32_t b = 80u + ((mixed >> 16u) & 0x7fu);
             vertices[index] = Vertex{x, -y, z, r | (g << 8u) | (b << 16u) | 0xff000000u};
         }
-        context_->Unmap(point_buffer_.Get(), 0);
-
-        ++stats_.uploaded_frames;
-        stats_.uploaded_bytes += point_count_ * sizeof(Vertex);
-        stats_.last_upload_submit_ms = elapsed_ms(start);
-        stats_.point_count = point_count_;
     }
 
     void render(double elapsed_seconds) {
@@ -497,6 +509,7 @@ private:
     ComPtr<ID3D11VertexShader> vertex_shader_;
     ComPtr<ID3D11PixelShader> pixel_shader_;
     ComPtr<ID3D11InputLayout> input_layout_;
+    std::vector<Vertex> source_frames_[2];
 
     ComPtr<IDirect3D9Ex> d3d9_;
     ComPtr<IDirect3DDevice9Ex> d3d9_device_;
@@ -506,11 +519,190 @@ private:
     qv_d8b_stats stats_{};
 };
 
-Renderer* as_renderer(qv_d8b_handle handle) {
+class AsyncRenderer final {
+public:
+    AsyncRenderer(TargetKind kind, HWND parent, uint32_t width, uint32_t height, uint64_t point_count)
+        : kind_(kind), requested_point_count_(point_count), renderer_(std::make_unique<Renderer>(kind, parent, width, height, point_count)) {
+        cached_stats_ = renderer_->stats();
+        worker_ = std::jthread([this](std::stop_token stop_token) { run(stop_token); });
+    }
+
+    ~AsyncRenderer() {
+        worker_.request_stop();
+        if (worker_.joinable()) {
+            worker_.join();
+        }
+    }
+
+    AsyncRenderer(const AsyncRenderer&) = delete;
+    AsyncRenderer& operator=(const AsyncRenderer&) = delete;
+
+    HWND child_hwnd() {
+        std::scoped_lock lock(render_mutex_);
+        throw_if_worker_failed();
+        return renderer_->child_hwnd();
+    }
+
+    IDirect3DSurface9* d3d9_surface() {
+        std::scoped_lock lock(render_mutex_);
+        throw_if_worker_failed();
+        return renderer_->d3d9_surface();
+    }
+
+    void resize(uint32_t width, uint32_t height) {
+        std::scoped_lock lock(render_mutex_);
+        throw_if_worker_failed();
+        renderer_->resize(width, height);
+    }
+
+    void set_point_count(uint64_t point_count) {
+        if (point_count == 0 || point_count > kMaximumPointCount) {
+            throw std::runtime_error("point_count must be between 1 and 8,000,000");
+        }
+        requested_point_count_.store(point_count, std::memory_order_release);
+    }
+
+    void set_dynamic_rate(uint32_t dynamic_hz) {
+        if (dynamic_hz > 120) {
+            throw std::runtime_error("dynamic_hz must be between 0 and 120");
+        }
+        requested_dynamic_hz_.store(dynamic_hz, std::memory_order_release);
+    }
+
+    void request_frame(uint64_t frame_index) noexcept {
+        requested_frame_.store(frame_index, std::memory_order_release);
+        manual_frame_serial_.fetch_add(1, std::memory_order_acq_rel);
+    }
+
+    void pulse(double elapsed_seconds) {
+        (void)elapsed_seconds;
+        throw_if_worker_failed();
+    }
+
+    int32_t try_begin_ui_present() {
+        if (kind_ != TargetKind::d3dimage) {
+            throw std::runtime_error("UI surface presentation is only valid for the D3DImage target");
+        }
+        if (!render_mutex_.try_lock()) {
+            ui_present_skipped_frames_.fetch_add(1, std::memory_order_relaxed);
+            return 0;
+        }
+        present_owner_ = std::this_thread::get_id();
+        try {
+            throw_if_worker_failed();
+        } catch (...) {
+            present_owner_ = {};
+            render_mutex_.unlock();
+            throw;
+        }
+        return 1;
+    }
+
+    void end_ui_present() {
+        if (present_owner_ != std::this_thread::get_id()) {
+            throw std::runtime_error("UI presentation lock is not owned by the calling thread");
+        }
+        ui_presented_frames_.fetch_add(1, std::memory_order_relaxed);
+        present_owner_ = {};
+        render_mutex_.unlock();
+    }
+
+    qv_d8b_stats stats() {
+        throw_if_worker_failed();
+        std::scoped_lock lock(stats_mutex_);
+        auto result = cached_stats_;
+        result.ui_presented_frames = ui_presented_frames_.load(std::memory_order_relaxed);
+        result.ui_present_skipped_frames = ui_present_skipped_frames_.load(std::memory_order_relaxed);
+        result.requested_dynamic_hz = requested_dynamic_hz_.load(std::memory_order_acquire);
+        return result;
+    }
+
+private:
+    void run(std::stop_token stop_token) noexcept {
+        try {
+            using clock = std::chrono::steady_clock;
+            constexpr auto render_period = std::chrono::duration<double>(1.0 / 60.0);
+            const auto started = clock::now();
+            auto next_render = started;
+            auto next_upload = started;
+            uint64_t applied_point_count = requested_point_count_.load(std::memory_order_acquire);
+            uint64_t applied_manual_serial = manual_frame_serial_.load(std::memory_order_acquire);
+            uint32_t applied_dynamic_hz = 0;
+            uint64_t dynamic_frame = 0;
+
+            while (!stop_token.stop_requested()) {
+                const auto now = clock::now();
+                const uint64_t requested_count = requested_point_count_.load(std::memory_order_acquire);
+                const uint64_t manual_serial = manual_frame_serial_.load(std::memory_order_acquire);
+                const uint32_t dynamic_hz = requested_dynamic_hz_.load(std::memory_order_acquire);
+
+                {
+                    std::scoped_lock lock(render_mutex_);
+                    if (requested_count != applied_point_count) {
+                        renderer_->set_point_count(requested_count);
+                        applied_point_count = requested_count;
+                    }
+                    if (manual_serial != applied_manual_serial) {
+                        renderer_->update_points(requested_frame_.load(std::memory_order_acquire));
+                        applied_manual_serial = manual_serial;
+                    }
+                    if (dynamic_hz != applied_dynamic_hz) {
+                        applied_dynamic_hz = dynamic_hz;
+                        next_upload = now;
+                    }
+                    if (dynamic_hz > 0 && now >= next_upload) {
+                        renderer_->update_points(++dynamic_frame);
+                        next_upload = clock::now() + std::chrono::duration_cast<clock::duration>(std::chrono::duration<double>(1.0 / dynamic_hz));
+                    }
+                    renderer_->render(std::chrono::duration<double>(now - started).count());
+                    const auto snapshot = renderer_->stats();
+                    {
+                        std::scoped_lock stats_lock(stats_mutex_);
+                        cached_stats_ = snapshot;
+                    }
+                }
+
+                next_render = std::max(next_render + std::chrono::duration_cast<clock::duration>(render_period), clock::now());
+                std::this_thread::sleep_until(next_render);
+            }
+        } catch (const std::exception& error) {
+            std::scoped_lock lock(error_mutex_);
+            worker_error_ = error.what();
+        } catch (...) {
+            std::scoped_lock lock(error_mutex_);
+            worker_error_ = "unknown native render-thread failure";
+        }
+    }
+
+    void throw_if_worker_failed() {
+        std::scoped_lock lock(error_mutex_);
+        if (!worker_error_.empty()) {
+            throw std::runtime_error(worker_error_);
+        }
+    }
+
+    TargetKind kind_;
+    std::atomic<uint64_t> requested_point_count_;
+    std::atomic<uint32_t> requested_dynamic_hz_{0};
+    std::atomic<uint64_t> requested_frame_{0};
+    std::atomic<uint64_t> manual_frame_serial_{0};
+    std::atomic<uint64_t> ui_presented_frames_{0};
+    std::atomic<uint64_t> ui_present_skipped_frames_{0};
+    std::mutex render_mutex_;
+    std::mutex error_mutex_;
+    std::mutex stats_mutex_;
+    std::thread::id present_owner_{};
+    std::string worker_error_;
+    qv_d8b_stats cached_stats_{};
+    std::unique_ptr<Renderer> renderer_;
+    std::jthread worker_;
+};
+
+AsyncRenderer* as_renderer(qv_d8b_handle handle) {
     if (handle == nullptr) {
         throw std::runtime_error("renderer handle is null");
     }
-    return static_cast<Renderer*>(handle);
+    return static_cast<AsyncRenderer*>(handle);
 }
 
 template <typename Function>
@@ -547,13 +739,13 @@ qv_d8b_handle create_guarded(Function&& function) noexcept {
 
 qv_d8b_handle QV_D8B_CALL qv_d8b_create_hwnd(void* parent_hwnd, uint32_t width, uint32_t height, uint64_t point_count) {
     return create_guarded([&] {
-        return std::make_unique<Renderer>(TargetKind::child_hwnd, static_cast<HWND>(parent_hwnd), width, height, point_count);
+        return std::make_unique<AsyncRenderer>(TargetKind::child_hwnd, static_cast<HWND>(parent_hwnd), width, height, point_count);
     });
 }
 
 qv_d8b_handle QV_D8B_CALL qv_d8b_create_d3dimage(uint32_t width, uint32_t height, uint64_t point_count) {
     return create_guarded([&] {
-        return std::make_unique<Renderer>(TargetKind::d3dimage, nullptr, width, height, point_count);
+        return std::make_unique<AsyncRenderer>(TargetKind::d3dimage, nullptr, width, height, point_count);
     });
 }
 
@@ -583,12 +775,26 @@ int32_t QV_D8B_CALL qv_d8b_set_point_count(qv_d8b_handle handle, uint64_t point_
     return invoke_guarded([&] { as_renderer(handle)->set_point_count(point_count); });
 }
 
+int32_t QV_D8B_CALL qv_d8b_set_dynamic_rate(qv_d8b_handle handle, uint32_t dynamic_hz) {
+    return invoke_guarded([&] { as_renderer(handle)->set_dynamic_rate(dynamic_hz); });
+}
+
 int32_t QV_D8B_CALL qv_d8b_update_points(qv_d8b_handle handle, uint64_t frame_index) {
-    return invoke_guarded([&] { as_renderer(handle)->update_points(frame_index); });
+    return invoke_guarded([&] { as_renderer(handle)->request_frame(frame_index); });
 }
 
 int32_t QV_D8B_CALL qv_d8b_render(qv_d8b_handle handle, double elapsed_seconds) {
-    return invoke_guarded([&] { as_renderer(handle)->render(elapsed_seconds); });
+    return invoke_guarded([&] { as_renderer(handle)->pulse(elapsed_seconds); });
+}
+
+int32_t QV_D8B_CALL qv_d8b_try_begin_ui_present(qv_d8b_handle handle) {
+    int32_t acquired = 0;
+    const int32_t result = invoke_guarded([&] { acquired = as_renderer(handle)->try_begin_ui_present(); });
+    return result == 0 ? acquired : -1;
+}
+
+int32_t QV_D8B_CALL qv_d8b_end_ui_present(qv_d8b_handle handle) {
+    return invoke_guarded([&] { as_renderer(handle)->end_ui_present(); });
 }
 
 int32_t QV_D8B_CALL qv_d8b_get_stats(qv_d8b_handle handle, qv_d8b_stats* stats) {
@@ -600,7 +806,7 @@ int32_t QV_D8B_CALL qv_d8b_get_stats(qv_d8b_handle handle, qv_d8b_stats* stats) 
 }
 
 void QV_D8B_CALL qv_d8b_destroy(qv_d8b_handle handle) {
-    delete static_cast<Renderer*>(handle);
+    delete static_cast<AsyncRenderer*>(handle);
 }
 
 const char* QV_D8B_CALL qv_d8b_last_error() {

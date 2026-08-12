@@ -13,6 +13,10 @@ internal static partial class NativeMethods
         internal ulong RenderedFrames;
         internal ulong UploadedFrames;
         internal ulong UploadedBytes;
+        internal ulong UiPresentedFrames;
+        internal ulong UiPresentSkippedFrames;
+        internal uint RequestedDynamicHz;
+        internal uint Reserved;
         internal double LastRenderSubmitMs;
         internal double LastUploadSubmitMs;
     }
@@ -35,11 +39,20 @@ internal static partial class NativeMethods
     [LibraryImport(LibraryName, EntryPoint = "qv_d8b_set_point_count")]
     internal static partial int SetPointCount(nint handle, ulong pointCount);
 
+    [LibraryImport(LibraryName, EntryPoint = "qv_d8b_set_dynamic_rate")]
+    internal static partial int SetDynamicRate(nint handle, uint dynamicHz);
+
     [LibraryImport(LibraryName, EntryPoint = "qv_d8b_update_points")]
     internal static partial int UpdatePoints(nint handle, ulong frameIndex);
 
     [LibraryImport(LibraryName, EntryPoint = "qv_d8b_render")]
     internal static partial int Render(nint handle, double elapsedSeconds);
+
+    [LibraryImport(LibraryName, EntryPoint = "qv_d8b_try_begin_ui_present")]
+    internal static partial int TryBeginUiPresent(nint handle);
+
+    [LibraryImport(LibraryName, EntryPoint = "qv_d8b_end_ui_present")]
+    internal static partial int EndUiPresent(nint handle);
 
     [LibraryImport(LibraryName, EntryPoint = "qv_d8b_get_stats")]
     internal static partial int GetStats(nint handle, out NativeStats stats);

@@ -13,8 +13,22 @@ public partial class MainWindow : Window
         Closed += (_, _) => D3DImageViewer.Dispose();
     }
 
-    internal (NativeMethods.NativeStats Hwnd, NativeMethods.NativeStats D3DImage) GetSmokeSnapshot() =>
-        (HwndViewer.GetStatsSnapshot(), D3DImageViewer.GetStatsSnapshot());
+    internal (NativeMethods.NativeStats? Hwnd, NativeMethods.NativeStats? D3DImage) GetSmokeSnapshot() =>
+        (HwndPanel.Visibility == Visibility.Visible ? HwndViewer.GetStatsSnapshot() : null,
+         D3DImagePanel.Visibility == Visibility.Visible ? D3DImageViewer.GetStatsSnapshot() : null);
+
+    internal void ConfigurePath(string path)
+    {
+        bool showHwnd = path is "both" or "hwnd";
+        bool showD3DImage = path is "both" or "d3dimage";
+        D3DImageViewer.SetActive(showD3DImage);
+        HwndPanel.Visibility = showHwnd ? Visibility.Visible : Visibility.Collapsed;
+        D3DImagePanel.Visibility = showD3DImage ? Visibility.Visible : Visibility.Collapsed;
+        ViewerSplitter.Visibility = showHwnd && showD3DImage ? Visibility.Visible : Visibility.Collapsed;
+        HwndColumn.Width = showHwnd ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
+        SpacerColumn.Width = showHwnd && showD3DImage ? new GridLength(10) : new GridLength(0);
+        D3DImageColumn.Width = showD3DImage ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
+    }
 
     internal void ApplyProfile(ViewerProfile profile)
     {

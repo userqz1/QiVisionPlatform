@@ -6,7 +6,9 @@ param(
     [ValidateSet(1000000, 3000000, 5000000)]
     [int]$SmokePointCount = 1000000,
     [ValidateSet(0, 1, 5, 10, 30)]
-    [int]$SmokeDynamicHz = 0
+    [int]$SmokeDynamicHz = 0,
+    [ValidateSet('both', 'hwnd', 'd3dimage')]
+    [string]$SmokePath = 'both'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -54,9 +56,9 @@ if (-not (Test-Path -LiteralPath $nativeDll)) {
 Copy-Item -LiteralPath $nativeDll -Destination $managedOutput -Force
 
 if ($RunSmoke) {
-    $smokeReport = Join-Path $outputRoot "smoke-$SmokePointCount-$SmokeDynamicHz.json"
+    $smokeReport = Join-Path $outputRoot "smoke-$SmokePath-$SmokePointCount-$SmokeDynamicHz.json"
     $process = Start-Process -FilePath (Join-Path $managedOutput 'QiVision.D8B.ViewerSpike.exe') `
-        -ArgumentList @('--smoke', $smokeReport, '--points', $SmokePointCount, '--hz', $SmokeDynamicHz) -WindowStyle Hidden -Wait -PassThru
+        -ArgumentList @('--smoke', $smokeReport, '--points', $SmokePointCount, '--hz', $SmokeDynamicHz, '--path', $SmokePath) -WindowStyle Hidden -Wait -PassThru
     if ($process.ExitCode -ne 0) {
         $detail = if (Test-Path -LiteralPath $smokeReport) { Get-Content -LiteralPath $smokeReport -Raw } else { 'no smoke report' }
         throw "Runtime smoke failed with exit code $($process.ExitCode): $detail"
@@ -77,5 +79,5 @@ $environmentLines = @(
 
 Write-Output "[PASS] Native DLL: $nativeDll"
 Write-Output "[PASS] Managed harness: $(Join-Path $managedOutput 'QiVision.D8B.ViewerSpike.exe')"
-if ($RunSmoke) { Write-Output "[PASS] Runtime smoke: $(Join-Path $outputRoot "smoke-$SmokePointCount-$SmokeDynamicHz.json")" }
+if ($RunSmoke) { Write-Output "[PASS] Runtime smoke: $(Join-Path $outputRoot "smoke-$SmokePath-$SmokePointCount-$SmokeDynamicHz.json")" }
 Write-Output "[INFO] Evidence is synthetic and not a target-hardware Gate result."

@@ -12,8 +12,6 @@ public sealed class HwndPointViewer : HwndHost
     private nint renderer;
     private ulong pointCount = 1_000_000;
     private int dynamicHz;
-    private ulong dynamicFrame;
-    private double nextDynamicUpdate;
 
     internal event EventHandler<string>? StatsUpdated;
 
@@ -27,10 +25,10 @@ public sealed class HwndPointViewer : HwndHost
     {
         pointCount = profile.PointCount;
         dynamicHz = profile.DynamicHz;
-        nextDynamicUpdate = 0;
         if (renderer != nint.Zero)
         {
             NativeMethods.ThrowIfFailed(NativeMethods.SetPointCount(renderer, pointCount), "HwndHost set point count");
+            NativeMethods.ThrowIfFailed(NativeMethods.SetDynamicRate(renderer, (uint)profile.DynamicHz), "HwndHost set dynamic rate");
         }
     }
 
@@ -41,6 +39,7 @@ public sealed class HwndPointViewer : HwndHost
         renderer = NativeMethods.RequireHandle(
             NativeMethods.CreateHwnd(hwndParent.Handle, width, height, pointCount),
             "create HwndHost renderer");
+        NativeMethods.ThrowIfFailed(NativeMethods.SetDynamicRate(renderer, (uint)dynamicHz), "HwndHost initialize dynamic rate");
         nint child = NativeMethods.RequireHandle(NativeMethods.GetChildHwnd(renderer), "get child HWND");
         CompositionTarget.Rendering += OnRendering;
         return new HandleRef(this, child);
@@ -75,14 +74,8 @@ public sealed class HwndPointViewer : HwndHost
         }
 
         double elapsed = clock.Elapsed.TotalSeconds;
-        if (dynamicHz > 0 && elapsed >= nextDynamicUpdate)
-        {
-            NativeMethods.ThrowIfFailed(NativeMethods.UpdatePoints(renderer, ++dynamicFrame), "HwndHost update points");
-            nextDynamicUpdate = elapsed + 1.0 / dynamicHz;
-        }
-
         NativeMethods.ThrowIfFailed(NativeMethods.Render(renderer, elapsed), "HwndHost render");
-        if ((dynamicFrame + (ulong)(elapsed * 60)) % 15 == 0)
+        if ((ulong)(elapsed * 60) % 15 == 0)
         {
             PublishStats();
         }
@@ -93,7 +86,7 @@ public sealed class HwndPointViewer : HwndHost
         NativeMethods.ThrowIfFailed(NativeMethods.GetStats(renderer, out NativeMethods.NativeStats stats), "HwndHost get stats");
         StatsUpdated?.Invoke(this,
             $"points={stats.PointCount:N0} frames={stats.RenderedFrames:N0} render-submit={stats.LastRenderSubmitMs:F2} ms " +
-            $"upload-submit={stats.LastUploadSubmitMs:F2} ms uploaded={stats.UploadedBytes / (1024.0 * 1024.0):F1} MiB");
+            $"upload-submit={stats.LastUploadSubmitMs:F2} ms uploaded={stats.UploadedBytes / (1024.0 * 1024.0):F1} MiB native-thread");
     }
 
     private static uint PixelWidth(double value) => (uint)Math.Clamp((int)Math.Ceiling(value), 1, 8192);

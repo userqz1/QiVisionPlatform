@@ -7,7 +7,7 @@ It compares two WPF hosting paths using the same native D3D11 point renderer and
 - native child HWND hosted by `HwndHost`;
 - composited D3D11 BGRA render target shared with Direct3D9Ex and exposed to WPF through `D3DImage`.
 
-The first scaffold reports CPU-side point generation/upload submission and render submission time. These numbers are not GPU timestamps and must not be used as final D8-B performance evidence. Its synchronous WPF UI-thread submission is deliberately a prototype baseline, not the candidate production threading model.
+The harness reports CPU-side upload submission and render submission time. These numbers are not GPU timestamps and must not be used as final D8-B performance evidence. The first baseline used synchronous WPF UI-thread submission; the second increment moves rendering and dynamic upload to one native thread per active path and uses bounded latest-value profile commands. WPF only sends control pulses and, for `D3DImage`, attempts a non-blocking surface presentation.
 
 ## Build
 
@@ -30,7 +30,9 @@ The point counts and update rates are synthetic profiles. Record target hardware
 An automated functional smoke can be run without an interactive window:
 
 ```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\spikes\d8b-viewer-host\build.ps1 -Configuration Release -RunSmoke -SmokePointCount 5000000 -SmokeDynamicHz 30
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\spikes\d8b-viewer-host\build.ps1 -Configuration Release -RunSmoke -SmokePointCount 5000000 -SmokeDynamicHz 30 -SmokePath hwnd
 ```
 
-The off-screen smoke is suitable for lifecycle and data-path checks only. WPF may throttle an off-screen composition target, so its observed frame rate is not a display-performance verdict. See [SMOKE_RESULTS.md](SMOKE_RESULTS.md) for the current bounded findings and remaining tests.
+`-SmokePath` accepts `hwnd`, `d3dimage` or `both`. Performance profiles must run one path at a time; `both` is for functional and visual comparison because simultaneous five-million-point generators compete for the same machine resources.
+
+The off-screen smoke is suitable for lifecycle and data-path checks only. WPF may throttle an off-screen composition target, so its visible presentation count is not a display-performance verdict. See [SMOKE_RESULTS.md](SMOKE_RESULTS.md) for the current bounded findings and remaining tests.

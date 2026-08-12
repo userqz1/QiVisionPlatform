@@ -29,12 +29,12 @@
 
         <Grid Margin="10">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*"/>
-                <ColumnDefinition Width="10"/>
-                <ColumnDefinition Width="*"/>
+                <ColumnDefinition x:Name="HwndColumn" Width="*"/>
+                <ColumnDefinition x:Name="SpacerColumn" Width="10"/>
+                <ColumnDefinition x:Name="D3DImageColumn" Width="*"/>
             </Grid.ColumnDefinitions>
 
-            <Grid Grid.Column="0" ClipToBounds="True">
+            <Grid x:Name="HwndPanel" Grid.Column="0" ClipToBounds="True">
                 <local:HwndPointViewer x:Name="HwndViewer"/>
                 <Border HorizontalAlignment="Left" VerticalAlignment="Top" Margin="18"
                         Background="#D9364154" BorderBrush="#FFFF7A7A" BorderThickness="2" Padding="12">
@@ -48,9 +48,9 @@
                 </Border>
             </Grid>
 
-            <GridSplitter Grid.Column="1" Width="10" HorizontalAlignment="Stretch" Background="#3A4356"/>
+            <GridSplitter x:Name="ViewerSplitter" Grid.Column="1" Width="10" HorizontalAlignment="Stretch" Background="#3A4356"/>
 
-            <Grid Grid.Column="2" ClipToBounds="True">
+            <Grid x:Name="D3DImagePanel" Grid.Column="2" ClipToBounds="True">
                 <local:D3DImagePointViewer x:Name="D3DImageViewer"/>
                 <Border HorizontalAlignment="Left" VerticalAlignment="Top" Margin="18"
                         Background="#D9364154" BorderBrush="#FF7CFF9B" BorderThickness="2" Padding="12">

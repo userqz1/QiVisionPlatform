@@ -13,10 +13,9 @@ public sealed class D3DImagePointViewer : Image, IDisposable
     private nint renderer;
     private ulong pointCount = 1_000_000;
     private int dynamicHz;
-    private ulong dynamicFrame;
-    private double nextDynamicUpdate;
     private int width = 1;
     private int height = 1;
+    private bool active = true;
     private bool disposed;
 
     public D3DImagePointViewer()
@@ -30,6 +29,8 @@ public sealed class D3DImagePointViewer : Image, IDisposable
 
     internal event EventHandler<string>? StatsUpdated;
 
+    internal void SetActive(bool value) => active = value;
+
     internal NativeMethods.NativeStats GetStatsSnapshot()
     {
         NativeMethods.ThrowIfFailed(NativeMethods.GetStats(renderer, out NativeMethods.NativeStats stats), "D3DImage get smoke stats");
@@ -40,10 +41,10 @@ public sealed class D3DImagePointViewer : Image, IDisposable
     {
         pointCount = profile.PointCount;
         dynamicHz = profile.DynamicHz;
-        nextDynamicUpdate = 0;
         if (renderer != nint.Zero)
         {
             NativeMethods.ThrowIfFailed(NativeMethods.SetPointCount(renderer, pointCount), "D3DImage set point count");
+            NativeMethods.ThrowIfFailed(NativeMethods.SetDynamicRate(renderer, (uint)profile.DynamicHz), "D3DImage set dynamic rate");
         }
     }
 
@@ -60,7 +61,7 @@ public sealed class D3DImagePointViewer : Image, IDisposable
 
     private void OnLoaded(object sender, RoutedEventArgs args)
     {
-        if (renderer != nint.Zero || disposed)
+        if (renderer != nint.Zero || disposed || !active)
         {
             return;
         }
@@ -68,6 +69,7 @@ public sealed class D3DImagePointViewer : Image, IDisposable
         width = PixelWidth(ActualWidth);
         height = PixelWidth(ActualHeight);
         renderer = NativeMethods.RequireHandle(NativeMethods.CreateD3DImage((uint)width, (uint)height, pointCount), "create D3DImage renderer");
+        NativeMethods.ThrowIfFailed(NativeMethods.SetDynamicRate(renderer, (uint)dynamicHz), "D3DImage initialize dynamic rate");
         BindSurface();
         CompositionTarget.Rendering += OnRendering;
     }
@@ -90,18 +92,33 @@ public sealed class D3DImagePointViewer : Image, IDisposable
         }
 
         double elapsed = clock.Elapsed.TotalSeconds;
-        if (dynamicHz > 0 && elapsed >= nextDynamicUpdate)
+        NativeMethods.ThrowIfFailed(NativeMethods.Render(renderer, elapsed), "D3DImage render");
+        int acquired = NativeMethods.TryBeginUiPresent(renderer);
+        if (acquired < 0)
         {
-            NativeMethods.ThrowIfFailed(NativeMethods.UpdatePoints(renderer, ++dynamicFrame), "D3DImage update points");
-            nextDynamicUpdate = elapsed + 1.0 / dynamicHz;
+            NativeMethods.ThrowIfFailed(acquired, "D3DImage acquire presentation surface");
+        }
+        if (acquired == 1)
+        {
+            try
+            {
+                image.Lock();
+                try
+                {
+                    image.AddDirtyRect(new Int32Rect(0, 0, width, height));
+                }
+                finally
+                {
+                    image.Unlock();
+                }
+            }
+            finally
+            {
+                NativeMethods.ThrowIfFailed(NativeMethods.EndUiPresent(renderer), "D3DImage release presentation surface");
+            }
         }
 
-        NativeMethods.ThrowIfFailed(NativeMethods.Render(renderer, elapsed), "D3DImage render");
-        image.Lock();
-        image.AddDirtyRect(new Int32Rect(0, 0, width, height));
-        image.Unlock();
-
-        if ((dynamicFrame + (ulong)(elapsed * 60)) % 15 == 0)
+        if ((ulong)(elapsed * 60) % 15 == 0)
         {
             PublishStats();
         }
@@ -131,7 +148,7 @@ public sealed class D3DImagePointViewer : Image, IDisposable
         NativeMethods.ThrowIfFailed(NativeMethods.GetStats(renderer, out NativeMethods.NativeStats stats), "D3DImage get stats");
         StatsUpdated?.Invoke(this,
             $"points={stats.PointCount:N0} frames={stats.RenderedFrames:N0} render-submit={stats.LastRenderSubmitMs:F2} ms " +
-            $"upload-submit={stats.LastUploadSubmitMs:F2} ms uploaded={stats.UploadedBytes / (1024.0 * 1024.0):F1} MiB");
+            $"upload-submit={stats.LastUploadSubmitMs:F2} ms presented={stats.UiPresentedFrames:N0} skipped={stats.UiPresentSkippedFrames:N0}");
     }
 
     public void Dispose()
