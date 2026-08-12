@@ -5,10 +5,10 @@
 | Work Item | `WI-A101-DATA-MACHINE-PROJECTION-001` |
 | 风险等级 | L3 · 公共数据语义/缓冲生命周期 |
 | Builder | Codex root；唯一Builder |
-| Reviewer | 第一轮`RV-A101-P1-01`为BLOCK；同一Finding修复待有限复审；Builder不是Reviewer |
+| Reviewer | Round 2 `RV-A101-R2-P2-01`为BLOCK；同一Finding的第二次Builder修复待有限复审；Builder不是Reviewer |
 | 基线 | `main@8f44a96bd3506138f5435f74f912cbda17f6b0bc` |
 | 分支 | `codex/wi-a101-machine-projection-001` |
-| 状态 | 第一轮Builder修复完成；不重置轮次；待独立Reviewer关闭`RV-A101-P1-01` |
+| 状态 | Round 2 Evidence台账机械修复完成；不改Finding编号；待独立Reviewer关闭`RV-A101-R2-P2-01` |
 
 ## 1. 目标
 
@@ -106,7 +106,11 @@ artifacts:
   - artifacts/evidence/WI-A101-DATA-MACHINE-PROJECTION-001/repair-validation.md
   - artifacts/evidence/WI-A101-DATA-MACHINE-PROJECTION-001/integrator-review.json
   - artifacts/evidence/WI-A101-DATA-MACHINE-PROJECTION-001/integrator-review.md
-  - artifacts/evidence/WI-A101-DATA-MACHINE-PROJECTION-001/evidence-manifest.json
+  - artifacts/evidence/WI-A101-DATA-MACHINE-PROJECTION-001/evidence-validation.md
+artifact_count: 5
+manifest: artifacts/evidence/WI-A101-DATA-MACHINE-PROJECTION-001/evidence-manifest.json
+required_check_count: 7
+acceptance_mapping_count: 10
 required_fields:
   - builder_commit
   - artifact_sha256
@@ -123,6 +127,13 @@ Builder机械检查只证明候选的边界与可执行性，不替代独立Revi
 - 修复后：13个语义目标在原始Schema下合法；3个Schema目标以真实Schema mutation关闭目标约束；16/16完整mutation重跑为accept。
 - 4个meta以`execution=meta-check`和`check_id`绑定独立机器检查，单独报告4/4。
 - Reviewer复审前不得把Builder修复状态写成Reviewer PASS。
+
+### 8.2 Round 2 Evidence台账机械修复
+
+- Finding ID保持`RV-A101-R2-P2-01`；仍属同一Work Item的第二次Builder修复，不新建Work Item、不改Finding编号。
+- Work Item、最终治理报告与Manifest统一登记5个artifact、7个required checks和10个acceptance mappings。
+- 本次只修复Evidence台账与最终commit/hash绑定，不修改Schema、Registry、Conformance向量或验证语义。
+- Builder修复完成不等于Reviewer PASS；同一Finding仍待原Reviewer有限复审。
 
 ## 9. 停止条件
 
@@ -141,4 +152,4 @@ Builder机械检查只证明候选的边界与可执行性，不替代独立Revi
 - [x] Evidence Manifest绑定最终修复Builder提交及制品哈希
 - [x] 无写集外修改；不合并、不push
 - [x] 候选状态未被误写为Human Approved或完整Data ABI v1.0
-- [ ] 独立Reviewer在同一第一轮中关闭`RV-A101-P1-01`
+- [ ] 独立Reviewer关闭Round 2 Finding `RV-A101-R2-P2-01`
