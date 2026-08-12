@@ -12,7 +12,7 @@
 
 ## 1. 目标
 
-消除总体架构、3D专题、模块边界和D8-A批准清单对`Viewer3D.Transport`责任归属的不一致：把Transport的独立责任边界纳入D8-A，同时明确排除所有具体传输技术和物理部署选择。
+消除总体架构、3D专题、模块边界和D8-A批准清单对`Viewer3D.Transport`责任归属的不一致：把Transport的独立责任边界纳入D8-A，同时明确排除所有具体传输技术和物理部署选择；并关闭`RV-D8A-001/RV-002`指出的控制接口与`RenderSnapshotDescriptor`混称问题。
 
 ## 2. 非目标
 
@@ -27,6 +27,7 @@
 - 模块边界把V3D-TRANSPORT定义为宿主中立模块；
 - 3D专题§5.3已定义Transport职责，但§1.1与§15遗漏该批准索引；
 - RV-D8A-001/RV-001要求范围单一且可逐项批准。
+- RV-D8A-001/RV-002要求区分Host/Core控制接口与Transport内部`RenderSnapshotDescriptor`，避免把两类边界混为一个批准对象。
 
 ## 4. 写集
 
@@ -66,10 +67,11 @@ protected:
 
 1. D8-A形成6项正向责任边界+1项明确排除，共7项。
 2. Transport只作为独立、宿主中立、可替换的数据面边界被纳入，不冻结实现。
-3. 总体架构、3D专题、模块边界、Gate计数和评审Work Item不再冲突。
-4. Gate索引从36更新为37，DC/DM计数保持14/16不变。
-5. 原六项Review/DR必须更新源哈希并只对Transport范围做有限复核，不重审D8-B。
-6. 没有Human Approval、技术选型或产品代码改动。
+3. Host/Core控制接口只表达小命令与小事件；大数据经Transport/Render Snapshot路径到达Core，不进入WPF托管对象图。
+4. 总体架构、3D专题、模块边界、Gate计数和评审Work Item不再冲突。
+5. Gate索引从36更新为37，DC/DM计数保持14/16不变。
+6. 原六项Review/DR必须更新源哈希并只对Transport范围与术语分离做有限复核，不重审D8-B。
+7. 没有Human Approval、技术选型或产品代码改动。
 
 ## 7. 必须验证
 

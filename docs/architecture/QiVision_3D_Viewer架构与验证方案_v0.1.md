@@ -30,7 +30,7 @@ D8-A 不依赖某张显卡或某个渲染库，可以现在评审。D8-B 涉及 
 1. WPF 只承担 Studio UI 与 Viewer Host；
 2. 重型 3D 由宿主中立的原生 C++/GPU `Viewer3D.Core` 承担；
 3. `Viewer3D.Core` 不属于 Runtime Core；
-4. WPF/Native 之间只传小命令、小事件和版本化 Descriptor；
+4. WPF Host 与 `Viewer3D.Core` 的控制接口只传小命令和小事件；点云、深度图等大数据不得进入 WPF 托管对象图；
 5. 本机与远程预览能力分级；
 6. `Viewer3D.Transport` 是独立、宿主中立且可替换的预览数据面边界，不属于 WPF Host、`Viewer3D.Core` 或 Runtime Core，也不替代 Data Contract。
 
@@ -558,7 +558,7 @@ Zebra 官方将 Aurora Vision Studio 描述为具有 3D 能力的图形化工程
 - [ ] 同意 WPF 只做 Studio UI 与 Viewer Host
 - [ ] 同意重型 3D 由原生 Viewer3D.Core/GPU 承担
 - [ ] 同意 Viewer3D.Core 不进入 Runtime Core
-- [ ] 同意 WPF/Native 之间只传小命令、小事件和 Buffer Descriptor
+- [ ] 同意 WPF Host 与 Viewer3D.Core 的控制接口只传小命令和小事件，点云/深度图大数据不进入 WPF 托管对象图
 - [ ] 同意本机与远程预览能力分级
 - [ ] 同意 Viewer3D.Transport 是独立、宿主中立、可替换的数据面边界，不属于 Host/Core/Runtime Core且不替代Data Contract
 - [ ] 确认本次不批准 GPU API、宿主形态、渲染库、性能预算、隔离等级、具体Transport机制或物理部署形态
