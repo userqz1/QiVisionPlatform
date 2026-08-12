@@ -61,10 +61,10 @@ protected:
 
 ## 5. 必须保持的不变量
 
-- Handle不是访问权，View不能脱离Lease。
+- Handle不是访问权，View不能脱离Lease；Owner释放不得撤销已经取得的合法ReadLease。
 - Seal后只读；旧generation不得读到新对象。
 - generation只在安全回收后推进，不能撤销活读者或静默回绕。
-- Production/Preview/Recording/Plugin Export预算与指标隔离；quarantine同时记录故障预算与原属池物理容量损失。
+- Production/Preview/Recording/Plugin Export预算与指标隔离；quarantine同时记录故障预算与原属池物理容量损失，互斥容量分类保持守恒。
 - 心跳超时先suspect；确认死亡/解绑前不得复用，否则quarantine。
 - Viewer与普通隔离插件不跨进程持有Production Lease。
 - Descriptor的尺寸/stride/plane/offset计算防溢出越界。
@@ -78,7 +78,7 @@ protected:
 4. 四类Pool的用途、预算、满时机械结果与业务Owner明确。
 5. Descriptor、共享内存Capability、残留数据、PID复用和Runtime重启风险均有防线。
 6. 外部/厂商Buffer默认复制，Import需独立证明。
-7. 23项Conformance覆盖正常、并发、容量、崩溃、挂起、跨平台、Owner提前释放、quarantine容量归因和30分钟稳态。
+7. 26项Conformance覆盖正常、并发、容量、崩溃、挂起、跨平台、Owner提前释放、Lease/map线性化、quarantine容量守恒和30分钟稳态。
 8. 未写死分配器、对齐、generation宽度、GPU API或虚构性能阈值。
 9. 所有未决边界有ID、推荐候选和决定时点，且明确未批准。
 10. 实际改动严格位于写集，无产品/契约/架构/治理修改。
@@ -88,7 +88,7 @@ protected:
 ```text
 Markdown UTF-8/fence/local-link validation: REQUIRED
 MODULE section and boundary assertion scan: REQUIRED
-BUF-CF-01..23 and RBUF-OD-01..08 traceability: REQUIRED
+BUF-CF-01..26 and RBUF-OD-01..08 traceability: REQUIRED
 Protected-path/write-set validation: REQUIRED
 Evidence Manifest hash and audited-HEAD binding: REQUIRED
 Independent L3 semantic review: REQUIRED

@@ -131,8 +131,9 @@ stateDiagram-v2
 - Seal必须验证描述符与有效区间，并建立写入对随后读者可见的同步关系。
 - Seal原子消费WriteLease并返回`SealedBufferOwner`；Seal后不得重新取得写映射，任何变换使用新Buffer，调用层负责生成新`data_id`。
 - `SealedBufferOwner`是物理生命周期锚点；它可签发ReadLease，但不代表DataObject已Publish。调用层可在逻辑对象中持有该锚点或等价受控所有权。
-- Owner释放会原子关闭从Handle/Owner取得新Lease的入口；若仍有Lease、Pin或Mapping，状态进入`DrainingReaders`而非“无主可回收”。每个剩余holder继承其所持资源的释放责任，必须保留`holder_component/session`与父Lease来源供诊断；R-BUFFER报告最长holder和未释放资源，故障/重启处置仍归R-HOST及对应消费模块。
-- 进入`DrainingReaders`后不得再duplicate ReadLease或创建新Pin/Mapping；既有holder只能完成并释放工作。这样Owner释放才会启动可判定的有界收敛，不能借复制延长或洗掉原始Owner/holder归因。
+- Owner释放会原子关闭从Handle/Owner取得新**根ReadLease**的入口；若仍有Lease、Pin或Mapping，状态进入`DrainingReaders`而非“无主可回收”。每个剩余holder继承其所持资源的释放责任，必须保留`holder_component/session`与父Lease来源供诊断；R-BUFFER报告最长holder和未释放资源，故障/重启处置仍归R-HOST及对应消费模块。
+- 已在线性化点前成功取得的ReadLease仍保有完整只读能力：可以建立不超出该Lease作用域、继承同一holder责任链的Mapping Guard，并正常read/unmap/release。Owner释放不得撤销这些合法读者。
+- 进入`DrainingReaders`后不得duplicate ReadLease或创建生命周期独立于既有ReadLease的新Pin；Mapping只借用既有Lease、不得延长生命周期。Owner释放与root-acquire/duplicate/Pin/map并发必须有明确线性化结果：在线性化点前成功的操作继续有效并计费，之后发起的新root/duplicate/Pin失败；map按其父ReadLease是否已在线性化成功判定。
 - 只有Owner、ReadLease、Pin、Mapping和跨进程安全状态全部归零后才进入Reclaimable。
 - generation只在确认可回收后推进；宽度耗尽/回绕不得使旧句柄重新有效，可永久退役Slot或切换新epoch。
 
@@ -177,6 +178,19 @@ quarantine同时具有两套不能互相替代的记账：
 - **物理容量损失**：区域仍归其`origin_pool_id`，原属池的`allocatable_capacity`必须立即下调并暴露`capacity_lost_to_quarantine`，直到同一物理区域满足安全回收证明；不得把它重分类到Plugin/Export账本后让Production容量衰减失去归因。
 
 若共享Arena无法把被隔离物理页准确归因到原始Pool reservation，或无法证明Production保留能力仍成立，就必须采用物理分区、Production预分配或独立Export区域。quarantine预算“尚未超限”不代表原属池健康；任一原属池低水位仍按自身容量策略处理。
+
+每个Pool必须维护互斥容量分类并满足守恒关系：
+
+```text
+configured_capacity
+  = free_allocatable
+  + in_use
+  + reserved_not_filled
+  + capacity_lost_to_quarantine
+  + provider_unavailable
+```
+
+`allocatable_capacity`在本文专指`free_allocatable`，不是配置上限。区域由active/in-use进入quarantined时，从`in_use`转入`capacity_lost_to_quarantine`，不得再次从`free_allocatable`扣减；安全reclaimed后从lost转入free或按正常provider退役进入`provider_unavailable`。所有转换必须保持等式，四舍五入/对齐开销也要归入明确互斥分类，不能成为“消失字节”。
 
 ## 7. 资源池、背压与数据访问
 
@@ -284,6 +298,9 @@ Pool指标使用有界pool/storage-domain分类；`holder/session/lease_id`只�
 | BUF-CF-21 | 最后一个Owner释放与新ReadLease获取并发 | 获取要么原子成功并保持Slot，要么失败；不得出现UAF、双回收或复活旧generation |
 | BUF-CF-22 | Production来源的例外Export区域反复进入quarantine | 故障预算与原属Production物理容量损失同时增加；低水位可归因，不通过重分类掩盖衰减 |
 | BUF-CF-23 | Owner先释放而ReadLease/Pin仍存活 | 进入DrainingReaders、关闭新获取并保留holder责任链；最后holder释放后才回收 |
+| BUF-CF-24 | ReadLease已取得→Owner释放→map/read/unmap/release | 合法Lease完整可读，Mapping不延长作用域；Owner释放不撤销活读者 |
+| BUF-CF-25 | Owner释放与root acquire/duplicate/Pin/map并发 | 每项按单一线性化点成功或失败；无部分能力、UAF、责任洗白或无界扩散 |
+| BUF-CF-26 | active区域进入quarantine后再安全reclaim | 容量在互斥分类间守恒转移，不双扣free；reclaim后恢复或明确provider退役 |
 
 内存与并发审查等级为L3；需Sol XHigh独立Reviewer。工具通过不等于人类批准。
 
@@ -325,7 +342,7 @@ MODULE候选完成不等于A-202完成。进入产品实现前至少满足：
 - [ ] DC-12、DM-1～DM-5、DM-14及相关SDK/Plugin物理接口获得适用批准；
 - [ ] Handle/Lease/View/Seal/Storage Domain机器定义只有一个Owner；
 - [ ] 四类Pool预算和指标隔离可执行；
-- [ ] BUF-CF-01～23形成自动化或明确故障注入证据；
+- [ ] BUF-CF-01～26形成自动化或明确故障注入证据；
 - [ ] 心跳超时仍存活、进程崩溃、PID复用和Runtime重启均不产生不安全复用；
 - [ ] Preview五组对照与30分钟动态2D/3D资源稳定性通过预登记判据；
 - [ ] Windows/Linux受支持Profile语义一致；
@@ -351,5 +368,6 @@ MODULE候选完成不等于A-202完成。进入产品实现前至少满足：
 
 | 版本 | 内容 |
 |---|---|
+| v0.1有限复审修订 | 保留既有ReadLease在DrainingReaders中的完整map/read能力，冻结并发线性化原则；增加Pool互斥容量守恒式与quarantine/reclaim转移；Conformance增至26项 |
 | v0.1复审修订 | 区分quarantine故障预算与原属池物理容量损失；增加DrainingReaders与剩余holder责任链；Conformance增至23项 |
 | v0.1候选 | 定义R-BUFFER职责、Handle/Lease/View边界、四类逻辑池、Seal与generation状态机、跨进程suspect/quarantined安全回收、Descriptor/外部内存安全、21项Conformance与8项未决问题 |
