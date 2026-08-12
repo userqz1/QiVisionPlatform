@@ -4,13 +4,13 @@
 |---|---|
 | Module ID | `R-DEVICE` |
 | 名称 | Runtime Device Service |
-| 状态 | **Proposed；等待 HD-1 / HW-OD-01 人类决定，不得进入生产实现** |
+| 状态 | **责任边界已由[DR-RDEV-001](../../../decisions/DR-RDEV-001.md)批准；生产实现仍未授权** |
 | 适用 Gate | Hardware Profile preparation；首个设备服务 Work Item 前必须批准模块归属 |
 | 契约快照 | C-DATA、C-WORKFLOW、C-PROJECT、C-PROTOCOL、C-PLUGIN Device/I/O Profile 当前均为未批准候选 |
 | 上游架构 | [硬件集成层架构](../../architecture/QiVision_硬件集成层架构_v0.1.md) |
 | 下游 Profile | [Device & Industrial I/O Plugin Profile](../../architecture/QiVision_Device_Industrial_IO_Plugin_Profile_Minimal_Candidate_v0.1.md) |
 
-> 本文把候选 `R-DEVICE` 落成可审查的模块边界，不新增第六项长期契约，不定义 C ABI/IDL/序列化，也不代表 HD-1 已批准。公开类型与消息只能引用未来获批的五项契约快照。
+> [DR-RDEV-001](../../../decisions/DR-RDEV-001.md)只批准`R-DEVICE`作为独立Runtime模块以及本文§1～§4的职责/依赖边界。本文不新增第六项长期契约，不定义 C ABI/IDL/序列化；§5以后仍是待独立语义审查的候选，公开类型与消息只能引用未来获批的五项契约快照。
 
 ## 1. 目的
 
@@ -391,11 +391,11 @@ protected:
   - cmake/**
 ```
 
-公共SDK/Schema/IDL、根构建和Conformance Golden由各自权威工作项拥有，不得由R-DEVICE Builder顺手修改。模块尚未批准时，此写集不构成实现授权。
+公共SDK/Schema/IDL、根构建和Conformance Golden由各自权威工作项拥有，不得由R-DEVICE Builder顺手修改。DR-RDEV-001只批准模块存在和§1～§4边界，本候选写集不构成实现授权。
 
 ## 14. 完成定义
 
-- [ ] HD-1/HW-OD-01通过人类Decision Record确定R-DEVICE为独立模块。
+- [x] HD-1/HW-OD-01由[DR-RDEV-001](../../../decisions/DR-RDEV-001.md)批准R-DEVICE为独立Runtime模块；批准范围仅含§1～§4。
 - [ ] C-PLUGIN基础契约与Device/I/O Profile Gate范围获得批准快照。
 - [ ] C-DATA/DM/C-WORKFLOW/C-PROJECT/C-PROTOCOL依赖条款已回看并绑定版本。
 - [ ] DeviceCatalog/Binding/Session/Configuration/Health/Operation边界有机器定义和Conformance向量。
@@ -412,17 +412,18 @@ protected:
 
 | ID | 问题 | 推荐候选 | 决定时点 |
 |---|---|---|---|
-| RDEV-OD-01 | 是否批准R-DEVICE为独立Runtime模块及本文§1～§4责任/依赖边界 | 建议批准；只关闭模块存在与边界，不自动批准后续实现取向 | 首个设备服务实现前 |
+| RDEV-OD-01 | 是否批准R-DEVICE为独立Runtime模块及本文§1～§4责任/依赖边界 | **已批准：[DR-RDEV-001](../../../decisions/DR-RDEV-001.md)**；不自动批准后续实现取向 | 已关闭 |
 | RDEV-OD-02 | DeviceCatalog/Session窄API属于C-PLUGIN Host API还是内部应用端口Schema | 语义归C-PLUGIN Profile；进程内端口归模块，跨进程投影归Protocol | 机器定义前 |
 | RDEV-OD-03 | DeviceSelector降级匹配规则 | 默认稳定ID；任何降级需C-PROJECT规则和人工证据 | A-103设备绑定条款前 |
 | RDEV-OD-04 | Provider Ingress和Production Pool之间的零拷贝资格 | 默认安全复制；按Adapter专项认证开放 | 首个高吞吐Adapter前 |
 | RDEV-OD-05 | 自动重连Policy的最小策略集合 | 有界、可审计；具体枚举归Project/Job Policy | 首个生产Runtime前 |
 | RDEV-OD-06 | 远程网段发现/配置进入哪个产品阶段 | 首版仅目标Runtime本地发现 | Gate C规划前 |
 
-`RDEV-OD-01`与`RDEV-OD-02～06`必须分开决定。批准独立模块与职责边界，不表示批准端口Schema归属、Selector降级、零拷贝、重连策略或产品阶段。后五项改变公共边界、现场行为或性能/产品取向，必须由对应Owner逐条处理；普通实现算法、容器和线程池选择不进入此表。
+`RDEV-OD-01`与`RDEV-OD-02～06`已经分开处理。[DR-RDEV-001](../../../decisions/DR-RDEV-001.md)批准独立模块与职责边界，但没有批准端口Schema归属、Selector降级、零拷贝、重连策略或产品阶段。后五项改变公共边界、现场行为或性能/产品取向，必须由对应Owner逐条处理；普通实现算法、容器和线程池选择不进入此表。
 
 ## 变更记录
 
 | 版本 | 主要变更 |
 |---|---|
 | v0.1候选 | 将硬件集成专题中的R-DEVICE候选落成模块级责任、端口角色、依赖、生命周期、并发/Buffer、ExternalEffect、诊断、资源、Conformance、兼容和开放项；未冻结ABI/IDL |
+| DR-RDEV-001索引 | 人类批准R-DEVICE为独立Runtime模块及§1～§4职责/依赖边界；RDEV-OD-02～06、§5以后语义和生产实现仍未批准 |

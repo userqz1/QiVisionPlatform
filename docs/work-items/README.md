@@ -26,6 +26,6 @@ Both tasks are read-only with respect to contract and architecture source docume
 
 1. [`WI-P002-INT-001`](./WI-P002-INT-001_Integrator_Governance.md) — repeatable mechanical review harness and first-batch integration gate.
 2. [`WI-HW-ARCH-001`](./WI-HW-ARCH-001_Hardware_Integration_Candidate.md) — hardware integration architecture and Device/Industrial I/O Profile candidate.
-3. [`WI-RDEV-MOD-001`](./WI-RDEV-MOD-001_RDevice_Module_Candidate.md) — proposed R-DEVICE module boundary derived from HD-1/HW-OD-01; no ABI or implementation approval.
+3. [`WI-RDEV-MOD-001`](./WI-RDEV-MOD-001_RDevice_Module_Candidate.md) — R-DEVICE existence and MODULE sections 1-4 approved by [`DR-RDEV-001`](../../decisions/DR-RDEV-001.md); no ABI or implementation approval.
 
 Both remain in Review until an independent Reviewer evaluates their evidence. Candidate architecture and profile text do not authorize A-2xx implementation.

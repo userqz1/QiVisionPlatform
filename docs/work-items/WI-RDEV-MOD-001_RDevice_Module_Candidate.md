@@ -17,7 +17,7 @@
 
 ## 2. 非目标
 
-- 不批准R-DEVICE、C-PLUGIN Profile或任何DC/DM条款。
+- 本Work Item自身不批准R-DEVICE、C-PLUGIN Profile或任何DC/DM条款；人类决定只经独立Decision Record生效。
 - 不创建C++ target、公共头、IDL、Schema或厂商Adapter。
 - 不选择相机、控制卡、PLC、机器人或第三方库。
 - 不修改总体架构主干中的已冻结决策。
@@ -42,6 +42,7 @@ write_set:
   - docs/modules/R-DEVICE/**
   - docs/work-items/WI-RDEV-MOD-001_RDevice_Module_Candidate.md
   - docs/work-items/README.md
+  - decisions/DR-RDEV-001.md
 read_only:
   - docs/architecture/**
   - docs/modules/**
@@ -58,7 +59,7 @@ protected:
 
 ## 5. 实现约束
 
-- MODULE必须明确标记Proposed并绑定HD-1/HW-OD-01，不得写成已批准。
+- MODULE必须精确标记DR-RDEV-001仅批准独立模块及§1～§4；§5以后、RDEV-OD-02～06和生产实现不得写成已批准。
 - 公共边界只定义端口角色和权威归属，不复制或发明ABI字段。
 - R-DEVICE不得链接厂商SDK，不得吸收R-PLUGIN、R-WORKFLOW、R-BUFFER或Project Store职责。
 - 设备状态跨Run；旧session epoch、回调、Buffer与ExternalEffect恢复必须可判定。
@@ -74,7 +75,7 @@ protected:
 4. 配置partial/unknown、队列满、Provider崩溃/挂起和关闭竞态都有明确测试入口。
 5. ExternalEffect发送后确认丢失能够表达unknown且不盲重发；Actuation关键路径不等磁盘。
 6. Replay、Mock I/O和Fault Provider可以在不访问Runtime私有头的前提下验证Profile。
-7. Work Item索引将R-DEVICE标记为Proposed；长期架构索引只在Orchestrator/Human Owner授权后由其所有者更新。
+7. Work Item索引精确标记R-DEVICE的有限批准范围；长期架构索引只在Orchestrator/Human Owner授权后由其所有者更新。
 8. 未修改任何受保护契约、产品实现或根构建文件。
 
 ## 7. 必须运行
