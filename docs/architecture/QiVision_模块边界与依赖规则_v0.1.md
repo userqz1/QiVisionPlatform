@@ -572,3 +572,4 @@ ADR 至少记录问题、候选方案、选择、代价、兼容影响、迁移�
 | v0.1 数据管理与归类修订 | V3D-CORE/V3D-TRANSPORT移出Studio章节；新增D-ARTIFACT/D-RUNSTORE/D-RECORDING/D-CATALOG/D-RETENTION，禁止全局DataManager并冻结三类资源隔离与持久化依赖方向 |
 | v0.1 契约预候选索引修订 | C-PROTOCOL、C-WORKFLOW、C-PROJECT链接到各自最小预候选并明确未批准状态，不改变模块依赖方向 |
 | v0.1 Bootstrap目录一致性修订 | Operator产品域统一为`operator/{gateway,web}`，分别承载安全会话边界与Web HMI；消除与总体架构`operator-web/`命名冲突 |
+| v0.1 文档绘图约定修订 | 新增不改变产品语义的绘图约定；要求有歧义的新图显式声明箭头语义，登记§10权威DAG方向为待独立统一的当前例外，不追溯否定既有无歧义图 |
