@@ -200,33 +200,38 @@ QiVisionPlatform/
 
 ```mermaid
 flowchart LR
+    CONTRACTS["五项 Contracts（含 C-PROTOCOL · C-DATA）"]
     subgraph STUDIOPROC["Studio 进程"]
-        SDOMAIN["S-DOMAIN / S-SHELL / S-EDITOR"]
         SCLIENT["S-CLIENT"]
+        SDOMAIN["S-DOMAIN / S-SHELL / S-EDITOR"]
         VHOST["S-VIEW3D-HOST"]
     end
     subgraph NEUTRAL["宿主中立模块"]
-        VCORE["V3D-CORE"]
         VTRANS["V3D-TRANSPORT"]
+        VCORE["V3D-CORE"]
     end
     subgraph RTPROC["Runtime 进程"]
+        RCORE["Runtime Core 其余模块"]
         PROTO["R-PROTOCOL"]
         PREVIEW["R-PREVIEW"]
-        RCORE["Runtime Core 其余模块"]
     end
 
-    SDOMAIN --> SCLIENT
-    SCLIENT -->|"Platform Protocol"| PROTO
-    VHOST --> VCORE
-    VCORE --> VTRANS
-    VTRANS -->|"预览数据面"| PREVIEW
-    PROTO --> RCORE
-    PREVIEW --> RCORE
+    CONTRACTS --> SCLIENT
+    CONTRACTS --> VTRANS
+    CONTRACTS --> PROTO
+    CONTRACTS --> PREVIEW
+    SCLIENT --> SDOMAIN
+    VTRANS --> VCORE
+    VCORE --> VHOST
+    RCORE --> PROTO
+    RCORE --> PREVIEW
 ```
 
-> **阅读说明**　本图是上表与强制规则的导航摘要，只表达三件事：Studio 经 `S-CLIENT` 与 Platform Protocol 接入 Runtime；`V3D-CORE` 与 `V3D-TRANSPORT` 是**宿主中立模块**，既不属于 Studio 也不进入 Runtime Core；预览数据面与控制面是两条独立通路。
+> **阅读说明**　**本图只表达构建期依赖，不表达运行期数据流。箭头方向与 §10 权威 DAG 一致，由「被依赖方」指向「依赖方」**——`A --> B` 读作「B 依赖 A」。每条边都能在 §10 找到对应边：`CONTRACTS --> PCLIENT`、`PCLIENT --> STUDIO`、`CONTRACTS --> VTRANS`、`VTRANS --> VCORE`、`VCORE --> STUDIO`、`CONTRACTS --> PROTOCOL`、`CONTRACTS --> PREVIEW`、`BASE --> PROTOCOL`、`BASE / BUFFER --> PREVIEW`。
 >
-> **规范性依赖以上方表格的「允许的核心依赖」列与强制规则为准**；模块间完整依赖 DAG 见 §10，本图不重复其内容。图中不表达渲染后端、宿主形态或线程模型——那些属于 D8-A / D8-B，**均未批准**。
+> 本图只表达三件事：`S-CLIENT` 与 `R-PROTOCOL` **之间没有构建依赖**，两侧各自依赖 Platform Protocol 契约，跨进程交互只发生在契约语义上；`V3D-CORE` 与 `V3D-TRANSPORT` 是**宿主中立模块**，既不属于 Studio 也不进入 Runtime Core，且按上表 `V3D-CORE` 依赖 `V3D-TRANSPORT`，不是相反；`R-PROTOCOL` 与 `R-PREVIEW` 都建立在 Runtime Core 其余模块之上。
+>
+> **预览数据面的运行期方向不在本图内。** 按上方规则，`R-PREVIEW` 只依赖公开 `PreviewSink`，Platform Protocol Preview 适配器与 `V3D-TRANSPORT` 服务端都可以实现该接口；控制面与数据面的分离见《总体架构设计 v0.4》§8。**规范性依赖以上方表格的「允许的核心依赖」列与强制规则为准**；模块间完整依赖 DAG 见 §10，本图不重复其内容。图中不表达渲染后端、宿主形态或线程模型——那些属于 D8-A / D8-B，**均未批准**。
 
 ---
 
@@ -274,29 +279,37 @@ flowchart LR
 
 ```mermaid
 flowchart TB
-    RCORE["Runtime Core：R-BASE · R-BUFFER · R-WORKFLOW · R-PROTOCOL"]
-    PLUGSDK["Plugin SDK：公开 SPI · Manifest · Buffer 访问"]
-    ADAPTER["R-ADAPTER：设备 · 算法 · 通信适配实现"]
-    HWPLUG["硬件类插件：相机 · 3D 传感器 · IO · 光源"]
-    ALGOPLUG["算法类插件：定位 · 测量 · OCR · 点云 · DNN"]
-    VENDOR["厂商 SDK 与驱动"]
-    ALGOABI["Algorithm SDK：qivision_c"]
+    subgraph CORESIDE["Runtime Core 侧：厂商类型与算法私有 C++ 类型不得进入"]
+        RCORE["Runtime Core：R-BASE · R-BUFFER · R-WORKFLOW · R-PROTOCOL"]
+        PLUGHOST["R-PLUGIN：发现 · 校验 · 装载 · 隔离 Host"]
+    end
+    PLUGSDK["Plugin SDK 边界：公开 SPI · Manifest · Buffer 访问<br/>不暴露 Runtime 私有类型"]
+    subgraph IMPLSIDE["实现方：公开 SDK 之上的同级实现，彼此不直接依赖"]
+        DEVADAPT["设备 / 通信适配（R-ADAPTER）"]
+        ALGOADAPT["QiVision 算法适配（R-ADAPTER）"]
+        CAPPLUG["第三方能力插件"]
+    end
+    subgraph PRIVSIDE["各自私有依赖：不得越过 Plugin SDK 边界上浮"]
+        VENDOR["厂商 SDK 与驱动"]
+        ALGOABI["Algorithm SDK：qivision_c"]
+        ENGINE["第三方私有引擎"]
+    end
 
-    RCORE --> PLUGSDK
-    PLUGSDK --> ADAPTER
-    ADAPTER --> HWPLUG
-    ADAPTER --> ALGOPLUG
-    HWPLUG --> VENDOR
-    ALGOPLUG --> ALGOABI
-
-    VENDOR -. "🔴 厂商类型不得上浮" .-> RCORE
-    ALGOABI -. "🔴 算法私有 C++ 类型不得上浮" .-> RCORE
-    HWPLUG -. "🔴 插件之间不得直接依赖" .-> ALGOPLUG
+    RCORE --> PLUGHOST
+    PLUGSDK --> PLUGHOST
+    PLUGSDK --> DEVADAPT
+    PLUGSDK --> ALGOADAPT
+    PLUGSDK --> CAPPLUG
+    VENDOR --> DEVADAPT
+    ALGOABI --> ALGOADAPT
+    ENGINE --> CAPPLUG
 ```
 
-> **阅读说明**　本图是上表的导航摘要，只表达一条主干：**Runtime Core 与第三方 SDK 之间隔着 Plugin SDK 与 R-ADAPTER 两道边界**，厂商与算法私有类型只能停留在最外层。
+> **阅读说明**　**箭头方向与 §10 权威 DAG 一致，由「被依赖方」指向「依赖方」**——`A --> B` 读作「B 依赖 A」。**禁令在本图中由分组标题承载，不由箭头承载**，因此图中没有任何一条线代表被禁止的方向。
 >
-> `Algorithm SDK`（`qivision_c`）与 `Platform SDK` 是**不同产品**，见上表 `P-ALGO-SDK` 与 `P-SDK` 两行。虚线是本文档明令禁止的方向，不是可选路径；完整禁止清单以 §10 末尾的文本块为准。**五类插件的定义与信任分级不在本文档，属第三方插件体系设计专题。**
+> 本图只表达一条主干：**三类实现是公开 Plugin SDK 之上的同级实现，不存在「第三方插件必须经过 R-ADAPTER」这种从属关系。** 上表 `R-ADAPTER` 行明确它「像第三方插件一样只依赖候选公开 SDK」，`qivision_c` 由 QiVision 算法适配消费，而不是每个算法插件都消费它。三条私有依赖分别是：设备适配到厂商 SDK、QiVision 算法适配到 `qivision_c`、第三方能力插件到自己的私有引擎。
+>
+> `Algorithm SDK`（`qivision_c`）与 `Platform SDK` 是**不同产品**，见上表 `P-ALGO-SDK` 与 `P-SDK` 两行；`PLUG-*` 行规定五类插件之间不直接依赖，经契约或 Runtime 协调。**完整禁止依赖清单以 §10 末尾的文本块为准，模块级依赖以 §10 的 DAG 为准。五类插件的定义与信任分级不在本文档，属第三方插件体系设计专题。**
 
 ---
 
@@ -385,28 +398,38 @@ D-CATALOG/D-RETENTION → Artifact Store私有文件或私有数据库表
 
 ```mermaid
 flowchart LR
-    WPF["WPF / .NET"]
-    VENDORSDK["厂商设备 SDK"]
-    ALGOPRIV["算法库私有 C++ 类型"]
-    RCORE["Runtime Core"]
     CONTRACTS["五项 Contracts"]
+    RCORE["Runtime Core"]
     STUDIO["Studio"]
+    PUBSDK["Public SDK"]
+    WPF["WPF / .NET"]
+    VENDOR["厂商设备 SDK 与驱动"]
+    ALGOLIB["具体算法库：qivision_c 等"]
     PLUGINBIN["Plugin binary"]
+    RTPRIV["Runtime private headers"]
     PLUGA["Plugin A"]
     PLUGB["Plugin B"]
 
-    WPF -. "🔴 禁止" .-> RCORE
-    VENDORSDK -. "🔴 禁止" .-> RCORE
-    ALGOPRIV -. "🔴 禁止" .-> RCORE
-    RCORE -. "🔴 禁止" .-> CONTRACTS
-    VENDORSDK -. "🔴 禁止" .-> STUDIO
-    PLUGINBIN -. "🔴 禁止" .-> STUDIO
-    PLUGA -. "🔴 禁止" .-> PLUGB
+    CONTRACTS -. "🔴 不得依赖" .-> RCORE
+    CONTRACTS -. "🔴 不得依赖" .-> STUDIO
+    CONTRACTS -. "🔴 不得依赖" .-> VENDOR
+    RCORE -. "🔴 不得依赖" .-> WPF
+    RCORE -. "🔴 不得依赖" .-> VENDOR
+    RCORE -. "🔴 不得依赖" .-> ALGOLIB
+    STUDIO -. "🔴 不得依赖" .-> VENDOR
+    STUDIO -. "🔴 不得依赖" .-> ALGOLIB
+    STUDIO -. "🔴 不得依赖" .-> PLUGINBIN
+    PUBSDK -. "🔴 不得依赖" .-> RTPRIV
+    PLUGA -. "🔴 不得依赖" .-> PLUGB
 ```
 
-> **阅读说明**　本图是上方文本块中若干条禁令的导航摘要，**只覆盖其中最常被违反的七条**，不是完整清单。**完整且规范的禁止依赖清单以上方文本块为准**（其中还包括 `Public SDK → Runtime private headers`、`Workflow Engine → Operator Gateway/PLC/MES`、`Viewer3D.Core → Runtime private headers`、`R-PREVIEW → WPF/Viewer3D.Core`、`D-RUNSTORE/D-CATALOG → 大 BLOB` 等条目）。
+> **⚠️ 箭头方向说明（与上方 DAG 相反，务必先读这一段）**
 >
-> 图中所有连线都是**被禁止的方向**；本图不表达任何允许的依赖，允许方向见 §10 上方的 DAG。这三条与 `AGENTS.md`「Architecture invariants」中「WPF、厂商 SDK、算法内部不进入 Runtime Core 与长期契约」一致。
+> 本图的箭头方向与**上方文本块**一致：`X ⇢ Y` 读作「**X 不得依赖 Y**」，箭头由**禁止的依赖方**指向**被依赖方**。这与本节开头 §10 的权威 DAG **方向相反**——那张图由「被依赖方」指向「依赖方」。两张图相邻但约定相反，是因为各自忠实于所概括的对象；判断依赖是否合法时，允许方向看 §10 的 DAG，禁止方向看本图上方的文本块。
+>
+> **阅读说明**　本图是上方文本块中若干条禁令的导航摘要，**只覆盖 11 条代表性禁令，不是完整清单**。**完整且规范的禁止依赖清单以上方文本块为准**（其中还包括 `Workflow Engine → Operator Gateway/PLC/MES`、`Viewer3D.Core → Runtime private headers/算法 ABI/设备 SDK`、`Viewer3DHost → 逐点托管对象集合`、`R-PREVIEW → WPF/Viewer3D.Core/Workflow 私有状态`、`D-RUNSTORE/D-CATALOG → 图像或点云大 BLOB`、`D-RECORDING → Workflow 私有状态/Preview Pool/无界队列`、`D-CATALOG/D-RETENTION → Artifact Store 私有文件或私有数据库表` 等条目）。
+>
+> 图中所有连线都是**被禁止的方向**；本图不表达任何允许的依赖。`Contracts ⇢ Runtime / Studio / 厂商库`、`Runtime Core ⇢ WPF/.NET/具体设备/具体算法库`、`Studio ⇢ 厂商 SDK/qivision_c/Plugin binary` 三组与 `AGENTS.md`「Architecture invariants」中「WPF、厂商 SDK、算法内部不进入 Runtime Core 与长期契约」一致。本图 11 条连线与上方文本块的逐条对应关系由 `artifacts/evidence/WI-DOC-VIS-001/check_forbidden_edges.py` 机械断言，并同时断言反向不成立。
 
 ---
 

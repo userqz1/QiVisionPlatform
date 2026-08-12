@@ -120,7 +120,8 @@ flowchart LR
     OCCUR["一次数据发生"]
     DID["data_id：逻辑发生身份"]
     BH["buffer_handle：有作用域的物理访问能力"]
-    AID["artifact_id + content_hash：持久化与内容身份"]
+    AID["artifact_id：Artifact 语义身份<br/>由版本化 ArtifactIdentityDescriptor 派生"]
+    CH["content_hash：物理内容身份"]
     RR["RunRecord / Catalog"]
     STORE["Artifact Store"]
 
@@ -130,12 +131,16 @@ flowchart LR
     DID --> RR
     AID --> STORE
     AID --> RR
+    CH -->|"只用于底层载荷块物理去重"| STORE
     BH -. "🔴 不可持久化到 RunRecord" .-> RR
+    CH -. "🔴 不得当作 Artifact 语义身份" .-> AID
 ```
 
-> **阅读说明**　本图是 §3.2 与 §3.3 两张表的导航摘要，只回答一件事：**三种身份互不替代**。`data_id` 是逻辑发生身份，`buffer_handle` 是有作用域的访问能力，`artifact_id`/`content_hash` 是持久化与内容身份。
+> **阅读说明**　本图是 §3.2 与 §3.3 两张表的导航摘要，只回答一件事：**逻辑发生身份、Artifact 语义身份与物理内容身份三者必须分开，互不替代**——这正是 §3.2 末段的原话。
 >
-> 图中两条「可能存在 / 可能不存在」表示：Buffer 回收后 `DataRef` 仍可存在（§4 末条），而未被 Recording Policy 选中的数据没有 `ArtifactRef`，此时 RunRecord 必须标 `not-retained`（上一段）。**字段集合与编码权威以 §3.3 表格的第三列为准**，本图不定义任何字段。虚线是本规格明令禁止的方向。
+> `data_id` 是逻辑发生身份；`buffer_handle` 是有作用域的物理访问能力；`artifact_id` 是 **Artifact 语义身份**，由版本化 `ArtifactIdentityDescriptor` 派生；`content_hash` 是 **物理内容身份**，只用于底层相同载荷块的物理去重。两者是不同的身份，本图刻意画成两个节点：**即使两个相机帧字节完全相同，只有当规范 Artifact 身份描述也相同时才可以引用同一 `artifact_id`**，存储实现不得把载荷哈希当作 Artifact 语义身份。
+>
+> 图中两条「可能存在 / 可能不存在」表示：Buffer 回收后 `DataRef` 仍可存在（§4 末条），而未被 Recording Policy 选中的数据没有 `ArtifactRef`，此时 RunRecord 必须标 `not-retained`（上一段）。**字段集合与编码权威以 §3.3 表格的第三列为准**，本图不定义任何字段。虚线是本规格明令禁止的方向。**相关决策 DM-2 仍为候选，见 §21 待批准清单。**
 
 ### 3.4 平台数据族
 
@@ -356,25 +361,33 @@ CrossProcessLease
 
 这一规则允许系统从死亡消费者恢复容量，同时不以存活性检测替代内存安全证明。
 
-#### 6.2.2 跨进程 Lease 状态导航图
+#### 6.2.2 跨进程 Lease 安全回收判定导航图
 
 ```mermaid
-stateDiagram-v2
-    [*] --> active
-    active --> suspect : "超时 / 心跳丢失 / 无响应<br/>停止续租与新能力发放"
-    suspect --> revoking : "宿主决定撤销能力或终止 Host"
-    revoking --> reclaimed : "已确认进程退出且映射关闭"
-    suspect --> quarantined : "无法确认死亡或解绑"
-    revoking --> quarantined : "无法确认死亡或解绑"
-    quarantined --> reclaimed : "事后取得安全回收证明"
-    reclaimed --> [*] : "推进 generation 后复用"
+flowchart TB
+    T["超时 / 心跳丢失 / 进程无响应"]
+    S["规则 1：标记为 suspect<br/>停止续租与新能力发放"]
+    Q1{"已确认持有进程退出或被终止<br/>且共享映射已由 OS / 宿主关闭？"}
+    Q2{"该内存本来就是<br/>可整体废弃的会话专属区域？"}
+    REUSE["规则 2：可以推进 generation 并复用"]
+    QUAR["规则 3：标记为 quarantined，不得复用<br/>按有界预算触发隔离宿主重启 / 插件熔断 / 本次 Run 或 Job 明确失败"]
+    EVT["规则 4：作为故障恢复事件记录<br/>holder · 原因 · 时间 · 被隔离字节数 · 后续处置<br/>不得计为正常回收"]
+
+    T --> S
+    S --> Q1
+    Q1 -->|"是"| REUSE
+    Q1 -->|"否"| Q2
+    Q2 -->|"是"| REUSE
+    Q2 -->|"否"| QUAR
+    REUSE --> EVT
+    QUAR --> EVT
 ```
 
-> **阅读说明**　本图是上方 `CrossProcessLease` 状态字段与五条安全规则的导航摘要，只表达一条主干：**从 `suspect` 到可复用，必须经过"确认死亡且映射关闭"这一证明**，超时本身不是证明。
+> **⚠️ 本图不是状态机。** 上方 §6.2.1 只定义了 `active | suspect | revoking | reclaimed | quarantined` **五个状态取值，并未定义状态迁移集合**。因此本图画的是**安全回收的判定条件**，不是状态迁移；图中除 `suspect`、`quarantined` 两个规则 1、3 直接命名的状态外，不把任何两个状态名用箭头连起来。**不得据此图实现状态机**；若要把迁移集合固定下来，必须作为独立决策登记。
 >
-> **规范性判定以上方五条规则为准**：规则 2 定义唯一允许推进 generation 的条件；规则 3 定义 `quarantined` 的处置（有界预算触发隔离宿主重启、插件熔断或本次 Run/Job 明确失败）；规则 4 要求强制失效必须作为故障恢复事件记录，不得计为正常回收；规则 5 定义「活跃读者」并明确**超期不等于死亡**。图中不表达预算数值、超时时长或重启策略——本规格未定义这些。
+> **阅读说明**　本图只表达一条主干：**超时只能证明持有者「可疑」，不能证明其 CPU 已停止读取；复用内存必须另外取得证明。** 规则 2 给出两条互斥的充分条件——确认进程已退出/被终止且映射已关闭，**或**该内存本来就是可整体废弃的会话专属区域；两者都不成立时按规则 3 隔离。
 >
-> **本规格只定义了五个状态取值，并未逐条枚举状态迁移。** 图中的迁移是按规则 1–3 的条件画出的最小读法，不构成新的规范性迁移定义；未画出的情形即本规格未决定，例如 `suspect` 能否回到 `active`。若后续需要把迁移集合固定下来，应作为独立决策登记，不能以本图为依据。
+> **规范性判定以上方五条规则为准**：规则 3 定义 `quarantined` 的处置；规则 4 要求强制失效必须作为故障恢复事件记录，不得计为正常回收；规则 5 定义「活跃读者」并明确**超期不等于死亡**。图中不表达预算数值、超时时长或重启策略——本规格未定义这些。**相关决策 DM-4「跨进程超时先隔离，确认死亡/解绑后才复用」仍为候选，见 §21 待批准清单。**
 
 ### 6.3 复制不是天然失败
 
@@ -444,19 +457,21 @@ ExternalEffectRecord
 ```mermaid
 sequenceDiagram
     autonumber
-    participant WF as "Workflow"
-    participant ACT as "Actuation Sink（PLC 等）"
-    participant EFF as "ExternalEffectRecord"
+    participant WF as "Workflow（Runtime 侧）"
+    participant EFF as "ExternalEffectRecord（Runtime 拥有）"
+    participant ACT as "Actuation Sink（PLC 等外部目标）"
     participant REC as "Recording Service"
     participant RUN as "RunRecord / 事件面"
 
+    Note over EFF: "初始 delivery_state = not_attempted"
+    WF->>EFF: "在投递边界先置 dispatching"
     WF->>ACT: "投递 OK/NG（内存内有界，不等磁盘）"
-    WF->>EFF: "记录 dispatching"
-    ACT-->>EFF: "确认到达则 acknowledged/applied_confirmed"
-    Note over EFF: "确认丢失或崩溃时状态为 unknown，不得猜成成功或失败"
+    ACT-->>WF: "确认，声明 acknowledgement_semantics"
+    WF->>EFF: "按所声明层级置 acknowledged 或 applied_confirmed"
+    Note over EFF: "确认丢失或 Runtime 在发送窗口崩溃时置 unknown<br/>不得猜成成功或失败"
     WF->>REC: "并行提交 Required Recording"
     REC-->>RUN: "committed，或最终失败"
-    alt "副作用非 not_dispatched 且 Required Recording 最终失败"
+    alt "delivery_state 属于 dispatching / acknowledged / applied_confirmed / unknown 且 Required Recording 最终失败"
         RUN->>RUN: "产生 RequiredEvidenceGapAfterActuation"
         Note over RUN: "携带 Run、effect、Recording Policy、缺失范围<br/>按 Project/Job Policy 预先映射的处置执行"
     end
@@ -464,7 +479,9 @@ sequenceDiagram
 
 > **阅读说明**　本图是本节末尾若干条规则与 §10 RunRecord 模型的导航摘要，只表达一条主干：**Actuation 投递与结果持久化是两条并行路径**，二者交叉失败时必须产生独立事件，而不是退化成普通 `run_state=failed`。
 >
-> **规范性结论以本节正文为准**：投递不得等待磁盘 I/O；「先持久化再放行」只能作为显式、经批准且带 Deadline/失败动作的 `ActuationPolicy`，不是数据边的默认选项；`RequiredEvidenceGapAfterActuation` 是可查询、可订阅、可审计的正式事件（§10）。图中不表达超时数值、重试次数或具体 PLC 协议——本规格未定义这些。**相关决策 DM-6、DM-10 仍为候选，见 §21 待批准清单。**
+> 三处顺序与归属是刻意画出来的，都能在上方条款找到依据：`ExternalEffectRecord` 由 Runtime 拥有，**状态在投递边界先落到 `dispatching` 再发出外部命令**，否则存在「副作用已逸出而其状态尚不存在」的崩溃窗口；外部目标的确认**经 Runtime 回写**，不直接改写记录；`alt` 条件严格等于上方条款列举的四个状态，不含 `not_attempted` 与 `failed`。上方 `delivery_state` 的完整取值为 `not_attempted | dispatching | acknowledged | applied_confirmed | failed | unknown`，`acknowledgement_semantics` 的取值为 `none | transport | command_accepted | physical_effect`；**`acknowledged` 只能表示所声明层级的确认**，TCP 写成功、PLC 收到命令与物理工件已剔除不是同一事实。
+>
+> **规范性结论以本节正文为准**：投递不得等待磁盘 I/O；「先持久化再放行」只能作为显式、经批准且带 Deadline/失败动作的 `ActuationPolicy`，不是数据边的默认选项；`RequiredEvidenceGapAfterActuation` 是可查询、可订阅、可审计的正式事件（§10）。图中不表达超时数值、重试次数、幂等查询手段或具体 PLC 协议——本规格未定义这些。**相关决策 DM-6、DM-10 仍为候选，见 §21 待批准清单。**
 
 ---
 

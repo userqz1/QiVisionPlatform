@@ -72,21 +72,26 @@ QiVision 是**横向工业视觉应用平台**，不是某一种产品的检测�
 ```mermaid
 flowchart TB
     UI["表现层：Studio · Operator · 客户应用"]
-    PROTO["Platform Protocol：唯一跨进程接入面"]
+    PROTO["Platform Protocol：控制 / 服务面"]
+    DPLANE["公开数据面：共享内存 FrameDescriptor · 远程预览"]
     CORE["Runtime Core：应用服务 · 工作流 · 基础内核"]
     EXT["适配器与插件层：Device · Algorithm · Integration"]
     WORLD["外部世界：相机 · PLC · 机器人 · 算法库"]
 
-    UI -->|"仅经此面"| PROTO
+    UI -->|"控制流：字节 ~ KB"| PROTO
+    UI -->|"数据流：MB ~ 百 MB"| DPLANE
     PROTO --> CORE
+    DPLANE --> CORE
     CORE --> EXT
     EXT --> WORLD
 
-    UI -. "禁止直连（决策 1-8、§16）" .-> EXT
-    UI -. "禁止直连（决策 1-8、§16）" .-> WORLD
+    UI -. "🔴 禁止直连（决策 1-8、§16）" .-> EXT
+    UI -. "🔴 禁止直连（决策 1-8、§16）" .-> WORLD
 ```
 
-> **阅读说明**　本图是全栈导航摘要，只用于建立「表现层仅经 Platform Protocol 接入」这一条主干印象。**层与进程的规范性映射以 §3 的图和表为准**；产品职责以 §4 表格为准；依赖禁令以 §16 为准。虚线不表示一种依赖，而是本文档明令禁止的方向。
+> **阅读说明**　本图是全栈导航摘要，只用于建立一条主干印象：**表现层有且只有两条公开通路，两条都终止于 Runtime 拥有的服务，都不把适配器、厂商对象或算法私有类型暴露给 UI。**
+>
+> 两条通路不可互相替代：Platform Protocol 承载控制/服务面（启停、触发、参数、状态、异常、取消、超时），公开数据面承载 Image2D / DepthMap / PointCloud 等大块载荷。**两者的内容、量级、本机与远程传输手段以 §8 表格为准**，本图不重复；预览负载不得回流进控制协议。**层与进程的规范性映射以 §3 的图和表为准**；产品职责以 §4 表格为准；依赖禁令以 §16 为准。虚线不表示一种依赖，而是本文档明令禁止的方向。
 
 ---
 
@@ -228,6 +233,7 @@ flowchart LR
         DEBUGRT["Debug Runtime：Studio 子进程"]
     end
     subgraph TARGET["生产机：Windows 或 Linux"]
+        HMISVC["HMI Service（Operator Gateway）"]
         PRODRT["Production Runtime：服务 / 守护进程"]
         PLUGINS["设备与集成插件：按插件声明平台"]
         DEVCTL["qivision-devicectl"]
@@ -237,13 +243,16 @@ flowchart LR
 
     STUDIO --> DEBUGRT
     STUDIO -->|"Platform Protocol"| PRODRT
-    BROWSER -->|"HTTPS / WebSocket"| PRODRT
+    BROWSER -->|"HTTPS / WebSocket"| HMISVC
+    HMISVC --> PRODRT
     CUSTAPP -->|"Platform Protocol"| PRODRT
     DEVCTL --> PRODRT
     PRODRT --> PLUGINS
 ```
 
-> **阅读说明**　本图是部署形态的导航摘要：Studio 只在 Windows，Runtime 与 `devicectl` 跨平台，Operator 走浏览器，客户应用经 Platform SDK 接入。**各组件的平台支持阶段以上方表格为准**（表中区分「第一阶段支持」「生产集成阶段支持」「不承诺」「后续支持」，本图不重复这些限定）。两种 Runtime 宿主的差别见 §6。
+> **阅读说明**　本图是部署形态的导航摘要：Studio 只在 Windows，Runtime 与 `devicectl` 跨平台，客户应用经 Platform SDK 接入。
+>
+> **Operator 浏览器不是 Runtime 协议直连客户端。** 它经 HMI Service 接入，与 §6 进程架构图一致；该服务承担认证、授权、审计与会话边界，在《模块边界与依赖规则》中登记为 `O-GATEWAY`，Web HMI 登记为 `O-WEB`。本图不表达该边界内部的会话或权限模型。**各组件的平台支持阶段以上方表格为准**（表中区分「第一阶段支持」「生产集成阶段支持」「不承诺」「后续支持」，本图不重复这些限定）。两种 Runtime 宿主的差别见 §6。
 
 ---
 
@@ -597,7 +606,7 @@ flowchart LR
         DATA["数据契约<br/>（决策草案 · 待批准）"]
         PROTO["Platform Protocol<br/>（最小预候选 · 待批准）"]
         WF["工作流执行语义<br/>（最小预候选 · 待批准）"]
-        PLUG["插件契约"]
+        PLUG["插件契约<br/>（尚无正式草案 · 待批准）"]
         PROJ["项目与配方契约<br/>（最小预候选 · 待批准）"]
     end
     STUDIO["Studio"]
@@ -611,16 +620,19 @@ flowchart LR
     PROTO --> SDK
     DATA --> RUNTIME
     DATA --> PLUGINS
+    DATA --> STUDIO
+    DATA --> SDK
     WF --> RUNTIME
+    WF --> STUDIO
     PLUG --> PLUGINS
     PLUG --> RUNTIME
     PROJ --> STUDIO
     PROJ --> RUNTIME
 ```
 
-> **阅读说明**　本图是上方表格的导航摘要，用于回答「哪一项契约被谁消费」，并说明 Platform Protocol 为何在进程分离后升为第五项——它同时是 Studio、Operator、SDK 三类客户端的共同依赖。
+> **阅读说明**　本图是上方表格的导航摘要，画的是**选定的主要消费者，不是完整消费者清单**；它同时说明 Platform Protocol 为何在进程分离后升为第五项——它是 Studio、Operator、SDK 三类客户端的共同依赖。表现层侧的数据契约消费来自 §8 的 `FrameDescriptor`（其中包含数据类型、坐标系与单位），Studio 侧的工作流语义消费来自 §4 中「修改工作流结构」的产品职责划分。**完整的契约与可替换实现对照以上方表格为准，跨层依赖约束以 §16 为准。**
 >
-> **批准状态以 §19 决策登记表为准**：图中标注「待批准」的四项分别对应 DC-1~DC-14、Platform Protocol / Workflow / Project-Recipe 最小预候选，**均未获 Human Contract Owner 批准**；插件契约的正式版本亦未合入主干。**箭头表示消费关系，不表示任何一项已经冻结。** 可替换实现清单以上方表格右列为准。
+> **批准状态以 §19 决策登记表为准。五项契约无一获得 Human Contract Owner 批准**：数据契约对应 DC-1~DC-14 决策草案，Platform Protocol、工作流执行语义、项目与配方契约为最小预候选，插件契约**连正式草案都尚未合入主干**。**箭头表示消费关系，不表示任何一项已经冻结。** 可替换实现清单以上方表格右列为准。
 
 ---
 

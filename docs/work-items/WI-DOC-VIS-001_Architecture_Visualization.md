@@ -100,6 +100,15 @@ Mermaid visual rendering on a real renderer: NOT VERIFIED（无渲染环境）
 
 证据目录：[`artifacts/evidence/WI-DOC-VIS-001/`](../../artifacts/evidence/WI-DOC-VIS-001/README.md)。
 
+## 8.1 审查轮次
+
+| 轮次 | Review ID | 结论 | 处置 |
+|---|---|---|---|
+| 1 | `RV-DOC-VIS-001` | **BLOCK**，`RV-DOCVIS-001`~`009` 为 P1，`010`、`011` 为 P2 | Builder 已完成一轮修复；九项 P1 经核对全部属实，无一项以改标题或改范围方式关闭。`011` 无渲染器，继续记为 `NOT_VERIFIED` |
+| 2 | 待原 Reviewer 有限复审 | — | 只复审修复后的图、阅读说明、候选标注与更新后的证据 |
+
+Finding ID 全程沿用，不重编号。修复轮次不重置审查轮次，也不改变 `EVIDENCE-002` 的开放状态。
+
 ## 9. 停止条件
 
 - 需要引入本文档未定义的模块、状态或术语；
