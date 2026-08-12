@@ -27,6 +27,7 @@ Both tasks are read-only with respect to contract and architecture source docume
 ## Contract source remediation
 
 1. [`WI-DCS-PREAPPROVAL-001`](./WI-DCS-PREAPPROVAL-001_Semantic_Clarifications.md) — the single-writer DC-S pre-approval edit that narrows DC-1, defines camera/projection origins, completes organized-point invalidity, and records the DC-12 to DC-14 dependency. It keeps every DC item unapproved.
+2. [`WI-DCS-APPROVAL-001`](./WI-DCS-APPROVAL-001_Publish_Decision_Record.md) — publishes the Human Architecture Owner approval for DC-1～8 and DC-11～12 while leaving DC-T and the complete Data Contract Gate open.
 
 ## Integrator and architecture work
 

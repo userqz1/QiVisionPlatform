@@ -46,7 +46,7 @@ Gate A 不是一次性 MVP。除明确标记为 Spike 的 3D 宿主实验外，�
 
 | 批次 | 决策 | 为什么这样分 |
 |---|---|---|
-| DC-S 空间/数值基础 | DC-1~DC-8、DC-11~DC-12 | 单位、坐标、深度、无效值、精度和旋转/变换必须一起检查，不能把精度与旋转从坐标语义拆开 |
+| DC-S 空间/数值基础 | DC-1~DC-8、DC-11~DC-12 | **已批准：[DR-DC-S-001](./decisions/DR-DC-S-001.md)**；单位、坐标、深度、无效值、精度和旋转/变换已冻结，但不单独解锁生产实现 |
 | DC-T 时间/来源/等价 | DC-9~DC-10、DC-13~DC-14 | 时钟、采集时间、lineage与跨平台比较共同决定Replay和Conformance；在DC-S后批准 |
 | DM-L 生命周期/观察 | DM-1~DM-5、DM-14、DM-16 | Buffer、资源池、Preview与DataPublicationPort直接共同约束Gate A热路径 |
 | DM-E 交付/执行事实 | DM-6、DM-9、DM-10、DM-15 | 多输入与交付、ExternalEffect、RunRecord、Recording和部分副作用崩溃语义必须一起审 |
@@ -64,7 +64,7 @@ D8-A可以独立先审；D8-B必须等待Gate A Spike证据。D4、D6、D9、D10
 
 | 类别 | 当前已有 | 尚缺 / 关闭证据 |
 |---|---|---|
-| 人类评审 | D8-A、DC、DM均有可评审清单和Decision Record模板 | 指定Human Contract/Architecture Owner；依次完成D8-A、DC-S、DC-T、DM-L、DM-E、DM-S的签署记录 |
+| 人类评审 | D8-A与DC-S已批准；DC-T、DM各批仍有可评审清单和Decision Record模板 | Human Contract/Architecture Owner继续完成DC-T、DM-L、DM-E、DM-S的签署记录 |
 | 长期契约输入 | Data Contract决策草案；Workflow、Project/Recipe、Platform Protocol最小预候选 | A-102～A-104补机器可读候选、测试向量、独立审查和人类Gate A范围批准；Plugin Contract不属于Gate A首批冻结范围 |
 | 仓库与集成 | 平台单仓库Bootstrap、根AGENTS、任务/审查模板和Git历史已建立 | 指定Integrator；完成P-002空构建证据并启用worktree机制。Decision Record仍须引用可恢复commit/tag或SHA-256不可变快照 |
 | 目标环境 | 跨平台目标与验证内容已定义 | 登记Windows x64、Linux x64构建环境和代表性目标工控机；3D/性能Gate必须使用被登记环境 |

@@ -478,7 +478,7 @@ stateDiagram-v2
 | 无效值表达 | NaN / Mask / Confidence；DepthMap/PointCloud 规则 | **修订草案已有推荐，待批准** |
 | 时间与来源 | 时钟域、质量、设备原始时间、多输入 lineage | **修订草案已有推荐，待批准** |
 
-这四组核心语义连同来源追踪、数据访问不变量与等价判定，已在《Data Contract Specification》展开为 DC-1 ~ DC-14。批准前仍**阻塞 Gate A 的消费者生产实现**，包括 SDK/Protocol Payload、Plugin ABI、Recording Format、正式 3D Viewer 与算法适配；此时只允许文档评审、仓库 Bootstrap，以及不固化长期语义的隔离宿主 Spike。Data Contract 必须与 Viewer 和具体 Buffer 实现解耦并在 Gate A 开工前冻结。跨平台验证区分结构严格等价与按版本化ComparisonProfile判定的数值等价，不设平台全局隐式浮点容差。
+这四组核心语义连同来源追踪、数据访问不变量与等价判定，已在《Data Contract Specification》展开为 DC-1 ~ DC-14。DC-S（DC-1～8、DC-11～12）已由[DR-DC-S-001](./decisions/DR-DC-S-001.md)批准；DC-T（DC-9、DC-10、DC-13、DC-14）仍待批准，因此仍**阻塞 Gate A 的消费者生产实现**，包括 SDK/Protocol Payload、Plugin ABI、Recording Format、正式 3D Viewer 与算法适配。当前只允许文档评审、仓库 Bootstrap，以及不固化长期语义的隔离宿主 Spike。Data Contract 必须与 Viewer 和具体 Buffer 实现解耦并在 Gate A 开工前完整冻结。跨平台验证区分结构严格等价与按版本化ComparisonProfile判定的数值等价，不设平台全局隐式浮点容差。
 
 ### 11.1 数据模型与管理
 
@@ -827,7 +827,7 @@ Linux Studio · 完整HMI Designer · 云端协作 · 公共插件市场 · 任�
 
 | 编号 | 决策 | 影响 | 优先级 |
 |---|---|---|---|
-| **D7** | **Data Contract DC-1~DC-14**：四组核心语义、来源追踪、数据访问不变量与等价判定 | 阻塞 Gate A 消费者生产实现、正式 3D Viewer、录制格式和算法适配；不阻塞 Bootstrap/隔离 Spike | **最高·Gate A 入口条件** |
+| **D7** | **Data Contract DC-1~DC-14**：DC-S 10项已由[DR-DC-S-001](./decisions/DR-DC-S-001.md)批准；DC-T 4项待批准 | 继续阻塞Gate A消费者生产实现、正式3D Viewer、录制格式和算法适配；不阻塞Bootstrap/隔离Spike | **最高·DC-T待批准** |
 | **D8-A** | **3D Viewer 责任边界**：WPF Host + 原生 C++/GPU Core + 独立 Transport；Viewer 不进入 Runtime Core；不包含GPU API、宿主、渲染库、性能预算、隔离等级及具体Transport机制 | 防止托管逐点渲染和 Runtime/UI 耦合 | **已批准：[DR-D8-A-001](./decisions/DR-D8-A-001.md)** |
 | **D8-B** | 3D Viewer 宿主：`HwndHost` / `D3DImage`合成 / 独立Viewer进程；前两者需可比较证据或明确人类Waiver | 性能、airspace、隔离与工程量 | **高·由阶段 A 冒烟结论决定** |
 | **D9** | 节点画布组件：yFiles / Syncfusion / 自研 | 阶段 B 工期与采购预算 | 高·阶段 B 前 |

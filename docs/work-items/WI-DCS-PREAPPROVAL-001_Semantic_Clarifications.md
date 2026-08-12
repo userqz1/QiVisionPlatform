@@ -7,7 +7,7 @@
 | Builder | Codex root |
 | Reviewer | Human Contract Owner 审批前核对；正式批准另建 Decision Record |
 | 基线 | `main@ca46f6f` |
-| 状态 | Active · 未批准 |
+| 状态 | Candidate frozen at `2f1fe55`；Human approval published by `WI-DCS-APPROVAL-001` |
 | 产品实现授权 | 无；DC-1～DC-14仍为候选 |
 
 ## 1. 目标
@@ -94,8 +94,8 @@ Product build: NOT APPLICABLE
 
 ## 10. Done Checklist
 
-- [ ] 三处正文澄清与两条实施约束落地；
-- [ ] Conformance 与 §7 清单同步；
-- [ ] 所有决策保持未批准；
-- [ ] 必须验证取得真实结果；
-- [ ] 最终 commit 与 SHA-256 可供 Human Owner 签署。
+- [x] 三处正文澄清与两条实施约束落地；
+- [x] Conformance 与 §7 清单同步；
+- [x] 候选冻结时所有决策保持未批准；
+- [x] 必须验证取得真实结果；
+- [x] 最终 commit 与 SHA-256 已供 Human Owner 签署。

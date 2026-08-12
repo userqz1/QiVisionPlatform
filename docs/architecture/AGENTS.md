@@ -21,7 +21,7 @@
 | 文档 | 角色 |
 |---|---|
 | `QiVision通用视觉平台_总体架构设计_v0.4.md` | 唯一架构主干、产品边界、Gate 与决策登记 |
-| `QiVision_Data_Contract_Specification_v0.1.md` | Data Contract 修订草案；DC-1 ~ DC-14 仍待批准 |
+| `QiVision_Data_Contract_Specification_v0.1.md` | Data Contract 修订稿；DC-S 10项已由DR-DC-S-001批准，DC-T 4项待批准，完整v1.0尚未发布 |
 | `QiVision_Workflow_Contract_Minimal_Candidate_v0.1.md` | C-WORKFLOW最小预候选；稳定WF条款、Conformance靶点与A-102提升条件，未批准且不得用于生产实现 |
 | `QiVision_Project_Recipe_Contract_Minimal_Candidate_v0.1.md` | C-PROJECT最小预候选；Project/Workflow/Recipe/Deployment身份、Revision、策略与A-103提升条件，未批准 |
 | `QiVision_Platform_Protocol_Minimal_Candidate_v0.1.md` | C-PROTOCOL最小预候选；服务面、会话、能力、错误、命令/事件与A-104提升条件，未批准且未选择传输/序列化 |
@@ -70,7 +70,7 @@
 
 ## Data Contract 当前状态
 
-`QiVision_Data_Contract_Specification_v0.1.md` 已完成开工前一致性修订，但 **DC-1 ~ DC-14 尚未被人类批准**。不得把推荐值描述成已经冻结的 v1.0。
+`QiVision_Data_Contract_Specification_v0.1.md` 的 **DC-S（DC-1～8、DC-11～12）已由[`DR-DC-S-001`](./decisions/DR-DC-S-001.md)批准**；DC-T（DC-9、DC-10、DC-13、DC-14）尚未批准，完整Data Contract v1.0尚未发布。不得用DC-S部分批准启动消费者生产实现或把DC-T推荐值描述成已冻结事实。
 
 修订稿的关键边界：
 
@@ -127,7 +127,8 @@
 
 | 来源约束 | 必须落入的目标 | 必须体现的内容 | 当前状态 |
 |---|---|---|---|
-| DC-1~DC-12 | SDK Interface、Platform Protocol、Plugin ABI、Recording Format | 单位/坐标/无效值/时间/精度的字段、转换和Conformance | 来源待批准；Platform Protocol预候选已登记依赖，其余目标待起草 |
+| DC-1～DC-8、DC-11～DC-12 | SDK Interface、Platform Protocol、Plugin ABI、Recording Format | 单位/坐标/无效值/精度的字段、转换和Conformance | **来源已批准：DR-DC-S-001；目标只可准备落地设计，仍等待完整Data Contract Gate** |
+| DC-9～DC-10 | SDK Interface、Platform Protocol、Plugin ABI、Recording Format | 时钟域、时间质量、采集事件语义与Conformance | 来源待批准；Platform Protocol预候选已登记依赖，其余目标待起草 |
 | DC-13 | DataHeader/lineage编码、Workflow Contract、RunRecord Schema | producer、直接输入角色、多输入实际来源与序号边界 | 来源待批准；Workflow/Protocol预候选已登记依赖，机器定义与RunRecord待起草 |
 | DC-14 | Algorithm/Node Manifest、Conformance向量、Gate验收规格 | `ComparisonProfile` ID/版本、字段规则、NaN/旋转/集合/非确定性判定 | 来源待批准；Workflow/Protocol预候选已有测试入口，Manifest与向量待起草 |
 | DM-4 | SDK Interface、Plugin ABI、隔离Plugin Protocol | View/Lease作用域、holder/session、超时隔离、确认死亡/解绑后回收 | 来源待批准；目标待起草 |
