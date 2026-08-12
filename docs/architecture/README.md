@@ -33,6 +33,7 @@ Algorithm SDK 现有 C ABI继续保留，并与Platform SDK严格区分
 | [第三方插件体系设计](./QiVision第三方插件体系设计_v0.1.md) | 五类插件、信任分级、隔离模型、插件 ABI、版本兼容、认证测试、开放阶段 |
 | **[硬件集成层架构](./QiVision_硬件集成层架构_v0.1.md)** | **设备长期生命周期候选**：R-DEVICE、Capability组合、Session/重连代次、配置、采集、触发、工业I/O、诊断与跨平台部署 |
 | [Device & Industrial I/O Plugin Profile最小候选](./QiVision_Device_Industrial_IO_Plugin_Profile_Minimal_Candidate_v0.1.md) | C-PLUGIN下的硬件Profile评审靶子；HW条款、20项Conformance和6项开放项，未批准且不定义ABI |
+| [R-DEVICE Runtime Device Service模块候选](../modules/R-DEVICE/MODULE.md) | 把HD-1/HW-OD-01落成可评审MODULE：设备目录、Binding、Session、配置、健康/恢复、并发/Buffer、Conformance；Proposed且未批准 |
 | **[模块边界与依赖规则](./QiVision_模块边界与依赖规则_v0.1.md)** | 长期工程模块、允许/禁止依赖、Agent 写入所有权与架构适应性检查 |
 | **[AI 协作开发与审查规范](./QiVision_AI协作开发与审查规范_v0.1.md)** | Orchestrator/Builder/Reviewer、Duo Agent、Evidence Pack、Sol High/XHigh 审查门与 Review Eval |
 | **[Gate A 实施准备与任务依赖](./QiVision_Gate_A_实施准备与任务依赖_v0.1.md)** | **准备计划，尚未开工**；入口/退出、任务 DAG、写集与证据制品 |
@@ -51,6 +52,7 @@ Algorithm SDK 现有 C ABI继续保留，并与Platform SDK严格区分
 ├── 第三方插件体系设计
 │   └── 硬件集成层架构
 │       └── Device & Industrial I/O Plugin Profile最小候选
+│           └── R-DEVICE Runtime Device Service模块候选（Proposed）
 ├── 模块边界与依赖规则
 │   └── AI 协作开发与审查规范
 │       ├── MODULE / WORK ITEM / REVIEW REPORT / DECISION RECORD 模板

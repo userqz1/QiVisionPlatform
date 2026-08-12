@@ -59,6 +59,7 @@ QiVisionPlatform/
 │   ├── base/
 │   ├── buffer/
 │   ├── workflow-engine/
+│   ├── device-service/       # Proposed：HD-1批准后建立正式target
 │   ├── protocol-server/
 │   ├── preview-service/
 │   ├── plugin-host/
@@ -139,7 +140,8 @@ QiVisionPlatform/
 | R-BASE | Runtime Base | 状态码、日志、指标、时钟、ID、取消原语 | 基础库；不得依赖业务模块 |
 | R-BUFFER | Buffer Service | BufferView、租用/映射、失效检测、CPU/共享内存存储域、跨进程Lease会话与隔离回收 | C-DATA、R-BASE |
 | R-WORKFLOW | Workflow Engine | DAG校验、调度、节点生命周期、取消/超时、Run上下文、多输入ExecutionInputSet | C-DATA、C-WORKFLOW、R-BASE、R-BUFFER |
-| R-PROTOCOL | Protocol Server | Platform Protocol 服务端、会话与能力协商、DTO 映射 | C-PROTOCOL、R-BASE；通过应用端口调用 Workflow |
+| **R-DEVICE（Proposed）** | [Runtime Device Service候选](../modules/R-DEVICE/MODULE.md) | 跨Run设备目录、Binding、Session仲裁、配置代次、健康与恢复协调 | C-DATA、C-PLUGIN Device Profile、C-PROJECT/C-WORKFLOW只读投影、R-BASE、R-BUFFER公开入口；HD-1批准前不得实现 |
+| R-PROTOCOL | Protocol Server | Platform Protocol 服务端、会话与能力协商、DTO 映射 | C-PROTOCOL、R-BASE；通过公开应用端口调用Workflow与R-DEVICE候选 |
 | R-PREVIEW | Preview Service | 订阅公开DataPublicationPort，按Capability/ROI/点预算生成可丢弃预览并发布到注入的PreviewSink | C-DATA、C-WORKFLOW观察端口、R-BASE、R-BUFFER、公开PreviewSink接口；不得依赖具体Transport |
 | R-PLUGIN | Plugin Host | 发现、校验、装载、隔离 Host、插件生命周期和能力目录 | C-PLUGIN、C-DATA、R-BASE、R-BUFFER |
 | R-ADAPTER | Adapters | QiVision C ABI、设备、通信等公开插件适配实现 | Public Plugin SDK；各自私有依赖厂商 SDK |
@@ -148,6 +150,11 @@ QiVisionPlatform/
 强制规则：
 
 - `R-HOST` 是组合根；其他 Runtime 模块不得反向依赖它。
+- `R-DEVICE`当前是HD-1/HW-OD-01待决候选；其MODULE用于评审边界，不构成正式模块或实现授权。
+- 若批准，`R-DEVICE`拥有跨Run设备目录、Session与配置/健康协调；`R-PLUGIN`仍拥有插件装载/隔离，`R-ADAPTER`仍拥有厂商对象，`R-WORKFLOW`只消费有作用域的Device Capability。
+- `R-DEVICE`只消费C-PLUGIN定义并由组合根注入的Provider Host接口，不链接`R-PLUGIN`实现；`R-PLUGIN`的插件级Capability目录与`R-DEVICE`的实时设备实例目录不得合并成双Owner。
+- `R-DEVICE`不得链接厂商SDK、读取Project私有存储、执行Workflow或向客户端暴露Protocol DTO；对外服务由`R-PROTOCOL`映射。
+- `R-WORKFLOW` Engine不直接依赖`R-DEVICE`；Device Source/Control桥接经公开Plugin Host Service取得有作用域的Device能力。
 - `R-PROTOCOL` 不直接调用具体节点或算法，通过应用端口提交命令。
 - `R-PREVIEW` 不进入 Workflow 执行语义，不修改权威数据，不得因 Viewer 未连接或过慢而反压生产流程。
 - `R-WORKFLOW` 不引用相机、PLC、QiVision 算法库和插件实现。
@@ -248,6 +255,7 @@ flowchart TD
     BASE["R-BASE"]
     BUFFER["R-BUFFER"]
     WORKFLOW["R-WORKFLOW"]
+    DEVICE["R-DEVICE Proposed"]
     PLUGINHOST["R-PLUGIN"]
     PROTOCOL["R-PROTOCOL"]
     PREVIEW["R-PREVIEW"]
@@ -271,6 +279,9 @@ flowchart TD
     BASE --> BUFFER
     BASE --> WORKFLOW
     BUFFER --> WORKFLOW
+    CONTRACTS --> DEVICE
+    BASE --> DEVICE
+    BUFFER --> DEVICE
     BASE --> PLUGINHOST
     BUFFER --> PLUGINHOST
     BASE --> PROTOCOL
@@ -279,6 +290,8 @@ flowchart TD
     BUFFER --> PREVIEW
     WORKFLOW --> HOST
     PLUGINHOST --> HOST
+    DEVICE --> HOST
+    DEVICE --> PROTOCOL
     PROTOCOL --> HOST
     PREVIEW --> HOST
     CONTRACTS --> PCLIENT
@@ -309,6 +322,7 @@ flowchart TD
 ```text
 Contracts → Runtime/Studio/厂商库
 Runtime Core → WPF/.NET/具体设备/具体算法库
+R-DEVICE → 厂商SDK/R-PLUGIN实现/Studio/Protocol DTO/Workflow私有状态/Project私有存储
 Studio → 厂商 SDK/qivision_c/Plugin binary
 Plugin A → Plugin B
 Public SDK → Runtime private headers
@@ -391,6 +405,8 @@ D-CATALOG/D-RETENTION → Artifact Store私有文件或私有数据库表
 | Actuation isolation | RunRecord/Recording/Artifact延迟或失败不进入默认控制结果Deadline路径 |
 | External effect recovery | 确认丢失不被猜测或盲目重发；Actuation后Required Evidence失败产生正式可审计事件 |
 | Persistence recovery | incomplete Run与Artifact临时写入可恢复，不产生虚假成功引用 |
+| Device session safety | 重连推进session epoch；旧请求/回调/Buffer不可进入新Session，关闭竞态可故障注入 |
+| Device ownership | R-DEVICE不链接厂商SDK；Studio/DeviceCtl经同一Runtime诊断事实，Workflow节点不拥有长期设备连接 |
 
 测试失败时不能通过修改测试期望来迁就实现，除非对应契约变更已先获批准。
 
@@ -436,3 +452,4 @@ ADR 至少记录问题、候选方案、选择、代价、兼容影响、迁移�
 | v0.1 数据管理与归类修订 | V3D-CORE/V3D-TRANSPORT移出Studio章节；新增D-ARTIFACT/D-RUNSTORE/D-RECORDING/D-CATALOG/D-RETENTION，禁止全局DataManager并冻结三类资源隔离与持久化依赖方向 |
 | v0.1 契约预候选索引修订 | C-PROTOCOL、C-WORKFLOW、C-PROJECT链接到各自最小预候选并明确未批准状态，不改变模块依赖方向 |
 | v0.1 Bootstrap目录一致性修订 | Operator产品域统一为`operator/{gateway,web}`，分别承载安全会话边界与Web HMI；消除与总体架构`operator-web/`命名冲突 |
+| v0.1 R-DEVICE候选索引 | 增加HD-1/HW-OD-01待决的R-DEVICE模块候选、依赖方向和CI检查；明确MODULE不构成批准或实现授权 |
