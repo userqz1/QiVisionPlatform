@@ -1,0 +1,21 @@
+WI-P004-CONSOLIDATION-001 audited-subject governance
+Audited subject: b3b599980a5da157438ff07891219a472daa5789
+
+Command:
+  powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools\governance\Invoke-QiVisionGovernanceCheck.ps1 -RepositoryRoot . -BaseRef f24d9c747e7b16f187a5ba35598ee2f20419d6f8 -WorkItemPath docs\work-items\WI-P004-CONSOLIDATION-001_Single_Authority.md -EnforceBootstrapIsolation
+
+Exit code: 0
+Observed result:
+  LAYOUT-001 PASS (46 paths)
+  DOC-001 PASS (83 Markdown files)
+  BOOTSTRAP-001 PASS (17 build files)
+  WORKITEM-001 PASS (protected/write-set scope)
+  EVIDENCE-001 PASS (Work Item evidence shape)
+  EVIDENCE-002 NOT_VERIFIED (independent review of v2 envelope pending)
+  EVIDENCE-003 NOT_VERIFIED (canonical v2 Manifest not yet committed at audited subject)
+  BUILD-001 NOT_VERIFIED (no project build in P-004 scope)
+  GIT-001 PASS (clean worktree)
+  Overall: NOT_VERIFIED
+
+This is the expected layer-1 subject result. It does not claim final envelope
+validation or independent Reviewer approval.

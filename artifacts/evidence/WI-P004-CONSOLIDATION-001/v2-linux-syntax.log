@@ -1,0 +1,15 @@
+WI-P004-CONSOLIDATION-001 Linux collector syntax check
+Audited subject: b3b599980a5da157438ff07891219a472daa5789
+
+The default Windows bash launcher was a WSL stub and no WSL distribution was
+installed, so it could not supply /bin/bash. No dependency or distribution was
+installed.
+
+Equivalent required syntax check executed with installed Git for Windows Bash:
+  & 'C:\Program Files\Git\bin\bash.exe' -n tools/environment-inventory/collect_linux.sh
+
+Exit code: 0
+Result: PASS for Bash syntax only.
+
+Linux runtime collection remains NOT APPLICABLE/NOT VERIFIED in this accessible
+environment. This result must not be interpreted as Linux execution evidence.

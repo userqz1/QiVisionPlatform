@@ -1,0 +1,26 @@
+WI-P004-CONSOLIDATION-001 regression suites
+Audited subject: b3b599980a5da157438ff07891219a472daa5789
+
+Command:
+  python -m unittest discover -s tools/testdata-generation -p "test_*.py"
+
+Exit code: 0
+Observed footer:
+  ............
+  ----------------------------------------------------------------------
+  Ran 12 tests in 0.143s
+  OK
+
+Command:
+  python -m unittest discover -s tools/p004-readiness -p "test_*.py"
+
+Exit code: 0
+Observed footer:
+  Ran 46 tests in 3.791s
+  OK
+
+The readiness suite exercised its negative fixtures and emitted the expected
+target failure diagnostics for duplicate authority, readiness drift,
+cross-reference drift, invalid performance references, and absent
+generation_status. Those negative diagnostics occurred inside passing tests;
+they are not failures of the suite.

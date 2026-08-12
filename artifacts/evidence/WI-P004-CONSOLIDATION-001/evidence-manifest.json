@@ -1,0 +1,189 @@
+{
+  "schema_version": "qivision.evidence-manifest/2",
+  "work_item": "WI-P004-CONSOLIDATION-001",
+  "audited_commit": "b3b599980a5da157438ff07891219a472daa5789",
+  "artifacts": [
+    {
+      "id": "migration-integrity",
+      "path": "artifacts/evidence/WI-P004-CONSOLIDATION-001/v2-migration-integrity.log",
+      "sha256": "C47D69F6E0D79E7A5560CA1F9BF243EE8B797ECC0A62AF2D9D33C4E17DAF7A99"
+    },
+    {
+      "id": "environment-validation",
+      "path": "artifacts/evidence/WI-P004-CONSOLIDATION-001/v2-environment.log",
+      "sha256": "4F9F732C132BFDA8CE183B542966F7DB2C546D22DEB719C9D7DBA7980B5AAD86"
+    },
+    {
+      "id": "data-replay-validation",
+      "path": "artifacts/evidence/WI-P004-CONSOLIDATION-001/v2-data-replay.log",
+      "sha256": "DCE2F3F98CE96FF15B45284A56653F898AF4F45D36858F7FBAD9E2157CCAE248"
+    },
+    {
+      "id": "regression-suites",
+      "path": "artifacts/evidence/WI-P004-CONSOLIDATION-001/v2-test-suites.log",
+      "sha256": "07700989B29CA0929B5DB364CE84C60CDCBAEA1AABF8E227A73A491629AFEBEA"
+    },
+    {
+      "id": "readiness-authority",
+      "path": "artifacts/evidence/WI-P004-CONSOLIDATION-001/v2-readiness-authority.log",
+      "sha256": "21098EB5019C0178C283CE70A61DE6E46D69A0B100FEEB972E3A12F7C3259F9C"
+    },
+    {
+      "id": "performance-references",
+      "path": "artifacts/evidence/WI-P004-CONSOLIDATION-001/v2-performance-references.log",
+      "sha256": "D8ACF6FF72EEACEF5DBA352CD9D022B43C58D568D9700AF0DA0F9BE85635A058"
+    },
+    {
+      "id": "linux-syntax",
+      "path": "artifacts/evidence/WI-P004-CONSOLIDATION-001/v2-linux-syntax.log",
+      "sha256": "66ED464DC605EDE5541554EAAC34E7EA8BE3175CC2D0467E6B18E97265C444C0"
+    },
+    {
+      "id": "subject-governance",
+      "path": "artifacts/evidence/WI-P004-CONSOLIDATION-001/v2-subject-governance.log",
+      "sha256": "3686810B72793A190F6124373C4EAC7950D882312BB2139B249C5948FBAD89BC"
+    },
+    {
+      "id": "historical-v1-block",
+      "path": "artifacts/evidence/WI-P004-CONSOLIDATION-001/v2-old-manifest-block.log",
+      "sha256": "92154E70DBE1E203A35128B2BF7F635170798DB233222D62A231A2EFED3F77ED"
+    }
+  ],
+  "required_checks": [
+    {
+      "id": "REQ-ENVIRONMENT-SCHEMA-SENSITIVE",
+      "kind": "command",
+      "command": "python tools/environment-inventory/validate_manifest.py --dir docs/gates/environment/manifests",
+      "exit_code": 0,
+      "status": "PASS",
+      "evidence_ids": ["environment-validation"]
+    },
+    {
+      "id": "REQ-ENVIRONMENT-IDENTITY",
+      "kind": "command",
+      "command": "python -m unittest discover -s tools/p004-readiness -p test_*.py",
+      "exit_code": 0,
+      "status": "PASS",
+      "evidence_ids": ["regression-suites", "readiness-authority"]
+    },
+    {
+      "id": "REQ-DATASET-SCHEMA-PROVENANCE-HASH",
+      "kind": "command",
+      "command": "python tools/testdata-generation/validate_datasets.py --dir tests/data-manifests/smoke --dir tests/data-manifests/large --repo-root .",
+      "exit_code": 0,
+      "status": "PASS",
+      "evidence_ids": ["data-replay-validation"]
+    },
+    {
+      "id": "REQ-REPLAY-READBACK",
+      "kind": "command",
+      "command": "python tools/testdata-generation/read_replay.py tests/data-manifests/smoke/smoke-replay-2d-mono8.json --repo-root .",
+      "exit_code": 0,
+      "status": "PASS",
+      "evidence_ids": ["data-replay-validation"]
+    },
+    {
+      "id": "REQ-TESTDATA-REGRESSION",
+      "kind": "command",
+      "command": "python -m unittest discover -s tools/testdata-generation -p test_*.py",
+      "exit_code": 0,
+      "status": "PASS",
+      "evidence_ids": ["regression-suites"]
+    },
+    {
+      "id": "REQ-READINESS-DERIVE-CHECK-XREF",
+      "kind": "command",
+      "command": "python tools/p004-readiness/p004_readiness.py derive --repo-root .; python tools/p004-readiness/p004_readiness.py check --repo-root .; python tools/p004-readiness/p004_readiness.py xref --repo-root .",
+      "exit_code": 0,
+      "status": "PASS",
+      "evidence_ids": ["readiness-authority"]
+    },
+    {
+      "id": "REQ-SINGLE-AUTHORITY",
+      "kind": "command",
+      "command": "python tools/p004-readiness/p004_readiness.py authority --repo-root .",
+      "exit_code": 0,
+      "status": "PASS",
+      "evidence_ids": ["readiness-authority"]
+    },
+    {
+      "id": "REQ-PERFORMANCE-REFERENCES",
+      "kind": "command",
+      "command": "python tools/p004-readiness/p004_readiness.py check-perf-ref tests/p004-readiness/perf-ref-samples/valid-reference.json; independently run the same check-perf-ref command for free-text-hardware.reject.json, missing-machine-id.reject.json, stale-snapshot.reject.json, unregistered-dataset.reject.json, and wrong-machine-id.reject.json, requiring exit 1 for each negative file",
+      "exit_code": 0,
+      "status": "PASS",
+      "evidence_ids": ["performance-references"]
+    },
+    {
+      "id": "REQ-READINESS-NEGATIVE-SUITE",
+      "kind": "command",
+      "command": "python -m unittest discover -s tools/p004-readiness -p test_*.py",
+      "exit_code": 0,
+      "status": "PASS",
+      "evidence_ids": ["regression-suites"]
+    },
+    {
+      "id": "REQ-LINUX-COLLECTOR-SYNTAX",
+      "kind": "command",
+      "command": "C:\\Program Files\\Git\\bin\\bash.exe -n tools/environment-inventory/collect_linux.sh",
+      "exit_code": 0,
+      "status": "PASS",
+      "evidence_ids": ["linux-syntax"]
+    },
+    {
+      "id": "REQ-GOVERNANCE-SUBJECT",
+      "kind": "command",
+      "command": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools\\governance\\Invoke-QiVisionGovernanceCheck.ps1 -RepositoryRoot . -BaseRef f24d9c747e7b16f187a5ba35598ee2f20419d6f8 -WorkItemPath docs\\work-items\\WI-P004-CONSOLIDATION-001_Single_Authority.md -EnforceBootstrapIsolation",
+      "exit_code": 0,
+      "status": "PASS",
+      "evidence_ids": ["subject-governance", "migration-integrity", "historical-v1-block"]
+    },
+    {
+      "id": "REQ-INDEPENDENT-REVIEW",
+      "status": "NOT_VERIFIED",
+      "reason": "P-004 domain limited review passed and RV-P004-P2-01 is CLOSED, but the original Reviewer has not reviewed this Evidence v2 envelope; EVIDENCE-002 and the former Evidence P1-01 therefore remain open."
+    }
+  ],
+  "acceptance": [
+    {
+      "id": "AC-01",
+      "status": "PASS",
+      "evidence_ids": ["environment-validation", "readiness-authority", "regression-suites"]
+    },
+    {
+      "id": "AC-02",
+      "status": "PASS",
+      "evidence_ids": ["data-replay-validation", "regression-suites"]
+    },
+    {
+      "id": "AC-03",
+      "status": "PASS",
+      "evidence_ids": ["readiness-authority", "regression-suites"]
+    },
+    {
+      "id": "AC-04",
+      "status": "PASS",
+      "evidence_ids": ["environment-validation", "readiness-authority", "regression-suites"]
+    },
+    {
+      "id": "AC-05",
+      "status": "PASS",
+      "evidence_ids": ["data-replay-validation", "readiness-authority", "regression-suites"]
+    },
+    {
+      "id": "AC-06",
+      "status": "PASS",
+      "evidence_ids": ["data-replay-validation", "regression-suites"]
+    },
+    {
+      "id": "AC-07",
+      "status": "PASS",
+      "evidence_ids": ["performance-references", "regression-suites"]
+    },
+    {
+      "id": "AC-08",
+      "status": "PASS",
+      "evidence_ids": ["readiness-authority", "regression-suites"]
+    }
+  ]
+}
