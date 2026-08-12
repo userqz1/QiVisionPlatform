@@ -4,7 +4,7 @@
   "subject": {
     "contract_version": "qivision.data.gatea/0.1",
     "object_kind": "data-object",
-    "header": {"data_id":"data.image.time-bad","type_id":"qivision.data.image2d","stream_id":"stream.test","sequence_id":1,"event_time_ns":1,"clock_domain_id":"runtime.boot-001","time_quality":"host-receive","coordinate_frame":"camera:test","producer":{"node_instance_id":"source","output_port_id":"out"},"lineage":[],"metadata":{}},
+    "header": {"data_id":"data.image.time-bad","type_id":"qivision.data.image2d","stream_id":"stream.test","sequence_id":1,"event_time_ns":1,"clock_domain_id":" ","time_quality":"host-receive","event_time_semantics":"host-receive","coordinate_frame":"camera:test","producer":{"node_instance_id":"source","output_port_id":"out"},"lineage":[],"metadata":{}},
     "shape": {"shape_model":"image-2d","dimensions":[1,1]},
     "layout": {"representation":"payload","layout_id":"image.interleaved.rows-top-down","pixel_format":"Mono8"},
     "inline_fields": {},

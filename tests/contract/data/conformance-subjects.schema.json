@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.qivision.local/data/gatea/0.1/conformance-subjects.schema.json",
+  "title": "QiVision A-101 Conformance Harness Subjects",
+  "description": "Test-harness-only shapes used to exercise registry proposals, comparison assertions and composed Buffer access. This schema is not a product contract, ABI, IDL or transport format.",
+  "oneOf": [
+    {"$ref":"#/$defs/typeRegistrationProposal"},
+    {"$ref":"#/$defs/comparisonAssertion"},
+    {"$ref":"#/$defs/bufferAccessBundle"}
+  ],
+  "$defs": {
+    "opaqueId": {"type":"string","minLength":1,"maxLength":256},
+    "typeRegistrationProposal": {
+      "type":"object",
+      "additionalProperties":false,
+      "required":["object_kind","data_type_id"],
+      "properties": {
+        "object_kind":{"const":"type-registration-proposal"},
+        "data_type_id":{"type":"string","pattern":"^qivision\\.data\\.[a-z0-9-]+$"},
+        "coordinate_space":{"$ref":"#/$defs/opaqueId"},
+        "coordinate_unit":{"$ref":"#/$defs/opaqueId"},
+        "length_unit":{"$ref":"#/$defs/opaqueId"},
+        "invalid_value_policy":{"$ref":"#/$defs/opaqueId"}
+      }
+    },
+    "comparisonAssertion": {
+      "type":"object",
+      "additionalProperties":false,
+      "required":["object_kind","profile","claimed_result"],
+      "properties": {
+        "object_kind":{"const":"comparison-assertion"},
+        "profile":{"type":"object"},
+        "claimed_result":{"type":"string","enum":["PASS","FAIL","NO_NUMERIC_CONCLUSION"]}
+      }
+    },
+    "bufferAccessBundle": {
+      "type":"object",
+      "additionalProperties":false,
+      "required":["object_kind","usage","handle","lease","view"],
+      "properties": {
+        "object_kind":{"const":"buffer-access-bundle"},
+        "usage":{"type":"string","enum":["published-data-object","pre-publication-write"]},
+        "handle":{"type":"object"},
+        "lease":{"type":"object"},
+        "view":{"type":"object"}
+      }
+    }
+  }
+}

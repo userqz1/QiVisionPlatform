@@ -2,8 +2,15 @@
   "suite_id": "qivision.data.gatea.conformance/0.1",
   "contract_schema": "../../../contracts/data/data-gatea.schema.json",
   "buffer_schema": "../../../contracts/data/buffer-view-gatea.schema.json",
+  "harness_schema": "conformance-subjects.schema.json",
   "registry": "../../../contracts/data/data-type-registry.json",
   "open_encodings": "../../../contracts/data/open-encodings.json",
+  "repair_record": {
+    "finding_id": "RV-A101-P1-01",
+    "review_round": 1,
+    "before": {"reject_vectors":16,"schema_rejected_but_unaccounted":13,"meta_mixed_into_mutation_total":4},
+    "after_expected": {"sample_accept":7,"sample_reject":16,"semantic_only_reject":13,"schema_mutation_reject":3,"mutation_accept":16,"meta_checks":4}
+  },
   "vectors": [
     {"id":"DATA-CF-001","kind":"accept","sample":"samples/data-object.image2d.valid.json","clauses":["DC-3","DC-9","DC-10","DC-13"]},
     {"id":"DATA-CF-002","kind":"accept","sample":"samples/data-object.depth-map.valid.json","clauses":["DC-1","DC-6","DC-8","DC-13"]},
@@ -19,7 +26,7 @@
     {"id":"DATA-CF-014","kind":"reject","sample":"samples/type.metric-point.pixel-unit.invalid.json","rule":"PIXEL_METRIC_SEPARATION","clauses":["DC-1","DC-3"]},
     {"id":"DATA-CF-015","kind":"reject","sample":"samples/type.depth-zero-invalid.invalid.json","rule":"DEPTH_NAN_ONLY","clauses":["DC-6"]},
     {"id":"DATA-CF-016","kind":"reject","sample":"samples/type.point-cloud-invalid.invalid.json","rule":"POINTCLOUD_INVALID_POLICY","clauses":["DC-7"]},
-    {"id":"DATA-CF-017","kind":"reject","sample":"samples/transform.direction.invalid.json","rule":"TRANSFORM_CONVENTION","clauses":["DC-4","DC-5"]},
+    {"id":"DATA-CF-017","kind":"reject","sample":"samples/transform.zero-quaternion.invalid.json","rule":"TRANSFORM_CONVENTION","clauses":["DC-4","DC-5","DC-12"]},
     {"id":"DATA-CF-018","kind":"reject","sample":"samples/comparison-profile.unbound.invalid.json","rule":"PROFILE_PREBOUND","clauses":["DC-14"]},
     {"id":"DATA-CF-019","kind":"reject","sample":"samples/comparison-profile.global-tolerance.invalid.json","rule":"NO_GLOBAL_TOLERANCE","clauses":["DC-14"]},
     {"id":"DATA-CF-020","kind":"reject","sample":"samples/comparison.not-comparable-pass.invalid.json","rule":"NOT_COMPARABLE_NO_PASS","clauses":["DC-14"]},
@@ -28,9 +35,9 @@
     {"id":"DATA-CF-023","kind":"reject","sample":"samples/buffer-view.out-of-range.invalid.json","rule":"BUFFER_RANGE_BOUNDS","clauses":["DM-3"]},
     {"id":"DATA-CF-024","kind":"reject","sample":"samples/buffer-access.stale-generation.invalid.json","rule":"BUFFER_SCOPE_MATCH","clauses":["DM-4"]},
     {"id":"DATA-CF-025","kind":"reject","sample":"samples/buffer-access.published-write.invalid.json","rule":"PUBLISHED_READ_ONLY","clauses":["DM-1","DM-3"]},
-    {"id":"DATA-CF-030","kind":"meta","assertion":"All registered DataTypeId values are unique and match id_pattern.","rule":"REGISTRY_UNIQUE","clauses":["DC-11"]},
-    {"id":"DATA-CF-031","kind":"meta","assertion":"Cross-platform structural equivalence compares canonical logical structure exactly.","rule":"STRUCTURAL_EQUIVALENCE_STRICT","clauses":["DC-14"]},
-    {"id":"DATA-CF-032","kind":"meta","assertion":"Numeric equivalence is evaluated only through a pre-bound versioned ComparisonProfile.","rule":"NUMERIC_PROFILE_ONLY","clauses":["DC-14"]},
-    {"id":"DATA-CF-033","kind":"meta","assertion":"Undecided physical encodings are recorded as open and absent from the logical schema.","rule":"OPEN_ENCODING_BOUNDARY","clauses":["DC-11","DM-4"]}
+    {"id":"DATA-CF-030","kind":"meta","execution":"meta-check","check_id":"REGISTRY_UNIQUE","assertion":"All registered DataTypeId values are unique and match id_pattern.","rule":"REGISTRY_UNIQUE","clauses":["DC-11"]},
+    {"id":"DATA-CF-031","kind":"meta","execution":"meta-check","check_id":"STRUCTURAL_EQUIVALENCE_STRICT","assertion":"Cross-platform structural equivalence compares canonical logical structure exactly.","rule":"STRUCTURAL_EQUIVALENCE_STRICT","clauses":["DC-14"]},
+    {"id":"DATA-CF-032","kind":"meta","execution":"meta-check","check_id":"NUMERIC_PROFILE_ONLY","assertion":"Numeric equivalence is evaluated only through a pre-bound versioned ComparisonProfile.","rule":"NUMERIC_PROFILE_ONLY","clauses":["DC-14"]},
+    {"id":"DATA-CF-033","kind":"meta","execution":"meta-check","check_id":"OPEN_ENCODING_BOUNDARY","assertion":"Undecided physical encodings are recorded as open and absent from the logical schema.","rule":"OPEN_ENCODING_BOUNDARY","clauses":["DC-11","DM-4"]}
   ]
 }

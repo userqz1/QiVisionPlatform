@@ -18,6 +18,8 @@
 
 JSON字段是A-101一致性测试使用的语言无关规范模型，不表示Runtime内部必须保存JSON，也不冻结C/C++签名、结构体字段顺序、字节大小、对齐、指针布局、共享内存句柄、引用计数算法、Transport或Recording编码。
 
+本仓库验证器使用标准库实现本候选实际使用的受控JSON Schema子集：本地`$ref`、`oneOf`、类型/常量/枚举、对象/数组结构以及数值/字符串边界。它不宣称通用JSON Schema实现能力。Conformance将23个sample-backed向量（7 accept、16 reject）与4个独立meta检查分开报告；16个reject均执行Schema与语义规则的完整原始/mutation双路径。
+
 ## 唯一权威规则
 
 - `data-type-registry.json`是Gate A逻辑`DataTypeId`的唯一候选写入点。Workflow、Buffer、Plugin、Protocol和Recording只能引用，不能复制或另建同名编号表。
