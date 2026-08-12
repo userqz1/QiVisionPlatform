@@ -33,5 +33,6 @@ Both remain in Review until an independent Reviewer evaluates their evidence. Ca
 
 1. [`WI-RBASE-MOD-001`](./WI-RBASE-MOD-001_RBase_Module_Candidate.md) — proposed R-BASE stable-leaf boundary; prevents common/utils growth and does not authorize product implementation.
 2. [`WI-RBASE-REV-001`](./WI-RBASE-REV-001_RBase_Review_Remediation.md) — candidate remediation for the initial-capability authorization and first-Admission index gaps found by `RV-RBASE-001`; limited review only, not product implementation or `EVIDENCE-002` closure.
+3. [`WI-RWORKFLOW-MOD-001`](./WI-RWORKFLOW-MOD-001_RWorkflow_Module_Candidate.md) — proposed Inspection Workflow Engine boundary; keeps plugins, devices, protocol, preview and persistence behind injected ports and does not authorize A-203 implementation.
 
-The R-BASE item remains Active until its candidate and Evidence Manifest pass independent review. It does not authorize A-2xx product implementation.
+Module-candidate review establishes design readiness only. Implementation-period Conformance, Windows/Linux and performance evidence are collected by the corresponding A-2xx work item; they do not trigger repeated full-document reviews of an already accepted candidate. No module candidate authorizes A-2xx product implementation.
