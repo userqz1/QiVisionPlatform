@@ -3,7 +3,7 @@
   "project": {
     "project_id": "project.walking-skeleton",
     "project_revision_id": "project.walking-skeleton.rev-001",
-    "display_name": "Gate A Unknown Required Rejection",
+    "display_name": "Gate A Walking Skeleton",
     "workflow_refs": [{"logical_id":"workflow.walking-skeleton","revision_id":"workflow.walking-skeleton.rev-001"}],
     "recipe_refs": [{"logical_id":"recipe.default","revision_id":"recipe.default.rev-001"}],
     "resource_refs": [{"logical_id":"resource.replay","revision_id":"resource.replay.rev-001"}],

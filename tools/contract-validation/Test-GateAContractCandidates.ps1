@@ -173,11 +173,17 @@ foreach ($requiredProperty in @($projectSchema.required)) {
     Assert-True ($absolutePathSample.PSObject.Properties.Name -contains $requiredProperty) "Absolute-path sample is missing required property $requiredProperty."
 }
 Assert-True (([string]$absolutePathSample.resources[0].artifact_ref.artifact_id) -match '^[A-Za-z]:\\') 'Absolute-path negative sample is not actually absolute at the schema-governed ArtifactRef identity.'
+$absolutePathNormalized = $absolutePathSample | ConvertTo-Json -Depth 100 | ConvertFrom-Json
+$absolutePathNormalized.resources[0].artifact_ref.artifact_id = $currentProjectSample.resources[0].artifact_ref.artifact_id
+Assert-True (($absolutePathNormalized | ConvertTo-Json -Depth 100 -Compress) -eq ($currentProjectSample | ConvertTo-Json -Depth 100 -Compress)) 'Absolute-path sample must differ from the valid Project only at the schema-governed ArtifactRef identity.'
 $unknownRequiredSample = Read-StrictJson 'tests/contract/project-schema/samples/project.unknown-required.schema-reject.json'
 foreach ($requiredProperty in @($projectSchema.required)) {
     Assert-True ($unknownRequiredSample.PSObject.Properties.Name -contains $requiredProperty) "Unknown-required sample is missing required property $requiredProperty."
 }
 Assert-True ($unknownRequiredSample.unknown_required_semantics.required -eq $true) 'Unknown-required negative sample does not mark the semantics required.'
+$unknownRequiredNormalized = $unknownRequiredSample | ConvertTo-Json -Depth 100 | ConvertFrom-Json
+$unknownRequiredNormalized.PSObject.Properties.Remove('unknown_required_semantics')
+Assert-True (($unknownRequiredNormalized | ConvertTo-Json -Depth 100 -Compress) -eq ($currentProjectSample | ConvertTo-Json -Depth 100 -Compress)) 'Unknown-required sample must differ from the valid Project only by its unknown required member.'
 $migrationSuccess = Read-StrictJson 'tests/contract/project-schema/samples/migration.migrated-copy.valid.json'
 $migrationRejected = Read-StrictJson 'tests/contract/project-schema/samples/migration.rejected.valid.json'
 Assert-True ($migrationSuccess.outcome -eq 'migrated-copy' -and -not [string]::IsNullOrWhiteSpace($migrationSuccess.output_revision_id) -and -not ($migrationSuccess.PSObject.Properties.Name -contains 'failure_reason')) 'Migrated-copy sample must have an output revision and no failure reason.'
