@@ -1,0 +1,11 @@
+Command: powershell.exe -NoProfile -ExecutionPolicy Bypass -File tests\governance\Test-QiVisionGovernance.Tests.ps1
+Audited commit: edfed63e4821bc4e365851ac16d0b762be426be5
+Observed UTC: 2026-08-12T19:21:54Z
+Exit code: 0
+
+warning: unable to access 'C:\Users\zqfly/.config/git/ignore': Permission denied
+warning: unable to access 'C:\Users\zqfly/.config/git/ignore': Permission denied
+warning: unable to access 'C:\Users\zqfly/.config/git/ignore': Permission denied
+PASS: governance unit and negative-path tests (v1 regression; v2 HEAD-blob/filter/UTF-8/binary/large-file/SHA-1/SHA-256 coverage; 4 isolated mutation-to-PASS cases).
+
+Coverage note: 54 assertion call sites exercised. The installed Git 2.54.0.windows.1 accepted a real SHA-256 fixture, so SHA-256 repository support was verified rather than reported NOT_VERIFIED.

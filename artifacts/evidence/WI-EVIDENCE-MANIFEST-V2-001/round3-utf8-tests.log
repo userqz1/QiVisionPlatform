@@ -1,0 +1,11 @@
+Command: powershell.exe -NoProfile -ExecutionPolicy Bypass -File tests\governance\Test-QiVisionGovernance.Tests.ps1
+Audited commit: 586b83691cd28a8b30e04035665b549ca0f6bbd6
+Observed UTC: 2026-08-12T19:57:47Z
+Exit code: 0
+
+warning: unable to access 'C:\Users\zqfly/.config/git/ignore': Permission denied
+warning: unable to access 'C:\Users\zqfly/.config/git/ignore': Permission denied
+warning: unable to access 'C:\Users\zqfly/.config/git/ignore': Permission denied
+PASS: governance unit and negative-path tests (strict UTF-8 v1 fallback; tracked HEAD v1/v2/unknown routing; filter/binary/large-file/SHA-1/SHA-256 coverage; 5 isolated mutation-to-PASS cases).
+
+Coverage note: 68 assertion call sites exercised. The sole new Round 3 regression writes invalid UTF-8 bytes to an untracked v1 Manifest absent from HEAD and requires structured EVIDENCE-003 BLOCK; the existing legal untracked v1 positive control remains PASS.

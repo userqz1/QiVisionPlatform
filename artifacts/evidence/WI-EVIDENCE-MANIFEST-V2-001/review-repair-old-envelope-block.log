@@ -1,0 +1,17 @@
+Command: powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools\governance\Invoke-QiVisionGovernanceCheck.ps1 -RepositoryRoot . -BaseRef 8f44a96bd3506138f5435f74f912cbda17f6b0bc -WorkItemPath docs\work-items\WI-EVIDENCE-MANIFEST-V2-001.md -EvidenceManifestPath artifacts\evidence\WI-EVIDENCE-MANIFEST-V2-001\evidence-manifest.json -EnforceBootstrapIsolation
+Audited commit: edfed63e4821bc4e365851ac16d0b762be426be5
+Manifest under test: old envelope e8e22cbf140c3556825cced794d1146891f29008
+Observed UTC: 2026-08-12T19:21:54Z
+Process exit code: 0 (governance result is BLOCK by design)
+
+[PASS] LAYOUT-001: 46 required long-term paths are present.
+[PASS] DOC-001: 74 Markdown files have paired fences and resolvable local links.
+[PASS] BOOT-001: No target_link_libraries, add_dependencies, or ProjectReference declarations were found in 17 build files.
+[PASS] SCOPE-002: No protected path was changed.
+[PASS] SCOPE-003: Every changed file is inside write_set.
+[PASS] EVIDENCE-001: Work Item contains acceptance, required-command, evidence, stop-condition, and Done sections.
+[NOT_VERIFIED] EVIDENCE-002: Automation verified the evidence contract shape only; an independent Reviewer must compare produced evidence with sections 6-8.
+[BLOCK] EVIDENCE-003: audited_commit..HEAD history touches paths outside artifacts/evidence/WI-EVIDENCE-MANIFEST-V2-001/: docs/gates/integration/EVIDENCE_MANIFEST_SPEC_v0.2.md, docs/work-items/WI-EVIDENCE-MANIFEST-V2-001.md, tests/governance/Test-QiVisionGovernance.Tests.ps1, tools/governance/QiVision.Governance.psm1; acceptance count 7 is smaller than 8 numbered items in Work Item section 6
+[NOT_VERIFIED] BUILD-001: Build was not requested for this invocation.
+[PASS] GIT-001: Working tree is clean.
+Overall: BLOCK

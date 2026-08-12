@@ -1,0 +1,11 @@
+Command: powershell.exe -NoProfile -ExecutionPolicy Bypass -File tests\governance\Test-QiVisionGovernance.Tests.ps1
+Audited commit: 61fb98dff9c23a4390edb6d715aabd3395577a4b
+Observed UTC: 2026-08-12T19:44:19Z
+Exit code: 0
+
+warning: unable to access 'C:\Users\zqfly/.config/git/ignore': Permission denied
+warning: unable to access 'C:\Users\zqfly/.config/git/ignore': Permission denied
+warning: unable to access 'C:\Users\zqfly/.config/git/ignore': Permission denied
+PASS: governance unit and negative-path tests (v1 fallback; tracked HEAD v1/v2/unknown routing; filter/UTF-8/binary/large-file/SHA-1/SHA-256 coverage; 5 isolated mutation-to-PASS cases).
+
+Coverage note: 67 assertion call sites exercised. Route fixtures prove HEAD /999 to checkout v1/v2 blocks from the HEAD version, HEAD v1 to checkout v2 executes v1, HEAD v2 to checkout v1 executes v2, and changing only the committed route from /999 to v1 flips BLOCK to PASS.
