@@ -4,7 +4,7 @@
   "description": "Registers a test dataset. This schema does NOT define the Data Contract, the Recording Format or any production data encoding (WI-P004-002 §2).",
   "type": "object",
   "required": ["schema_version","work_item","dataset_id","dataset_version","source_kind",
-               "license","provenance","payload","logical_type","shape",
+               "generation_status","license","provenance","payload","logical_type","shape",
                "invalid_value_policy","candidate_contract_version","revalidation_required"],
   "properties": {
     "schema_version": {"const": "1.0"},
@@ -17,7 +17,7 @@
     "synthetic_disclaimer": {"type": "string",
       "description": "Required when source_kind = synthetic"},
     "generation_status": {"enum": ["generated","planned"],
-      "description": "'planned' means no payload exists yet; content_hash must stay null"},
+      "description": "REQUIRED and always explicit. 'generated' means a payload exists and its content_hash can be recomputed; 'planned' means no payload exists yet and content_hash must stay null. An absent value is never inferred: a manifest that omits it fails validation rather than being read as generated (RV-P004-P2-01)."},
     "generation_note": {"type": "string"},
     "reproduce_command": {"type": "string",
       "description": "Required for planned datasets"},

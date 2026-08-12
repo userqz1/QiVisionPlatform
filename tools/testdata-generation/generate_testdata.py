@@ -257,6 +257,9 @@ def build_manifest(dataset_id: str, logical_type: str, payload: bytes, stats: di
             "or re-verified against the approved v1.0 snapshot before it can serve as "
             "formal Gate evidence (WI-P004-002 §5)."
         ),
+        # Always stated, never inferred. The plan path overwrites this with "planned",
+        # which keeps the key in the same position for both kinds of manifest.
+        "generation_status": "generated",
     }
 
 

@@ -109,9 +109,21 @@ class Facts:
                 continue
             for path in sorted(base.glob("*.json")):
                 manifest = load_json(path)
+                rel_path = path.relative_to(self.repo_root).as_posix()
+                # RV-P004-P2-01: the projection reads generation_status, it never assumes
+                # one. An absent value used to be read as "generated", which let a manifest
+                # that never claimed a payload be projected as payload-backed.
+                generation_status = manifest.get("generation_status")
+                if generation_status not in ("generated", "planned"):
+                    self.errors.append(
+                        f"{rel_path}: generation_status must be stated explicitly as "
+                        f"'generated' or 'planned'; got {generation_status!r}. The "
+                        f"projection does not default it.")
+                    continue
                 self.datasets.append({
-                    "path": path.relative_to(self.repo_root).as_posix(),
+                    "path": rel_path,
                     "dataset_id": manifest.get("dataset_id"),
+                    "generation_status": generation_status,
                     "manifest_hash": canonical_hash(manifest),
                     "raw": manifest,
                 })
@@ -291,7 +303,7 @@ def project_test_data(req: dict, facts: Facts) -> dict:
 
     def rank(entry: dict) -> tuple:
         raw = entry["raw"]
-        planned = raw.get("generation_status") == "planned"
+        planned = entry["generation_status"] == "planned"
         extra_fields = len(set(raw.get("field_set") or []) - required_fields)
         return (planned, extra_fields, entry["dataset_id"])
 
@@ -310,7 +322,7 @@ def project_test_data(req: dict, facts: Facts) -> dict:
     }
 
     source_kind = manifest.get("source_kind")
-    if manifest.get("generation_status") == "planned":
+    if chosen["generation_status"] == "planned":
         blocking.append("dataset is 'planned': no payload exists and no content hash can be "
                         "recomputed")
     else:
@@ -452,7 +464,7 @@ def build_projection(repo_root: Path) -> tuple[dict, list[str]]:
             "datasets": [
                 {"dataset_id": d["dataset_id"], "manifest_hash": d["manifest_hash"],
                  "source_kind": d["raw"].get("source_kind"),
-                 "generation_status": d["raw"].get("generation_status", "generated"),
+                 "generation_status": d["generation_status"],
                  "path": d["path"]}
                 for d in facts.datasets
             ],
@@ -592,9 +604,14 @@ def cmd_derive(args) -> int:
             print(f"  - {e}", file=sys.stderr)
         print("DERIVE: FAIL (fact layer is inconsistent)", file=sys.stderr)
         return 1
+    # newline="\n" so the file on disk matches what Git stores. Without it the reports
+    # are written with platform line endings, and every Git invocation warns about the
+    # pending renormalisation — noise that also breaks callers which redirect stderr.
     (repo_root / REPORT_JSON).write_text(
-        json.dumps(projection, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-    (repo_root / REPORT_MD).write_text(render_markdown(projection), encoding="utf-8")
+        json.dumps(projection, indent=2, ensure_ascii=False) + "\n",
+        encoding="utf-8", newline="\n")
+    (repo_root / REPORT_MD).write_text(render_markdown(projection),
+                                       encoding="utf-8", newline="\n")
     for row in projection["rows"]:
         print(f"  {row['status']:<15} {row['requirement_id']}")
     print(f"AGGREGATE: {projection['aggregate_status']}")

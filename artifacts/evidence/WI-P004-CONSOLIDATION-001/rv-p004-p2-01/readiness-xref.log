@@ -1,0 +1,4 @@
+$ python tools/p004-readiness/p004_readiness.py xref --repo-root .
+resolved fact references: 5
+XREF: OK
+exit_code=0

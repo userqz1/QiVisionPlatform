@@ -1,0 +1,12 @@
+$ python tools/testdata-generation/read_replay.py tests/data-manifests/smoke/smoke-replay-2d-mono8.json --repo-root .
+--- smoke-replay-2d-mono8.json ---
+  frame_count             : 5
+  first_relative_time_ns  : 0
+  last_relative_time_ns   : 40000000
+  interval_ns             : 10000000
+  strictly_monotonic      : True
+  unique_frame_ids        : True
+  frame_format            : {"component_type": "uint8", "height": 48, "pixel_format": "Mono8", "stride_bytes": 64, "width": 64}
+  RESULT: PASS ¡ª summary recomputed from frame bytes matches the record
+READ-REPLAY: OK
+exit_code=0

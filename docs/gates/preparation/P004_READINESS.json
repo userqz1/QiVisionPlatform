@@ -15,42 +15,42 @@
     "datasets": [
       {
         "dataset_id": "smoke-img-mono8",
-        "manifest_hash": "71190349fe9ddae3797fd6f280f38142c0fd969db0e1113b37782122cb0a0b6e",
+        "manifest_hash": "02fab9a52fbdde2720084438bfd32e48074f78d183ae275274aba501be41be06",
         "source_kind": "synthetic",
         "generation_status": "generated",
         "path": "tests/data-manifests/smoke/smoke-img-mono8.json"
       },
       {
         "dataset_id": "smoke-pc-organized-xyz-normal-conf",
-        "manifest_hash": "bbea6f879ca0fee4f9c639e0ec190f3e1b68dd84a8b01510ca8caa4ef0958a23",
+        "manifest_hash": "12ee38ce0c7cf144246a4327e511f3a09d3fcc844d8d61d6588336952cb2cb48",
         "source_kind": "synthetic",
         "generation_status": "generated",
         "path": "tests/data-manifests/smoke/smoke-pc-organized-xyz-normal-conf.json"
       },
       {
         "dataset_id": "smoke-pc-organized-xyz-rgb",
-        "manifest_hash": "b7d4b242516f0e16c5b84dd366679195d058b1dacff4475edc3d4149208c2d2f",
+        "manifest_hash": "c953ed0ba7014ba5425b41a7e79f3715d2cde933364ec47fe1fe602cb1644b1e",
         "source_kind": "synthetic",
         "generation_status": "generated",
         "path": "tests/data-manifests/smoke/smoke-pc-organized-xyz-rgb.json"
       },
       {
         "dataset_id": "smoke-pc-organized-xyz",
-        "manifest_hash": "9918945bea85ba103fba464d192ad16b116727085a9d071593617af8c3e1b28f",
+        "manifest_hash": "b05494014b2ce5b98719abe34512aa75d81cdea1be732895019c175663b945b3",
         "source_kind": "synthetic",
         "generation_status": "generated",
         "path": "tests/data-manifests/smoke/smoke-pc-organized-xyz.json"
       },
       {
         "dataset_id": "smoke-pc-unorganized-xyz",
-        "manifest_hash": "89df33a219f5ff4b731770e378ba62fa40528ff14ff383a14d5072aa5a9a2a08",
+        "manifest_hash": "614ee378d7874f72749697aee6212e4d4918bad281839d30570702d37acf455f",
         "source_kind": "synthetic",
         "generation_status": "generated",
         "path": "tests/data-manifests/smoke/smoke-pc-unorganized-xyz.json"
       },
       {
         "dataset_id": "smoke-replay-2d-mono8",
-        "manifest_hash": "c67a3a2d75de20d1553f3e39ead3ff13d53ab75d2d1a4c4076512063cb79be38",
+        "manifest_hash": "4ce43162ddcec6168e75e41dfc433b6119d968bafee90109d89f1293ae68ac99",
         "source_kind": "synthetic",
         "generation_status": "generated",
         "path": "tests/data-manifests/smoke/smoke-replay-2d-mono8.json"
@@ -246,7 +246,7 @@
       "fact_ref": {
         "kind": "test_data",
         "dataset_id": "smoke-replay-2d-mono8",
-        "manifest_hash": "c67a3a2d75de20d1553f3e39ead3ff13d53ab75d2d1a4c4076512063cb79be38",
+        "manifest_hash": "4ce43162ddcec6168e75e41dfc433b6119d968bafee90109d89f1293ae68ac99",
         "path": "tests/data-manifests/smoke/smoke-replay-2d-mono8.json"
       },
       "status": "NOT_VERIFIED",

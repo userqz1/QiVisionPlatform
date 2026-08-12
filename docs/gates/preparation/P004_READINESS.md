@@ -37,7 +37,7 @@
 | `P004-ENV-RUNTIME-TARGET` | `runtime-target` | — | **BLOCKED** | — | — |
 | `P004-ENV-VIEWER3D-TARGET` | `viewer3d-target` | — | **BLOCKED** | — | — |
 | `P004-ENV-TARGET-IPC` | `target-ipc` | — | **BLOCKED** | — | — |
-| `P004-DATA-REPLAY-2D` | `standard-2d-replay` | `smoke-replay-2d-mono8` @ `c67a3a2d75de…` | **NOT_VERIFIED** | — | — |
+| `P004-DATA-REPLAY-2D` | `standard-2d-replay` | `smoke-replay-2d-mono8` @ `4ce43162ddce…` | **NOT_VERIFIED** | — | — |
 | `P004-DATA-PC-3M-ORG` | `pointcloud-3m-organized` | `pc-3m-organized-xyz` @ `a0d6f1ee13a7…` | **BLOCKED** | — | — |
 | `P004-DATA-PC-3M-UNORG` | `pointcloud-3m-unorganized` | `pc-3m-unorganized-xyz-rgb` @ `2153ffbca149…` | **BLOCKED** | — | — |
 | `P004-DATA-PC-5M-ORG` | `pointcloud-5m-organized` | `pc-5m-organized-xyz-normal-conf` @ `6c3973759c41…` | **BLOCKED** | — | — |
@@ -114,12 +114,12 @@
 
 | dataset_id | source_kind | generation_status | manifest_hash |
 |---|---|---|---|
-| `smoke-img-mono8` | `synthetic` | `generated` | `71190349fe9ddae3…` |
-| `smoke-pc-organized-xyz-normal-conf` | `synthetic` | `generated` | `bbea6f879ca0fee4…` |
-| `smoke-pc-organized-xyz-rgb` | `synthetic` | `generated` | `b7d4b242516f0e16…` |
-| `smoke-pc-organized-xyz` | `synthetic` | `generated` | `9918945bea85ba10…` |
-| `smoke-pc-unorganized-xyz` | `synthetic` | `generated` | `89df33a219f5ff4b…` |
-| `smoke-replay-2d-mono8` | `synthetic` | `generated` | `c67a3a2d75de20d1…` |
+| `smoke-img-mono8` | `synthetic` | `generated` | `02fab9a52fbdde27…` |
+| `smoke-pc-organized-xyz-normal-conf` | `synthetic` | `generated` | `12ee38ce0c7cf144…` |
+| `smoke-pc-organized-xyz-rgb` | `synthetic` | `generated` | `c953ed0ba7014ba5…` |
+| `smoke-pc-organized-xyz` | `synthetic` | `generated` | `b05494014b2ce5b9…` |
+| `smoke-pc-unorganized-xyz` | `synthetic` | `generated` | `614ee378d7874f72…` |
+| `smoke-replay-2d-mono8` | `synthetic` | `generated` | `4ce43162ddcec616…` |
 | `pc-3m-organized-xyz-normal-conf` | `synthetic` | `planned` | `c6924146d3b1d1b3…` |
 | `pc-3m-organized-xyz-rgb` | `synthetic` | `planned` | `20f1d1ab4df4398c…` |
 | `pc-3m-organized-xyz` | `synthetic` | `planned` | `a0d6f1ee13a7341a…` |

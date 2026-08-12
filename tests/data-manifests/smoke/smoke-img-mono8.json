@@ -52,5 +52,6 @@
   "units": {},
   "candidate_contract_version": "DC-1~DC-14 (CANDIDATE — not approved)",
   "revalidation_required": true,
-  "revalidation_reason": "Data Contract DC-1~DC-14 are not approved. This dataset must be regenerated or re-verified against the approved v1.0 snapshot before it can serve as formal Gate evidence (WI-P004-002 §5)."
+  "revalidation_reason": "Data Contract DC-1~DC-14 are not approved. This dataset must be regenerated or re-verified against the approved v1.0 snapshot before it can serve as formal Gate evidence (WI-P004-002 §5).",
+  "generation_status": "generated"
 }

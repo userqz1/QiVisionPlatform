@@ -147,6 +147,12 @@ organized 与 unorganized 使用**同一 seed（1001）与同一参数**，因�
 | `synthetic_disclaimer` | 明确声明不是真实设备输出，不得用于证明传感器精度、噪声或设备性能 | `source_kind = synthetic` 时必填 |
 | `candidate_contract_version` | 必须标注 `CANDIDATE` | 缺失即 FAIL |
 | `revalidation_required` | 必须为 `true` | 缺失即 FAIL |
+| `generation_status` | `generated` 或 `planned`，**必填且必须显式声明** | 缺失即 FAIL；**不得**按缺失推定为 `generated`（RV-P004-P2-01） |
+
+**`generation_status` 不可推定**：Schema `required` 强制该字段，数据校验器与派生投影都只读取显式值。
+缺失时校验失败、派生失败，且该 Manifest 不会作为可解析事实出现在投影的事实清单中。
+把 `generated` 改成 `planned` 会立即使该数据集回到 `BLOCKED`，即使载荷与哈希仍在磁盘上、
+即使已被完整复核。
 
 **synthetic 不可改写为 real：** 若把 `source_kind` 改为 `real` 而 provenance 仍带生成器指纹
 （`generator_name` / `generator_version` / `seed`）或仍带 `synthetic_disclaimer`，校验器直接 FAIL。
@@ -200,3 +206,4 @@ python -m unittest discover -s tools/testdata-generation -p "test_*.py"
 |---|---|
 | v0.1 / v0.2 | 首版（`claude/wi-p004-002-clean`）。Schema、生成器、校验器、smoke 载荷、Replay 夹具、12 个 planned Manifest |
 | v0.3 | 收敛为单一权威（`WI-P004-CONSOLIDATION-001`）。新增 `read_replay.py` 及 5 项 Replay 读取/复算测试；改写为实例索引，删除重复字段定义与就绪规则；显式记录矩阵覆盖缺口与动态速率缺口 |
+| v0.4 | 修复 `RV-P004-P2-01`。`generation_status` 提升为 Schema 必填；6 份 smoke Manifest 显式写入 `generated`（12 份 large 保持显式 `planned`）；删除校验器与派生投影中"缺失即视为 generated"的默认行为，缺失改为验证失败；新增 9 项目标敏感负向测试 |

@@ -39,6 +39,8 @@ env_validator = load_module("qivision_validate_manifest",
                             REPO_ROOT / "tools/environment-inventory/validate_manifest.py")
 data_validator = load_module("qivision_validate_datasets",
                              REPO_ROOT / "tools/testdata-generation/validate_datasets.py")
+generator = load_module("qivision_generate_testdata",
+                        REPO_ROOT / "tools/testdata-generation/generate_testdata.py")
 
 
 class FactSandbox:
@@ -268,6 +270,136 @@ class PlannedAndNotRecordedTests(SandboxTestCase):
             self.assertIsNotNone(ref, requirement_id)
             self.assertTrue(ref["dataset_id"].startswith(prefix),
                             f"{requirement_id} resolved to {ref['dataset_id']}")
+
+
+# --------------------------------------------------------------- RV-P004-P2-01
+
+
+class ExplicitGenerationStatusTests(SandboxTestCase):
+    """generation_status must be stated, never inferred.
+
+    Before this fix an absent value was read as 'generated' by both the dataset
+    validator and the readiness projection, so a manifest that never claimed a payload
+    was projected as payload-backed. Each test below removes or flips exactly one thing.
+    """
+
+    SMOKE = "tests/data-manifests/smoke/smoke-replay-2d-mono8.json"
+
+    def _schema(self) -> dict:
+        return self.sandbox.read("tests/data-manifests/schema/dataset_manifest.schema.json")
+
+    def test_every_shipped_manifest_states_generation_status(self) -> None:
+        for rel, expected in (("tests/data-manifests/smoke", "generated"),
+                              ("tests/data-manifests/large", "planned")):
+            paths = sorted((self.sandbox.root / rel).glob("*.json"))
+            self.assertTrue(paths, rel)
+            for path in paths:
+                manifest = json.loads(path.read_text(encoding="utf-8"))
+                self.assertEqual(expected, manifest.get("generation_status"), path.name)
+
+    def test_deleting_generation_status_fails_dataset_validation(self) -> None:
+        manifest = self.sandbox.read(self.SMOKE)
+        del manifest["generation_status"]
+        self.sandbox.write(self.SMOKE, manifest)
+        errors: list[str] = []
+        data_validator.validate_manifest(self.sandbox.root / self.SMOKE,
+                                         self.sandbox.root, errors, [])
+        self.assertTrue(any("generation_status must be stated explicitly" in e for e in errors),
+                        errors)
+        self.assertFalse(any("planned dataset" in e for e in errors),
+                         f"an undeclared manifest must not be judged as planned: {errors}")
+
+    def test_deleting_generation_status_fails_the_schema_required_check(self) -> None:
+        manifest = self.sandbox.read(self.SMOKE)
+        del manifest["generation_status"]
+        errors: list[str] = []
+        data_validator.validate_json_schema_subset(manifest, self._schema(), "probe", errors)
+        self.assertTrue(any("missing schema-required property 'generation_status'" in e
+                            for e in errors), errors)
+
+    def test_deleting_generation_status_fails_readiness_derivation(self) -> None:
+        manifest = self.sandbox.read(self.SMOKE)
+        del manifest["generation_status"]
+        self.sandbox.write(self.SMOKE, manifest)
+        _, errors = readiness.build_projection(self.sandbox.root)
+        self.assertTrue(any("generation_status must be stated explicitly" in e for e in errors),
+                        errors)
+        self.assertEqual(1, readiness.cmd_derive(argparse_ns(repo_root=str(self.sandbox.root))),
+                         "derive must fail rather than default the missing value")
+
+    def test_undeclared_manifest_is_not_counted_as_generated(self) -> None:
+        manifest = self.sandbox.read(self.SMOKE)
+        del manifest["generation_status"]
+        self.sandbox.write(self.SMOKE, manifest)
+        projection, _ = readiness.build_projection(self.sandbox.root)
+        listed = {d["dataset_id"] for d in projection["fact_inventory"]["datasets"]}
+        self.assertNotIn("smoke-replay-2d-mono8", listed,
+                         "an undeclared manifest must not appear as a resolvable fact")
+
+    def test_generated_flipped_to_planned_is_not_derived_as_generated(self) -> None:
+        manifest = self.sandbox.read(self.SMOKE)
+        manifest["generation_status"] = "planned"
+        self.sandbox.write(self.SMOKE, manifest)
+
+        projection = self.sandbox.derive()
+        entry = next(d for d in projection["fact_inventory"]["datasets"]
+                     if d["dataset_id"] == "smoke-replay-2d-mono8")
+        self.assertEqual("planned", entry["generation_status"])
+
+        row = self.sandbox.row_of(projection, "P004-DATA-REPLAY-2D")
+        self.assertEqual("BLOCKED", row["status"])
+        self.assertTrue(any("planned" in r for r in row["blocking_reasons"]),
+                        row["blocking_reasons"])
+
+    def test_planned_flip_stays_blocked_even_when_attested(self) -> None:
+        """A payload hash still on disk must not rescue a manifest that declares planned."""
+        manifest = self.sandbox.read(self.SMOKE)
+        manifest["generation_status"] = "planned"
+        self.sandbox.write(self.SMOKE, manifest)
+        self.sandbox.attest_everything()
+        row = self.sandbox.row_of(self.sandbox.derive(), "P004-DATA-REPLAY-2D")
+        self.assertEqual("BLOCKED", row["status"])
+
+    def test_removing_the_schema_required_constraint_flips_the_verdict(self) -> None:
+        """Proves the required constraint is what catches the omission, not something else.
+
+        With `generation_status` required, the undeclared manifest is rejected by the
+        schema check. Drop it from `required` and the same manifest passes that check —
+        the verdict flips, so the constraint is load-bearing rather than decorative.
+        """
+        manifest = self.sandbox.read(self.SMOKE)
+        del manifest["generation_status"]
+
+        strict = self._schema()
+        self.assertIn("generation_status", strict["required"])
+        strict_errors: list[str] = []
+        data_validator.validate_json_schema_subset(manifest, strict, "probe", strict_errors)
+        self.assertTrue(strict_errors, "the shipped schema must reject the omission")
+
+        relaxed = self._schema()
+        relaxed["required"] = [k for k in relaxed["required"] if k != "generation_status"]
+        relaxed_errors: list[str] = []
+        data_validator.validate_json_schema_subset(manifest, relaxed, "probe", relaxed_errors)
+        self.assertEqual([], relaxed_errors,
+                         "without the required constraint the omission goes unnoticed")
+
+    def test_generator_states_generation_status_on_a_fresh_manifest(self) -> None:
+        """A regenerated manifest must satisfy the new required field on its own."""
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            rc = generator.main([
+                "replay2d", "--dataset-id", "status-roundtrip", "--width", "16",
+                "--height", "12", "--frame-count", "3", "--interval-ns", "5000000",
+                "--seed", "7001", "--frames-dir", str(root / "payloads"),
+                "--frames-uri-prefix", "repo:payloads", "--index", str(root / "index.json"),
+                "--index-uri", "repo:index.json", "--manifest", str(root / "manifest.json"),
+            ])
+            self.assertEqual(0, rc)
+            manifest = json.loads((root / "manifest.json").read_text(encoding="utf-8"))
+            self.assertEqual("generated", manifest["generation_status"])
+            errors: list[str] = []
+            data_validator.validate_json_schema_subset(manifest, self._schema(), "fresh", errors)
+            self.assertEqual([], errors)
 
 
 # --------------------------------------------------------------- REM-009 §6.6 synthetic

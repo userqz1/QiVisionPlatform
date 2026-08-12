@@ -185,7 +185,15 @@ def validate_manifest(path: Path, repo_root: Path, errors: list, notes: list) ->
     # --- payload + hash ---
     pay = m.get("payload") or {}
     ch = pay.get("content_hash") or {}
-    planned = m.get("generation_status") == "planned"
+    # RV-P004-P2-01: generation_status is read, never inferred. Treating an absent value
+    # as "generated" would have made a manifest that never states it look payload-backed,
+    # which is the one thing the planned/generated split exists to prevent.
+    generation_status = m.get("generation_status")
+    if generation_status not in ("generated", "planned"):
+        errors.append(f"{rel}: generation_status must be stated explicitly as 'generated' "
+                      f"or 'planned'; got {generation_status!r}. A missing value is not "
+                      f"read as 'generated'.")
+    planned = generation_status == "planned"
     payload_path = None
     payload_uri = str(pay.get("uri", ""))
     if pay.get("committed_to_git") is True and not payload_uri.startswith("repo:"):
@@ -451,13 +459,19 @@ def main(argv=None) -> int:
             errors.append(f"duplicate dataset_id '{did}' in {p.name} and {ids[did]}")
         ids[did] = p.name
 
-    generated = [m for _, m in manifests if m.get("generation_status") != "planned"]
+    # Counted by the stated value only. "not planned" is not the same claim as
+    # "generated", so an undeclared manifest lands in its own bucket instead of
+    # padding the generated count.
+    generated = [m for _, m in manifests if m.get("generation_status") == "generated"]
     planned = [m for _, m in manifests if m.get("generation_status") == "planned"]
+    undeclared = [m for _, m in manifests
+                  if m.get("generation_status") not in ("generated", "planned")]
     real = [m for _, m in manifests if m.get("source_kind") == "real"]
 
     print(f"manifests   : {len(manifests)}")
     print(f"  generated : {len(generated)}")
     print(f"  planned   : {len(planned)}")
+    print(f"  undeclared generation_status : {len(undeclared)}")
     print(f"  source_kind=real : {len(real)}")
     for n in notes:
         print(f"  {n}")

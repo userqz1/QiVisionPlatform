@@ -1,0 +1,17 @@
+$ python tools/p004-readiness/p004_readiness.py derive --repo-root .
+  BLOCKED         P004-ENV-WIN-BUILD
+  BLOCKED         P004-ENV-LINUX-BUILD
+  BLOCKED         P004-ENV-STUDIO-HOST
+  BLOCKED         P004-ENV-RUNTIME-TARGET
+  BLOCKED         P004-ENV-VIEWER3D-TARGET
+  BLOCKED         P004-ENV-TARGET-IPC
+  NOT_VERIFIED    P004-DATA-REPLAY-2D
+  BLOCKED         P004-DATA-PC-3M-ORG
+  BLOCKED         P004-DATA-PC-3M-UNORG
+  BLOCKED         P004-DATA-PC-5M-ORG
+  BLOCKED         P004-DATA-PC-5M-UNORG
+  BLOCKED         P004-REVIEW-INDEPENDENT
+AGGREGATE: BLOCKED
+written: docs/gates/preparation/P004_READINESS.json
+written: docs/gates/preparation/P004_READINESS.md
+exit_code=0

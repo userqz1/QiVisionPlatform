@@ -1,0 +1,4 @@
+$ python tools/p004-readiness/p004_readiness.py authority --repo-root .
+authority paths checked: 6
+AUTHORITY: OK (one environment authority, one test-data authority, one derived readiness report)
+exit_code=0
