@@ -594,7 +594,7 @@ QiVisionPlatform/
 
 上述旋转指标只验证点云驻留 GPU 后的静态交互，不能代表动态更新能力。原型还必须在 300 万点 XYZ、XYZ+RGB、XYZ+Normal+Confidence 等组合下测量 1/5/10/30 Hz 全量或分块更新，记录 Preview 生成、CPU 复制、IPC 等待、GPU 上传、显示/丢弃快照和背压；30 Hz 是压力记录，不自动成为首版承诺。远程路径单独测试 LOD、带宽与首屏时间。
 
-同时比较 `HwndHost` 原生子窗口与 `D3DImage` 可合成路径，必要时验证独立 Viewer 进程，形成 D8-B 决策证据。D8-A 的候选责任边界和完整测试矩阵见[《3D Viewer 架构与验证方案》](./QiVision_3D_Viewer架构与验证方案_v0.1.md)。
+同时比较 `HwndHost` 原生子窗口与 `D3DImage` 可合成路径，必要时验证独立 Viewer 进程，形成 D8-B 决策证据。D8-A 责任边界已由[DR-D8-A-001](./decisions/DR-D8-A-001.md)批准，完整测试矩阵见[《3D Viewer 架构与验证方案》](./QiVision_3D_Viewer架构与验证方案_v0.1.md)。
 
 ### 阶段 B：通用2D工程闭环
 
@@ -687,7 +687,7 @@ Linux Studio · 完整HMI Designer · 云端协作 · 公共插件市场 · 任�
 | 编号 | 决策 | 影响 | 优先级 |
 |---|---|---|---|
 | **D7** | **Data Contract DC-1~DC-14**：四组核心语义、来源追踪、数据访问不变量与等价判定 | 阻塞 Gate A 消费者生产实现、正式 3D Viewer、录制格式和算法适配；不阻塞 Bootstrap/隔离 Spike | **最高·Gate A 入口条件** |
-| **D8-A** | **3D Viewer 责任边界**：WPF Host + 原生 C++/GPU Core + 独立 Transport；Viewer 不进入 Runtime Core；不包含GPU API、宿主、渲染库、性能预算和隔离等级 | 防止托管逐点渲染和 Runtime/UI 耦合 | **高·可先评审冻结** |
+| **D8-A** | **3D Viewer 责任边界**：WPF Host + 原生 C++/GPU Core + 独立 Transport；Viewer 不进入 Runtime Core；不包含GPU API、宿主、渲染库、性能预算、隔离等级及具体Transport机制 | 防止托管逐点渲染和 Runtime/UI 耦合 | **已批准：[DR-D8-A-001](./decisions/DR-D8-A-001.md)** |
 | **D8-B** | 3D Viewer 宿主：`HwndHost` / `D3DImage`合成 / 独立Viewer进程；前两者需可比较证据或明确人类Waiver | 性能、airspace、隔离与工程量 | **高·由阶段 A 冒烟结论决定** |
 | **D9** | 节点画布组件：yFiles / Syncfusion / 自研 | 阶段 B 工期与采购预算 | 高·阶段 B 前 |
 | D4 | 认证合作伙伴 **Plugin SDK** 的开放范围与1.0冻结时点 | ABI负债与生态；阶段C先做独立实现者验证 | 中·正式对外开放前 |

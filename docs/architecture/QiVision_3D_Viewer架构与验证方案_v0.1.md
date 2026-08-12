@@ -3,7 +3,7 @@
 | 项目 | 内容 |
 |---|---|
 | 文档版本 | v0.1 |
-| 状态 | **D8 候选方案，待评审；性能路线待 Gate A 实测** |
+| 状态 | **D8-A 已由 DR-D8-A-001 批准；D8-B 性能与宿主路线待 Gate A 实测** |
 | 日期 | 2026-08-11 |
 | 适用范围 | QiVision Studio 的 DepthMap、PointCloud、Mesh 与 3D Overlay 交互显示 |
 | 上游文档 | [总体架构设计 v0.4](./QiVision通用视觉平台_总体架构设计_v0.4.md) · [Data Contract](./QiVision_Data_Contract_Specification_v0.1.md) · [数据模型与数据管理架构](./QiVision_数据模型与数据管理架构_v0.1.md) |
@@ -18,14 +18,14 @@
 
 | 子决策 | 推荐结论 | 状态 |
 |---|---|---|
-| **D8-A：Viewer 责任边界** | **WPF 是 Studio UI 与 Viewer 宿主；重型 3D 由可替换的原生 C++/GPU `Viewer3D.Core` 承担** | 待批准，可在原型前冻结 |
+| **D8-A：Viewer 责任边界** | **WPF Host + 原生 `Viewer3D.Core` + 独立 `Viewer3D.Transport` 责任边界** | **[DR-D8-A-001](./decisions/DR-D8-A-001.md) 已批准** |
 | **D8-B：WPF 宿主形态** | `HwndHost` / `D3DImage` / 独立 Viewer 进程三选一或分级组合 | 必须由 Gate A 实测决定 |
 
 D8-A 不依赖某张显卡或某个渲染库，可以现在评审。D8-B 涉及 airspace、GPU 互操作、窗口生命周期与实际性能，禁止仅凭文档拍板。
 
 ### 1.1 D8-A 批准范围
 
-若评审批准 D8-A，只批准以下责任边界：
+[DR-D8-A-001](./decisions/DR-D8-A-001.md)只批准以下责任边界：
 
 1. WPF 只承担 Studio UI 与 Viewer Host；
 2. 重型 3D 由宿主中立的原生 C++/GPU `Viewer3D.Core` 承担；
@@ -555,15 +555,15 @@ Zebra 官方将 Aurora Vision Studio 描述为具有 3D 能力的图形化工程
 
 ### D8-A
 
-- [ ] 同意 WPF 只做 Studio UI 与 Viewer Host
-- [ ] 同意重型 3D 由原生 Viewer3D.Core/GPU 承担
-- [ ] 同意 Viewer3D.Core 不进入 Runtime Core
-- [ ] 同意 WPF Host 与 Viewer3D.Core 的控制接口只传小命令和小事件，点云/深度图大数据不进入 WPF 托管对象图
-- [ ] 同意本机与远程预览能力分级
-- [ ] 同意 Viewer3D.Transport 是独立、宿主中立、可替换的数据面边界，不属于 Host/Core/Runtime Core且不替代Data Contract
-- [ ] 确认本次不批准 GPU API、宿主形态、渲染库、性能预算、隔离等级、具体Transport机制或物理部署形态
+- [x] 同意 WPF 只做 Studio UI 与 Viewer Host — [DR-D8-A-001](./decisions/DR-D8-A-001.md)
+- [x] 同意重型 3D 由原生 Viewer3D.Core/GPU 承担 — [DR-D8-A-001](./decisions/DR-D8-A-001.md)
+- [x] 同意 Viewer3D.Core 不进入 Runtime Core — [DR-D8-A-001](./decisions/DR-D8-A-001.md)
+- [x] 同意 WPF Host 与 Viewer3D.Core 的控制接口只传小命令和小事件，点云/深度图大数据不进入 WPF 托管对象图 — [DR-D8-A-001](./decisions/DR-D8-A-001.md)
+- [x] 同意本机与远程预览能力分级 — [DR-D8-A-001](./decisions/DR-D8-A-001.md)
+- [x] 同意 Viewer3D.Transport 是独立、宿主中立、可替换的数据面边界，不属于 Host/Core/Runtime Core且不替代Data Contract — [DR-D8-A-001](./decisions/DR-D8-A-001.md)
+- [x] 确认本次不批准 GPU API、宿主形态、渲染库、性能预算、隔离等级、具体Transport机制或物理部署形态 — [DR-D8-A-001](./decisions/DR-D8-A-001.md)
 
-以上勾选只作评审索引。D8-A生效必须有绑定本文版本/哈希、逐项范围、人类批准人和UTC时间的Decision Record；Reviewer PASS不等于批准。
+以上勾选只作批准索引；D8-A 的权威批准范围、不可变输入和条件以 [DR-D8-A-001](./decisions/DR-D8-A-001.md) 为准。Reviewer PASS不等于批准。
 
 ### D8-B
 
@@ -584,3 +584,4 @@ Zebra 官方将 Aurora Vision Studio 描述为具有 3D 能力的图形化工程
 | v0.1 | 首版。拆分 D8-A Viewer 责任边界与 D8-B WPF 宿主形态；定义 WPF Host、Native Core、Transport、Runtime Preview Service、本机/远程数据路径、Render Snapshot、GPU 背压、Picking/Airspace、静态/动态性能矩阵；纳入 Microsoft WPF 互操作约束及商业厂商公开证据边界 |
 | v0.1 审核修订 | 明确 D8-A 不包含 D3D11 等后端选型；D8-B 区分技术可行性与宿主选型 Gate，引入双路径证据/人类 Waiver；补充 Preview Pool 隔离和按 Runtime 生命周期解释的故障注入矩阵 |
 | v0.1 Transport范围一致性修订 | 将独立、宿主中立、可替换的Viewer3D.Transport责任边界纳入D8-A索引；同时明确不批准任何具体传输机制、零拷贝方案或物理部署形态 |
+| v0.1 D8-A批准索引修订 | 发布DR-D8-A-001，逐项批准Host/Core/Transport责任边界并保持D8-B及所有具体技术选型未批准 |

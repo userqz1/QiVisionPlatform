@@ -54,9 +54,9 @@
 
 ## 3D Viewer 当前状态
 
-- D8-A 尚待批准：推荐 WPF 只做 Viewer Host，重型点云由原生 `Viewer3D.Core` 渲染，数据经 `Viewer3D.Transport`。
+- D8-A 已由[`DR-D8-A-001`](./decisions/DR-D8-A-001.md)批准：WPF 只做 Viewer Host，重型点云由原生 `Viewer3D.Core` 渲染，数据经独立、宿主中立、可替换的 `Viewer3D.Transport`。
 - D8-B 尚待 Gate A：使用相同 Native Core 比较 `HwndHost`、`D3DImage`/合成和必要时的独立 Viewer 进程。
-- D8-A若批准，只包含Host/Core/Transport责任边界；不包含D3D11等GPU后端、宿主形态、第三方渲染库、性能预算、隔离等级、具体Transport机制或物理部署形态。
+- D8-A批准只包含Host/Core/Transport责任边界；不包含D3D11等GPU后端、宿主形态、第三方渲染库、性能预算、隔离等级、具体Transport机制或物理部署形态。
 - D8-B不能因第一条路径通过提前结案；HwndHost与合成路径必须有可比较证据，或缺失路径有经人类批准的Waiver。
 - 静态点云旋转不能代替动态更新性能；必须分别测试 1/5/10/30 Hz、本机共享内存和远程 LOD。
 - 不得将“厂商提供 WPF/.NET 控件”写成“厂商完整 Studio 使用 WPF”，除非有官方明确证据。
@@ -134,7 +134,7 @@
 | DM-6、DM-9、DM-10、DM-15 | Workflow Contract、Sink/Plugin Contract、RunRecord Schema、Platform Protocol事件、Project/Recipe Contract | `ExternalEffectRecord`、确认语义、unknown/幂等、`RequiredEvidenceGapAfterActuation`及处置策略映射 | 来源待批准；Workflow/Protocol/Project预候选已登记条款，Plugin/RunRecord机器定义待起草 |
 | DM-16 | Workflow Contract | `DataPublicationPort`、受控获取能力、回调线程与禁止I/O规则 | 来源待批准；Workflow预候选已有WF-060/061，机器定义与测试待A-102落地 |
 | DM-7~DM-8、DM-11~DM-13 | Recording Format、Storage MODULE、Project/Recipe Contract | Artifact引用、Catalog、Retention、Replay与持久化边界 | 来源待批准；Project/Protocol预候选已登记边界，Recording/Storage目标待起草 |
-| D8-A | Viewer3D Core/Host/Transport MODULE | WPF Host与原生渲染责任边界，不夹带GPU API或宿主选择 | 来源待批准；目标已有候选边界 |
+| D8-A | Viewer3D Core/Host/Transport MODULE | WPF Host与原生渲染责任边界，不夹带GPU API或宿主选择 | **来源已批准：DR-D8-A-001；目标MODULE待落地** |
 | OD-1 | Retention ADR/RFC | 根集合、并发一致性、资源预算、恢复、Legal Hold与误删防护 | 开放；生产自动删除前必须关闭 |
 
 ## 编辑规则

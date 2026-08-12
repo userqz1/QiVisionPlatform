@@ -326,7 +326,7 @@ D8 分为两层，完整方案见[《3D Viewer 架构与验证方案》](./QiVis
 
 | 子决策 | 推荐/处理 |
 |---|---|
-| D8-A Viewer 责任边界 | 待评审：WPF 是 Studio UI 与 Host；重型 3D 由原生 C++/GPU `Viewer3D.Core` 承担；不包含D3D11等后端和宿主选型 |
+| D8-A Viewer 责任边界 | **已批准：[DR-D8-A-001](./decisions/DR-D8-A-001.md)**。WPF 是 Studio UI 与 Host；重型 3D 由原生 C++/GPU `Viewer3D.Core` 承担；独立Transport负责数据面；不包含D3D11等后端和宿主选型 |
 | D8-B 宿主形态 | Gate A比较`HwndHost`、`D3DImage`/合成路径；必须有可比较证据或人类Waiver，独立Viewer进程按隔离收益验证 |
 
 正式模块命名：

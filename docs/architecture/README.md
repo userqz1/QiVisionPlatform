@@ -81,11 +81,11 @@ flowchart LR
 
 **D12 — 数据模型与管理**：候选规格已出，DM-1 ~ DM-16 尚待评审。它明确不建设全局万能 `DataManager`，并把 Production/Preview/Recording 资源隔离、跨进程Lease安全回收、Actuation磁盘隔离、`ExternalEffectRecord`与Actuation后Required Recording证据缺口、Artifact/RunRecord边界、DataPublicationPort、录制完整性、保留和Replay纳入Gate A入口；具体GC算法作为OD-1留到生产Retention实现前单独批准。
 
-**评审方式**：不要一次评30项。Gate A准备文档将其拆为DC-S（DC-1~8、11~12）、DC-T（DC-9~10、13~14）、DM-L（DM-1~5、14、16）、DM-E（DM-6、9、10、15）和DM-S（DM-7~8、11~13）五批；每批逐项形成带人类批准人、UTC时间和源文档哈希的Decision Record。D8-A可独立先审，其他产品决策按各自Gate处理。
+**评审方式**：不要一次评30项。Gate A准备文档将其拆为DC-S（DC-1~8、11~12）、DC-T（DC-9~10、13~14）、DM-L（DM-1~5、14、16）、DM-E（DM-6、9、10、15）和DM-S（DM-7~8、11~13）五批；每批逐项形成带人类批准人、UTC时间和源文档哈希的Decision Record。D8-A已由[DR-D8-A-001](./decisions/DR-D8-A-001.md)批准，其他产品决策按各自Gate处理。
 
 **三份最小预候选**：C-WORKFLOW、C-PROJECT、C-PROTOCOL现已有带稳定条款ID的评审靶子，避免A-102～A-104从空白页起草。它们只登记核心语义、上游依赖、开放项和Conformance入口；DC/DM批准后仍须由各A-1xx工作项补机器可读定义和测试向量，经过独立审查及Human Contract Owner对Gate A最小范围的Decision Record批准，才能关闭A-2xx生产实现入口。有限范围批准不等于完整契约v1.0发布。
 
-其余待决：D8 已拆分为 **D8-A Viewer责任边界**（WPF Host + Native Core + 独立Transport，可先评审；只批准边界，不批准GPU后端、Transport机制或部署形态）与 **D8-B 宿主形态**（阶段A必须比较 `HwndHost`、`D3DImage`/合成，或对缺失路径形成经人类批准的Waiver；独立进程按隔离收益决定）；另有 D9节点画布组件、D4认证伙伴Plugin SDK开放范围、D6首个参考工业通信适配器、D10 .NET发布形态、D11平台性能预算（阶段A测量、阶段B前冻结）。
+其余待决：**D8-A Viewer责任边界已批准**（WPF Host + Native Core + 独立Transport；不批准GPU后端、Transport机制或部署形态）；**D8-B 宿主形态仍待实测**（阶段A必须比较 `HwndHost`、`D3DImage`/合成，或对缺失路径形成经人类批准的Waiver；独立进程按隔离收益决定）。另有 D9节点画布组件、D4认证伙伴Plugin SDK开放范围、D6首个参考工业通信适配器、D10 .NET发布形态、D11平台性能预算（阶段A测量、阶段B前冻结）。
 
 ## 相关代码库
 
