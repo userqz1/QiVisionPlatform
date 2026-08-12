@@ -141,3 +141,20 @@ Product build: NOT APPLICABLE（本工作项不含产品代码）
 - [ ] 必须验证取得真实结果；
 - [ ] 独立Reviewer完成；
 - [ ] Human Owner完成一次性批准后另行发布记录。
+
+## 11. 独立审查Round 1闭环状态
+
+独立Reviewer对首个冻结候选`75c44413be3d6cf2a2608cdd43b45cee37a10d78`给出：DM-E BLOCK、DM-S BLOCK、C-WORKFLOW BLOCK、C-PROJECT BLOCK、C-PROTOCOL PASS。该候选及其全部哈希已失效，不得用于Human签署。
+
+本轮Builder修复范围严格对应原Finding，不重开编号：
+
+| Finding | 修复结果 | 有限复审靶点 |
+|---|---|---|
+| RV-GAC-001 | Recording完整性只保留`not-selected/pending/committed/incomplete/failed`一套规范状态；`queued/writing`降为非权威诊断阶段 | 数据模型§4、§11.2 |
+| RV-GAC-002 | `PublicationAdmission`与`PublicationCompletion`成为Workflow Schema顶层独立消息，并增加正向样本与WF-CF-10判定 | Workflow正文WF-060、Schema、Registry、向量和样本 |
+| RV-GAC-003 | 绝对路径负向样本改为完整Project，仅在Schema治理的`artifact_id`中放入绝对路径 | Project负向样本与验证脚本 |
+| RV-GAC-004 | Normal/High Watermark在OD-1关闭前只能评估候选与dry-run，不得物理删除生产Artifact | 数据模型§14.2～14.3 |
+| RV-GAC-005 | Schema拒绝与行为拒绝样本使用不同后缀 | Project/Protocol样本名与验证脚本 |
+| RV-GAC-006 | `run-state`与`node-state`按Registry投影为Schema枚举，并增加拼写错误负向样本 | Workflow Schema、Registry一致性检查与样本 |
+
+修复后必须重新生成不可变候选commit、四组Manifest和五份Decision Record草稿绑定；原Reviewer只需有限复审上述六项及新哈希，不得把C-PROTOCOL的首轮PASS误写为Human Approval。

@@ -196,10 +196,10 @@ flowchart LR
 ```mermaid
 flowchart LR
     D{"Recording Policy"} --> N["not-selected"]
-    D --> Q["queued"]
-    Q --> W["writing"]
-    W --> OK["committed · ArtifactRef有效"]
-    W --> FAIL["failed/incomplete · 原因已记录"]
+    D --> PENDING["pending"]
+    PENDING --> OK["committed · ArtifactRef有效"]
+    PENDING --> INCOMPLETE["incomplete · missing_scope已记录"]
+    PENDING --> FAIL["failed · 原因已记录"]
 ```
 
 规则：
@@ -211,7 +211,7 @@ flowchart LR
 - Seal后因失败、取消、Deadline或显式放弃而未能Publish时，必须进入`AbandonedBeforePublish`：该候选载荷不构成已发布DataObject，不得形成可被消费者、DataPublication或RunRecord当作成功输出使用的DataRef，也不得被后续attempt沿用为同一个已Seal逻辑载荷；Producer必须释放`SealedBufferOwner`，并按原属Pool和对应`node_execution_id`记录放弃原因、对象数与字节数。只有全部合法Lease/Pin/Mapping结束后，物理Buffer才可进入Reclaimable，并以推进后的generation供后续独立分配使用；
 - 不可变性约束消费者可观察行为，不禁止未来的copy-on-write或独占move优化；只有引擎证明旧对象无其他Lease、Preview/Recording观察和持久化需求时，才可转移/复用物理存储，输出仍必须获得新`data_id`；
 - generation 用于拒绝已释放后的陈旧引用，**不得在仍有合法且存活的读者时强制复用内存**；跨进程读者的“存活”与安全回收按§6.2.1判定；
-- 持久化选择状态独立记录为not-selected/queued/writing/committed/failed；
+- Recording完整性的唯一规范状态为`not-selected | pending | committed | incomplete | failed`，其权威语义见§11.2；`queued`、`writing`等实现进度只能作为独立诊断阶段，不能进入或替代Recording完整性状态；
 - 持久化失败不会让不存在的 Artifact 看起来成功；RunRecord 必须记录失败和完整性状态；
 - `data_id` 生命周期独立于 Buffer：Buffer 回收后，DataRef 仍可存在，但只有存在 ArtifactRef 时才能恢复载荷。
 
@@ -759,10 +759,12 @@ RetentionClass
 
 ### 14.2 水位与退化
 
+下表中的“后台清理”与“加速清理”只在OD-1已经批准、实现通过相应Conformance且明确启用生产删除策略后才允许执行物理删除。在OD-1关闭前，Normal与High Watermark只能计算删除候选、执行dry-run、报告预计可回收容量并发出告警；不得因水位状态自行删除生产Artifact。
+
 | 状态 | 行为 |
 |---|---|
-| Normal | 按策略录制与后台清理 |
-| High Watermark | 加速清理低优先级和已过期 Artifact，发出预警 |
+| Normal | 按策略录制；OD-1关闭前仅评估清理候选，关闭后才可按已批准策略后台清理 |
+| High Watermark | 发出预警并加速评估低优先级和已过期Artifact；OD-1关闭后才可执行已批准的物理清理 |
 | Critical Watermark | 停止 Best-effort 原始数据录制或降低采样，并记录降级 |
 | Required Data 无空间 | 拒绝启动或使 Job 明确失败，不静默继续 |
 
@@ -987,6 +989,7 @@ DM-1 ~ DM-16 批准后，以下规格才能冻结：
 
 | 版本 | 主要变更 |
 |---|---|
+| v0.1 Gate A独立审查修订 | 统一Recording完整性状态并将实现进度降为独立诊断；明确OD-1关闭前Normal/High Watermark也不得触发生产Artifact物理删除；DM-E/DM-S仍待Human批准 |
 | v0.1 Gate A收口候选修订 | 为DM-E补七类Profile Registry、Admission/Completion分离、ExternalEffect单调事实、Run事件append/finalize和Required Recording容量承诺；为DM-S补Catalog幂等投影、Retention删除禁区、跨存储恢复不变量与ReplayClockMapping；九项仍待Human批准 |
 | v0.1 DM-L批准前修订 | 区分Payload Seal、DataObject Publish与AbandonedBeforePublish；会话专属区域换新epoch但旧区域保持隔离；共享Allocator承担Production容量举证责任；DataPublicationPort发布不得在调度线程内联订阅者工作，并保留DM-6前向依赖 |
 | v0.1 审查修订 | 补跨进程Lease存活性与安全回收；拆分Actuation与通知并禁止磁盘延迟进入控制关键路径；以ExternalEffectRecord和RequiredEvidenceGapAfterActuation处理外部副作用/Required Recording交叉失败；固定Artifact身份规范化子集；新增DM-16批准DataPublicationPort；将引用图GC算法登记为OD-1；Gate A接入DC-14等价规则 |

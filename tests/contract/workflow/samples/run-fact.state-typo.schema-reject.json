@@ -1,0 +1,8 @@
+{
+  "contract_version": "qivision.workflow.gatea/0.1",
+  "event_id": "event.run-001.state-typo",
+  "run_id": "run-001",
+  "run_sequence": 4,
+  "fact_type": "run-state",
+  "state": "compeleted"
+}

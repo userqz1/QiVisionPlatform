@@ -108,14 +108,19 @@ Write-Output '[PASS] BOUNDARY-001: machine candidates do not own BufferRef, host
 
 $requiredSamples = @(
     'tests/contract/workflow/samples/replay-mock-sink.valid.json',
+    'tests/contract/workflow/samples/publication-admission.accepted.valid.json',
+    'tests/contract/workflow/samples/publication-admission.rejected.valid.json',
+    'tests/contract/workflow/samples/publication-completion.committed.valid.json',
+    'tests/contract/workflow/samples/publication-completion.incomplete.valid.json',
+    'tests/contract/workflow/samples/run-fact.state-typo.schema-reject.json',
     'tests/contract/project-schema/samples/project.current.valid.json',
     'tests/contract/project-schema/samples/project.same-major-old.input.json',
-    'tests/contract/project-schema/samples/project.unknown-required.reject.json',
-    'tests/contract/project-schema/samples/project.absolute-path.reject.json',
+    'tests/contract/project-schema/samples/project.unknown-required.schema-reject.json',
+    'tests/contract/project-schema/samples/project.absolute-path.schema-reject.json',
     'tests/contract/project-schema/samples/migration.migrated-copy.valid.json',
     'tests/contract/project-schema/samples/migration.rejected.valid.json',
     'tests/contract/platform-protocol/samples/client-hello.valid.json',
-    'tests/contract/platform-protocol/samples/major-mismatch.reject.json',
+    'tests/contract/platform-protocol/samples/major-mismatch.behavior-reject.json',
     'tests/contract/platform-protocol/samples/result-not-retained.valid.json',
     'tests/contract/platform-protocol/samples/diagnostic-page.valid.json'
 )
@@ -125,6 +130,24 @@ Write-Output "[PASS] SAMPLE-001: $($requiredSamples.Count) required current/lega
 $workflowRegistry = Read-StrictJson 'contracts/workflow/registries.json'
 $workflowProfileEnums = @($workflowSchema.'$defs'.deliveryProfileKind.enum)
 Assert-True (@(Compare-Object @($workflowRegistry.delivery_profiles) $workflowProfileEnums).Count -eq 0) 'Workflow delivery profile registry and schema enum differ.'
+Assert-True (@(Compare-Object @($workflowRegistry.run_controller_states) @($workflowSchema.'$defs'.runControllerState.enum)).Count -eq 0) 'Workflow run-state registry and schema enum differ.'
+Assert-True (@(Compare-Object @($workflowRegistry.node_execution_states) @($workflowSchema.'$defs'.nodeExecutionState.enum)).Count -eq 0) 'Workflow node-state registry and schema enum differ.'
+Assert-True (@(Compare-Object @($workflowRegistry.publication_admission_outcomes) @($workflowSchema.'$defs'.publicationAdmission.properties.outcome.enum)).Count -eq 0) 'Publication Admission registry and schema enum differ.'
+Assert-True (@(Compare-Object @($workflowRegistry.publication_completion_outcomes) @($workflowSchema.'$defs'.publicationCompletion.properties.outcome.enum)).Count -eq 0) 'Publication Completion registry and schema enum differ.'
+$workflowRootRefs = @($workflowSchema.oneOf | ForEach-Object { $_.'$ref' })
+foreach ($requiredRef in @('#/$defs/publicationAdmission', '#/$defs/publicationCompletion')) {
+    Assert-True ($workflowRootRefs -contains $requiredRef) "Workflow root message union does not expose $requiredRef."
+}
+$acceptedAdmission = Read-StrictJson 'tests/contract/workflow/samples/publication-admission.accepted.valid.json'
+$rejectedAdmission = Read-StrictJson 'tests/contract/workflow/samples/publication-admission.rejected.valid.json'
+$committedCompletion = Read-StrictJson 'tests/contract/workflow/samples/publication-completion.committed.valid.json'
+$incompleteCompletion = Read-StrictJson 'tests/contract/workflow/samples/publication-completion.incomplete.valid.json'
+$typoRunFact = Read-StrictJson 'tests/contract/workflow/samples/run-fact.state-typo.schema-reject.json'
+Assert-True ($acceptedAdmission.outcome -eq 'accepted' -and -not [string]::IsNullOrWhiteSpace($acceptedAdmission.reservation_reference)) 'Accepted PublicationAdmission sample must carry an explicit reservation reference.'
+Assert-True ($rejectedAdmission.outcome -eq 'rejected' -and -not [string]::IsNullOrWhiteSpace($rejectedAdmission.rejection_reason) -and -not ($rejectedAdmission.PSObject.Properties.Name -contains 'reservation_reference')) 'Rejected PublicationAdmission sample must carry a reason and no reservation reference.'
+Assert-True ($committedCompletion.publication_id -eq $acceptedAdmission.publication_id -and $committedCompletion.outcome -eq 'committed') 'PublicationCompletion sample must close the accepted publication identity.'
+Assert-True ($incompleteCompletion.outcome -eq 'incomplete' -and @($incompleteCompletion.missing_scope).Count -gt 0) 'Incomplete PublicationCompletion sample must identify missing scope.'
+Assert-True ($typoRunFact.fact_type -eq 'run-state' -and @($workflowRegistry.run_controller_states) -notcontains $typoRunFact.state) 'Run-state typo sample no longer exercises an unregistered state.'
 $workflowSample = Read-StrictJson 'tests/contract/workflow/samples/replay-mock-sink.valid.json'
 $nodeIds = @($workflowSample.nodes | ForEach-Object { $_.node_instance_id })
 Assert-True ($nodeIds.Count -eq (@($nodeIds | Select-Object -Unique)).Count) 'Workflow sample has duplicate node IDs.'
@@ -143,13 +166,23 @@ Assert-True (@(Compare-Object @($protocolRegistry.gatea_commands) @($commandVect
 foreach ($definition in @('resultDescriptor','diagnosticQuery','diagnosticPage')) {
     Assert-True ($null -ne $protocolSchema.'$defs'.$definition) "Protocol machine model is missing $definition."
 }
-Assert-True (([string](Read-StrictJson 'tests/contract/project-schema/samples/project.absolute-path.reject.json').external_resource_path) -match '^[A-Za-z]:\\') 'Absolute-path negative sample is not actually absolute.'
-Assert-True ((Read-StrictJson 'tests/contract/project-schema/samples/project.unknown-required.reject.json').unknown_required_semantics.required -eq $true) 'Unknown-required negative sample does not mark the semantics required.'
+$absolutePathSample = Read-StrictJson 'tests/contract/project-schema/samples/project.absolute-path.schema-reject.json'
+$currentProjectSample = Read-StrictJson 'tests/contract/project-schema/samples/project.current.valid.json'
+Assert-True (@($absolutePathSample.PSObject.Properties.Name).Count -eq @($currentProjectSample.PSObject.Properties.Name).Count) 'Absolute-path sample must otherwise retain the complete valid top-level shape.'
+foreach ($requiredProperty in @($projectSchema.required)) {
+    Assert-True ($absolutePathSample.PSObject.Properties.Name -contains $requiredProperty) "Absolute-path sample is missing required property $requiredProperty."
+}
+Assert-True (([string]$absolutePathSample.resources[0].artifact_ref.artifact_id) -match '^[A-Za-z]:\\') 'Absolute-path negative sample is not actually absolute at the schema-governed ArtifactRef identity.'
+$unknownRequiredSample = Read-StrictJson 'tests/contract/project-schema/samples/project.unknown-required.schema-reject.json'
+foreach ($requiredProperty in @($projectSchema.required)) {
+    Assert-True ($unknownRequiredSample.PSObject.Properties.Name -contains $requiredProperty) "Unknown-required sample is missing required property $requiredProperty."
+}
+Assert-True ($unknownRequiredSample.unknown_required_semantics.required -eq $true) 'Unknown-required negative sample does not mark the semantics required.'
 $migrationSuccess = Read-StrictJson 'tests/contract/project-schema/samples/migration.migrated-copy.valid.json'
 $migrationRejected = Read-StrictJson 'tests/contract/project-schema/samples/migration.rejected.valid.json'
 Assert-True ($migrationSuccess.outcome -eq 'migrated-copy' -and -not [string]::IsNullOrWhiteSpace($migrationSuccess.output_revision_id) -and -not ($migrationSuccess.PSObject.Properties.Name -contains 'failure_reason')) 'Migrated-copy sample must have an output revision and no failure reason.'
 Assert-True ($migrationRejected.outcome -eq 'rejected' -and -not [string]::IsNullOrWhiteSpace($migrationRejected.failure_reason) -and -not ($migrationRejected.PSObject.Properties.Name -contains 'output_revision_id')) 'Rejected migration sample must have a failure reason and no output revision.'
-$majorMismatch = Read-StrictJson 'tests/contract/platform-protocol/samples/major-mismatch.reject.json'
+$majorMismatch = Read-StrictJson 'tests/contract/platform-protocol/samples/major-mismatch.behavior-reject.json'
 Assert-True (@($majorMismatch.supported_protocol_versions | Where-Object { $_ -match '^0\.' }).Count -eq 0) 'Major-mismatch sample unexpectedly offers the Gate A protocol major.'
 Write-Output '[PASS] CONSISTENCY-001: profile/command registries, command coverage, sample references and negative-sample preconditions are internally consistent.'
 

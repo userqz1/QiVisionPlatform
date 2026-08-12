@@ -1,0 +1,9 @@
+{
+  "contract_version": "qivision.workflow.gatea/0.1",
+  "publication_id": "publication.run-001.mock.result",
+  "subscriber_id": "recording.required.primary",
+  "delivery_profile_id": "recording-required",
+  "delivery_profile_version": "0.1",
+  "outcome": "accepted",
+  "reservation_reference": "recording-reservation.run-001.primary"
+}

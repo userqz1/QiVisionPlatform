@@ -1,0 +1,9 @@
+{
+  "contract_version": "qivision.workflow.gatea/0.1",
+  "publication_id": "publication.run-002.mock.preview",
+  "subscriber_id": "preview.local.studio",
+  "delivery_profile_id": "preview",
+  "delivery_profile_version": "0.1",
+  "outcome": "rejected",
+  "rejection_reason": "bounded-preview-queue-full"
+}

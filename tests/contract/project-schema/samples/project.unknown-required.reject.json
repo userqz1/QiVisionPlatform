@@ -1,4 +1,0 @@
-{
-  "schema_version": "qivision.project.gatea/0.1",
-  "unknown_required_semantics": {"required":true,"value":"must-not-be-guessed"}
-}

@@ -256,6 +256,17 @@ DataPublication
 ├── DataRef
 ├── delivery_profile
 └── scoped_acquisition_capability
+
+PublicationAdmission
+├── publication_id / subscriber_id
+├── delivery_profile_id + version
+├── outcome: accepted | rejected
+└── rejection_reason? / reservation_reference?
+
+PublicationCompletion（仅accepted后存在）
+├── publication_id
+├── outcome: committed | incomplete | failed | cancelled
+└── diagnostic_ref? / missing_scope?
 ```
 
 - Workflow 只发布输出已发生的事实和受控获取能力，不依赖 WPF、Viewer、Preview Service、Recording Service、数据库或文件格式；
@@ -263,6 +274,7 @@ DataPublication
 - `DataPublication` 本身不延长载荷生命周期；只有成功取得受控 Lease/View 或复制到独立 Pool 后才拥有访问权；
 - Preview 提交必须非阻塞，失败立即统计并返回；
 - Recording 必须区分 required 与 best-effort 的 accepted/rejected 和最终提交结果；
+- `DataPublication`、`PublicationAdmission`与`PublicationCompletion`是三个独立的机器消息类型；不得把Admission/Completion塞入自由字符串`runFact.state`，也不得用Workflow Edge结果替代观察/持久化消费者的接收与完成事实；
 - 观察者失败不得改变已产生的权威 DataObject 或伪造节点结果。
 
 **依赖状态**：DataRef语义已由DC-13批准；端口存在、职责边界与非阻塞发布不变量已由DM-16批准。`delivery_profile`取值和accepted/rejected语义仍依赖未批准的DM-6，Lease/View物理接口仍依赖未来SDK Interface / Plugin ABI；DM-6结论必须触发`FD-WF051-DM6`回看。在剩余来源批准并完成A-102前，本条不得固化为IDL或ABI，且不得把DM-16批准外推为Workflow Contract已批准。
@@ -351,7 +363,7 @@ Workflow 错误至少必须可表达稳定错误码、分类、严重性、来�
 | WF-CF-07 | 节点 Deadline 到期 | 节点终态保留 TimedOut 原因；取消/终止结果可判定，不冒充普通失败 |
 | WF-CF-08 | Inspection 边容量耗尽 | 不静默丢失；按显式策略超时或失败并写入执行事实 |
 | WF-CF-09 | Preview off/normal/slow/stopped/disconnected | Preview 可丢失并计数；Production 等待事件不得因此增加，是否等价按预登记基线判定 |
-| WF-CF-10 | DataPublication观察者执行阻塞I/O、长计算、锁等待或拒绝提交 | 调度线程不内联调用观察者，只进行有界非阻塞提交或立即拒绝；Preview拒绝不改变生产结果；Required Recording拒绝形成正式失败事实 |
+| WF-CF-10 | DataPublication观察者执行阻塞I/O、长计算、锁等待、接受或拒绝提交 | 调度线程不内联调用观察者，只进行有界非阻塞提交；拒绝必须产生PublicationAdmission(rejected)，接受必须先产生PublicationAdmission(accepted)并最终产生PublicationCompletion；Preview拒绝不改变生产结果，Required Recording拒绝形成正式失败事实 |
 | WF-CF-11 | Sink 发送后确认丢失 | External Effect 为 unknown；不得猜测或盲目重发 |
 | WF-CF-12 | Actuation 可能已生效且 Required Recording 失败 | 产生可查询、可订阅的 RequiredEvidenceGapAfterActuation，并引用预先登记的处置策略 |
 | WF-CF-13 | 对同一节点进行显式重试 | 每次尝试身份和事实独立；前一次记录不被覆盖 |
@@ -384,7 +396,7 @@ WF-CF-09 的吞吐与延迟等价区间必须在测试前按硬件、构建模�
 | WF-OD-04 | 取消、超时和重试策略 Schema | 冻结事实与策略引用；数值/退避归Project或部署配置，Gate A关闭 |
 | WF-OD-05 | Error Model 单一权威源 | Registry归C-PROTOCOL，Workflow只占`qivision.workflow.*`，关闭 |
 | WF-OD-06 | Node/Run 状态竞争的优先级 | [状态竞争表](../../contracts/workflow/state-race-table.json)冻结Gate A线性化规则，并固定`Cancelled`终态后须显式Reset才能回`Ready`；不得Waiver |
-| WF-OD-07 | DataPublication 的订阅、撤销和确认生命周期 | DM-6 Admission/Completion + Workflow Registry冻结逻辑面；线程/Transport不在范围 |
+| WF-OD-07 | DataPublication 的订阅、撤销和确认生命周期 | DM-6 Admission/Completion分别由Workflow Schema的`publicationAdmission`与`publicationCompletion`投影，并与Registry取值一致；线程/Transport不在范围 |
 | WF-OD-08 | External Effect 恢复与查询能力映射 | Workflow产生事实、Project引用策略、Protocol投影；插件能力后续冻结 |
 
 开放项不得由 Runtime 实现者以私有默认值“临时解决”后形成既成事实。
@@ -434,6 +446,7 @@ WF-CF-09 的吞吐与延迟等价区间必须在测试前按硬件、构建模�
 
 | 版本 | 变更 |
 |---|---|
+| v0.1 Gate A独立审查修订 | 将Publication Admission/Completion投影为独立机器消息并强化WF-CF-10；把Run/Node状态枚举与Registry绑定，拒绝拼写错误状态；不选择线程、队列、IDL或Transport实现 |
 | v0.1 A-102候选提升 | 增加Workflow JSON Schema、Registry、状态竞争表和WF-CF-01～14语言无关向量；关闭Gate A所需开放项并登记后续归属；保持未批准 |
 | v0.1 DM-L一致性修订 | 收紧WF-060：调度线程发布有界非阻塞且不内联订阅者工作；明确DM-16不提前批准DM-6的Profile分类或accepted/rejected语义 |
 | v0.1 | 建立 Gate A 前 Workflow Contract 最小预候选；提供稳定 WF 条款 ID、DC/DM 候选依赖、A-102 提升条件和最小 Conformance 场景；未创建任何批准事实或实现选型 |
