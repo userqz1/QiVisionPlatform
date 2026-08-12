@@ -1,0 +1,166 @@
+{
+  "schema_version": "qivision.evidence-manifest/2",
+  "work_item": "WI-GATEA-WORKITEM-ADMISSION-001",
+  "audited_commit": "3716cd75b1b763e549ab7f5d72b3d7d4f14401e7",
+  "artifacts": [
+    {
+      "id": "validator",
+      "path": "artifacts/evidence/WI-GATEA-WORKITEM-ADMISSION-001/validate.ps1",
+      "sha256": "9573676459290351B5A4AE76DA5E90B146D93E4FB5FC013DA589D75F9587BEB6"
+    },
+    {
+      "id": "utf8-log",
+      "path": "artifacts/evidence/WI-GATEA-WORKITEM-ADMISSION-001/utf8.log",
+      "sha256": "1B85C376E769A56650550864FCAFC408DAE939C0590C767C3D5A137935594A1A"
+    },
+    {
+      "id": "links-log",
+      "path": "artifacts/evidence/WI-GATEA-WORKITEM-ADMISSION-001/links.log",
+      "sha256": "2FA8680053F1D81B084577B29D1B5F300DBB58B7AD1956FA54E36654B6CA997E"
+    },
+    {
+      "id": "mermaid-log",
+      "path": "artifacts/evidence/WI-GATEA-WORKITEM-ADMISSION-001/mermaid.log",
+      "sha256": "88AED2BD1754B91A5F9B63349AF8A08C64A0A8B926A2BA685BCA029EFD20DB24"
+    },
+    {
+      "id": "admission-log",
+      "path": "artifacts/evidence/WI-GATEA-WORKITEM-ADMISSION-001/admission.log",
+      "sha256": "A319124CC6E578A9DB4F76615A89A5ED74640DD60021F6B13C428CD9DDDD64F2"
+    },
+    {
+      "id": "scope-log",
+      "path": "artifacts/evidence/WI-GATEA-WORKITEM-ADMISSION-001/scope.log",
+      "sha256": "006E9F3FFDE754C7F62131BECFB7C7CFFE4242C044C900E24E5CFF11EFDF5173"
+    },
+    {
+      "id": "subject-governance",
+      "path": "artifacts/evidence/WI-GATEA-WORKITEM-ADMISSION-001/subject-governance.log",
+      "sha256": "33E4230E551C30E4299C70F44C76EFED22946ABBF9A11274C22DDF6155902FE9"
+    },
+    {
+      "id": "migration-integrity",
+      "path": "artifacts/evidence/WI-GATEA-WORKITEM-ADMISSION-001/migration-integrity.log",
+      "sha256": "890D31A8E39E691B1E85F92D6FE2F30E22D67F3CC8A29703377FAFAD647E3F62"
+    }
+  ],
+  "required_checks": [
+    {
+      "id": "REQ-UTF8",
+      "kind": "command",
+      "command": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File artifacts/evidence/WI-GATEA-WORKITEM-ADMISSION-001/validate.ps1 -Check Utf8",
+      "exit_code": 0,
+      "status": "PASS",
+      "evidence_ids": ["utf8-log", "validator"]
+    },
+    {
+      "id": "REQ-LINKS",
+      "kind": "command",
+      "command": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File artifacts/evidence/WI-GATEA-WORKITEM-ADMISSION-001/validate.ps1 -Check Links",
+      "exit_code": 0,
+      "status": "PASS",
+      "evidence_ids": ["links-log", "validator"]
+    },
+    {
+      "id": "REQ-MERMAID",
+      "kind": "command",
+      "command": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File artifacts/evidence/WI-GATEA-WORKITEM-ADMISSION-001/validate.ps1 -Check Mermaid",
+      "exit_code": 0,
+      "status": "PASS",
+      "evidence_ids": ["mermaid-log", "validator"]
+    },
+    {
+      "id": "REQ-ADMISSION",
+      "kind": "command",
+      "command": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File artifacts/evidence/WI-GATEA-WORKITEM-ADMISSION-001/validate.ps1 -Check Admission",
+      "exit_code": 0,
+      "status": "PASS",
+      "evidence_ids": ["admission-log", "validator"]
+    },
+    {
+      "id": "REQ-SCOPE",
+      "kind": "command",
+      "command": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File artifacts/evidence/WI-GATEA-WORKITEM-ADMISSION-001/validate.ps1 -Check Scope",
+      "exit_code": 0,
+      "status": "PASS",
+      "evidence_ids": ["scope-log", "migration-integrity", "validator"]
+    },
+    {
+      "id": "REQ-SUBJECT-GOVERNANCE",
+      "kind": "command",
+      "command": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools/governance/Invoke-QiVisionGovernanceCheck.ps1 -RepositoryRoot . -BaseRef f24d9c747e7b16f187a5ba35598ee2f20419d6f8 -WorkItemPath docs/work-items/WI-GATEA-WORKITEM-ADMISSION-001.md -EnforceBootstrapIsolation",
+      "exit_code": 0,
+      "status": "PASS",
+      "evidence_ids": ["subject-governance", "migration-integrity"]
+    },
+    {
+      "id": "REQ-FINAL-ENVELOPE-GOVERNANCE",
+      "kind": "command",
+      "status": "NOT_VERIFIED",
+      "reason": "The final envelope HEAD does not exist until this Manifest is committed. Its clean-HEAD v2 validation is external layer-3 attestation and cannot be written recursively into the same envelope."
+    },
+    {
+      "id": "REQ-INDEPENDENT-ENVELOPE-REVIEW",
+      "kind": "review",
+      "status": "NOT_VERIFIED",
+      "reason": "The Gate admission domain passed independent Round2 review, but the rebuilt Evidence v2 envelope has not yet received its limited independent review."
+    },
+    {
+      "id": "REQ-PRODUCT-BUILD",
+      "status": "NOT_VERIFIED",
+      "reason": "Product build is not applicable to this governance-document-only Work Item and was not run; no build, hardware, Linux, GPU, performance, or other Gate fact is claimed."
+    }
+  ],
+  "acceptance": [
+    {
+      "id": "AC-01",
+      "status": "PASS",
+      "evidence_ids": ["admission-log"]
+    },
+    {
+      "id": "AC-02",
+      "status": "PASS",
+      "evidence_ids": ["admission-log"]
+    },
+    {
+      "id": "AC-03",
+      "status": "PASS",
+      "evidence_ids": ["admission-log"]
+    },
+    {
+      "id": "AC-04",
+      "status": "PASS",
+      "evidence_ids": ["admission-log"]
+    },
+    {
+      "id": "AC-05",
+      "status": "PASS",
+      "evidence_ids": ["migration-integrity", "admission-log"]
+    },
+    {
+      "id": "AC-06",
+      "status": "PASS",
+      "evidence_ids": ["scope-log", "subject-governance"]
+    },
+    {
+      "id": "AC-07",
+      "status": "PASS",
+      "evidence_ids": ["utf8-log", "links-log", "mermaid-log"]
+    },
+    {
+      "id": "AC-08",
+      "status": "NOT_VERIFIED",
+      "reason": "Final envelope commit and Git-blob binding are validated only after this Manifest is committed and must be attested externally."
+    },
+    {
+      "id": "AC-09",
+      "status": "PASS",
+      "evidence_ids": ["admission-log"]
+    },
+    {
+      "id": "AC-10",
+      "status": "PASS",
+      "evidence_ids": ["admission-log"]
+    }
+  ]
+}

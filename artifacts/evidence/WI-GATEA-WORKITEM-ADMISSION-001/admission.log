@@ -1,0 +1,179 @@
+check=Admission
+head=3716cd75b1b763e549ab7f5d72b3d7d4f14401e7
+base=f24d9c747e7b16f187a5ba35598ee2f20419d6f8
+utc=2026-08-12T20:35:15.6931431Z
+PASS read baseline Gate document
+PASS Gate matrix has exactly one A-201 row
+PASS status matrix has exactly one A-201 row
+PASS A-201 Gate row has eight decidable columns
+PASS A-201 status row has five decidable columns
+PASS A-201 baseline column 0 is preserved exactly
+PASS A-201 baseline column 1 is preserved exactly
+PASS A-201 baseline column 2 is preserved exactly
+PASS A-201 baseline column 3 is preserved exactly
+PASS A-201 direct dependency set is exact in Gate matrix
+PASS A-201 direct dependency set is exact in status matrix
+PASS A-201 Gate Applicability closure is complete
+PASS A-201 status Applicability closure is complete
+PASS A-201 has no false performance or 3D blocker
+PASS Gate matrix has exactly one A-202 row
+PASS status matrix has exactly one A-202 row
+PASS A-202 Gate row has eight decidable columns
+PASS A-202 status row has five decidable columns
+PASS A-202 baseline column 0 is preserved exactly
+PASS A-202 baseline column 1 is preserved exactly
+PASS A-202 baseline column 2 is preserved exactly
+PASS A-202 baseline column 3 is preserved exactly
+PASS A-202 direct dependency set is exact in Gate matrix
+PASS A-202 direct dependency set is exact in status matrix
+PASS A-202 Gate Applicability closure is complete
+PASS A-202 status Applicability closure is complete
+PASS A-202 has no false performance or 3D blocker
+PASS Gate matrix has exactly one A-203 row
+PASS status matrix has exactly one A-203 row
+PASS A-203 Gate row has eight decidable columns
+PASS A-203 status row has five decidable columns
+PASS A-203 baseline column 0 is preserved exactly
+PASS A-203 baseline column 1 is preserved exactly
+PASS A-203 baseline column 2 is preserved exactly
+PASS A-203 baseline column 3 is preserved exactly
+PASS A-203 direct dependency set is exact in Gate matrix
+PASS A-203 direct dependency set is exact in status matrix
+PASS A-203 Gate Applicability closure is complete
+PASS A-203 status Applicability closure is complete
+PASS A-203 has no false performance or 3D blocker
+PASS Gate matrix has exactly one A-204 row
+PASS status matrix has exactly one A-204 row
+PASS A-204 Gate row has eight decidable columns
+PASS A-204 status row has five decidable columns
+PASS A-204 baseline column 0 is preserved exactly
+PASS A-204 baseline column 1 is preserved exactly
+PASS A-204 baseline column 2 is preserved exactly
+PASS A-204 baseline column 3 is preserved exactly
+PASS A-204 direct dependency set is exact in Gate matrix
+PASS A-204 direct dependency set is exact in status matrix
+PASS A-204 Gate Applicability closure is complete
+PASS A-204 status Applicability closure is complete
+PASS A-204 has no false performance or 3D blocker
+PASS Gate matrix has exactly one A-205 row
+PASS status matrix has exactly one A-205 row
+PASS A-205 Gate row has eight decidable columns
+PASS A-205 status row has five decidable columns
+PASS A-205 baseline column 0 is preserved exactly
+PASS A-205 baseline column 1 is preserved exactly
+PASS A-205 baseline column 2 is preserved exactly
+PASS A-205 baseline column 3 is preserved exactly
+PASS A-205 direct dependency set is exact in Gate matrix
+PASS A-205 direct dependency set is exact in status matrix
+PASS A-205 Gate Applicability closure is complete
+PASS A-205 status Applicability closure is complete
+PASS A-205 has no false performance or 3D blocker
+PASS Gate matrix has exactly one A-206 row
+PASS status matrix has exactly one A-206 row
+PASS A-206 Gate row has eight decidable columns
+PASS A-206 status row has five decidable columns
+PASS A-206 baseline column 0 is preserved exactly
+PASS A-206 baseline column 1 is preserved exactly
+PASS A-206 baseline column 2 is preserved exactly
+PASS A-206 baseline column 3 is preserved exactly
+PASS A-206 direct dependency set is exact in Gate matrix
+PASS A-206 direct dependency set is exact in status matrix
+PASS A-206 Gate Applicability closure is complete
+PASS A-206 status Applicability closure is complete
+PASS A-206 has no false performance or 3D blocker
+PASS Gate matrix has exactly one A-207 row
+PASS status matrix has exactly one A-207 row
+PASS A-207 Gate row has eight decidable columns
+PASS A-207 status row has five decidable columns
+PASS A-207 baseline column 0 is preserved exactly
+PASS A-207 baseline column 1 is preserved exactly
+PASS A-207 baseline column 2 is preserved exactly
+PASS A-207 baseline column 3 is preserved exactly
+PASS A-207 direct dependency set is exact in Gate matrix
+PASS A-207 direct dependency set is exact in status matrix
+PASS A-207 Gate Applicability closure is complete
+PASS A-207 status Applicability closure is complete
+PASS A-207 has no false performance or 3D blocker
+PASS Gate matrix has exactly one A-208 row
+PASS status matrix has exactly one A-208 row
+PASS A-208 Gate row has eight decidable columns
+PASS A-208 status row has five decidable columns
+PASS A-208 baseline column 0 is preserved exactly
+PASS A-208 baseline column 1 is preserved exactly
+PASS A-208 baseline column 2 is preserved exactly
+PASS A-208 baseline column 3 is preserved exactly
+PASS A-208 direct dependency set is exact in Gate matrix
+PASS A-208 direct dependency set is exact in status matrix
+PASS A-208 Gate Applicability closure is complete
+PASS A-208 status Applicability closure is complete
+PASS A-208 has no false performance or 3D blocker
+PASS Gate matrix has exactly one A-209 row
+PASS status matrix has exactly one A-209 row
+PASS A-209 Gate row has eight decidable columns
+PASS A-209 status row has five decidable columns
+PASS A-209 baseline column 0 is preserved exactly
+PASS A-209 baseline column 1 is preserved exactly
+PASS A-209 baseline column 2 is preserved exactly
+PASS A-209 baseline column 3 is preserved exactly
+PASS A-209 direct dependency set is exact in Gate matrix
+PASS A-209 direct dependency set is exact in status matrix
+PASS A-209 Gate Applicability closure is complete
+PASS A-209 status Applicability closure is complete
+PASS A-209 has no false performance or 3D blocker
+PASS Gate matrix has exactly one A-210 row
+PASS status matrix has exactly one A-210 row
+PASS A-210 Gate row has eight decidable columns
+PASS A-210 status row has five decidable columns
+PASS A-210 baseline column 0 is preserved exactly
+PASS A-210 baseline column 1 is preserved exactly
+PASS A-210 baseline column 2 is preserved exactly
+PASS A-210 baseline column 3 is preserved exactly
+PASS A-210 direct dependency set is exact in Gate matrix
+PASS A-210 direct dependency set is exact in status matrix
+PASS A-210 Gate Applicability closure is complete
+PASS A-210 status Applicability closure is complete
+PASS A-210 has no false performance or 3D blocker
+PASS Gate matrix has exactly one A-211 row
+PASS status matrix has exactly one A-211 row
+PASS A-211 Gate row has eight decidable columns
+PASS A-211 status row has five decidable columns
+PASS A-211 baseline column 0 is preserved exactly
+PASS A-211 baseline column 1 is preserved exactly
+PASS A-211 baseline column 2 is preserved exactly
+PASS A-211 baseline column 3 is preserved exactly
+PASS A-211 direct dependency set is exact in Gate matrix
+PASS A-211 direct dependency set is exact in status matrix
+PASS A-211 Gate Applicability closure is complete
+PASS A-211 status Applicability closure is complete
+PASS A-211 has no false performance or 3D blocker
+PASS Gate matrix has exactly one A-212 row
+PASS status matrix has exactly one A-212 row
+PASS A-212 Gate row has eight decidable columns
+PASS A-212 status row has five decidable columns
+PASS A-212 baseline column 0 is preserved exactly
+PASS A-212 baseline column 1 is preserved exactly
+PASS A-212 baseline column 2 is preserved exactly
+PASS A-212 baseline column 3 is preserved exactly
+PASS A-212 direct dependency set is exact in Gate matrix
+PASS A-212 direct dependency set is exact in status matrix
+PASS A-212 Gate Applicability closure is complete
+PASS A-212 status Applicability closure is complete
+PASS A-212 has no false performance or 3D blocker
+PASS A-202 hard dependency on A-101 is explicit
+PASS A-209 and A-212 directly consume Project contract J
+PASS A-209 Project NA mutation is rejected
+PASS A-212 Project NA mutation is rejected
+PASS #9 is local to A-302 or explicit performance commitments
+PASS #10 is local to A-303/D8-B
+PASS three admission states are decidable
+PASS architecture AGENTS uses global plus per-work-item gates
+PASS architecture AGENTS has decidable admission states
+PASS obsolete combined gate phrase is absent
+PASS obsolete all-green launch instruction is absent
+PASS Gate A exit criteria are unchanged
+PASS A-2xx functional DAG is unchanged
+PASS functional DAG edges were parsed
+PASS functional dependency graph is acyclic
+PASS first-round Finding identifiers are preserved
+PASS Work Item protects approved contract semantics
+PASS resolved audited HEAD

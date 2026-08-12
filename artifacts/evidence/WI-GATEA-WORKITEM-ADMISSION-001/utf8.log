@@ -1,0 +1,10 @@
+check=Utf8
+head=3716cd75b1b763e549ab7f5d72b3d7d4f14401e7
+base=f24d9c747e7b16f187a5ba35598ee2f20419d6f8
+utc=2026-08-12T20:35:15.3394087Z
+PASS strict UTF-8 decoded 75 Markdown files
+PASS target exists: docs/architecture/AGENTS.md
+PASS target exists: docs/architecture/QiVision_Gate_A_实施准备与任务依赖_v0.1.md
+PASS target exists: docs/gates/preparation/GATE_A_ENTRY_STATUS.md
+PASS target exists: docs/work-items/WI-GATEA-WORKITEM-ADMISSION-001.md
+PASS resolved audited HEAD

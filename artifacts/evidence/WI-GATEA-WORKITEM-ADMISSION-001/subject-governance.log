@@ -1,0 +1,21 @@
+WI-GATEA-WORKITEM-ADMISSION-001 audited-subject governance
+AUDITED_COMMIT: 3716cd75b1b763e549ab7f5d72b3d7d4f14401e7
+
+COMMAND: powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools\governance\Invoke-QiVisionGovernanceCheck.ps1 -RepositoryRoot . -BaseRef f24d9c747e7b16f187a5ba35598ee2f20419d6f8 -WorkItemPath docs\work-items\WI-GATEA-WORKITEM-ADMISSION-001.md -EnforceBootstrapIsolation
+EXIT_CODE: 0
+OUTPUT:
+[PASS] LAYOUT-001: 46 required long-term paths are present.
+[PASS] DOC-001: 75 Markdown files have paired fences and resolvable local links.
+[PASS] BOOT-001: No target_link_libraries, add_dependencies, or ProjectReference declarations were found in 17 build files.
+[PASS] SCOPE-002: No protected path was changed.
+[PASS] SCOPE-003: Every changed file is inside write_set.
+[PASS] EVIDENCE-001: Work Item contains acceptance, required-command, evidence, stop-condition, and Done sections.
+[NOT_VERIFIED] EVIDENCE-002: Automation verified the evidence contract shape only; an independent Reviewer must compare produced evidence with sections 6-8.
+[NOT_VERIFIED] EVIDENCE-003: No Evidence Manifest was supplied; artifact hashes, required checks, and acceptance mappings were not mechanically verified.
+[NOT_VERIFIED] BUILD-001: Build was not requested for this invocation.
+[PASS] GIT-001: Working tree is clean.
+Overall: NOT_VERIFIED
+
+This is the expected layer-1 result before the pure Evidence envelope exists.
+It does not claim final-envelope validation, product build, Human Approval, or
+new Gate facts.
