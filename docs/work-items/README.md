@@ -35,3 +35,9 @@ Both remain in Review until an independent Reviewer evaluates their evidence. Ca
 2. [`WI-RBASE-REV-001`](./WI-RBASE-REV-001_RBase_Review_Remediation.md) — candidate remediation for the initial-capability authorization and first-Admission index gaps found by `RV-RBASE-001`; limited review only, not product implementation or `EVIDENCE-002` closure.
 
 The R-BASE item remains Active until its candidate and Evidence Manifest pass independent review. It does not authorize A-2xx product implementation.
+
+## Documentation work
+
+1. [`WI-DOC-VIS-001`](./WI-DOC-VIS-001_Architecture_Visualization.md) — Mermaid navigation diagrams for the trunk, module-boundary and data-management documents.
+
+Diagrams only restate clauses and tables that already exist. This item changes no architecture semantics, approval state, decision id or product boundary, and authorizes no implementation.
