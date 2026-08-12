@@ -4,9 +4,9 @@
 |---|---|
 | Work Item | `WI-RBASE-MOD-001` |
 | 标题 | 为Runtime稳定叶子建立R-BASE模块详细设计候选 |
-| 状态 | Active |
+| 状态 | 独立Reviewer已PASS；Human未批准；仅候选文档可考虑合入 |
 | Builder | Codex / Module Architecture Builder |
-| Reviewer | 待指定，必须独立于Builder |
+| Reviewer | 独立有限复审PASS；不构成Human Approval |
 | 依赖 | 模块边界、C-DATA/C-WORKFLOW/C-PROTOCOL预候选、P-002治理器 |
 | 风险等级 | Contract / Concurrency |
 | 写集授权 | 用户明确要求继续推进模块设计；不授权产品实现、长期架构主干或公共契约修改 |
