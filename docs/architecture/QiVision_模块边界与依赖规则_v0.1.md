@@ -118,9 +118,9 @@ QiVisionPlatform/
 | ID | 模块 | 权威内容 | 不包含 |
 |---|---|---|---|
 | C-DATA | [Data Contract v1.0](./QiVision_Data_Contract_Specification_v1.0.md) | 类型、单位、坐标、时间、来源追踪、数据访问不变量；DC-1～DC-14已批准 | C ABI 布局、共享内存编码、Viewer 类型 |
-| C-PROTOCOL | [Platform Protocol](./QiVision_Platform_Protocol_Minimal_Candidate_v0.1.md) | 服务面、会话、能力协商、错误、命令和事件语义；当前仅最小预候选 | WPF ViewModel、Runtime 内部调用 |
-| C-WORKFLOW | [Workflow Contract](./QiVision_Workflow_Contract_Minimal_Candidate_v0.1.md) | 节点、端口、DAG、状态、取消、超时、重试语义；当前仅最小预候选 | 节点画布控件、具体算法 |
-| C-PROJECT | [Project/Recipe Contract](./QiVision_Project_Recipe_Contract_Minimal_Candidate_v0.1.md) | Project、Recipe、资源引用、迁移和部署包语义；当前仅最小预候选 | UI 布局私有状态、厂商 SDK 对象 |
+| C-PROTOCOL | [Platform Protocol](./QiVision_Platform_Protocol_Minimal_Candidate_v0.1.md) | 服务面、会话、能力协商、错误、命令和事件语义；Gate A机器候选已建立但未批准 | WPF ViewModel、Runtime 内部调用 |
+| C-WORKFLOW | [Workflow Contract](./QiVision_Workflow_Contract_Minimal_Candidate_v0.1.md) | 节点、端口、DAG、状态、取消、超时、重试语义；Gate A机器候选已建立但未批准 | 节点画布控件、具体算法 |
+| C-PROJECT | [Project/Recipe Contract](./QiVision_Project_Recipe_Contract_Minimal_Candidate_v0.1.md) | Project、Recipe、资源引用、迁移和部署包语义；Gate A机器候选已建立但未批准 | UI 布局私有状态、厂商 SDK 对象 |
 | C-PLUGIN | Plugin Contract | Manifest、SPI、能力注册、生命周期、信任与隔离语义 | Runtime 私有类、任意第三方库类型 |
 
 ### 4.1 契约变更所有权
@@ -233,7 +233,7 @@ flowchart LR
 >
 > 本图只表达三件事：`S-CLIENT` 与 `R-PROTOCOL` **之间没有构建依赖**，两侧各自依赖 Platform Protocol 契约，跨进程交互只发生在契约语义上；`V3D-CORE` 与 `V3D-TRANSPORT` 是**宿主中立模块**，既不属于 Studio 也不进入 Runtime Core，且按上表 `V3D-CORE` 依赖 `V3D-TRANSPORT`，不是相反；`R-PROTOCOL` 只依赖 `R-BASE`，而 `R-PREVIEW` 依赖 `R-BASE` 与 `R-BUFFER`——两者的基础依赖集合不同，因此分别画出。图中未出现的 Runtime 模块（如 `R-WORKFLOW`、`R-PLUGIN`、`R-HOST`）不代表它们不存在，只代表本图不涉及；完整依赖见 §10。
 >
-> **预览数据面的运行期方向不在本图内。** 按上方规则，`R-PREVIEW` 只依赖公开 `PreviewSink`，Platform Protocol Preview 适配器与 `V3D-TRANSPORT` 服务端都可以实现该接口；控制面与数据面的分离见《总体架构设计 v0.4》§8。**规范性依赖以上方表格的「允许的核心依赖」列与强制规则为准**；模块间完整依赖 DAG 见 §10，本图不重复其内容。图中不表达渲染后端、宿主形态或线程模型——那些属于 D8-A / D8-B，**均未批准**。
+> **预览数据面的运行期方向不在本图内。** 按上方规则，`R-PREVIEW` 只依赖公开 `PreviewSink`，Platform Protocol Preview 适配器与 `V3D-TRANSPORT` 服务端都可以实现该接口；控制面与数据面的分离见《总体架构设计 v0.4》§8。**规范性依赖以上方表格的「允许的核心依赖」列与强制规则为准**；模块间完整依赖 DAG 见 §10，本图不重复其内容。图中不表达渲染后端、宿主形态或线程模型——D8-A责任边界已批准，D8-B宿主形态与性能结论仍待实测。
 
 ---
 
@@ -566,6 +566,7 @@ ADR 至少记录问题、候选方案、选择、代价、兼容影响、迁移�
 
 | 版本 | 主要变更 |
 |---|---|
+| v0.1 Gate A契约候选状态同步 | 将C-WORKFLOW、C-PROJECT、C-PROTOCOL从最小预候选更新为带机器Schema与Conformance向量的Gate A候选；不改变模块依赖方向或批准状态 |
 | v0.1 DM-L一致性修订 | 收紧R-WORKFLOW观察发布边界：调度线程发布有界非阻塞，不内联订阅者工作或执行复制/LOD/压缩/IPC/磁盘I/O |
 | v0.1 | 建立面向长期平台和多 Agent 开发的模块目录、模块判据、允许依赖方向、写入所有权、架构适应性检查与开工判定 |
 | v0.1 3D 修订 | 将 Viewer3D 拆为 WPF Host、原生 Core 与 Transport，明确重型点云不进入托管逐点渲染或 Runtime Core，并补充依赖方向 |

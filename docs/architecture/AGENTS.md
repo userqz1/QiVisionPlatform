@@ -9,7 +9,7 @@
 ## 权威文档层级
 
 1. `QiVision通用视觉平台_总体架构设计_v0.4.md`：唯一产品/架构主干。
-2. 五项长期契约规格：Data、Platform Protocol、Workflow、Plugin、Project/Recipe；当前 Data Contract v1.0 已由 `DR-DC-S-001` 与 `DR-DC-T-001` 全部批准并发布，Platform Protocol、Workflow、Project/Recipe 已建立最小预候选，Plugin 尚无正式契约草案。
+2. 五项长期契约规格：Data、Platform Protocol、Workflow、Plugin、Project/Recipe；当前Data Contract v1.0已批准发布，Platform Protocol、Workflow、Project/Recipe已形成带机器Schema与Conformance向量的Gate A候选但尚未批准，Plugin尚无正式契约草案。
 3. 专题子文档：WPF/Runtime 技术方案、第三方插件体系、模块边界、AI 协作规范。
 4. Gate 实施准备和模板：执行层，不覆盖长期架构决定。
 5. 行业调研：决策证据，不是 QiVision 的规范来源。
@@ -22,9 +22,9 @@
 |---|---|
 | `QiVision通用视觉平台_总体架构设计_v0.4.md` | 唯一架构主干、产品边界、Gate 与决策登记 |
 | `QiVision_Data_Contract_Specification_v1.0.md` | **已发布Data Contract v1.0**；DC-1～DC-14分别由DR-DC-S-001与DR-DC-T-001批准 |
-| `QiVision_Workflow_Contract_Minimal_Candidate_v0.1.md` | C-WORKFLOW最小预候选；稳定WF条款、Conformance靶点与A-102提升条件，未批准且不得用于生产实现 |
-| `QiVision_Project_Recipe_Contract_Minimal_Candidate_v0.1.md` | C-PROJECT最小预候选；Project/Workflow/Recipe/Deployment身份、Revision、策略与A-103提升条件，未批准 |
-| `QiVision_Platform_Protocol_Minimal_Candidate_v0.1.md` | C-PROTOCOL最小预候选；服务面、会话、能力、错误、命令/事件与A-104提升条件，未批准且未选择传输/序列化 |
+| `QiVision_Workflow_Contract_Minimal_Candidate_v0.1.md` | C-WORKFLOW A-102 Gate A候选；机器Schema/Registry/状态竞争表与14项向量已建立，未批准 |
+| `QiVision_Project_Recipe_Contract_Minimal_Candidate_v0.1.md` | C-PROJECT A-103 Gate A候选；机器Schema/迁移报告/样本与12项向量已建立，未批准 |
+| `QiVision_Platform_Protocol_Minimal_Candidate_v0.1.md` | C-PROTOCOL A-104 Gate A候选；逻辑Schema/命名空间与16项向量已建立，未批准且未选择Transport/Codec |
 | `QiVision_数据模型与数据管理架构_v0.1.md` | D12部分批准；DM-L七项由DR-DM-L-001冻结，DM-E/DM-S九项待批准，GC算法OD-1开放 |
 | `QiVisionStudio_WPF与CPlusPlusRuntime技术方案_v0.1.md` | Studio/Runtime 实施专题 |
 | `QiVision_3D_Viewer架构与验证方案_v0.1.md` | D8 候选：WPF Host、原生 Core、Transport 与性能验证 |
@@ -65,7 +65,7 @@
 
 - Data Contract DC-1～DC-14已批准并形成v1.0语义快照；**该单项入口已满足**，但消费者生产实现仍须等待DM、三份Gate A契约范围和其余入口条件。
 - 数据管理 DM-1 ~ DM-16 批准并形成Gate A依赖快照后，才能实现Buffer生命周期、Workflow背压、Preview隔离和持久化消费者。
-- Workflow、Project/Recipe、Platform Protocol最小预候选必须经A-102～A-104补全机器定义和Conformance，并由Human Contract Owner批准明确的Gate A条款范围后，A-2xx才能消费；Reviewer PASS或候选文件存在都不够。Gate A范围批准不等于完整契约v1.0发布。
+- Workflow、Project/Recipe、Platform Protocol已由A-102～A-104候选补全机器定义和Conformance入口，但仍须独立审查并由Human Contract Owner批准明确的Gate A条款范围后，A-2xx才能消费；候选文件存在和Builder自检都不够。Gate A范围批准不等于完整契约v1.0发布。
 - 批准前只允许文档评审、仓库 Bootstrap，以及不固化 SDK/Protocol/Plugin/Recording 长期布局的隔离 Spike。
 
 ## Data Contract 当前状态
@@ -123,7 +123,7 @@ SDK Interface、Platform Protocol Payload、Plugin ABI和Recording Format现在�
 
 ## 下游约束落地台账
 
-目标规格起草者必须读取本表和来源条款。状态只有在目标规格出现可定位条款ID及相应测试/证据入口后，才能从“待落地”改为“已落地”。当前所有来源仍是候选，不能把本表描述为批准事实。
+目标规格起草者必须读取本表和来源条款。状态只有在目标规格出现可定位条款ID及相应测试/证据入口后，才能从“待落地”改为“已落地”。来源的批准状态逐行登记；未批准来源和未批准目标都不能被描述为已冻结事实。
 
 | 来源约束 | 必须落入的目标 | 必须体现的内容 | 当前状态 |
 |---|---|---|---|

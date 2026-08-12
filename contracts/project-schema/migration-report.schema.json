@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.qivision.local/project/gatea/0.1/migration-report.schema.json",
+  "title": "QiVision Project Migration Report Candidate",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["source_schema_version", "target_schema_version", "source_digest", "steps", "warnings", "outcome"],
+  "properties": {
+    "source_schema_version": { "type": "string" },
+    "target_schema_version": { "type": "string" },
+    "source_digest": { "type": "string", "minLength": 1 },
+    "output_revision_id": { "type": "string", "minLength": 1 },
+    "steps": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+    "warnings": { "type": "array", "items": { "type": "string" } },
+    "outcome": { "type": "string", "enum": ["migrated-copy", "rejected"] },
+    "failure_reason": { "type": "string", "minLength": 1 }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "outcome": { "const": "migrated-copy" } } },
+      "then": {
+        "required": ["output_revision_id"],
+        "not": { "required": ["failure_reason"] }
+      },
+      "else": {
+        "required": ["failure_reason"],
+        "not": { "required": ["output_revision_id"] }
+      }
+    }
+  ]
+}

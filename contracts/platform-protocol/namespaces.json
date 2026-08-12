@@ -1,0 +1,45 @@
+{
+  "registry_version": "qivision.protocol.namespaces/0.1",
+  "owner": "C-PROTOCOL",
+  "rules": {
+    "feature_id": "qivision.feature.<domain>.<name>",
+    "error_code": "qivision.<domain>.<error>",
+    "event_type": "qivision.<domain>.<event>",
+    "command_type": "qivision.<domain>.<command>",
+    "unknown_required": "reject",
+    "unknown_optional": "preserve-or-ignore-as-declared"
+  },
+  "gatea_commands": [
+    "runtime.start",
+    "runtime.stop",
+    "run.start",
+    "run.cancel",
+    "runtime.reset"
+  ],
+  "reserved_error_domains": [
+    "qivision.protocol",
+    "qivision.validation",
+    "qivision.authorization",
+    "qivision.capability",
+    "qivision.state",
+    "qivision.resource",
+    "qivision.timeout",
+    "qivision.workflow",
+    "qivision.storage"
+  ],
+  "gatea_error_codes": [
+    "qivision.protocol.major-incompatible",
+    "qivision.protocol.unknown-required-feature",
+    "qivision.protocol.session-not-resumable",
+    "qivision.protocol.cursor-gap",
+    "qivision.validation.invalid-message",
+    "qivision.authorization.denied",
+    "qivision.capability.missing",
+    "qivision.capability.epoch-changed",
+    "qivision.state.precondition-failed",
+    "qivision.resource.limit-exceeded",
+    "qivision.timeout.request-budget-expired",
+    "qivision.workflow.command-outcome-unknown",
+    "qivision.storage.artifact-not-retained"
+  ]
+}

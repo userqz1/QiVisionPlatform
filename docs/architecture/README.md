@@ -24,9 +24,9 @@ Algorithm SDK 现有 C ABI继续保留，并与Platform SDK严格区分
 |---|---|
 | **[总体架构设计 v0.4](./QiVision通用视觉平台_总体架构设计_v0.4.md)** | **唯一架构主干**，含决策登记表与验收原则 |
 | **[Data Contract Specification v1.0](./QiVision_Data_Contract_Specification_v1.0.md)** | **已发布长期规格**。DC-1～DC-14已由[DR-DC-S-001](./decisions/DR-DC-S-001.md)与[DR-DC-T-001](./decisions/DR-DC-T-001.md)逐项批准 |
-| [Workflow Contract 最小预候选](./QiVision_Workflow_Contract_Minimal_Candidate_v0.1.md) | C-WORKFLOW评审靶子；稳定WF条款、依赖/开放项、Conformance场景与A-102提升条件，未批准 |
-| [Project / Recipe Contract 最小预候选](./QiVision_Project_Recipe_Contract_Minimal_Candidate_v0.1.md) | C-PROJECT评审靶子；身份/Revision、资源、迁移、策略和A-103提升条件，未批准 |
-| [Platform Protocol 最小预候选](./QiVision_Platform_Protocol_Minimal_Candidate_v0.1.md) | C-PROTOCOL评审靶子；服务面、会话、能力、错误、命令/事件和A-104提升条件，未批准且未选传输技术 |
+| [Workflow Contract Gate A候选](./QiVision_Workflow_Contract_Minimal_Candidate_v0.1.md) | C-WORKFLOW A-102候选；Schema/Registry/状态竞争表和14项向量已建立，未批准 |
+| [Project / Recipe Contract Gate A候选](./QiVision_Project_Recipe_Contract_Minimal_Candidate_v0.1.md) | C-PROJECT A-103候选；Schema/迁移报告/样本和12项向量已建立，未批准 |
+| [Platform Protocol Gate A候选](./QiVision_Platform_Protocol_Minimal_Candidate_v0.1.md) | C-PROTOCOL A-104候选；逻辑Schema/命名空间和16项向量已建立，未批准且未选Transport/Codec |
 | **[数据模型与数据管理架构 v0.1](./QiVision_数据模型与数据管理架构_v0.1.md)** | **D12部分批准**。DM-L七项由[DR-DM-L-001](./decisions/DR-DM-L-001.md)冻结；DM-E/DM-S九项待批准，GC算法OD-1开放 |
 | [WPF Studio 与 C++ Runtime 技术方案](./QiVisionStudio_WPF与CPlusPlusRuntime技术方案_v0.1.md) | Studio 模块划分、MVVM 规则、通信协议、Viewer 分阶段、组件选型与许可证清单、原型验收 |
 | **[3D Viewer 架构与验证方案](./QiVision_3D_Viewer架构与验证方案_v0.1.md)** | **D8-A责任边界已批准，D8-B待实测**：WPF Host、Native Core、Transport、本机/远程路径、静态/动态点云与宿主对照测试 |
@@ -43,9 +43,9 @@ Algorithm SDK 现有 C ABI继续保留，并与Platform SDK严格区分
 总体架构设计 v0.4（唯一主干）
 ├── Data Contract Specification（五项长期契约之一）
 │   └── 数据模型与数据管理架构（D12 · 生命周期与持久化）
-├── Workflow Contract 最小预候选（A-102 输入）
-├── Project / Recipe Contract 最小预候选（A-103 输入）
-├── Platform Protocol 最小预候选（A-104 输入）
+├── Workflow Contract Gate A候选（A-102 · 未批准）
+├── Project / Recipe Contract Gate A候选（A-103 · 未批准）
+├── Platform Protocol Gate A候选（A-104 · 未批准）
 ├── WPF Studio + C++ Runtime 技术方案
 │   └── 3D Viewer 架构与验证方案（D8）
 ├── 第三方插件体系设计
@@ -73,7 +73,7 @@ flowchart LR
 
 ## 当前实施状态
 
-**尚未进入平台代码实现。** 当前已经具备总体架构、已批准Data Contract v1.0、部分批准的数据管理边界、Workflow/Project/Protocol最小预候选、硬件集成层与Device/I/O Profile候选、模块边界、AI协作门禁、模板和Gate A任务依赖；这些是开工准备，不代表Gate A已启动、其余契约已批准或任何模块已经完成。
+**尚未进入平台代码实现。** 当前已经具备总体架构、已批准Data Contract v1.0、部分批准的数据管理边界，以及Workflow/Project/Protocol三份带机器Schema与向量的Gate A候选；这些仍是开工准备，不代表剩余DM/契约已批准或A-2xx可以启动。
 
 ## 当前最高优先级
 
@@ -83,7 +83,9 @@ flowchart LR
 
 **评审方式**：DC-S、DC-T和DM-L已经逐批批准；下一步依次评审DM-E（DM-6、DM-9、DM-10、DM-15）与DM-S（DM-7～DM-8、DM-11～DM-13），每批继续形成带批准人、UTC时间和源文档哈希的Decision Record。D8-A已由[DR-D8-A-001](./decisions/DR-D8-A-001.md)批准，其他产品决策按各自Gate处理。
 
-**三份最小预候选**：C-WORKFLOW、C-PROJECT、C-PROTOCOL现已有带稳定条款ID的评审靶子，避免A-102～A-104从空白页起草。它们只登记核心语义、上游依赖、开放项和Conformance入口；DC/DM批准后仍须由各A-1xx工作项补机器可读定义和测试向量，经过独立审查及Human Contract Owner对Gate A最小范围的Decision Record批准，才能关闭A-2xx生产实现入口。有限范围批准不等于完整契约v1.0发布。
+**三份Gate A候选**：C-WORKFLOW、C-PROJECT、C-PROTOCOL已经补齐机器可读Schema/Registry、样本和语言无关Conformance向量；当前仍是未批准候选，必须在DM-E/DM-S冻结后完成差异复核、独立Sol XHigh审查及Human Contract Owner的范围Decision Record，才能关闭A-2xx契约入口。有限范围批准不等于完整契约v1.0发布，也不选择Transport、数据库或Plugin ABI。
+
+**一次性收口入口**：[Gate A审批包](../gates/preparation/GATE_A_APPROVAL_PACKAGE.md)把DM-E、DM-S与三份Gate A契约整理为一次人类指令、五份独立Decision Record；[入口状态表](../gates/preparation/GATE_A_ENTRY_STATUS.md)区分契约批准与Linux环境、数据、目标硬件、3D准备和Review Eval等真实工程证据。
 
 其余待决：**D8-A Viewer责任边界已批准**（WPF Host + Native Core + 独立Transport；不批准GPU后端、Transport机制或部署形态）；**D8-B 宿主形态仍待实测**（阶段A必须比较 `HwndHost`、`D3DImage`/合成，或对缺失路径形成经人类批准的Waiver；独立进程按隔离收益决定）。另有 D9节点画布组件、D4认证伙伴Plugin SDK开放范围、D6首个参考工业通信适配器、D10 .NET发布形态、D11平台性能预算（阶段A测量、阶段B前冻结）。
 

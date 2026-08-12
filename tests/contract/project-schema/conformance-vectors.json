@@ -1,0 +1,20 @@
+{
+  "manifest_version": "qivision.conformance-manifest/0.1",
+  "contract": "qivision.project.gatea/0.1",
+  "schema": "../../../contracts/project-schema/project-gatea.schema.json",
+  "migration_report_schema": "../../../contracts/project-schema/migration-report.schema.json",
+  "vectors": [
+    {"id":"PRJ-CT-001","clauses":["PRJ-004","PRJ-005"],"case":{"operation":"rename-display-names"},"expect":{"outcome":"accept","facts":["ids-unchanged","revision-refs-unchanged"]}},
+    {"id":"PRJ-CT-002","clauses":["PRJ-006","PRJ-009"],"case":{"operation":"edit-published-recipe"},"expect":{"outcome":"new-revision","forbidden":["overwrite-old-revision"]}},
+    {"id":"PRJ-CT-003","clauses":["PRJ-010"],"case":{"operation":"edit-workspace-during-run"},"expect":{"outcome":"run-snapshot-unchanged"}},
+    {"id":"PRJ-CT-004","clauses":["PRJ-020","PRJ-022"],"case":{"source":"same-major-old-minor"},"expect":{"outcome":"migrated-copy","facts":["source-digest-unchanged","migration-report"]}},
+    {"id":"PRJ-CT-005","clauses":["PRJ-019","PRJ-021"],"case":{"source":"new-major-or-unknown-required-field"},"expect":{"outcome":"reject","facts":["version-or-field-diagnostic"]}},
+    {"id":"PRJ-CT-006","clauses":["PRJ-014"],"case":{"references":["C:\\vendor\\camera.dll","../outside/model.bin"]},"expect":{"outcome":"reject","forbidden":["implicit-local-resolution"]}},
+    {"id":"PRJ-CT-007","clauses":["PRJ-016","PRJ-017"],"case":{"missing":["plugin-version","license-feature","driver","accelerator"]},"expect":{"outcome":"reject-deploy-and-load","forbidden":["silent-alternative"]}},
+    {"id":"PRJ-CT-008","clauses":["PRJ-025","PRJ-028"],"case":{"actuation":"possibly-applied","required-recording":"failed"},"expect":{"outcome":"mapped-evidence-gap-action","forbidden":["log-only"]}},
+    {"id":"PRJ-CT-009","clauses":["PRJ-030"],"case":{"effect_state":"unknown"},"expect":{"outcome":"query-human-or-failure-policy","forbidden":["blind-retry"]}},
+    {"id":"PRJ-CT-010","clauses":["PRJ-012","PRJ-031"],"case":{"artifact":"still-referenced"},"expect":{"outcome":"retention-dry-run-not-deletable"}},
+    {"id":"PRJ-CT-011","clauses":["PRJ-032"],"case":{"reproduction_closure":"incomplete"},"expect":{"outcome":"data-replay-or-qualified-reproduction","forbidden":["full-reproduction-claim"]}},
+    {"id":"PRJ-CT-012","clauses":["PRJ-018"],"case":{"signature_state":"unsigned-or-unverifiable"},"expect":{"outcome":"not-trusted","decision":"explicit-deployment-trust-policy"}}
+  ]
+}

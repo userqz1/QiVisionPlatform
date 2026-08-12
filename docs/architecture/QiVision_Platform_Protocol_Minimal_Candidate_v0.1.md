@@ -3,7 +3,7 @@
 | 项目 | 内容 |
 |---|---|
 | 文档版本 | v0.1 |
-| 状态 | **最小预候选 · A-104 输入 · 未评审、未批准、不得视为 Platform Protocol v1.0** |
+| 状态 | **A-104 Gate A候选 · 未批准 · 待独立审查与Human Contract Owner批准** |
 | 日期 | 2026-08-12 |
 | 规格等级 | 五项长期契约之一的预候选骨架 |
 | 权威范围 | Studio、Operator、Platform SDK、诊断 CLI 与 Runtime 之间的服务面、会话、能力协商、错误、命令和事件语义 |
@@ -12,8 +12,9 @@
 | 直接依赖 | [Data Contract v1.0](./QiVision_Data_Contract_Specification_v1.0.md) · [数据模型与数据管理架构候选](./QiVision_数据模型与数据管理架构_v0.1.md) |
 | 模块边界 | [模块边界与依赖规则](./QiVision_模块边界与依赖规则_v0.1.md) |
 | 提升工作项 | [Gate A A-104](./QiVision_Gate_A_实施准备与任务依赖_v0.1.md) |
+| 机器候选 | [`contracts/platform-protocol`](../../contracts/platform-protocol/README.md) · [Conformance向量](../../tests/contract/platform-protocol/conformance-vectors.json) |
 
-> **阅读边界**：本文给 A-104 一个可以审查的语义靶子，不是完整协议规格，也不批准任何推荐值。所有 `PP-xxx` 是稳定条款 ID；后续可以新增条款，但不得通过重编号复用旧 ID 的含义。
+> **阅读边界**：本文与`contracts/platform-protocol/**`共同构成A-104 Gate A待批准候选，不是完整Platform Protocol v1.0。JSON Schema是语言无关逻辑模型，**不选择JSON线上编码**。所有`PP-xxx`是稳定条款ID，机器候选不得反向改写本文语义。
 >
 > **依赖边界**：DC-1～DC-14已由Data Contract v1.0冻结；DM-L七项已由[DR-DM-L-001](./decisions/DR-DM-L-001.md)批准，DM-E/DM-S九项仍未批准。A-104必须绑定这些已批准上游并落地协议投影和往返测试，但上游获批不等于本文已批准，也不得提前固化DM-6的Profile语义。
 
@@ -282,7 +283,7 @@ PreviewDescriptor (logical)
 
 ## 11. 上游依赖台账
 
-本表登记A-104必须如何消费上游。DC来源已批准，DM来源仍为候选；两者都不能反向证明本Protocol候选已经批准。
+本表登记A-104必须如何消费上游。DC与DM-L来源已批准，DM-E/DM-S属于本收口包候选；任何上游状态都不能反向证明本Protocol候选已经批准。
 
 | 上游来源 | 影响的协议条款 | A-104 所需落地 |
 |---|---|---|
@@ -308,14 +309,14 @@ PreviewDescriptor (logical)
 
 | ID | 待定项 | A-104 前是否必须关闭 |
 |---|---|---|
-| PP-OD-01 | 机器可读 Schema/IDL 的形式、字段编号与代码生成链 | 是；但不得改变本文逻辑语义 |
+| PP-OD-01 | 机器可读 Schema/IDL 的形式、字段编号与代码生成链 | Gate A已用逻辑JSON Schema关闭；线格式/字段编号/代码生成待Transport ADR，不改变逻辑语义 |
 | PP-OD-02 | 控制传输与本机/远程通道实现 | 否；A-104 只需可替换 Transport 接口和测试 Transport |
 | PP-OD-03 | 序列化、压缩和大数据面分块实现 | 否；必须保留能力协商和独立预算 |
 | PP-OD-04 | 认证、加密、凭据与证书算法 | 否；A-104 必须保留 SecurityContext/授权/审计语义，不得伪造生产安全完成度 |
-| PP-OD-05 | Session 保持期、订阅保留窗口、游标存储和并发上限 | 是；可以能力化，不得无界或隐式 |
-| PP-OD-06 | 请求等待预算、服务端本地 Deadline 与业务 Deadline 的机器编码 | 是 |
-| PP-OD-07 | Feature ID、Error Code、Event Type 和 Command Type 的命名空间及唯一写者 | 是 |
-| PP-OD-08 | 查询分页、流控、限额与超限错误码 | 是；具体数值可以由 Capability/部署策略提供 |
+| PP-OD-05 | Session 保持期、订阅保留窗口、游标存储和并发上限 | Gate A关闭：Capability必须返回有界数值与游标保持语义；不编造统一默认数值 |
+| PP-OD-06 | 请求等待预算、服务端本地 Deadline 与业务 Deadline 的机器编码 | Gate A关闭：相对`request_budget_ns`与`operation_budget_ns`分离；不跨主机传单调钟绝对值 |
+| PP-OD-07 | Feature ID、Error Code、Event Type 和 Command Type 的命名空间及唯一写者 | 由`contracts/platform-protocol/namespaces.json`关闭，C-PROTOCOL为Registry唯一写者 |
+| PP-OD-08 | 查询分页、流控、限额与超限错误码 | Gate A关闭：limit/cursor + Capability上限 + Registry结构化错误；具体数值能力化 |
 | PP-OD-09 | 受限握手失败诊断、能力裁剪与信息披露策略 | 否；生产发布前必须关闭 |
 | PP-OD-10 | Debug/Device/Project Service 的完整命令面 | 否；Gate A 只冻结本规格列出的最小面 |
 
@@ -337,6 +338,12 @@ PreviewDescriptor (logical)
 8. 候选快照记录版本、哈希、来源依赖、已关闭待定项和仍需 ADR/RFC 的实现选择。
 
 **提升与批准分开。** A-104 Reviewer 的 PASS 只形成待签候选，不能被A-2xx消费。Human Contract Owner必须再通过Decision Record批准明确的Gate A最小条款范围，才能形成Gate A可消费快照；该有限范围批准不等于完整Platform Protocol v1.0已经发布，也不自动批准未来服务面、传输实现或更广兼容承诺。
+
+当前工作项已形成逻辑Schema、命名空间Registry、样本与PP-CT-01～16语言无关向量；仍须等待DM-E/DM-S批准、独立Reviewer和Human Contract Owner签署。
+
+### 13.1 拟批准的Gate A范围
+
+拟批准PP-001～PP-802及`contracts/platform-protocol/**`的机器投影，限于Handshake、版本/Capability、Session、Request/Response/Error、五个最小Command、Event/gap、PreviewDescriptor、Result/Diagnostic访问和控制面/大数据面隔离。明确排除具体Transport/Codec、认证/加密算法、生产安全完成度、大数据分块、完整Device/Project/Debug命令面和更广兼容承诺。Human批准前本节只是一份范围建议。
 
 ---
 
@@ -386,5 +393,6 @@ Conformance 不能凭本预候选编造延迟、吞吐、消息大小或保留�
 
 | 日期 | 版本 | 变更 |
 |---|---|---|
+| 2026-08-12 | v0.1 A-104候选提升 | 增加逻辑消息JSON Schema、命名空间Registry、正/负样本与PP-CT-01～16向量；关闭Gate A必需开放项并保留Transport/Security后续ADR；保持未批准。 |
 | 2026-08-12 | v0.1 DM-L状态同步 | 绑定DR-DM-L-001批准状态；保持Platform Protocol本身未批准，并保留DM-6 Profile前向依赖。 |
 | 2026-08-11 | v0.1 | 建立 Platform Protocol 最小预候选；定义稳定 PP 条款、最小服务语义、控制/大数据面边界、DC/DM 依赖、待定项、A-104 提升条件与 Conformance 场景。 |

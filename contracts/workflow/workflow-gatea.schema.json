@@ -1,0 +1,210 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.qivision.local/workflow/gatea/0.1/workflow-gatea.schema.json",
+  "title": "QiVision Gate A Workflow Contract Candidate",
+  "description": "Machine-readable projection of the A-102 Gate A scope. DataRef and DataTypeId are opaque references owned by C-DATA.",
+  "oneOf": [
+    { "$ref": "#/$defs/workflowRevision" },
+    { "$ref": "#/$defs/executionInputSet" },
+    { "$ref": "#/$defs/dataPublication" },
+    { "$ref": "#/$defs/runFact" },
+    { "$ref": "#/$defs/externalEffectFact" }
+  ],
+  "$defs": {
+    "opaqueId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 256
+    },
+    "contractVersion": {
+      "type": "string",
+      "const": "qivision.workflow.gatea/0.1"
+    },
+    "nodeRole": {
+      "type": "string",
+      "enum": ["source", "process", "sink"]
+    },
+    "portDirection": {
+      "type": "string",
+      "enum": ["input", "output"]
+    },
+    "port": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["port_id", "direction", "data_type_id", "required", "cardinality"],
+      "properties": {
+        "port_id": { "$ref": "#/$defs/opaqueId" },
+        "direction": { "$ref": "#/$defs/portDirection" },
+        "data_type_id": { "$ref": "#/$defs/opaqueId" },
+        "required": { "type": "boolean" },
+        "cardinality": { "type": "string", "enum": ["one", "optional", "many"] }
+      }
+    },
+    "node": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["node_instance_id", "node_type_id", "node_type_version", "role", "ports"],
+      "properties": {
+        "node_instance_id": { "$ref": "#/$defs/opaqueId" },
+        "node_type_id": { "$ref": "#/$defs/opaqueId" },
+        "node_type_version": { "$ref": "#/$defs/opaqueId" },
+        "role": { "$ref": "#/$defs/nodeRole" },
+        "ports": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/port" }
+        },
+        "required_capabilities": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/opaqueId" }
+        }
+      }
+    },
+    "edge": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["edge_id", "source_node_id", "source_port_id", "target_node_id", "target_port_id", "delivery_profile_ref"],
+      "properties": {
+        "edge_id": { "$ref": "#/$defs/opaqueId" },
+        "source_node_id": { "$ref": "#/$defs/opaqueId" },
+        "source_port_id": { "$ref": "#/$defs/opaqueId" },
+        "target_node_id": { "$ref": "#/$defs/opaqueId" },
+        "target_port_id": { "$ref": "#/$defs/opaqueId" },
+        "delivery_profile_ref": { "$ref": "#/$defs/opaqueId" }
+      }
+    },
+    "deliveryProfileKind": {
+      "type": "string",
+      "enum": [
+        "inspection",
+        "preview",
+        "actuation-result",
+        "result-notification",
+        "recording-required",
+        "recording-best-effort",
+        "telemetry"
+      ]
+    },
+    "deliveryProfile": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["profile_id", "profile_version", "kind", "bounded", "loss_policy", "full_behavior", "timeout_scope"],
+      "properties": {
+        "profile_id": { "$ref": "#/$defs/opaqueId" },
+        "profile_version": { "$ref": "#/$defs/opaqueId" },
+        "kind": { "$ref": "#/$defs/deliveryProfileKind" },
+        "bounded": { "const": true },
+        "loss_policy": { "type": "string", "enum": ["lossless", "latest-wins", "explicit-incomplete", "sampled"] },
+        "full_behavior": { "type": "string", "enum": ["reject", "wait-until-deadline", "fail-run", "drop-current", "replace-older", "degrade-explicitly"] },
+        "timeout_scope": { "type": "string", "enum": ["none", "edge", "node", "run", "external-effect", "recording-finalization"] }
+      }
+    },
+    "workflowRevision": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["contract_version", "workflow_id", "workflow_revision_id", "nodes", "edges", "delivery_profile_registry_version", "delivery_profiles"],
+      "properties": {
+        "contract_version": { "$ref": "#/$defs/contractVersion" },
+        "workflow_id": { "$ref": "#/$defs/opaqueId" },
+        "workflow_revision_id": { "$ref": "#/$defs/opaqueId" },
+        "nodes": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/node" } },
+        "edges": { "type": "array", "items": { "$ref": "#/$defs/edge" } },
+        "delivery_profile_registry_version": { "$ref": "#/$defs/opaqueId" },
+        "delivery_profiles": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/deliveryProfile" } },
+        "policy_refs": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/opaqueId" } }
+      }
+    },
+    "namedInput": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["input_port_id", "role", "data_ref"],
+      "properties": {
+        "input_port_id": { "$ref": "#/$defs/opaqueId" },
+        "role": { "$ref": "#/$defs/opaqueId" },
+        "data_ref": { "$ref": "#/$defs/opaqueId" }
+      }
+    },
+    "executionInputSet": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["contract_version", "run_id", "node_execution_id", "named_inputs", "selection_policy_ref", "clock_domain_id", "missing_or_late_decisions"],
+      "properties": {
+        "contract_version": { "$ref": "#/$defs/contractVersion" },
+        "run_id": { "$ref": "#/$defs/opaqueId" },
+        "node_execution_id": { "$ref": "#/$defs/opaqueId" },
+        "named_inputs": { "type": "array", "items": { "$ref": "#/$defs/namedInput" } },
+        "selection_policy_ref": { "$ref": "#/$defs/opaqueId" },
+        "reference_event_time": { "type": "integer" },
+        "clock_domain_id": { "$ref": "#/$defs/opaqueId" },
+        "synchronization_quality": { "type": "string", "enum": ["hardware-synchronized", "mapped", "estimated", "unknown"] },
+        "observed_skew_ns": { "type": "integer", "minimum": 0 },
+        "missing_or_late_decisions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["input_port_id", "decision"],
+            "properties": {
+              "input_port_id": { "$ref": "#/$defs/opaqueId" },
+              "decision": { "type": "string", "enum": ["wait", "drop", "fail", "use-latest", "not-applicable"] },
+              "reason": { "type": "string" }
+            }
+          }
+        }
+      }
+    },
+    "dataPublication": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["contract_version", "publication_id", "run_id", "node_execution_id", "output_port_id", "data_ref", "delivery_profile_ref", "acquisition_capability_ref"],
+      "properties": {
+        "contract_version": { "$ref": "#/$defs/contractVersion" },
+        "publication_id": { "$ref": "#/$defs/opaqueId" },
+        "run_id": { "$ref": "#/$defs/opaqueId" },
+        "node_execution_id": { "$ref": "#/$defs/opaqueId" },
+        "output_port_id": { "$ref": "#/$defs/opaqueId" },
+        "data_ref": { "$ref": "#/$defs/opaqueId" },
+        "delivery_profile_ref": { "$ref": "#/$defs/opaqueId" },
+        "acquisition_capability_ref": { "$ref": "#/$defs/opaqueId" }
+      }
+    },
+    "runFact": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["contract_version", "event_id", "run_id", "run_sequence", "fact_type", "state"],
+      "properties": {
+        "contract_version": { "$ref": "#/$defs/contractVersion" },
+        "event_id": { "$ref": "#/$defs/opaqueId" },
+        "run_id": { "$ref": "#/$defs/opaqueId" },
+        "run_sequence": { "type": "integer", "minimum": 0 },
+        "fact_type": { "type": "string", "enum": ["run-state", "node-state", "edge-outcome", "cancellation", "timeout", "required-evidence-gap"] },
+        "state": { "$ref": "#/$defs/opaqueId" },
+        "node_execution_id": { "$ref": "#/$defs/opaqueId" },
+        "causation_id": { "$ref": "#/$defs/opaqueId" },
+        "diagnostic_ref": { "$ref": "#/$defs/opaqueId" }
+      }
+    },
+    "externalEffectFact": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["contract_version", "event_id", "effect_id", "run_id", "node_execution_id", "sink_id", "target_id", "delivery_state", "acknowledgement_semantics", "evidence_level"],
+      "properties": {
+        "contract_version": { "$ref": "#/$defs/contractVersion" },
+        "event_id": { "$ref": "#/$defs/opaqueId" },
+        "effect_id": { "$ref": "#/$defs/opaqueId" },
+        "run_id": { "$ref": "#/$defs/opaqueId" },
+        "node_execution_id": { "$ref": "#/$defs/opaqueId" },
+        "sink_id": { "$ref": "#/$defs/opaqueId" },
+        "target_id": { "$ref": "#/$defs/opaqueId" },
+        "idempotency_key": { "$ref": "#/$defs/opaqueId" },
+        "payload_digest": { "$ref": "#/$defs/opaqueId" },
+        "delivery_state": { "type": "string", "enum": ["not-attempted", "dispatching", "acknowledged", "applied-confirmed", "failed", "unknown"] },
+        "acknowledgement_semantics": { "type": "string", "enum": ["none", "transport", "command-accepted", "physical-effect"] },
+        "evidence_level": { "type": "string", "enum": ["volatile", "durable-intent", "target-queryable"] },
+        "reconciles_event_id": { "$ref": "#/$defs/opaqueId" },
+        "diagnostic_ref": { "$ref": "#/$defs/opaqueId" }
+      }
+    }
+  }
+}

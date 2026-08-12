@@ -1,0 +1,14 @@
+{
+  "message_type": "diagnostic-page",
+  "records": [
+    {
+      "diagnostic_id": "diag-0001",
+      "occurred_time_ref": "time-event-0001",
+      "component_id": "runtime.workflow",
+      "severity": "warning",
+      "message": "Preview subscriber dropped a frame",
+      "run_id": "run-0001"
+    }
+  ],
+  "next_cursor": "cursor-0002"
+}

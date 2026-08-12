@@ -1,0 +1,19 @@
+{
+  "contract_version": "qivision.workflow.gatea/0.1",
+  "workflow_id": "workflow.walking-skeleton",
+  "workflow_revision_id": "workflow.walking-skeleton.rev-001",
+  "nodes": [
+    {"node_instance_id":"replay","node_type_id":"qivision.reference.replay","node_type_version":"0.1","role":"source","ports":[{"port_id":"image","direction":"output","data_type_id":"qivision.data.image2d","required":true,"cardinality":"one"}]},
+    {"node_instance_id":"mock","node_type_id":"qivision.reference.mock","node_type_version":"0.1","role":"process","ports":[{"port_id":"input","direction":"input","data_type_id":"qivision.data.image2d","required":true,"cardinality":"one"},{"port_id":"result","direction":"output","data_type_id":"qivision.data.measurement-result","required":true,"cardinality":"one"}]},
+    {"node_instance_id":"sink","node_type_id":"qivision.reference.sink","node_type_version":"0.1","role":"sink","ports":[{"port_id":"input","direction":"input","data_type_id":"qivision.data.measurement-result","required":true,"cardinality":"one"}]}
+  ],
+  "edges": [
+    {"edge_id":"edge.replay-mock","source_node_id":"replay","source_port_id":"image","target_node_id":"mock","target_port_id":"input","delivery_profile_ref":"inspection/0.1"},
+    {"edge_id":"edge.mock-sink","source_node_id":"mock","source_port_id":"result","target_node_id":"sink","target_port_id":"input","delivery_profile_ref":"inspection/0.1"}
+  ],
+  "delivery_profile_registry_version": "qivision.delivery-profile/0.1",
+  "delivery_profiles": [
+    {"profile_id":"inspection","profile_version":"0.1","kind":"inspection","bounded":true,"loss_policy":"lossless","full_behavior":"wait-until-deadline","timeout_scope":"edge"}
+  ],
+  "policy_refs": ["policy.edge-defaults.rev-001"]
+}

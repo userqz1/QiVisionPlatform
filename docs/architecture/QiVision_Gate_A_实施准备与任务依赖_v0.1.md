@@ -28,8 +28,8 @@ Gate A 不是一次性 MVP。除明确标记为 Spike 的 3D 宿主实验外，�
 - [x] Data Contract DC-1～DC-14已由[DR-DC-S-001](./decisions/DR-DC-S-001.md)与[DR-DC-T-001](./decisions/DR-DC-T-001.md)逐项批准，形成[v1.0语义快照](./QiVision_Data_Contract_Specification_v1.0.md)；
 - [ ] 数据管理 DM-1 ~ DM-16 已逐项批准，至少形成 Gate A 所依赖的生命周期/资源池/引用/崩溃语义快照；
 - [ ] A-102～A-104 已把 [C-WORKFLOW](./QiVision_Workflow_Contract_Minimal_Candidate_v0.1.md)、[C-PROJECT](./QiVision_Project_Recipe_Contract_Minimal_Candidate_v0.1.md)、[C-PROTOCOL](./QiVision_Platform_Protocol_Minimal_Candidate_v0.1.md) 的最小预候选提升为**经人类批准的Gate A范围快照**，具有稳定条款 ID、依赖状态、最小 Conformance 入口和Decision Record；这不等于三份完整v1.0已发布；
-- [ ] 代码仓库、根 `AGENTS.md`、CMake preset、.NET solution 和 CI 骨架已建立；
-- [ ] Builder 使用独立分支/worktree，Reviewer 默认只读；
+- [x] 代码仓库、根`AGENTS.md`、CMake preset、.NET solution和CI骨架已建立；证据见[P-002 Bootstrap](../gates/P-002/P-002_BOOTSTRAP_EVIDENCE.md)与[入口状态表](../gates/preparation/GATE_A_ENTRY_STATUS.md)，Linux实际执行仍归后续环境入口；
+- [x] Builder使用独立分支/worktree、Reviewer默认只读的规则与治理器已建立；每个具体任务仍须登记唯一角色，证据见[入口状态表](../gates/preparation/GATE_A_ENTRY_STATUS.md)；
 - [ ] 每个启动任务已有 `MODULE.md` 和 Work Item；
 - [ ] Windows x64 与 Linux x64 构建环境版本已记录；
 - [ ] 标准 Replay 输入、预期摘要、许可来源和内容哈希已登记；
@@ -65,7 +65,7 @@ D8-A可以独立先审；D8-B必须等待Gate A Spike证据。D4、D6、D9、D10
 | 类别 | 当前已有 | 尚缺 / 关闭证据 |
 |---|---|---|
 | 人类评审 | D8-A、完整Data Contract与DM-L已批准；DM-E/DM-S仍有可评审清单 | Human Contract/Architecture Owner继续完成DM-E、DM-S的签署记录 |
-| 长期契约输入 | Data Contract v1.0已批准并发布；Workflow、Project/Recipe、Platform Protocol最小预候选 | A-102～A-104绑定Data Contract v1.0，补机器可读候选、测试向量、独立审查和人类Gate A范围批准；Plugin Contract不属于Gate A首批冻结范围 |
+| 长期契约输入 | Data Contract v1.0已批准；Workflow、Project/Recipe、Platform Protocol机器候选与向量已建立 | A-102～A-104仍需绑定最终DM快照、完成独立审查和Human Gate A范围批准；Plugin Contract不属于Gate A首批冻结范围 |
 | 仓库与集成 | 平台单仓库Bootstrap、根AGENTS、任务/审查模板和Git历史已建立 | 指定Integrator；完成P-002空构建证据并启用worktree机制。Decision Record仍须引用可恢复commit/tag或SHA-256不可变快照 |
 | 目标环境 | 跨平台目标与验证内容已定义 | 登记Windows x64、Linux x64构建环境和代表性目标工控机；3D/性能Gate必须使用被登记环境 |
 | 数据 | 类型组合和测试规模已定义 | 登记标准2D Replay的哈希/许可/期望摘要；登记300万/500万点云来源，合成数据必须标为synthetic，不得冒充真实设备数据 |
@@ -483,6 +483,7 @@ Gate-A-Evidence/
 
 | 版本 | 主要变更 |
 |---|---|
+| v0.1 开工收口候选 | 建立入口证据台账；依据main中P-002制品关闭仓库骨架与worktree治理两项，其他环境/数据/硬件/Review Eval缺口保持未验证；接入A-102～A-104机器候选准备 |
 | v0.1 DM-L批准状态同步 | 登记DR-DM-L-001与七项批准边界；DM-E/DM-S及完整DM入口继续未关闭，A-2xx仍未授权 |
 | v0.1 | 将总体架构 Gate A 拆为准备、契约、实现和集成四个波次；定义入口/退出条件、任务 DAG、写集示例、模型审查层级和必备证据制品 |
 | v0.1 3D 修订 | 接入 3D Viewer 专题；补充 D8-A 入口、字段组合、静态驻留与 1/5/10/30 Hz 动态更新、本机共享内存/远程 LOD 分离，以及复制、GPU 上传和背压证据 |

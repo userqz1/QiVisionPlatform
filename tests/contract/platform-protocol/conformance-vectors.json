@@ -1,0 +1,24 @@
+{
+  "manifest_version": "qivision.conformance-manifest/0.1",
+  "contract": "qivision.platform-protocol.gatea/0.1",
+  "schema": "../../../contracts/platform-protocol/protocol-gatea.schema.json",
+  "namespace_registry": "../../../contracts/platform-protocol/namespaces.json",
+  "vectors": [
+    {"id":"PP-CT-01","clauses":["PP-101","PP-102","PP-024"],"case":{"client":["1.0","1.1"],"server":["1.1","1.2"],"unknown_optional":true},"expect":{"outcome":"accept-1.1","optional":"ignored-or-preserved"}},
+    {"id":"PP-CT-02","clauses":["PP-101"],"case":{"client":["1.0"],"server":["2.0"]},"expect":{"outcome":"reject","facts":["structured-error","no-business-session"]}},
+    {"id":"PP-CT-03","clauses":["PP-103","PP-121"],"case":{"capability":"missing-or-epoch-changed"},"expect":{"outcome":"explicit-reject-or-change-event","forbidden":["silent-degrade"]}},
+    {"id":"PP-CT-04","clauses":["PP-201","PP-203"],"case":{"host":"production","network":"disconnect-reconnect"},"expect":{"outcome":"job-independent","facts":["server-instance-check","resume-or-new-session"]}},
+    {"id":"PP-CT-05","clauses":["PP-022","PP-300","PP-402"],"case":{"request":"timed-out","server-result":"unknown"},"expect":{"outcome":"unknown","forbidden":["request-id-as-idempotency-key","assume-not-executed"]}},
+    {"id":"PP-CT-06","clauses":["PP-320","PP-322"],"case":{"error":"cross-language-roundtrip-and-unknown-code"},"expect":{"outcome":"fields-and-original-code-preserved"}},
+    {"id":"PP-CT-07","clauses":["PP-400","PP-401","PP-404"],"case":{"commands":["runtime.start","runtime.stop","run.start","run.cancel","runtime.reset"]},"expect":{"outcome":"accepted-distinct-from-completed","facts":["state-precondition"]}},
+    {"id":"PP-CT-08","clauses":["PP-420","PP-421","PP-422"],"case":{"events":["duplicate","out-of-order","gap","resume"]},"expect":{"outcome":"stream-local-order-and-gap-with-snapshot"}},
+    {"id":"PP-CT-09","clauses":["PP-520","PP-524"],"case":{"preview_modes":["off","slow","stopped","disconnected"]},"expect":{"outcome":"latest-wins-or-drop-observable","forbidden":["production-dependency"]}},
+    {"id":"PP-CT-10","clauses":["PP-521","PP-522","PP-525"],"case":{"paths":["local-expired-descriptor","remote-lod"]},"expect":{"outcome":"explicit-expiry-and-equivalent-source-semantics"}},
+    {"id":"PP-CT-11","clauses":["PP-601","PP-602"],"case":{"payload":"not-retained-or-manifest-failed"},"expect":{"outcome":"not-retained-or-error","forbidden":["valid-artifact-ref","inline-large-blob"]}},
+    {"id":"PP-CT-12","clauses":["PP-604"],"case":{"effect":"sent","ack":"lost"},"expect":{"outcome":"unknown","forbidden":["blind-retry","ack-level-collapse"]}},
+    {"id":"PP-CT-13","clauses":["PP-605","PP-606"],"case":{"actuation":"possibly-applied","required-recording":"failed"},"expect":{"outcome":"queryable-subscribable-evidence-gap"}},
+    {"id":"PP-CT-14","clauses":["PP-700","PP-704","PP-705"],"case":{"diagnostic":["large-package","sampled-log","unauthorized"]},"expect":{"outcome":"controlled-ref-gap-visible-structured-denial"}},
+    {"id":"PP-CT-15","clauses":["PP-607","DC-14"],"case":{"roundtrip":"data-and-result-cross-language"},"expect":{"outcome":"strict-structure","numeric":"comparison-profile-required"}},
+    {"id":"PP-CT-16","clauses":["PP-500","PP-502","PP-503"],"case":{"data-plane":"blocked-over-limit-disconnected"},"expect":{"outcome":"control-and-actuation-responsive-within-preregistered-budget"}}
+  ]
+}
