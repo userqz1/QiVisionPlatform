@@ -38,6 +38,7 @@ function New-V2Fixture {
         [switch]$ComplexArtifact,
         [switch]$OutsideSubjectArtifact,
         [switch]$ManifestFilterAttack,
+        [switch]$ManifestV2ToV1Filter,
         [ValidateSet('sha1', 'sha256')][string]$ObjectFormat = 'sha1'
     )
 
@@ -60,6 +61,19 @@ if sys.argv[1] == "clean":
     data = data.replace(b'qivision.evidence-manifest/2', b'qivision.evidence-manifest/999')
 elif sys.argv[1] == "smudge":
     data = data.replace(b'qivision.evidence-manifest/999', b'qivision.evidence-manifest/2')
+sys.stdout.buffer.write(data)
+'@ | Set-Content -LiteralPath (Join-Path $root 'filter-manifest.py') -Encoding ASCII
+    }
+    elseif ($ManifestV2ToV1Filter) {
+        'artifacts/evidence/WI-TEST-V2-001/evidence-manifest.json filter=manifest-v2-v1' |
+            Set-Content -LiteralPath (Join-Path $root '.gitattributes') -Encoding ASCII
+        @'
+import sys
+data = sys.stdin.buffer.read()
+if sys.argv[1] == "clean":
+    data = data.replace(b'qivision.evidence-manifest/1', b'qivision.evidence-manifest/2')
+elif sys.argv[1] == "smudge":
+    data = data.replace(b'qivision.evidence-manifest/2', b'qivision.evidence-manifest/1')
 sys.stdout.buffer.write(data)
 '@ | Set-Content -LiteralPath (Join-Path $root 'filter-manifest.py') -Encoding ASCII
     }
@@ -118,9 +132,14 @@ Stop.
         Invoke-TestGit -Root $root -Arguments @('config', 'filter.manifest-attack.smudge', 'python filter-manifest.py smudge') | Out-Null
         Invoke-TestGit -Root $root -Arguments @('config', 'filter.manifest-attack.required', 'true') | Out-Null
     }
+    elseif ($ManifestV2ToV1Filter) {
+        Invoke-TestGit -Root $root -Arguments @('config', 'filter.manifest-v2-v1.clean', 'python filter-manifest.py clean') | Out-Null
+        Invoke-TestGit -Root $root -Arguments @('config', 'filter.manifest-v2-v1.smudge', 'python filter-manifest.py smudge') | Out-Null
+        Invoke-TestGit -Root $root -Arguments @('config', 'filter.manifest-v2-v1.required', 'true') | Out-Null
+    }
     $subjectPaths = @('.gitignore', 'docs/work-items/WI-TEST-V2-001.md', 'tools/subject.txt')
     if ($NormalizeLf) { $subjectPaths += '.gitattributes' }
-    if ($ManifestFilterAttack) { $subjectPaths += @('.gitattributes', 'filter-manifest.py') }
+    if ($ManifestFilterAttack -or $ManifestV2ToV1Filter) { $subjectPaths += @('.gitattributes', 'filter-manifest.py') }
     if ($OutsideSubjectArtifact) { $subjectPaths += 'shared/outside.log' }
     Invoke-TestGit -Root $root -Arguments (@('add', '--') + $subjectPaths) | Out-Null
     Invoke-TestGit -Root $root -Arguments @('commit', '--quiet', '-m', 'subject') | Out-Null
@@ -164,7 +183,7 @@ Stop.
     }
     $manifestPath = Join-Path $evidenceRoot 'evidence-manifest.json'
     $manifest = [pscustomobject]@{
-        schema_version = 'qivision.evidence-manifest/2'
+        schema_version = if ($ManifestV2ToV1Filter) { 'qivision.evidence-manifest/1' } else { 'qivision.evidence-manifest/2' }
         work_item = $workItemId
         audited_commit = $auditedCommit
         artifacts = @(
@@ -197,6 +216,107 @@ Stop.
         outside_artifact_path = if ($OutsideSubjectArtifact) { 'shared/outside.log' } else { $null }
         audited_commit = $auditedCommit
         head = $head
+    }
+}
+
+function New-V1RouteFilterFixture {
+    param(
+        [string]$Parent,
+        [string]$Name,
+        [ValidateSet('1', '999')][string]$HeadVersion,
+        [ValidateSet('1', '2')][string]$CheckoutVersion
+    )
+
+    $root = Join-Path $Parent $Name
+    New-Item -ItemType Directory -Path (Join-Path $root 'docs\out') -Force | Out-Null
+    $workItemPath = Join-Path $root 'WI.md'
+    @'
+# Filtered V1 Work Item
+
+| Item | Value |
+|---|---|
+| Work Item | `WI-TEST` |
+
+## 4. Write scope
+
+```yaml
+write_set:
+  - docs/out/**
+read_only:
+  - docs/**
+protected:
+  - contracts/**
+```
+
+## 6. Acceptance
+
+1. V1 Manifest is valid.
+
+## 7. Required commands
+
+REQUIRED v1 validation.
+
+## 8. Evidence
+
+Evidence.
+
+## 9. Stop conditions
+
+Stop.
+
+## 10. Done Checklist
+
+- [ ] Reviewed
+'@ | Set-Content -LiteralPath $workItemPath -Encoding UTF8
+
+    $artifactPath = Join-Path $root 'docs\out\evidence.log'
+    'verified v1 output' | Set-Content -LiteralPath $artifactPath -Encoding UTF8
+    $artifactHash = (Get-FileHash -LiteralPath $artifactPath -Algorithm SHA256).Hash
+    $manifestPath = Join-Path $root 'evidence.json'
+    $manifest = [pscustomobject]@{
+        schema_version = "qivision.evidence-manifest/$CheckoutVersion"
+        work_item = 'WI-TEST'
+        builder_commit = 'abc123'
+        artifacts = @(
+            [pscustomobject]@{ id = 'v1-log'; path = 'docs/out/evidence.log'; sha256 = $artifactHash }
+        )
+        required_checks = @(
+            [pscustomobject]@{ id = 'REQ-1'; kind = 'command'; command = 'test-command'; exit_code = 0; status = 'PASS'; evidence_ids = @('v1-log') }
+        )
+        acceptance = @(
+            [pscustomobject]@{ id = 'AC-1'; status = 'PASS'; evidence_ids = @('v1-log') }
+        )
+    }
+    Set-TestJson -Path $manifestPath -Value $manifest
+    'evidence.json filter=manifest-route' | Set-Content -LiteralPath (Join-Path $root '.gitattributes') -Encoding ASCII
+    @'
+import sys
+data = sys.stdin.buffer.read()
+head = ("qivision.evidence-manifest/" + sys.argv[2]).encode("ascii")
+checkout = ("qivision.evidence-manifest/" + sys.argv[3]).encode("ascii")
+if sys.argv[1] == "clean":
+    data = data.replace(checkout, head)
+elif sys.argv[1] == "smudge":
+    data = data.replace(head, checkout)
+sys.stdout.buffer.write(data)
+'@ | Set-Content -LiteralPath (Join-Path $root 'filter-route.py') -Encoding ASCII
+
+    & git -C $root init --quiet
+    if ($LASTEXITCODE -ne 0) { throw 'git init failed in v1 route fixture.' }
+    Invoke-TestGit -Root $root -Arguments @('config', 'user.name', 'QiVision Governance Test') | Out-Null
+    Invoke-TestGit -Root $root -Arguments @('config', 'user.email', 'governance-test@invalid.example') | Out-Null
+    Invoke-TestGit -Root $root -Arguments @('config', 'core.autocrlf', 'false') | Out-Null
+    Invoke-TestGit -Root $root -Arguments @('config', 'filter.manifest-route.clean', "python filter-route.py clean $HeadVersion $CheckoutVersion") | Out-Null
+    Invoke-TestGit -Root $root -Arguments @('config', 'filter.manifest-route.smudge', "python filter-route.py smudge $HeadVersion $CheckoutVersion") | Out-Null
+    Invoke-TestGit -Root $root -Arguments @('config', 'filter.manifest-route.required', 'true') | Out-Null
+    Invoke-TestGit -Root $root -Arguments @('add', '--', '.gitattributes', 'filter-route.py', 'WI.md', 'docs/out/evidence.log', 'evidence.json') | Out-Null
+    Invoke-TestGit -Root $root -Arguments @('commit', '--quiet', '-m', 'filtered v1 route fixture') | Out-Null
+
+    [pscustomobject]@{
+        root = $root
+        work_item_path = $workItemPath
+        manifest_path = $manifestPath
+        artifact_path = $artifactPath
     }
 }
 
@@ -311,13 +431,51 @@ Stop.
         )
     }
     $manifest | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $manifestPath -Encoding UTF8
+    & git -C $v1Root init --quiet
+    if ($LASTEXITCODE -ne 0) { throw 'git init failed in legacy untracked v1 fixture.' }
+    Invoke-TestGit -Root $v1Root -Arguments @('config', 'user.name', 'QiVision Governance Test') | Out-Null
+    Invoke-TestGit -Root $v1Root -Arguments @('config', 'user.email', 'governance-test@invalid.example') | Out-Null
+    Invoke-TestGit -Root $v1Root -Arguments @('add', '--', 'WI.md', 'docs/out/evidence.log') | Out-Null
+    Invoke-TestGit -Root $v1Root -Arguments @('commit', '--quiet', '-m', 'legacy v1 subject without tracked manifest') | Out-Null
     $manifestCheck = Test-QiVisionEvidenceManifest -RepositoryRoot $v1Root -WorkItemPath $v1WorkItem -EvidenceManifestPath $manifestPath -ExpectedHead 'abc123'
-    Assert-True ($manifestCheck.status -eq 'PASS') ("A legacy v1 checkout Manifest outside Git must retain its original PASS behavior: " + $manifestCheck.message)
+    Assert-True ($manifestCheck.status -eq 'PASS') ("A legacy untracked v1 checkout Manifest absent from HEAD must retain its original PASS behavior: " + $manifestCheck.message)
 
     $manifest.artifacts[0].sha256 = ('0' * 64)
     $manifest | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $manifestPath -Encoding UTF8
     $badManifestCheck = Test-QiVisionEvidenceManifest -RepositoryRoot $v1Root -WorkItemPath $v1WorkItem -EvidenceManifestPath $manifestPath -ExpectedHead 'abc123'
     Assert-True ($badManifestCheck.status -eq 'BLOCK') 'Artifact hash mismatch must BLOCK.'
+
+    # P0 route authority: when the Manifest path exists at HEAD, both schema
+    # routing and all Manifest fields come from that blob. A checkout filtered
+    # into another version cannot choose the validator.
+    $unknownHeadV1Checkout = New-V1RouteFilterFixture -Parent $tempRoot -Name 'route-head-999-checkout-v1' -HeadVersion 999 -CheckoutVersion 1
+    $unknownStatus = @(Invoke-TestGit -Root $unknownHeadV1Checkout.root -Arguments @('status', '--porcelain'))
+    $unknownCheckout = Get-Content -LiteralPath $unknownHeadV1Checkout.manifest_path -Raw -Encoding UTF8
+    $unknownHead = (Invoke-TestGit -Root $unknownHeadV1Checkout.root -Arguments @('show', 'HEAD:evidence.json')) -join "`n"
+    Assert-True ($unknownStatus.Count -eq 0) 'HEAD /999 to checkout v1 route fixture must be Git-clean.'
+    Assert-True ($unknownCheckout -match 'qivision\.evidence-manifest/1') 'Route fixture checkout must present v1.'
+    Assert-True ($unknownHead -match 'qivision\.evidence-manifest/999') 'Route fixture HEAD must contain /999.'
+    $unknownCheck = Test-QiVisionEvidenceManifest -RepositoryRoot $unknownHeadV1Checkout.root -WorkItemPath $unknownHeadV1Checkout.work_item_path -EvidenceManifestPath $unknownHeadV1Checkout.manifest_path -ExpectedHead 'abc123'
+    Assert-True ($unknownCheck.status -eq 'BLOCK' -and $unknownCheck.message -eq 'unsupported schema_version qivision.evidence-manifest/999') ("HEAD /999 with checkout v1 must route only from HEAD. Actual: " + $unknownCheck.message)
+
+    # Target-sensitive control: change only the committed route from /999 to
+    # /1 (the checkout and v1 body remain unchanged) and the result must PASS.
+    Invoke-TestGit -Root $unknownHeadV1Checkout.root -Arguments @('config', 'filter.manifest-route.clean', 'python filter-route.py clean 1 1') | Out-Null
+    Invoke-TestGit -Root $unknownHeadV1Checkout.root -Arguments @('config', 'filter.manifest-route.smudge', 'python filter-route.py smudge 1 1') | Out-Null
+    Invoke-TestGit -Root $unknownHeadV1Checkout.root -Arguments @('add', '--renormalize', '--', 'evidence.json') | Out-Null
+    Invoke-TestGit -Root $unknownHeadV1Checkout.root -Arguments @('commit', '--quiet', '-m', 'change only HEAD route to v1') | Out-Null
+    $unknownControl = Test-QiVisionEvidenceManifest -RepositoryRoot $unknownHeadV1Checkout.root -WorkItemPath $unknownHeadV1Checkout.work_item_path -EvidenceManifestPath $unknownHeadV1Checkout.manifest_path -ExpectedHead 'abc123'
+    Assert-True ($unknownControl.status -eq 'PASS') ("Changing only HEAD /999 to v1 must flip the same Manifest to PASS. Actual: " + $unknownControl.message)
+
+    $v1HeadV2Checkout = New-V1RouteFilterFixture -Parent $tempRoot -Name 'route-head-v1-checkout-v2' -HeadVersion 1 -CheckoutVersion 2
+    $v1RouteStatus = @(Invoke-TestGit -Root $v1HeadV2Checkout.root -Arguments @('status', '--porcelain'))
+    $v1RouteCheckout = Get-Content -LiteralPath $v1HeadV2Checkout.manifest_path -Raw -Encoding UTF8
+    $v1RouteHead = (Invoke-TestGit -Root $v1HeadV2Checkout.root -Arguments @('show', 'HEAD:evidence.json')) -join "`n"
+    Assert-True ($v1RouteStatus.Count -eq 0) 'HEAD v1 to checkout v2 route fixture must be Git-clean.'
+    Assert-True ($v1RouteCheckout -match 'qivision\.evidence-manifest/2') 'Route fixture checkout must present v2.'
+    Assert-True ($v1RouteHead -match 'qivision\.evidence-manifest/1') 'Route fixture HEAD must contain v1.'
+    $v1RouteCheck = Test-QiVisionEvidenceManifest -RepositoryRoot $v1HeadV2Checkout.root -WorkItemPath $v1HeadV2Checkout.work_item_path -EvidenceManifestPath $v1HeadV2Checkout.manifest_path -ExpectedHead 'abc123'
+    Assert-True ($v1RouteCheck.status -eq 'PASS') ("HEAD v1 with checkout v2 must execute the committed v1 Manifest. Actual: " + $v1RouteCheck.message)
 
     # Evidence Manifest v2: a valid subject commit followed by a path-confined,
     # tracked evidence envelope must pass without referring to the envelope HEAD.
@@ -379,7 +537,7 @@ Stop.
     $untrackedManifest = New-V2Fixture -Parent $tempRoot -Name 'v2-untracked-manifest'
     Invoke-TestGit -Root $untrackedManifest.root -Arguments @('rm', '--cached', '--', 'artifacts/evidence/WI-TEST-V2-001/evidence-manifest.json') | Out-Null
     Invoke-TestGit -Root $untrackedManifest.root -Arguments @('commit', '--quiet', '-m', 'untrack manifest') | Out-Null
-    Assert-V2BlocksWith -Fixture $untrackedManifest -Pattern 'Manifest HEAD blob cannot be read' -Message 'An untracked v2 Manifest must BLOCK.'
+    Assert-V2BlocksWith -Fixture $untrackedManifest -Pattern 'untracked Manifest compatibility accepts only qivision\.evidence-manifest/1' -Message 'An untracked v2 Manifest must BLOCK outside the isolated legacy v1 fallback.'
 
     $untrackedArtifact = New-V2Fixture -Parent $tempRoot -Name 'v2-untracked-artifact'
     Invoke-TestGit -Root $untrackedArtifact.root -Arguments @('rm', '--cached', '--', 'artifacts/evidence/WI-TEST-V2-001/unit.log') | Out-Null
@@ -422,6 +580,16 @@ Stop.
     Assert-True ($filterWorktreeText -match 'qivision\.evidence-manifest/2') 'Malicious filter fixture checkout must contain the apparently valid Manifest.'
     Assert-True ($filterHeadText -match 'qivision\.evidence-manifest/999') 'Malicious filter fixture HEAD must contain the invalid Manifest.'
     Assert-V2BlocksWith -Fixture $filterAttack -Pattern 'unsupported schema_version qivision.evidence-manifest/999' -Message 'HEAD-fake/worktree-true Manifest filter attack must BLOCK from HEAD semantics.'
+
+    $v2HeadV1Checkout = New-V2Fixture -Parent $tempRoot -Name 'route-head-v2-checkout-v1' -ManifestV2ToV1Filter
+    $v2RouteStatus = @(Invoke-TestGit -Root $v2HeadV1Checkout.root -Arguments @('status', '--porcelain'))
+    $v2RouteCheckout = Get-Content -LiteralPath $v2HeadV1Checkout.manifest_path -Raw -Encoding UTF8
+    $v2RouteHead = (Invoke-TestGit -Root $v2HeadV1Checkout.root -Arguments @('show', 'HEAD:artifacts/evidence/WI-TEST-V2-001/evidence-manifest.json')) -join "`n"
+    Assert-True ($v2RouteStatus.Count -eq 0) 'HEAD v2 to checkout v1 route fixture must be Git-clean.'
+    Assert-True ($v2RouteCheckout -match 'qivision\.evidence-manifest/1') 'Route fixture checkout must present v1.'
+    Assert-True ($v2RouteHead -match 'qivision\.evidence-manifest/2') 'Route fixture HEAD must contain v2.'
+    $v2RouteCheck = Get-V2ManifestCheck -Fixture $v2HeadV1Checkout
+    Assert-True ($v2RouteCheck.status -eq 'PASS') ("HEAD v2 with checkout v1 must execute the committed v2 Manifest. Actual: " + $v2RouteCheck.message)
 
     $complexArtifact = New-V2Fixture -Parent $tempRoot -Name 'v2-complex-artifact' -ComplexArtifact
     $complexCheck = Get-V2ManifestCheck -Fixture $complexArtifact
@@ -568,4 +736,4 @@ if ($failures.Count -gt 0) {
     exit 1
 }
 
-Write-Output 'PASS: governance unit and negative-path tests (v1 regression; v2 HEAD-blob/filter/UTF-8/binary/large-file/SHA-1/SHA-256 coverage; 4 isolated mutation-to-PASS cases).'
+Write-Output 'PASS: governance unit and negative-path tests (v1 fallback; tracked HEAD v1/v2/unknown routing; filter/UTF-8/binary/large-file/SHA-1/SHA-256 coverage; 5 isolated mutation-to-PASS cases).'

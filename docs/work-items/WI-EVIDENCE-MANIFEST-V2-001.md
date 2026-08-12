@@ -124,3 +124,11 @@ REQUIRED Independent Reviewer before Done
 - `P1-02`：`==HEAD`、untracked artifact、self-list、outside-root均有单根因和修复后翻转测试。
 - `P2-01`：对象格式由Git检测，并执行真实SHA-1/SHA-256测试或明确记录环境`NOT_VERIFIED`。
 - `P2-02`：subject、envelope、外部Reviewer/CI attestation三层分离，最终自审结果不得递归写回同一envelope。
+
+### Round 2 P0-01 路由修复
+
+旧replacement envelope `e81b9e58ee9235770ae60760ad4e7986f7c019e4`仍允许checkout v1覆盖HEAD未知版本的路由，已失效且不得继续作为v2基线。本轮只修复schema路由：
+
+- HEAD存在规范Manifest blob时，v1、v2、未知版本、UTF-8和JSON判定全部且只能来自HEAD blob；checkout不得参与路由或替换其他Manifest字段；
+- HEAD中确认不存在该路径时，才允许隔离的未跟踪v1兼容入口；Git错误、非普通文件、未跟踪v2或未知版本均不得进入该入口；
+- clean/smudge回归覆盖HEAD `/999`→checkout v1/v2、HEAD v1→checkout v2、HEAD v2→checkout v1，并包含只把HEAD路由从`/999`改为v1后的BLOCK→PASS翻转。

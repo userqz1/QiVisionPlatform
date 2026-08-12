@@ -99,14 +99,20 @@ function Get-QiVisionTrackedFileAtHead {
     $literalPathspec = ":(literal)$RepositoryPath"
     $tree = Invoke-QiVisionGitProbe -RepositoryRoot $RepositoryRoot -GitArguments @(
         'ls-tree', '--format=%(objectmode) %(objecttype) %(objectname)', 'HEAD', '--', $literalPathspec)
-    if ($tree.exit_code -ne 0 -or $tree.output.Count -ne 1) {
-        return [pscustomobject]@{ ok = $false; oid = $null; error = "path is not uniquely tracked in HEAD: $RepositoryPath" }
+    if ($tree.exit_code -ne 0) {
+        return [pscustomobject]@{ ok = $false; oid = $null; failure_kind = 'git_error'; error = "cannot inspect path in HEAD: $RepositoryPath" }
+    }
+    if ($tree.output.Count -eq 0) {
+        return [pscustomobject]@{ ok = $false; oid = $null; failure_kind = 'missing'; error = "path is not tracked in HEAD: $RepositoryPath" }
+    }
+    if ($tree.output.Count -ne 1) {
+        return [pscustomobject]@{ ok = $false; oid = $null; failure_kind = 'git_error'; error = "path is not uniquely tracked in HEAD: $RepositoryPath" }
     }
     $match = [regex]::Match(([string]$tree.output[0]).Trim(), '^100(644|755) blob ([0-9a-f]+)$')
     if (-not $match.Success) {
-        return [pscustomobject]@{ ok = $false; oid = $null; error = "path is not a regular blob in HEAD: $RepositoryPath" }
+        return [pscustomobject]@{ ok = $false; oid = $null; failure_kind = 'non_regular'; error = "path is not a regular blob in HEAD: $RepositoryPath" }
     }
-    [pscustomobject]@{ ok = $true; oid = $match.Groups[2].Value; error = $null }
+    [pscustomobject]@{ ok = $true; oid = $match.Groups[2].Value; failure_kind = $null; error = $null }
 }
 
 function Get-QiVisionHeadBlob {
@@ -118,12 +124,14 @@ function Get-QiVisionHeadBlob {
 
     $process = $null
     $content = $null
+    $failureKind = 'git_or_process_error'
     try {
         if ($RepositoryPath.IndexOfAny([char[]]@([char]0, [char]10, [char]13)) -ge 0) {
             throw 'repository path contains NUL, CR, or LF and cannot use the cat-file batch protocol'
         }
         $tracked = Get-QiVisionTrackedFileAtHead -RepositoryRoot $RepositoryRoot -RepositoryPath $RepositoryPath
         if (-not $tracked.ok) {
+            $failureKind = $tracked.failure_kind
             throw $tracked.error
         }
         $objectFormat = Get-QiVisionGitObjectFormat -RepositoryRoot $RepositoryRoot
@@ -217,6 +225,7 @@ function Get-QiVisionHeadBlob {
             size = [int64]$headerMatch.Groups[2].Value
             sha256 = $hash
             bytes = if ($IncludeBytes) { $content.ToArray() } else { $null }
+            failure_kind = $null
             error = $null
         }
     }
@@ -227,6 +236,7 @@ function Get-QiVisionHeadBlob {
             size = 0
             sha256 = $null
             bytes = $null
+            failure_kind = $failureKind
             error = $_.Exception.Message
         }
     }
@@ -618,13 +628,11 @@ function Invoke-QiVisionEvidenceManifestValidation {
     }
     $manifestRepositoryPath = $manifestFullPath.Substring($root.Length).TrimStart([char]'\', [char]'/').Replace('\', '/')
 
-    # v1 keeps its original checkout-based semantics. For v2, the committed
-    # blob is the sole semantic authority. Parse both candidates only to route
-    # the unchanged v1 protocol without allowing a committed v2 Manifest to be
-    # downgraded by a clean/smudge-filtered checkout.
+    # A tracked Manifest is routed and parsed exclusively from its committed
+    # HEAD blob. The legacy checkout path exists only when HEAD has no entry at
+    # all, preserving pre-v2 use of an untracked v1 Manifest without allowing a
+    # clean/smudge filter to choose or downgrade the schema version.
     $manifestBlob = Get-QiVisionHeadBlob -RepositoryRoot $root -RepositoryPath $manifestRepositoryPath -IncludeBytes
-    $headManifest = $null
-    $headManifestError = $null
     if ($manifestBlob.ok) {
         try {
             $strictUtf8 = [System.Text.UTF8Encoding]::new($false, $true)
@@ -632,60 +640,32 @@ function Invoke-QiVisionEvidenceManifestValidation {
             if ($headManifestText.Length -gt 0 -and $headManifestText[0] -eq [char]0xFEFF) {
                 $headManifestText = $headManifestText.Substring(1)
             }
-            $headManifest = $headManifestText | ConvertFrom-Json
+            $manifest = $headManifestText | ConvertFrom-Json
         }
         catch {
-            $headManifestError = $_.Exception.Message
+            return New-QiVisionCheck -Id 'EVIDENCE-003' -Status 'BLOCK' -Message "Evidence Manifest HEAD blob is not strict UTF-8 JSON: $($_.Exception.Message)"
         }
     }
-
-    $checkoutManifest = $null
-    $checkoutManifestError = $null
-    try {
-        if (-not (Test-Path -LiteralPath $EvidenceManifestPath -PathType Leaf)) {
-            throw "Evidence Manifest not found: $EvidenceManifestPath"
+    elseif ($manifestBlob.failure_kind -eq 'missing') {
+        try {
+            if (-not (Test-Path -LiteralPath $EvidenceManifestPath -PathType Leaf)) {
+                throw "Evidence Manifest not found: $EvidenceManifestPath"
+            }
+            $manifest = [System.IO.File]::ReadAllText($EvidenceManifestPath, [System.Text.Encoding]::UTF8) | ConvertFrom-Json
         }
-        $checkoutManifest = [System.IO.File]::ReadAllText($EvidenceManifestPath, [System.Text.Encoding]::UTF8) | ConvertFrom-Json
-    }
-    catch {
-        $checkoutManifestError = $_.Exception.Message
-    }
-
-    $headSchemaVersion = if ($null -ne $headManifest -and @($headManifest.PSObject.Properties.Name) -contains 'schema_version') {
-        [string]$headManifest.schema_version
-    }
-    else { $null }
-    $checkoutSchemaVersion = if ($null -ne $checkoutManifest -and @($checkoutManifest.PSObject.Properties.Name) -contains 'schema_version') {
-        [string]$checkoutManifest.schema_version
-    }
-    else { $null }
-
-    if ($headSchemaVersion -eq 'qivision.evidence-manifest/2') {
-        if (-not $manifestBlob.ok) {
-            return New-QiVisionCheck -Id 'EVIDENCE-003' -Status 'BLOCK' -Message "Evidence Manifest HEAD blob cannot be read: $($manifestBlob.error)"
+        catch {
+            return New-QiVisionCheck -Id 'EVIDENCE-003' -Status 'BLOCK' -Message "Legacy untracked v1 Evidence Manifest is not valid JSON: $($_.Exception.Message)"
         }
-        if ($null -ne $headManifestError) {
-            return New-QiVisionCheck -Id 'EVIDENCE-003' -Status 'BLOCK' -Message "Evidence Manifest HEAD blob is not strict UTF-8 JSON: $headManifestError"
+        $fallbackSchema = if (@($manifest.PSObject.Properties.Name) -contains 'schema_version') {
+            [string]$manifest.schema_version
         }
-        $manifest = $headManifest
-    }
-    elseif ($checkoutSchemaVersion -eq 'qivision.evidence-manifest/1') {
-        $manifest = $checkoutManifest
-    }
-    elseif ($headSchemaVersion -eq 'qivision.evidence-manifest/1') {
-        if ($null -ne $checkoutManifestError) {
-            return New-QiVisionCheck -Id 'EVIDENCE-003' -Status 'BLOCK' -Message "Evidence Manifest is not valid JSON: $checkoutManifestError"
+        else { $null }
+        if ($fallbackSchema -ne 'qivision.evidence-manifest/1') {
+            return New-QiVisionCheck -Id 'EVIDENCE-003' -Status 'BLOCK' -Message "Legacy untracked Manifest compatibility accepts only qivision.evidence-manifest/1, got $fallbackSchema"
         }
-        $manifest = $checkoutManifest
     }
     else {
-        if (-not $manifestBlob.ok) {
-            return New-QiVisionCheck -Id 'EVIDENCE-003' -Status 'BLOCK' -Message "Evidence Manifest HEAD blob cannot be read: $($manifestBlob.error)"
-        }
-        if ($null -ne $headManifestError) {
-            return New-QiVisionCheck -Id 'EVIDENCE-003' -Status 'BLOCK' -Message "Evidence Manifest HEAD blob is not strict UTF-8 JSON: $headManifestError"
-        }
-        $manifest = $headManifest
+        return New-QiVisionCheck -Id 'EVIDENCE-003' -Status 'BLOCK' -Message "Evidence Manifest HEAD blob cannot be read: $($manifestBlob.error)"
     }
 
     $propertyNames = @($manifest.PSObject.Properties.Name)
