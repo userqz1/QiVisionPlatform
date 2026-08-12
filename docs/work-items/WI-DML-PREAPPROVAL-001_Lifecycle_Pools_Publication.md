@@ -50,7 +50,7 @@ protected:
 
 ## 5. 修订约束与候选范围
 
-1. 物理Payload Seal与逻辑DataObject Publish必须是两个可判定冻结点；
+1. 物理Payload Seal与逻辑DataObject Publish必须是两个可判定冻结点；Seal后未发布必须有显式放弃、归因与安全回收路径；
 2. 只有确认进程终止且映射关闭后才可复用同一物理区域；废弃会话区只能换新region/epoch恢复服务；
 3. 共享Allocator若不能证明Production保留容量不被碎片、缓存、隐藏reserve或quarantine侵蚀，必须采用物理分区、Production预分配或独立Export区域；
 4. 调度线程上的发布动作必须有界、非阻塞，不得内联调用订阅者任意工作；
@@ -60,7 +60,7 @@ protected:
 
 | 决策 | 候选批准值 | 本批明确不批准 |
 |---|---|---|
-| DM-1 | Payload Seal冻结载荷；DataObject Publish冻结完整逻辑对象 | Buffer ABI、Copy-on-write实现 |
+| DM-1 | Payload Seal冻结载荷；DataObject Publish冻结完整逻辑对象；AbandonedBeforePublish不构成输出并在归因后安全回收 | Buffer ABI、Copy-on-write实现 |
 | DM-2 | data_id、buffer_handle、artifact_id、content_hash严格分离 | ArtifactIdentityDescriptor规范编码（留给DM-8） |
 | DM-3 | 受控引用沿有界Workflow Edge传递；不经全局DataManager/数据库 | 队列实现和容量数值 |
 | DM-4 | Lease/View有限作用域；仅在安全证明后复用；超时先隔离 | 状态枚举编码、超时数值、共享内存协议 |
@@ -70,7 +70,7 @@ protected:
 
 ## 6. 验收
 
-1. DM-1明确两类冻结点且与R-BUFFER的SealedBufferOwner边界兼容；
+1. DM-1明确两类冻结点和AbandonedBeforePublish出口，且与R-BUFFER的SealedBufferOwner边界兼容；
 2. DM-4不存在“未确认映射关闭却复用旧区域”的路径，并拒绝仅PID身份；
 3. DM-5对共享Allocator给出举证责任和安全退路；
 4. DM-16与WF-060、WF-CF-10、模块边界对调度线程限制一致，并登记对DM-6的前向回看；
@@ -81,6 +81,7 @@ protected:
 ```text
 UTF-8 / local links / Markdown fences: REQUIRED
 Unsafe session-region reuse wording absent: REQUIRED
+Sealed-before-publish abandonment is explicit and attributed: REQUIRED
 DM-16 no-inline-subscriber rule cross-document consistent: REQUIRED
 DM-L approved count remains zero before Human Approval: REQUIRED
 Governance write-set/protected-path check: REQUIRED

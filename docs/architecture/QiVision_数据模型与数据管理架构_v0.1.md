@@ -186,6 +186,8 @@ ExecutionInputSet
 flowchart LR
     A["Allocated"] --> F["Filling · Producer可写"]
     F --> S["Payload Sealed · 载荷只读"] --> P["DataObject Published · 逻辑不可变"]
+    S --> X["AbandonedBeforePublish · 未形成已发布输出"]
+    X --> R
     P --> L["0..N只读Lease/View"] --> P
     P --> R["Reclaimable · 无合法访问"]
     R --> C["Recycled · generation推进"]
@@ -206,6 +208,7 @@ flowchart LR
 - `Seal`只完成物理Payload冻结，不等于DataObject已发布。Producer可以在Publish前完成尚不可见的Header、metadata、inline_fields与PayloadRef组装，但不得改写已Seal的载荷或把半成品暴露给消费者；
 - `Publish`原子暴露完整DataObject并冻结其Header、metadata、inline_fields、PayloadRef及逻辑载荷值；之后任何逻辑修改都必须创建具有新`data_id`的对象；
 - `Publish`之前不得进入其他节点或跨进程发送；
+- Seal后因失败、取消、Deadline或显式放弃而未能Publish时，必须进入`AbandonedBeforePublish`：该候选载荷不构成已发布DataObject，不得形成可被消费者、DataPublication或RunRecord当作成功输出使用的DataRef，也不得被后续attempt沿用为同一个已Seal逻辑载荷；Producer必须释放`SealedBufferOwner`，并按原属Pool和对应`node_execution_id`记录放弃原因、对象数与字节数。只有全部合法Lease/Pin/Mapping结束后，物理Buffer才可进入Reclaimable，并以推进后的generation供后续独立分配使用；
 - 不可变性约束消费者可观察行为，不禁止未来的copy-on-write或独占move优化；只有引擎证明旧对象无其他Lease、Preview/Recording观察和持久化需求时，才可转移/复用物理存储，输出仍必须获得新`data_id`；
 - generation 用于拒绝已释放后的陈旧引用，**不得在仍有合法且存活的读者时强制复用内存**；跨进程读者的“存活”与安全回收按§6.2.1判定；
 - 持久化选择状态独立记录为not-selected/queued/writing/committed/failed；
@@ -378,7 +381,7 @@ flowchart TB
     Q2{"该内存本来就是<br/>可整体废弃的会话专属区域？"}
     REUSE["规则 2：同一物理区域可以 reclaimed<br/>推进 generation 并复用"]
     REPLACE["规则 3：创建不同 region / epoch 恢复服务<br/>旧区域仍 quarantined，不得称为 reclaimed 或复用"]
-    QUAR["规则 3：标记为 quarantined，不得复用<br/>按有界预算触发隔离宿主重启 / 插件熔断 / 本次 Run 或 Job 明确失败"]
+    QUAR["规则 3：标记为 quarantined，不得复用<br/>按有界预算触发宿主终止 / 插件熔断 / 本次 Run 或 Job 明确失败"]
     EVT["规则 4：作为故障恢复事件记录<br/>holder · 原因 · 时间 · 被隔离字节数 · 后续处置<br/>不得计为正常回收"]
 
     T --> S
@@ -850,7 +853,7 @@ QiVision 数据管理由多个窄服务协作，不由单个 `DataManager` 包�
 
 Gate A 不建设完整商业 Recording/Catalog，但必须验证不会把错误边界写进骨架：
 
-1. Payload Seal后载荷写入失败；Publish前半成品不可被观察；Publish后Header、metadata、inline_fields、PayloadRef与逻辑载荷均不可变；旧generation访问确定失败；
+1. Payload Seal后载荷写入失败；Publish前半成品不可被观察；Seal后放弃按原属Pool与Node Execution归因且只在全部holder释放后回收；Publish后Header、metadata、inline_fields、PayloadRef与逻辑载荷均不可变；旧generation访问确定失败；
 2. 工作流热路径不经文件和数据库中转；
 3. RunRecord 存 DataRef/ArtifactRef，不存大 BLOB；
 4. Preview off / normal / slow / stopped / disconnected五组对照，并注入观察者回调挂起/阻塞；调度线程不得内联执行订阅者工作；
@@ -875,7 +878,7 @@ Gate A 不建设完整商业 Recording/Catalog，但必须验证不会把错误�
 
 | # | 决策 | 推荐值 | 批准 |
 |---|---|---|---|
-| DM-1 | 发布模型 | Payload只在Filling可写，Seal后载荷只读；DataObject在Publish前组装、Publish后整体逻辑不可变 | ☐ |
+| DM-1 | 发布模型 | Payload只在Filling可写，Seal后载荷只读；DataObject在Publish前组装、Publish后整体逻辑不可变；Seal后未发布的载荷显式放弃并归因回收 | ☐ |
 | DM-2 | 身份模型 | data_id、buffer_handle、artifact_id、content_hash 严格分离 | ☐ |
 | DM-3 | 热路径路由 | 受控句柄沿有界 Workflow Edge 传递；不经全局 Data Manager/数据库 | ☐ |
 | DM-4 | 生命周期 | View/Lease有限作用域；generation只检测安全释放后的陈旧访问；跨进程超时先隔离，只有确认死亡与映射关闭后才复用同一区域 | ☐ |
@@ -934,6 +937,6 @@ DM-1 ~ DM-16 批准后，以下规格才能冻结：
 
 | 版本 | 主要变更 |
 |---|---|
-| v0.1 DM-L批准前修订 | 区分Payload Seal与DataObject Publish；会话专属区域换新epoch但旧区域保持隔离；共享Allocator承担Production容量举证责任；DataPublicationPort发布不得在调度线程内联订阅者工作，并保留DM-6前向依赖 |
+| v0.1 DM-L批准前修订 | 区分Payload Seal、DataObject Publish与AbandonedBeforePublish；会话专属区域换新epoch但旧区域保持隔离；共享Allocator承担Production容量举证责任；DataPublicationPort发布不得在调度线程内联订阅者工作，并保留DM-6前向依赖 |
 | v0.1 审查修订 | 补跨进程Lease存活性与安全回收；拆分Actuation与通知并禁止磁盘延迟进入控制关键路径；以ExternalEffectRecord和RequiredEvidenceGapAfterActuation处理外部副作用/Required Recording交叉失败；固定Artifact身份规范化子集；新增DM-16批准DataPublicationPort；将引用图GC算法登记为OD-1；Gate A接入DC-14等价规则 |
 | v0.1 | 首版。定义 DataObject/三种引用、发布生命周期、热路径、有界数据边、资源池隔离、Artifact/RunRecord/Recording/Catalog/Retention/Replay、崩溃恢复和待批准项 |
