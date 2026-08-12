@@ -1,0 +1,8 @@
+{
+  "schema_version": "qivision.env-reference/1",
+  "note": "Test vector for p004_readiness.py check-perf-ref. Contains no measurement and is not a performance result. Expected: FAIL (machine_id missing).",
+  "report_id": "SAMPLE-PERF-REF-NO-MACHINE-ID",
+  "environment_ref": {
+    "registry_id": "ENV-REG-20260811-0001"
+  }
+}

@@ -1,0 +1,222 @@
+{
+  "schema_version": "1.1",
+  "work_item": "WI-P004-001",
+  "manifest_kind": "instance",
+  "registry_id": "ENV-REG-20260811-0001",
+  "machine_id": "ENV-M-0001",
+  "machine_label": "dev-win-01",
+  "role": "windows-dev",
+  "collected_at_utc": "2026-08-11T16:11:37Z",
+  "collector": {
+    "script": "tools/environment-inventory/collect_windows.ps1",
+    "read_only": true,
+    "elevated": false,
+    "privacy_note": "Host name, user name, MAC, serial numbers and keys are never read. machine_id, registry_id and machine_label are operator-supplied; machine_label is a display string and is never a reference key."
+  },
+  "os": {
+    "value": {
+      "caption": "Microsoft Windows 11 家庭版 中文版",
+      "version": "10.0.26200",
+      "build_number": "26200",
+      "architecture": "64 位"
+    },
+    "status": "observed",
+    "source_command": "Get-CimInstance Win32_OperatingSystem | Select Caption,Version,BuildNumber,OSArchitecture",
+    "collected_at": "2026-08-11T16:11:37Z",
+    "note": null
+  },
+  "cpu": {
+    "value": {
+      "name": "AMD Ryzen 9 8940HX with Radeon Graphics",
+      "cores": 16,
+      "logical_processors": 32,
+      "max_clock_mhz": 2401
+    },
+    "status": "observed",
+    "source_command": "Get-CimInstance Win32_Processor | Select Name,NumberOfCores,NumberOfLogicalProcessors,MaxClockSpeed",
+    "collected_at": "2026-08-11T16:11:37Z",
+    "note": null
+  },
+  "memory": {
+    "value": {
+      "total_physical_bytes": 16334508032
+    },
+    "status": "observed",
+    "source_command": "Get-CimInstance Win32_ComputerSystem | Select TotalPhysicalMemory",
+    "collected_at": "2026-08-11T16:11:37Z",
+    "note": null
+  },
+  "gpu": {
+    "value": [
+      {
+        "name": "OrayIddDriver Device",
+        "driver_version": "17.50.19.949",
+        "driver_date": "2025-06-11",
+        "adapter_ram_bytes": null,
+        "video_mode_description": null
+      },
+      {
+        "name": "AMD Radeon(TM) 610M",
+        "driver_version": "32.0.21043.19003",
+        "driver_date": "2026-06-26",
+        "adapter_ram_bytes": 536870912,
+        "video_mode_description": "2560 x 1600 x 4294967296 种颜色"
+      },
+      {
+        "name": "NVIDIA GeForce RTX 5070 Ti Laptop GPU",
+        "driver_version": "32.0.15.9197",
+        "driver_date": "2026-02-08",
+        "adapter_ram_bytes": 4293918720,
+        "video_mode_description": "3840 x 2160 x 4294967296 种颜色"
+      }
+    ],
+    "status": "observed",
+    "source_command": "Get-CimInstance Win32_VideoController | Select Name,DriverVersion,DriverDate,AdapterRAM,VideoModeDescription",
+    "collected_at": "2026-08-11T16:11:37Z",
+    "note": null
+  },
+  "display": {
+    "value": [
+      {
+        "horizontal_resolution": 2560,
+        "vertical_resolution": 1600,
+        "refresh_rate_hz": 165
+      },
+      {
+        "horizontal_resolution": 3840,
+        "vertical_resolution": 2160,
+        "refresh_rate_hz": 60
+      }
+    ],
+    "status": "observed",
+    "source_command": "Get-CimInstance Win32_VideoController | Select CurrentHorizontalResolution,CurrentVerticalResolution,CurrentRefreshRate",
+    "collected_at": "2026-08-11T16:11:37Z",
+    "note": null
+  },
+  "toolchain": {
+    "powershell": {
+      "value": "5.1.26100.8875",
+      "status": "observed",
+      "source_command": "$PSVersionTable.PSVersion.ToString()",
+      "collected_at": "2026-08-11T16:11:37Z",
+      "note": null
+    },
+    "dotnet_sdk": {
+      "value": "10.0.302",
+      "status": "observed",
+      "source_command": "dotnet --version",
+      "collected_at": "2026-08-11T16:11:37Z",
+      "note": null
+    },
+    "dotnet_sdks_all": {
+      "value": "8.0.422 [C:\\Program Files\\dotnet\\sdk]; 9.0.315 [C:\\Program Files\\dotnet\\sdk]; 10.0.302 [C:\\Program Files\\dotnet\\sdk]",
+      "status": "observed",
+      "source_command": "dotnet --list-sdks",
+      "collected_at": "2026-08-11T16:11:37Z",
+      "note": null
+    },
+    "dotnet_runtimes": {
+      "value": "Microsoft.AspNetCore.App 8.0.28 [C:\\Program Files\\dotnet\\shared\\Microsoft.AspNetCore.App]; Microsoft.AspNetCore.App 9.0.17 [C:\\Program Files\\dotnet\\shared\\Microsoft.AspNetCore.App]; Microsoft.AspNetCore.App 10.0.10 [C:\\Program Files\\dotnet\\shared\\Microsoft.AspNetCore.App]; Microsoft.NETCore.App 8.0.21 [C:\\Program Files\\dotnet\\shared\\Microsoft.NETCore.App]; Microsoft.NETCore.App 8.0.28 [C:\\Program Files\\dotnet\\shared\\Microsoft.NETCore.App]; Microsoft.NETCore.App 9.0.17 [C:\\Program Files\\dotnet\\shared\\Microsoft.NETCore.App]; Microsoft.NETCore.App 10.0.10 [C:\\Program Files\\dotnet\\shared\\Microsoft.NETCore.App]; Microsoft.WindowsDesktop.App 8.0.28 [C:\\Program Files\\dotnet\\shared\\Microsoft.WindowsDesktop.App]; Microsoft.WindowsDesktop.App 9.0.17 [C:\\Program Files\\dotnet\\shared\\Microsoft.WindowsDesktop.App]; Microsoft.WindowsDesktop.App 10.0.10 [C:\\Program Files\\dotnet\\shared\\Microsoft.WindowsDesktop.App]",
+      "status": "observed",
+      "source_command": "dotnet --list-runtimes",
+      "collected_at": "2026-08-11T16:11:37Z",
+      "note": null
+    },
+    "cmake": {
+      "value": "cmake version 4.3.3",
+      "status": "observed",
+      "source_command": "cmake --version",
+      "collected_at": "2026-08-11T16:11:37Z",
+      "note": null
+    },
+    "ninja": {
+      "value": null,
+      "status": "not_recorded",
+      "source_command": "ninja --version",
+      "collected_at": "2026-08-11T16:11:37Z",
+      "note": "command produced no value"
+    },
+    "msvc_cl": {
+      "value": null,
+      "status": "not_recorded",
+      "source_command": "Get-Command cl -ErrorAction SilentlyContinue",
+      "collected_at": "2026-08-11T16:11:37Z",
+      "note": "command produced no value"
+    },
+    "git": {
+      "value": "git version 2.54.0.windows.1",
+      "status": "observed",
+      "source_command": "git --version",
+      "collected_at": "2026-08-11T16:11:37Z",
+      "note": null
+    },
+    "python": {
+      "value": "Python 3.12.10",
+      "status": "observed",
+      "source_command": "python --version",
+      "collected_at": "2026-08-11T16:11:37Z",
+      "note": null
+    }
+  },
+  "locale": {
+    "value": {
+      "culture": "zh-CN",
+      "ui_culture": "en-US",
+      "console_code_page": 65001
+    },
+    "status": "observed",
+    "source_command": "Get-Culture; [Console]::OutputEncoding.CodePage",
+    "collected_at": "2026-08-11T16:11:37Z",
+    "note": null
+  },
+  "observability": {
+    "value": {
+      "dotnet-counters": false,
+      "dotnet-trace": false,
+      "PresentMon": false,
+      "tracelog": false,
+      "wpr": true,
+      "perfview": false
+    },
+    "status": "observed",
+    "source_command": "Get-Command <tool> -ErrorAction SilentlyContinue",
+    "collected_at": "2026-08-11T16:11:37Z",
+    "note": null
+  },
+  "declared": {
+    "pinned_dotnet_sdk": {
+      "value": "10.0.302",
+      "status": "declared",
+      "source_command": "global.json",
+      "collected_at": "2026-08-11T16:11:37Z",
+      "note": "Development-time build baseline only. NOT a D10 decision (AGENTS.md P-002 restrictions)."
+    },
+    "cmake_minimum": {
+      "value": "3.28.0",
+      "status": "declared",
+      "source_command": "CMakePresets.json",
+      "collected_at": "2026-08-11T16:11:37Z",
+      "note": "Declared minimum, not the installed version."
+    },
+    "build_modes": {
+      "value": [
+        "windows-x64-debug",
+        "windows-x64-release"
+      ],
+      "status": "declared",
+      "source_command": "CMakePresets.json",
+      "collected_at": "2026-08-11T16:11:37Z",
+      "note": "Preset names as declared in the repository."
+    }
+  },
+  "not_recorded_reasons": [
+    {
+      "field": "toolchain.ninja",
+      "reason": "command produced no value"
+    },
+    {
+      "field": "toolchain.msvc_cl",
+      "reason": "command produced no value"
+    }
+  ]
+}

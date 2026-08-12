@@ -1,0 +1,276 @@
+{
+  "schema_version": "1.1",
+  "work_item": "WI-P004-001",
+  "manifest_kind": "template",
+  "template_id": "ENV-TPL-target-ipc",
+  "role": "target-ipc",
+  "collected_at_utc": "2026-08-11T16:00:00Z",
+  "collector": {
+    "script": "tools/environment-inventory/collect_linux.sh or collect_windows.ps1",
+    "read_only": true,
+    "elevated": false,
+    "privacy_note": "Hostname, user name, MAC, machine-id, serials and keys are never read. machine_label is operator-supplied. TEMPLATE: carries no machine_id and no registry_id, so it can never resolve as an environment fact."
+  },
+  "template_note": "TEMPLATE — NOT AN OBSERVATION. Every field is not_recorded because the representative target industrial PC has not been selected or procured. Replace this file by running the collector on the real machine.",
+  "os": {
+    "distribution": {
+      "value": null,
+      "status": "not_recorded",
+      "source_command": "cat /etc/os-release",
+      "collected_at": "2026-08-11T16:00:00Z",
+      "note": "no machine available at WI-P004-001; see ENVIRONMENT_INVENTORY.md §6 for the responsible input"
+    },
+    "kernel": {
+      "value": null,
+      "status": "not_recorded",
+      "source_command": "uname -sr",
+      "collected_at": "2026-08-11T16:00:00Z",
+      "note": "no machine available at WI-P004-001; see ENVIRONMENT_INVENTORY.md §6 for the responsible input"
+    },
+    "architecture": {
+      "value": null,
+      "status": "not_recorded",
+      "source_command": "uname -m",
+      "collected_at": "2026-08-11T16:00:00Z",
+      "note": "no machine available at WI-P004-001; see ENVIRONMENT_INVENTORY.md §6 for the responsible input"
+    },
+    "glibc": {
+      "value": null,
+      "status": "not_recorded",
+      "source_command": "ldd --version",
+      "collected_at": "2026-08-11T16:00:00Z",
+      "note": "no machine available at WI-P004-001; see ENVIRONMENT_INVENTORY.md §6 for the responsible input"
+    }
+  },
+  "cpu": {
+    "model": {
+      "value": null,
+      "status": "not_recorded",
+      "source_command": "lscpu",
+      "collected_at": "2026-08-11T16:00:00Z",
+      "note": "no machine available at WI-P004-001; see ENVIRONMENT_INVENTORY.md §6 for the responsible input"
+    },
+    "cores": {
+      "value": null,
+      "status": "not_recorded",
+      "source_command": "nproc --all",
+      "collected_at": "2026-08-11T16:00:00Z",
+      "note": "no machine available at WI-P004-001; see ENVIRONMENT_INVENTORY.md §6 for the responsible input"
+    }
+  },
+  "memory": {
+    "total_kb": {
+      "value": null,
+      "status": "not_recorded",
+      "source_command": "grep MemTotal /proc/meminfo",
+      "collected_at": "2026-08-11T16:00:00Z",
+      "note": "no machine available at WI-P004-001; see ENVIRONMENT_INVENTORY.md §6 for the responsible input"
+    }
+  },
+  "gpu": {
+    "controllers": {
+      "value": null,
+      "status": "not_recorded",
+      "source_command": "lspci | grep -Ei 'vga|3d|display'",
+      "collected_at": "2026-08-11T16:00:00Z",
+      "note": "no machine available at WI-P004-001; see ENVIRONMENT_INVENTORY.md §6 for the responsible input"
+    },
+    "nvidia_driver": {
+      "value": null,
+      "status": "not_recorded",
+      "source_command": "nvidia-smi --query-gpu=name,driver_version --format=csv,noheader",
+      "collected_at": "2026-08-11T16:00:00Z",
+      "note": "no machine available at WI-P004-001; see ENVIRONMENT_INVENTORY.md §6 for the responsible input"
+    },
+    "vram_bytes": {
+      "value": null,
+      "status": "not_recorded",
+      "source_command": "collector on target IPC",
+      "collected_at": "2026-08-11T16:00:00Z",
+      "note": "no machine available at WI-P004-001; see ENVIRONMENT_INVENTORY.md §6 for the responsible input"
+    }
+  },
+  "toolchain": {
+    "gcc": {
+      "value": null,
+      "status": "not_recorded",
+      "source_command": "gcc --version",
+      "collected_at": "2026-08-11T16:00:00Z",
+      "note": "no machine available at WI-P004-001; see ENVIRONMENT_INVENTORY.md §6 for the responsible input"
+    },
+    "clang": {
+      "value": null,
+      "status": "not_recorded",
+      "source_command": "clang --version",
+      "collected_at": "2026-08-11T16:00:00Z",
+      "note": "no machine available at WI-P004-001; see ENVIRONMENT_INVENTORY.md §6 for the responsible input"
+    },
+    "cmake": {
+      "value": null,
+      "status": "not_recorded",
+      "source_command": "cmake --version",
+      "collected_at": "2026-08-11T16:00:00Z",
+      "note": "no machine available at WI-P004-001; see ENVIRONMENT_INVENTORY.md §6 for the responsible input"
+    },
+    "ninja": {
+      "value": null,
+      "status": "not_recorded",
+      "source_command": "ninja --version",
+      "collected_at": "2026-08-11T16:00:00Z",
+      "note": "no machine available at WI-P004-001; see ENVIRONMENT_INVENTORY.md §6 for the responsible input"
+    },
+    "dotnet": {
+      "value": null,
+      "status": "not_recorded",
+      "source_command": "dotnet --version",
+      "collected_at": "2026-08-11T16:00:00Z",
+      "note": "no machine available at WI-P004-001; see ENVIRONMENT_INVENTORY.md §6 for the responsible input"
+    },
+    "git": {
+      "value": null,
+      "status": "not_recorded",
+      "source_command": "git --version",
+      "collected_at": "2026-08-11T16:00:00Z",
+      "note": "no machine available at WI-P004-001; see ENVIRONMENT_INVENTORY.md §6 for the responsible input"
+    },
+    "python3": {
+      "value": null,
+      "status": "not_recorded",
+      "source_command": "python3 --version",
+      "collected_at": "2026-08-11T16:00:00Z",
+      "note": "no machine available at WI-P004-001; see ENVIRONMENT_INVENTORY.md §6 for the responsible input"
+    }
+  },
+  "locale": {
+    "lang": {
+      "value": null,
+      "status": "not_recorded",
+      "source_command": "printf %s \"$LANG\"",
+      "collected_at": "2026-08-11T16:00:00Z",
+      "note": "no machine available at WI-P004-001; see ENVIRONMENT_INVENTORY.md §6 for the responsible input"
+    }
+  },
+  "observability": {
+    "perf": {
+      "value": null,
+      "status": "not_recorded",
+      "source_command": "command -v perf",
+      "collected_at": "2026-08-11T16:00:00Z",
+      "note": "no machine available at WI-P004-001; see ENVIRONMENT_INVENTORY.md §6 for the responsible input"
+    },
+    "strace": {
+      "value": null,
+      "status": "not_recorded",
+      "source_command": "command -v strace",
+      "collected_at": "2026-08-11T16:00:00Z",
+      "note": "no machine available at WI-P004-001; see ENVIRONMENT_INVENTORY.md §6 for the responsible input"
+    }
+  },
+  "display": {
+    "panel": {
+      "value": null,
+      "status": "not_recorded",
+      "source_command": "collector on target IPC",
+      "collected_at": "2026-08-11T16:00:00Z",
+      "note": "no machine available at WI-P004-001; see ENVIRONMENT_INVENTORY.md §6 for the responsible input"
+    },
+    "refresh_rate_hz": {
+      "value": null,
+      "status": "not_recorded",
+      "source_command": "collector on target IPC",
+      "collected_at": "2026-08-11T16:00:00Z",
+      "note": "no machine available at WI-P004-001; see ENVIRONMENT_INVENTORY.md §6 for the responsible input"
+    }
+  },
+  "declared": {},
+  "not_recorded_reasons": [
+    {
+      "field": "os.distribution",
+      "reason": "no machine available at WI-P004-001; see ENVIRONMENT_INVENTORY.md §6 for the responsible input"
+    },
+    {
+      "field": "os.kernel",
+      "reason": "no machine available at WI-P004-001; see ENVIRONMENT_INVENTORY.md §6 for the responsible input"
+    },
+    {
+      "field": "os.architecture",
+      "reason": "no machine available at WI-P004-001; see ENVIRONMENT_INVENTORY.md §6 for the responsible input"
+    },
+    {
+      "field": "os.glibc",
+      "reason": "no machine available at WI-P004-001; see ENVIRONMENT_INVENTORY.md §6 for the responsible input"
+    },
+    {
+      "field": "cpu.model",
+      "reason": "no machine available at WI-P004-001; see ENVIRONMENT_INVENTORY.md §6 for the responsible input"
+    },
+    {
+      "field": "cpu.cores",
+      "reason": "no machine available at WI-P004-001; see ENVIRONMENT_INVENTORY.md §6 for the responsible input"
+    },
+    {
+      "field": "memory.total_kb",
+      "reason": "no machine available at WI-P004-001; see ENVIRONMENT_INVENTORY.md §6 for the responsible input"
+    },
+    {
+      "field": "gpu.controllers",
+      "reason": "no machine available at WI-P004-001; see ENVIRONMENT_INVENTORY.md §6 for the responsible input"
+    },
+    {
+      "field": "gpu.nvidia_driver",
+      "reason": "no machine available at WI-P004-001; see ENVIRONMENT_INVENTORY.md §6 for the responsible input"
+    },
+    {
+      "field": "gpu.vram_bytes",
+      "reason": "no machine available at WI-P004-001; see ENVIRONMENT_INVENTORY.md §6 for the responsible input"
+    },
+    {
+      "field": "display.panel",
+      "reason": "no machine available at WI-P004-001; see ENVIRONMENT_INVENTORY.md §6 for the responsible input"
+    },
+    {
+      "field": "display.refresh_rate_hz",
+      "reason": "no machine available at WI-P004-001; see ENVIRONMENT_INVENTORY.md §6 for the responsible input"
+    },
+    {
+      "field": "toolchain.gcc",
+      "reason": "no machine available at WI-P004-001; see ENVIRONMENT_INVENTORY.md §6 for the responsible input"
+    },
+    {
+      "field": "toolchain.clang",
+      "reason": "no machine available at WI-P004-001; see ENVIRONMENT_INVENTORY.md §6 for the responsible input"
+    },
+    {
+      "field": "toolchain.cmake",
+      "reason": "no machine available at WI-P004-001; see ENVIRONMENT_INVENTORY.md §6 for the responsible input"
+    },
+    {
+      "field": "toolchain.ninja",
+      "reason": "no machine available at WI-P004-001; see ENVIRONMENT_INVENTORY.md §6 for the responsible input"
+    },
+    {
+      "field": "toolchain.dotnet",
+      "reason": "no machine available at WI-P004-001; see ENVIRONMENT_INVENTORY.md §6 for the responsible input"
+    },
+    {
+      "field": "toolchain.git",
+      "reason": "no machine available at WI-P004-001; see ENVIRONMENT_INVENTORY.md §6 for the responsible input"
+    },
+    {
+      "field": "toolchain.python3",
+      "reason": "no machine available at WI-P004-001; see ENVIRONMENT_INVENTORY.md §6 for the responsible input"
+    },
+    {
+      "field": "locale.lang",
+      "reason": "no machine available at WI-P004-001; see ENVIRONMENT_INVENTORY.md §6 for the responsible input"
+    },
+    {
+      "field": "observability.perf",
+      "reason": "no machine available at WI-P004-001; see ENVIRONMENT_INVENTORY.md §6 for the responsible input"
+    },
+    {
+      "field": "observability.strace",
+      "reason": "no machine available at WI-P004-001; see ENVIRONMENT_INVENTORY.md §6 for the responsible input"
+    }
+  ]
+}

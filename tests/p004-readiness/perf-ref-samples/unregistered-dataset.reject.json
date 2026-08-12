@@ -1,0 +1,14 @@
+{
+  "schema_version": "qivision.env-reference/1",
+  "note": "Test vector for p004_readiness.py check-perf-ref. Contains no measurement and is not a performance result. Expected: FAIL (dataset is not registered).",
+  "report_id": "SAMPLE-PERF-REF-UNREGISTERED-DATASET",
+  "environment_ref": {
+    "registry_id": "ENV-REG-20260811-0001",
+    "machine_id": "ENV-M-0001"
+  },
+  "dataset_refs": [
+    {
+      "dataset_id": "pc-9m-imaginary"
+    }
+  ]
+}

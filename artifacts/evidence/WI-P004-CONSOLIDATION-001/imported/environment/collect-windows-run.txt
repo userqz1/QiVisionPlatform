@@ -1,0 +1,9 @@
+# collect_windows.ps1 — collection log
+# invoked as: powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools/environment-inventory/collect_windows.ps1 -MachineLabel dev-win-01 -Role windows-dev -OutFile docs/gates/environment/manifests/windows-dev-01.json
+# result: manifest written; not_recorded fields: 2 (toolchain.ninja, toolchain.msvc_cl)
+# run as normal user; no elevation requested; no software installed
+
+manifest sha256:
+0dda3caf5ec3f95f322b573f5ff96bebe6a53f547beb572d94012c46c113d067 *docs/gates/environment/manifests/linux-x64-builder.template.json
+fec8b2d56fce954c5c368a1247f526bf00b21ceb646f38838948eb8d748bf10c *docs/gates/environment/manifests/target-ipc.template.json
+830b6047ef18f0c143442132d9eb7a1374cfb4aaac6498f7d8054450947b6227 *docs/gates/environment/manifests/windows-dev-01.json

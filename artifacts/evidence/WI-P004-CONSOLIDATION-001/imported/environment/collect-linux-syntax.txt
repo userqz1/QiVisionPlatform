@@ -1,0 +1,5 @@
+# bash -n tools/environment-inventory/collect_linux.sh — syntax check only
+# The Linux collector was NOT executed: no Linux x64 runner exists (WI-P004-001 §7 -> NOT VERIFIED).
+
+syntax OK
+exit=0

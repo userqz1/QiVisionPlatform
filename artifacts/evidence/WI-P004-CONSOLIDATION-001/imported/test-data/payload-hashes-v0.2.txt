@@ -1,0 +1,16 @@
+# committed smoke payload hashes after Replay2D remediation
+
+6f05c4dabff2e135eb6784886e843b531ecb96b99eb4b68a31a9282ea1d050fa *tests/data-manifests/smoke/payloads/smoke-img-mono8.raw
+e31bf7fc2fe00c60265285205bbd8fdb55b80dbb35a442780e809dfc8b609448 *tests/data-manifests/smoke/payloads/smoke-pc-organized-xyz.f32
+f7f4fd650a3d5ca679e3c0fc91637416a0c3b2d2f0cd1ab2179503406b7640c3 *tests/data-manifests/smoke/payloads/smoke-pc-organized-xyz-normal-conf.f32
+cbf87aa05ee7c38a6e20b18fcc56f25e954d50e3b805157e5facf1390b8f9e61 *tests/data-manifests/smoke/payloads/smoke-pc-organized-xyz-rgb.f32
+ba0eabb2195c86588ac3c945e931e6b562e29b2360de686070bf4351b65c1da8 *tests/data-manifests/smoke/payloads/smoke-pc-unorganized-xyz.f32
+f1803a78a8dd374fac81eb66d9f40dca9f8453ed0eea2eb3f0fba9a185a43ede *tests/data-manifests/smoke/payloads/smoke-replay-2d-mono8.replay-index
+6d728f964840a994d4e1fa581c50b36b0b905d5fe9c168b3865b4c2526401558 *tests/data-manifests/smoke/payloads/smoke-replay-2d-mono8-frame-000.raw
+1747184222aa728485f8f2e421bfde6c1f5def321e2a448f07fe46a0421499ec *tests/data-manifests/smoke/payloads/smoke-replay-2d-mono8-frame-001.raw
+b56917c212749dcbae9ce6469c3c2dede06c9a99b36d6d4a6064ccc8a38f42e5 *tests/data-manifests/smoke/payloads/smoke-replay-2d-mono8-frame-002.raw
+1a5a0adc6c250fd837569bd900d7929dcb9ef24cf4d4531dfca90bd5673cfe7e *tests/data-manifests/smoke/payloads/smoke-replay-2d-mono8-frame-003.raw
+88848d661853793393f97c4bc75a3e85ea04e16910c485435c0dc15ce994a79f *tests/data-manifests/smoke/payloads/smoke-replay-2d-mono8-frame-004.raw
+
+# total committed smoke payload bytes
+262151 total

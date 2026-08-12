@@ -1,0 +1,43 @@
+# P004-002 validation rerun after Replay2D remediation
+# python: Python 3.12.10
+# branch: claude/wi-p004-002-clean
+# baseline: 18af00a18e155ce80ceff10a668757eee8ff5fec
+# audited HEAD: bound by the Evidence Manifest builder_commit after this file is committed
+
+COMMAND: python -m unittest tools/testdata-generation/test_validator.py
+RESULT: PASS
+TESTS: 7/7
+
+Covered regressions:
+- one Image2D cannot masquerade as replay_2d;
+- a Mono8 manifest cannot claim float32 payload components;
+- Mono8 byte_size must equal stride_bytes * height;
+- non-unit Normal vectors are rejected;
+- Git-external `--out` remains committed_to_git=false;
+- committed_to_git rejects non-repo URIs;
+- identical Replay parameters and seed yield identical index and frame hashes.
+
+COMMAND: python tools/testdata-generation/validate_datasets.py --dir tests/data-manifests/smoke --dir tests/data-manifests/large --repo-root .
+RESULT: PASS
+
+Schema note: the validator loads dataset_manifest.schema.json and evaluates every
+manifest with a fail-closed standard-library implementation of the JSON-Schema
+keywords used by this schema; no undeclared third-party package is required.
+
+manifests   : 18
+  generated : 6
+  planned   : 12
+  source_kind=real : 0
+
+VALIDATE: OK
+NOTE: no real-device dataset is registered. Synthetic data must not be used as
+evidence of real sensor accuracy or performance (WI-P004-002 §2).
+
+Large-data generation remains OPTIONAL / NOT_VERIFIED in this pass.
+Windows/Linux point-cloud byte identity remains NOT_VERIFIED because the generator uses
+platform libm and only one Python 3.12.10 environment was available.
+
+NORMAL PAYLOAD CHECK:
+valid_normals=2818 min=0.999999964 max=1.000000033
+max_abs_error=3.58773768e-08 non_unit_over_1e-5=0
+exit=0

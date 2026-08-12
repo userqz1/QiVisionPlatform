@@ -1,0 +1,148 @@
+{
+  "schema_version": "qivision.p004-requirements/1",
+  "work_item": "WI-P004-CONSOLIDATION-001",
+  "description": "Gate A P-004 entry requirements. This file states WHAT Gate A needs; it holds no machine configuration, no dataset content and no hash. Facts live in docs/gates/environment/manifests/** and tests/data-manifests/**; status is derived by tools/p004-readiness/p004_readiness.py.",
+  "source_rules": [
+    "codex/wi-gatea-env-data-001@af48ace GATE_A_ENV_DATA_READINESS_v0.1.md sections 2, 3, 4 and 6 (absorbed rules only, no fact template)",
+    "codex/rem-009-p004-authority@5a75fca P004_AUTHORITY_CONSOLIDATION.md sections 2 and 4"
+  ],
+  "requirements": [
+    {
+      "requirement_id": "P004-ENV-WIN-BUILD",
+      "title": "Windows x64 build environment is registered and repeatable",
+      "fact_domain": "environment",
+      "scope_role_or_dataset": "windows-dev",
+      "match": { "role": "windows-dev" },
+      "required_fields": [
+        "os", "cpu", "memory",
+        "toolchain.cmake", "toolchain.msvc_cl", "toolchain.git", "toolchain.dotnet_sdk"
+      ],
+      "rule_ref": "readiness section 2: Windows x64 build role needs an accessible machine, exact OS/toolchain versions and repeatable commands"
+    },
+    {
+      "requirement_id": "P004-ENV-LINUX-BUILD",
+      "title": "Linux x64 build environment is registered and repeatable",
+      "fact_domain": "environment",
+      "scope_role_or_dataset": "linux-builder",
+      "match": { "role": "linux-builder" },
+      "required_fields": [
+        "os.distribution", "os.kernel", "os.architecture", "os.glibc",
+        "cpu.model", "memory.total_kb",
+        "toolchain.gcc", "toolchain.cmake", "toolchain.git"
+      ],
+      "rule_ref": "readiness section 2: Linux x64 build role must be resolved; 'latest version' without an exact version is BLOCKED"
+    },
+    {
+      "requirement_id": "P004-ENV-STUDIO-HOST",
+      "title": "Studio engineering workstation role is resolved",
+      "fact_domain": "environment",
+      "scope_role_or_dataset": "studio-workstation",
+      "match": { "role": "studio-workstation" },
+      "required_fields": ["os", "cpu", "memory", "gpu", "display"],
+      "rule_ref": "readiness section 2: Studio / Runtime / Viewer3D target roles must all be resolved"
+    },
+    {
+      "requirement_id": "P004-ENV-RUNTIME-TARGET",
+      "title": "Runtime target machine role is resolved",
+      "fact_domain": "environment",
+      "scope_role_or_dataset": "runtime-target",
+      "match": { "role": "runtime-target" },
+      "required_fields": ["os", "cpu", "memory"],
+      "rule_ref": "readiness section 2: Studio / Runtime / Viewer3D target roles must all be resolved"
+    },
+    {
+      "requirement_id": "P004-ENV-VIEWER3D-TARGET",
+      "title": "Viewer3D target machine role is resolved",
+      "fact_domain": "environment",
+      "scope_role_or_dataset": "viewer3d-target",
+      "match": { "role": "viewer3d-target" },
+      "required_fields": ["os", "cpu", "memory", "gpu", "display"],
+      "rule_ref": "readiness section 2: 3D or performance results from an unregistered machine must not claim to represent the target industrial PC"
+    },
+    {
+      "requirement_id": "P004-ENV-TARGET-IPC",
+      "title": "Representative target industrial PC is registered with a selection basis",
+      "fact_domain": "environment",
+      "scope_role_or_dataset": "target-ipc",
+      "match": { "role": "target-ipc" },
+      "required_fields": ["os", "cpu", "memory", "gpu", "display"],
+      "rule_ref": "readiness section 2: a machine marked representative needs a selection basis and an approval/evidence reference"
+    },
+    {
+      "requirement_id": "P004-DATA-REPLAY-2D",
+      "title": "Standard 2D Replay is generated, hashed and structurally summarised",
+      "fact_domain": "test_data",
+      "scope_role_or_dataset": "standard-2d-replay",
+      "match": { "dataset_kind": "replay_2d", "logical_type": "Image2D", "min_frame_count": 2 },
+      "real_device_evidence_required": false,
+      "rule_ref": "readiness section 4: 2D Replay needs a deterministic content hash, frame/format/timing and an expected structural summary on Windows and Linux"
+    },
+    {
+      "requirement_id": "P004-DATA-PC-3M-ORG",
+      "title": "3 million point organized cloud (XYZ, NaN policy, 1/5/10/30 Hz)",
+      "fact_domain": "test_data",
+      "scope_role_or_dataset": "pointcloud-3m-organized",
+      "match": {
+        "logical_type": "PointCloud",
+        "organized": true,
+        "nominal_points": 3000000,
+        "required_field_set": ["x", "y", "z"]
+      },
+      "required_dynamic_rates_hz": [1, 5, 10, 30],
+      "real_device_evidence_required": false,
+      "rule_ref": "readiness section 4 matrix row 2"
+    },
+    {
+      "requirement_id": "P004-DATA-PC-3M-UNORG",
+      "title": "3 million point unorganized cloud (XYZ+RGB, 1/5/10/30 Hz)",
+      "fact_domain": "test_data",
+      "scope_role_or_dataset": "pointcloud-3m-unorganized",
+      "match": {
+        "logical_type": "PointCloud",
+        "organized": false,
+        "nominal_points": 3000000,
+        "required_field_set": ["x", "y", "z", "r", "g", "b"]
+      },
+      "required_dynamic_rates_hz": [1, 5, 10, 30],
+      "real_device_evidence_required": false,
+      "rule_ref": "readiness section 4 matrix row 3"
+    },
+    {
+      "requirement_id": "P004-DATA-PC-5M-ORG",
+      "title": "5 million point organized cloud (XYZ+Normal+Confidence, NaN, 1/5/10/30 Hz)",
+      "fact_domain": "test_data",
+      "scope_role_or_dataset": "pointcloud-5m-organized",
+      "match": {
+        "logical_type": "PointCloud",
+        "organized": true,
+        "nominal_points": 5000000,
+        "required_field_set": ["x", "y", "z", "nx", "ny", "nz", "confidence"]
+      },
+      "required_dynamic_rates_hz": [1, 5, 10, 30],
+      "real_device_evidence_required": false,
+      "rule_ref": "readiness section 4 matrix row 4"
+    },
+    {
+      "requirement_id": "P004-DATA-PC-5M-UNORG",
+      "title": "5 million point unorganized cloud (XYZ+RGB+Normal+Confidence, 1/5/10/30 Hz)",
+      "fact_domain": "test_data",
+      "scope_role_or_dataset": "pointcloud-5m-unorganized",
+      "match": {
+        "logical_type": "PointCloud",
+        "organized": false,
+        "nominal_points": 5000000,
+        "required_field_set": ["x", "y", "z", "r", "g", "b", "nx", "ny", "nz", "confidence"]
+      },
+      "required_dynamic_rates_hz": [1, 5, 10, 30],
+      "real_device_evidence_required": false,
+      "rule_ref": "readiness section 4 matrix row 5"
+    },
+    {
+      "requirement_id": "P004-REVIEW-INDEPENDENT",
+      "title": "Non-Builder review evidence covers every registered P-004 fact",
+      "fact_domain": "review",
+      "scope_role_or_dataset": "all-registered-facts",
+      "rule_ref": "readiness section 5: a non-Builder re-fetches every fact, recomputes SHA-256, re-runs the commands and records the result in an Evidence Manifest"
+    }
+  ]
+}

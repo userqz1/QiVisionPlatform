@@ -1,0 +1,116 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "QiVision dataset manifest (WI-P004-002)",
+  "description": "Registers a test dataset. This schema does NOT define the Data Contract, the Recording Format or any production data encoding (WI-P004-002 §2).",
+  "type": "object",
+  "required": ["schema_version","work_item","dataset_id","dataset_version","source_kind",
+               "license","provenance","payload","logical_type","shape",
+               "invalid_value_policy","candidate_contract_version","revalidation_required"],
+  "properties": {
+    "schema_version": {"const": "1.0"},
+    "work_item": {"type": "string"},
+    "dataset_id": {"type": "string", "description": "Unique across the registry"},
+    "dataset_version": {"type": "string"},
+    "dataset_kind": {"enum": ["single_sample", "replay_2d"],
+      "description": "Registry classification only. replay_2d requires a separate test-fixture sequence index and does not define Recording Format."},
+    "source_kind": {"enum": ["real","synthetic","derived"]},
+    "synthetic_disclaimer": {"type": "string",
+      "description": "Required when source_kind = synthetic"},
+    "generation_status": {"enum": ["generated","planned"],
+      "description": "'planned' means no payload exists yet; content_hash must stay null"},
+    "generation_note": {"type": "string"},
+    "reproduce_command": {"type": "string",
+      "description": "Required for planned datasets"},
+    "license": {
+      "type": "object",
+      "required": ["spdx_id","holder","redistribution","third_party_content"],
+      "properties": {
+        "spdx_id": {"type": "string"},
+        "holder": {"type": "string"},
+        "redistribution": {"type": "string"},
+        "third_party_content": {"type": "string"}
+      },
+      "description": "A dataset with incomplete licensing must not enter the usable set (§6.5)"
+    },
+    "provenance": {
+      "type": "object",
+      "required": ["origin","acquired_from_device","contains_personal_data","contains_customer_data"],
+      "properties": {
+        "origin": {"type": "string"},
+        "generator_name": {"type": "string"},
+        "generator_version": {"type": "string"},
+        "algorithm": {"type": "string"},
+        "seed": {"type": "integer"},
+        "parameters": {"type": "object"},
+        "acquired_from_device": {"type": "boolean"},
+        "device_identifier_class": {"type": "string",
+          "description": "Device CLASS for real datasets. Never a serial number."},
+        "contains_personal_data": {"const": false},
+        "contains_customer_data": {"const": false}
+      }
+    },
+    "payload": {
+      "type": "object",
+      "required": ["uri","committed_to_git","encoding","byte_size","content_hash"],
+      "properties": {
+        "uri": {"type": "string",
+          "description": "repo:<relative-path> for committed payloads, or a controlled artifact URI. Never a local absolute path."},
+        "committed_to_git": {"type": "boolean"},
+        "encoding": {"type": "string"},
+        "encoding_note": {"type": "string"},
+        "component_type": {"type": "string"},
+        "byte_size": {"type": "integer", "minimum": 0},
+        "byte_size_is_estimate": {"type": "boolean"},
+        "content_hash": {
+          "type": "object",
+          "required": ["algorithm"],
+          "properties": {
+            "algorithm": {"const": "sha256"},
+            "value": {"type": ["string","null"]},
+            "status": {"enum": ["not_computed"]},
+            "note": {"type": "string"}
+          }
+        }
+      }
+    },
+    "logical_type": {"enum": ["PointCloud","Image2D","DepthMap"]},
+    "sequence": {
+      "type": "object",
+      "required": ["index_schema_version","frame_count","comparison_profile_id","replay_origin_status"],
+      "properties": {
+        "index_schema_version": {"const": "qivision.synthetic-replay-index/1"},
+        "frame_count": {"type": "integer", "minimum": 2},
+        "comparison_profile_id": {"type": "string", "minLength": 1},
+        "replay_origin_status": {"const": "CANDIDATE"}
+      }
+    },
+    "shape": {"type": "object"},
+    "field_set": {"type": ["array","null"], "items": {"type": "string"}},
+    "field_set_name": {"type": ["string","null"]},
+    "organized": {"type": ["boolean","null"]},
+    "invalid_value_policy": {"type": "string"},
+    "units": {"type": "object"},
+    "candidate_contract_version": {"type": "string",
+      "description": "Must mark the contract as CANDIDATE while DC-1~DC-14 are unapproved"},
+    "revalidation_required": {"const": true},
+    "revalidation_reason": {"type": "string"}
+  },
+  "allOf": [
+    {
+      "if": {"properties": {"dataset_kind": {"const": "replay_2d"}},
+             "required": ["dataset_kind"]},
+      "then": {
+        "required": ["sequence"],
+        "properties": {
+          "logical_type": {"const": "Image2D"},
+          "payload": {
+            "properties": {
+              "encoding": {"const": "interim-test-replay-index-v0"},
+              "component_type": {"const": "json-utf8"}
+            }
+          }
+        }
+      }
+    }
+  ]
+}

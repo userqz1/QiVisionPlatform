@@ -1,0 +1,4 @@
+$ python tools/p004-readiness/p004_readiness.py check-perf-ref tests/p004-readiness/perf-ref-samples/valid-reference.json --repo-root .
+--- valid-reference.json: PASS (cites a registered registry_id + machine_id)
+PERF-REF: OK
+exit_code=0

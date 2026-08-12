@@ -1,0 +1,31 @@
+# validate_manifest.py --dir docs/gates/environment/manifests — raw output
+# python: Python 3.12.10
+# branch: claude/wi-p004-001  base: 622c6f7
+
+--- linux-x64-builder.template.json ---
+  role            : linux-builder
+  machine_label   : linux-build-tbd
+  collected_at_utc: 2026-08-11T16:00:00Z
+  not_recorded    : 19  ['os.distribution', 'os.kernel', 'os.architecture', 'os.glibc', 'cpu.model', 'cpu.cores', 'memory.total_kb', 'gpu.controllers', 'gpu.nvidia_driver', 'toolchain.gcc', 'toolchain.clang', 'toolchain.cmake', 'toolchain.ninja', 'toolchain.dotnet', 'toolchain.git', 'toolchain.python3', 'locale.lang', 'observability.perf', 'observability.strace']
+  sensitive hits  : 0
+  RESULT: PASS (schema valid, no sensitive fields)
+
+--- target-ipc.template.json ---
+  role            : target-ipc
+  machine_label   : target-ipc-tbd
+  collected_at_utc: 2026-08-11T16:00:00Z
+  not_recorded    : 22  ['os.distribution', 'os.kernel', 'os.architecture', 'os.glibc', 'cpu.model', 'cpu.cores', 'memory.total_kb', 'gpu.controllers', 'gpu.nvidia_driver', 'gpu.vram_bytes', 'display.panel', 'display.refresh_rate_hz', 'toolchain.gcc', 'toolchain.clang', 'toolchain.cmake', 'toolchain.ninja', 'toolchain.dotnet', 'toolchain.git', 'toolchain.python3', 'locale.lang', 'observability.perf', 'observability.strace']
+  sensitive hits  : 0
+  RESULT: PASS (schema valid, no sensitive fields)
+
+--- windows-dev-01.json ---
+  role            : windows-dev
+  machine_label   : dev-win-01
+  collected_at_utc: 2026-08-11T16:11:37Z
+  not_recorded    : 2  ['toolchain.ninja', 'toolchain.msvc_cl']
+  sensitive hits  : 0
+  RESULT: PASS (schema valid, no sensitive fields)
+
+OVERALL: PASS
+
+exit=0
