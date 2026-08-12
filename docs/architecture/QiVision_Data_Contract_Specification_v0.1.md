@@ -174,12 +174,30 @@ Organized 点云的规范写入方必须把无效位置的 X/Y/Z **全部写为 
 | `wall_clock_ns` | UTC 纳秒，可选 | 记录、报表、人读和尽力跨机器对齐 | 仅在同步误差已知时 |
 | `device_time` | 设备原始值 + tick 频率 + 设备时钟域，可选 | 诊断、硬触发/PTP分析、重新映射 | 否 |
 | `time_quality` | 质量枚举 + `uncertainty_ns` | 说明事件时间如何得到及误差上界 | — |
+| `event_time_semantics` | 事件语义枚举 | 说明`event_time_ns`代表曝光、采集、接收还是派生参考时刻 | — |
+| `clock_mapping_ref` | 不可变时钟映射引用，可选 | 解释跨时钟域推导使用的映射版本、有效区间与误差 | 按映射声明 |
+| `acquisition_interval_ns` | 从事件参考时刻起的采集持续时间，可选 | 表达非瞬时采集的整体时间区间 | — |
+| `temporal_model_ref` | 版本化采集时间模型引用，可选 | 表达滚动快门、线扫等非同时采集的行/线时间关系 | — |
 
 理由：
 
 - **设备时钟不可作权威**：不同厂商纪元不同、存在漂移、断线重连后跳变，且多设备之间无共同基准。
 - **UTC 墙钟不可作权威**：会被 NTP 校正**向后跳变**，导致"后采集的帧时间戳更早"，破坏排序与间隔计算。
 - **单调钟是同一 Runtime 内排序的权威**，但不能脱离 `clock_domain_id` 跨进程启动周期比较。RunRecord 必须保存单调时间、时钟域，以及可用时的 UTC 映射。
+
+当`event_time_ns`由设备/PTP/其他时钟域映射到Runtime单调钟时，`clock_mapping_ref`是必需字段；直接由同一Runtime单调钟观察到的`host-event`/`host-receive`不需要伪造映射引用。该引用至少解析到以下不可变事实：
+
+```text
+ClockMapping
+├── mapping_id / revision
+├── source_clock_domain / target_clock_domain
+├── source_valid_interval
+├── mapping_model / parameters
+├── uncertainty_ns
+└── exact_source_artifact_hash
+```
+
+同一个`mapping_id/revision`不得原地改写。映射更新后产生新revision；每个DataObject引用实际使用的revision。映射引用只证明转换依据，不把不同Runtime的单调时间自动变成可比较；跨机器比较仍必须检查共同时间基准、有效区间与不确定度。
 
 `time_quality` 至少包含：
 
@@ -191,9 +209,26 @@ host-receive            仅知道数据到达主机的时间
 derived                 派生数据继承或选择输入参考时间
 ```
 
-**采集型图像、DepthMap 的目标事件语义是曝光开始。** 如果设备不能提供或可靠推导曝光开始，插件必须使用实际可证明的语义与质量，例如 `host-receive`，不得把接收时间伪装成曝光开始。曝光时长在设备可提供时使用一等可选字段 `exposure_time_ns`，需要曝光中点的算法据此计算；字段缺失表示能力不足，不填假值。
+`event_time_semantics`至少包含：
 
-非成像事件使用其自然发生时刻；派生数据的参考时间规则见 §2 的来源追踪。一个通用 `event_time_ns` 不能脱离数据类型和 `time_quality` 被解释为“永远是曝光开始”。
+```text
+exposure-start        全局同时曝光的开始
+exposure-midpoint     全局同时曝光的中点
+exposure-end          全局同时曝光的结束
+acquisition-start     滚动快门、线扫或其他区间采集的开始参考
+acquisition-end       区间采集的结束参考
+host-receive          主机收到数据的时刻
+event-occurrence      非成像事件自然发生时刻
+derived-reference     派生/融合数据选择的参考时刻
+```
+
+`time_quality`回答“这个时间如何得到、误差多大”，`event_time_semantics`回答“这个时间代表什么”；二者都必须携带且不得互相推断。例如`device-derived`既可能是`exposure-start`也可能是`acquisition-start`，不能只凭质量枚举猜事件含义。
+
+**全局快门的面阵图像和对应DepthMap的目标事件语义是`exposure-start`。** 如果设备不能提供或可靠推导，插件必须使用实际可证明的语义与质量，例如`host-receive`，不得把接收时间伪装成曝光开始。曝光时长在设备可提供时使用一等可选字段`exposure_time_ns`；需要曝光中点的算法据此计算，字段缺失表示能力不足，不填假值。
+
+滚动快门、线扫和其他非同时采集数据不得冒充全帧单一曝光。它们的`event_time_ns`默认以`acquisition-start`为参考；已知时必须携带`acquisition_interval_ns`。若生产者或消费者声称可以做逐行/逐线时间定位，还必须携带`temporal_model_ref`，解析到版本化的行/线时间函数、方向、周期/曝光参数及配置revision。若只能证明采集结束或主机接收，则使用实际语义；区间或模型缺失时，消费者不得声称相应粒度的精确同步。
+
+非成像事件使用其自然发生时刻；派生数据的参考时间规则见 §2 的来源追踪。一个通用`event_time_ns`不能脱离`event_time_semantics`、`time_quality`和数据类型被解释为“永远是曝光开始”。
 
 **多设备同步**：第一版**不承诺硬件级同步**，只承诺同一 Runtime 进程内单调钟可比。Device Plugin 通过 Manifest 声明同步能力：
 
@@ -201,7 +236,9 @@ derived                 派生数据继承或选择输入参考时间
 syncCapability: none | software | hardware-trigger | ptp
 ```
 
-`sequence_id`：在明确的 `stream_id` 内严格递增，用于丢帧、重复和乱序检测；不跨流比较。设备源流通常一设备一采集流，派生节点的每个输出端口拥有自己的流，不继承输入的序号。
+`stream_id`标识**一次生产者输出端口的流实例**。Runtime重启、Plugin Host重启、设备重连、输出端口重新实例化，以及任何可能让序号复位或连续性无法证明的边界，都必须生成新的`stream_id`；不得复用旧流ID后从较小序号重新开始。Replay也必须生成新流，通过正式`ReplayOrigin`追溯原流。
+
+`sequence_id`在明确的`stream_id`内严格递增，用于重复、乱序和间隔诊断；不要求连续，允许因采集、调度、预览或记录策略出现间隔。间隔只能证明该流观察到序号缺口，不能单独证明数据在哪一层丢失。不同流之间不得比较或按相等序号配对；计数空间耗尽前必须开启新`stream_id`，禁止回绕。设备源流通常一设备一采集流，派生节点的每个输出端口拥有自己的流，不继承输入序号。
 
 ---
 
@@ -219,8 +256,12 @@ DataHeader
 ├── clock_domain_id          Runtime 实例/启动周期的时钟域
 ├── wall_clock_ns?           可选 UTC 时间
 ├── time_quality             时间来源与质量
+├── event_time_semantics     该时间代表的事件含义
 ├── uncertainty_ns?          可选误差上界
 ├── device_time?             原始值、tick 频率、设备时钟域和回绕信息
+├── clock_mapping_ref?       跨时钟域推导实际使用的不可变映射
+├── acquisition_interval_ns? 非瞬时采集的整体持续时间
+├── temporal_model_ref?      非同时采集的版本化行/线时间模型
 ├── coordinate_frame         数据所处 frame；无空间语义时为 frame:none
 ├── calibration_revision?    解释 frame/内参所需的标定版本
 ├── producer                 节点实例 ID + 输出端口 ID
@@ -368,13 +409,17 @@ ErrorResult         结构化错误（见总体架构 §10）
 
 ```text
 ComparisonProfile
-├── profile_id / version
+├── profile_id / version / content_hash
+├── profile_usage: validation | equivalence | both
 ├── applies_to: logical_type + schema range + field path
 ├── rule: exact | abs_rel | ulp | domain_specific | statistical
 ├── abs_tolerance / rel_tolerance / max_ulp?   按rule选择
 ├── nan / infinity / signed_zero policy
 ├── collection_order / matching policy
 ├── rotation / pose comparison policy?
+├── quaternion_unit_policy?
+│   ├── action: reject | normalize-within-tolerance | accept-within-tolerance
+│   └── norm_tolerance
 └── determinism_class: bitwise | tolerance | statistical | not_comparable
 ```
 
@@ -385,7 +430,10 @@ ComparisonProfile
 - 四元数必须按旋转等价比较，`q`与`-q`不能仅因逐元素不同而判失败；位姿可使用平移距离与旋转角误差等领域规则；
 - 无序点集、候选集合和检测框必须明确顺序或匹配策略，不能先按数组下标比较再补容差；
 - `statistical`只适用于明确声明非确定性的GPU/DNN等结果，必须给样本规模、分布指标和通过规则，不能把单次差异隐藏为“统计等价”；
-- Profile属于算法/节点Manifest、验收规格或Conformance测试向量的版本化输入。修改Profile不能悄悄改写既有基线，必须留下审计和证据版本。
+- `profile_usage`必须与调用场景匹配：DC-12四元数输入合法化只消费`validation|both`；跨平台/跨版本结果比较只消费`equivalence|both`。接收方对非有限或零范数四元数始终拒绝，不能被容差放行；有限非零输入才按`quaternion_unit_policy`处理；
+- `not_comparable`只表示“本Profile不产生数值等价结论”，不得计为PASS、不得提高通过率，也不得掩盖结构不等价；调用方必须报告`NO_NUMERIC_CONCLUSION`或等价的非通过终态；
+- Profile属于算法/节点Manifest、验收规格或Conformance测试向量的版本化输入。执行或验收开始前，必须绑定`profile_id + version + content_hash`；`content_hash`基于被执行的不可变Profile制品原始字节。结果产生后不得换Profile、放宽容差或改变匹配策略再声称原执行通过；
+- 修改Profile不能悄悄改写既有基线，必须产生新version/content_hash，并留下与运行或验收证据的绑定记录。
 
 Gate A的Mock链路首先验证结构等价和ComparisonProfile执行机制；真实算法接入后再由其规格提供字段级Profile。本文不在脱离算法、硬件和精度预算的情况下编造一个全局容差。
 
@@ -423,6 +471,9 @@ Gate A的Mock链路首先验证结构等价和ComparisonProfile执行机制；�
 | organized 无效占位 | 写入方生成 XYZ 全 NaN；读取方将任一非有限位置分量判为无效，并忽略该索引的全部辅助属性 |
 | 时间域与顺序 | 同一 `clock_domain_id` 内时间不回退；同一 `stream_id` 内 `sequence_id` 严格递增 |
 | 时间质量 | 设备不支持曝光开始时，不得把 host-receive 标注成硬件曝光时间 |
+| 时钟映射追溯 | 跨域推导的事件时间引用实际mapping revision；映射更新后旧数据仍可恢复原转换依据 |
+| 事件时间语义 | 同一time_quality下可区分曝光、区间采集与接收时刻；滚动快门/线扫缺少temporal model时不得宣称逐行精确同步 |
+| 流实例生命周期 | Runtime/Plugin Host重启、设备重连与序号可能复位时生成新stream_id；序号间隔不被误判为特定层丢失 |
 | 多输入可追溯 | 图像+点云、双相机等融合结果保留全部直接输入引用及参考时间选择 |
 | 坐标森林 | 未标定 frame 可独立存在；不连通 frame 变换明确失败 |
 | 变换方向 | `T_target_source` 在已知点和已知旋转上满足列向量公式 |
@@ -433,6 +484,8 @@ Gate A的Mock链路首先验证结构等价和ComparisonProfile执行机制；�
 | 编译约束 | CI 检查未启用破坏 NaN 语义的快速数学选项 |
 | 跨语言往返 | C++ / C# / Python 绑定读写同一缓冲，数值与语义一致 |
 | 等价判定 | 结构字段按严格规则比较；浮点、旋转、集合和非确定性结果只能按已登记ComparisonProfile比较 |
+| Profile防绕 | Profile在结果前绑定ID/版本/内容哈希；结果后调宽容差不能改写原结论；not_comparable不产生PASS |
+| Profile用途 | 四元数输入验证只接受validation/both，结果等价只接受equivalence/both；非有限与零范数始终拒绝 |
 
 ---
 
@@ -450,12 +503,12 @@ Gate A的Mock链路首先验证结构等价和ComparisonProfile执行机制；�
 | DC-6 | 深度无效值 | NaN 唯一权威；Confidence 独立 | ☑ [DR-DC-S-001](./decisions/DR-DC-S-001.md) |
 | DC-7 | 点云无效点 | unorganized 不含；organized 写 XYZ 全 NaN，读取时任一位置分量非有限即无效，辅助属性忽略 | ☑ [DR-DC-S-001](./decisions/DR-DC-S-001.md) |
 | DC-8 | 深度值语义 | 沿光轴 Z 距离，非欧氏距离 | ☑ [DR-DC-S-001](./decisions/DR-DC-S-001.md) |
-| DC-9 | 权威时钟 | 主机单调钟 + clock domain；UTC与设备原始时间可选并存 | ☐ |
-| DC-10 | 采集时间语义 | 图像目标为曝光开始；必须携带实际质量，禁止伪造 | ☐ |
+| DC-9 | 权威时钟 | 主机单调钟 + clock domain；UTC与设备原始时间可选并存；跨域推导引用不可变ClockMapping | ☐ |
+| DC-10 | 采集时间语义 | 时间质量与事件语义分离；全局快门目标曝光开始；滚动快门/线扫显式TemporalModel；禁止伪造 | ☐ |
 | DC-11 | 数值精度 | 载荷可 float32；标定、几何、测量与变换 float64 | ☑ [DR-DC-S-001](./decisions/DR-DC-S-001.md) |
 | DC-12 | 旋转与变换表示 | 有限单位四元数 `(x,y,z,w)`；欧拉角显式顺序；方向显式；归一化容差依赖 DC-14 | ☑ [DR-DC-S-001](./decisions/DR-DC-S-001.md) |
-| DC-13 | 来源追踪 | 新 data_id + producer + 多输入 lineage；序号按输出流分配 | ☐ |
-| DC-14 | 等价与容差 | 结构等价严格；数值等价使用显式版本化ComparisonProfile；无平台全局隐式容差 | ☐ |
+| DC-13 | 来源追踪 | 新data_id + producer + 多输入lineage；stream_id标识流实例，重启/重连新建；序号流内递增但不要求连续 | ☐ |
+| DC-14 | 等价与容差 | 结构等价严格；Profile预绑定ID/版本/哈希并区分验证/等价用途；not_comparable不算PASS；无全局隐式容差 | ☐ |
 
 ---
 
@@ -491,5 +544,6 @@ Gate A的Mock链路首先验证结构等价和ComparisonProfile执行机制；�
 | v0.1 等价语义修订 | 新增DC-14，区分结构等价与数值等价；以版本化ComparisonProfile定义浮点、旋转、集合与非确定性结果的比较，禁止平台全局隐式容差 |
 | v0.1 DC-S审批前澄清 | 收窄DC-1到物理长度量纲；补中心/非中心投影原点；完成organized点云无效占位；定义四元数非法输入并登记DC-12到DC-14的容差依赖 |
 | v0.1 DC-S批准索引修订 | 发布DR-DC-S-001，冻结DC-1～8、DC-11～12；DC-T四项和完整Data Contract v1.0继续保持未批准 |
+| v0.1 DC-T审批前澄清 | 增加ClockMappingRef、event_time_semantics与非均匀采集TemporalModel；定义stream实例重启规则；ComparisonProfile增加预绑定哈希、用途、四元数策略与not_comparable非通过语义 |
 | v0.1 修订 | 修复开工前一致性问题：时间增加时钟域、质量和真实语义；DataHeader支持多输入来源；坐标关系改为允许未标定系统的有根森林并固定变换方向；分离逻辑语义与ABI/内存布局；区分像素/公制2D类型并冻结精度；DepthMap不再绑定其他图像分辨率 |
 | v0.1 | 首版草案。将总体架构 D7 的待定语义展开为可批准决策，各附可选方案、推荐值、理由与选错代价；定义 DataHeader、核心类型语义、内存所有权、版本规则与一致性测试清单 |
