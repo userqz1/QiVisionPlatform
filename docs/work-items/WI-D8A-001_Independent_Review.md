@@ -3,8 +3,8 @@
 | 项目 | 内容 |
 |---|---|
 | Work Item | `WI-D8A-001` |
-| 标题 | 对D8-A六项索引形成可定位的独立审查报告和待签Decision Record草稿 |
-| 状态 | Ready |
+| 标题 | 对D8-A七项索引形成可定位的独立审查报告和待签Decision Record草稿 |
+| 状态 | Scope修订后待有限复核；旧六项报告不得直接签署 |
 | Builder | Claude（单一独立任务会话） |
 | Reviewer | 另行指定，必须与Builder隔离 |
 | 依赖 | 无；D8-A与DC/DM正交 |
@@ -12,12 +12,13 @@
 
 ## 1. 目标
 
-只读审查`QiVision_3D_Viewer架构与验证方案_v0.1.md`中的D8-A责任边界，为六项索引分别给出PASS/BLOCK及证据，生成Review Report和**未签署**Decision Record草稿。第五项责任边界与第六项明确排除均不得遗漏。
+只读审查`QiVision_3D_Viewer架构与验证方案_v0.1.md`中的D8-A责任边界，为七项索引分别给出PASS/BLOCK及证据，生成Review Report和**未签署**Decision Record草稿。第六项Transport责任边界与第七项明确排除均不得遗漏。已有六项报告只需对新增范围和排除项做有限复核，但源哈希与Decision Record逐项矩阵必须重建。
 
 ## 2. 非目标
 
 - 不评审或批准D8-B。
 - 不选择D3D11/D3D12/Vulkan/OpenGL、HwndHost/D3DImage/独立进程或第三方渲染库。
+- 不选择共享内存、Socket、网络协议、序列化、压缩、GPU共享资源、零拷贝或Transport物理部署形态。
 - 不修改D8源文档、总体架构、Gate、DC/DM或任何代码。
 - 不把Reviewer PASS写成APPROVED。
 
@@ -55,7 +56,7 @@ protected:
 
 ## 6. 验收场景
 
-1. 六项D8-A索引逐项有结论，无打包式“整份通过”。
+1. 七项D8-A索引逐项有结论，无打包式“整份通过”。
 2. 报告能区分责任边界与宿主/后端/性能选择。
 3. 所有BLOCK具有条款、影响和可判定修正。
 4. Decision Record草稿没有APPROVED、签名或虚构批准人。
@@ -72,7 +73,7 @@ Product build: NOT APPLICABLE
 
 - Review Report路径和哈希；
 - D8-A源文件SHA-256；
-- 六项索引覆盖矩阵；
+- 七项索引覆盖矩阵；
 - 未签Decision Record草稿；
 - 未修改受保护文件的Diff证明。
 
@@ -85,7 +86,7 @@ Product build: NOT APPLICABLE
 
 ## 10. Done Checklist
 
-- [ ] 六项索引逐项审查
+- [ ] 七项索引逐项审查
 - [ ] Review Report完整
 - [ ] Decision Record保持未批准
 - [ ] 链接、围栏和哈希核验

@@ -60,7 +60,7 @@ D8-A可以独立先审；D8-B必须等待Gate A Spike证据。D4、D6、D9、D10
 
 ### 2.2 当前启动准备缺口
 
-下表是执行准备状态，不新增架构决策。D8-A清单实际有**6个索引项**（5项责任边界 + 1项明确排除），加上DC 14项和DM 16项，共36个上游决策索引；不能把明确排除项漏算成“默认同意”。此外，A-102～A-104各自还要产生一份Gate A范围的契约批准记录，不能只凭Reviewer PASS进入A-2xx。
+下表是执行准备状态，不新增架构决策。D8-A清单实际有**7个索引项**（6项责任边界 + 1项明确排除），加上DC 14项和DM 16项，共37个上游决策索引；不能把Transport责任边界或明确排除项漏算成“默认同意”。此外，A-102～A-104各自还要产生一份Gate A范围的契约批准记录，不能只凭Reviewer PASS进入A-2xx。
 
 | 类别 | 当前已有 | 尚缺 / 关闭证据 |
 |---|---|---|
@@ -488,4 +488,5 @@ Gate-A-Evidence/
 | v0.1 数据管理与审核修订 | 接入DM-1~DM-16与DC-14；新增五批契约评审与Decision Record；补最小Artifact、隔离Preview、跨进程Lease死亡/挂起、Actuation磁盘隔离、ExternalEffect/Evidence Gap、Artifact/RunRecord崩溃验证、D8-B双路径证据或人类Waiver |
 | v0.1 AI并行治理修订 | P-002改由Integrator自始拥有并禁止Bootstrap预写模块依赖；明确DAG只排序依赖对、按波次配置Builder/Reviewer容量及A-1xx双审查通道 |
 | v0.1 契约预候选修订 | 澄清入口条件约束A-2xx生产实现而不阻塞A-1xx契约工作；A-102～A-104从最小预候选形成经人类批准的Gate A范围快照；P-002开发期TargetFramework不得形成D10既成事实 |
-| v0.1 启动缺口台账 | 登记36个人类评审索引、三份最小预候选、Integrator/Owner、目标环境、数据与Review Eval的当前缺口；Git不替代Decision Record不可变快照 |
+| v0.1 启动缺口台账 | 登记37个人类评审索引、三份最小预候选、Integrator/Owner、目标环境、数据与Review Eval的当前缺口；Git不替代Decision Record不可变快照 |
+| v0.1 D8-A Transport范围修订 | D8-A由5项责任边界扩为6项，显式纳入独立Transport边界并继续排除具体传输机制与部署形态；总评审索引更新为37项 |

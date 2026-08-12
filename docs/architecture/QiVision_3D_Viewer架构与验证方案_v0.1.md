@@ -31,9 +31,10 @@ D8-A 不依赖某张显卡或某个渲染库，可以现在评审。D8-B 涉及 
 2. 重型 3D 由宿主中立的原生 C++/GPU `Viewer3D.Core` 承担；
 3. `Viewer3D.Core` 不属于 Runtime Core；
 4. WPF/Native 之间只传小命令、小事件和版本化 Descriptor；
-5. 本机与远程预览能力分级。
+5. 本机与远程预览能力分级；
+6. `Viewer3D.Transport` 是独立、宿主中立且可替换的预览数据面边界，不属于 WPF Host、`Viewer3D.Core` 或 Runtime Core，也不替代 Data Contract。
 
-**明确不在 D8-A 批准范围内**：D3D11/D3D12/Vulkan/OpenGL 后端、`HwndHost`/`D3DImage`/独立进程宿主、第三方渲染库、性能预算和进程隔离等级。§5.2 的 D3D11 只是 Gate A 原型建议，不是 D8-A 的长期决定。
+**明确不在 D8-A 批准范围内**：D3D11/D3D12/Vulkan/OpenGL 后端、`HwndHost`/`D3DImage`/独立进程宿主、第三方渲染库、性能预算、进程隔离等级，以及共享内存/Socket/网络协议/序列化/压缩/GPU共享资源/零拷贝等具体 Transport 机制与物理部署形态。§5.2 的 D3D11 只是 Gate A 原型建议，不是 D8-A 的长期决定。
 
 一句话原则：
 
@@ -559,7 +560,8 @@ Zebra 官方将 Aurora Vision Studio 描述为具有 3D 能力的图形化工程
 - [ ] 同意 Viewer3D.Core 不进入 Runtime Core
 - [ ] 同意 WPF/Native 之间只传小命令、小事件和 Buffer Descriptor
 - [ ] 同意本机与远程预览能力分级
-- [ ] 确认本次不批准 GPU API、宿主形态、渲染库、性能预算和隔离等级
+- [ ] 同意 Viewer3D.Transport 是独立、宿主中立、可替换的数据面边界，不属于 Host/Core/Runtime Core且不替代Data Contract
+- [ ] 确认本次不批准 GPU API、宿主形态、渲染库、性能预算、隔离等级、具体Transport机制或物理部署形态
 
 以上勾选只作评审索引。D8-A生效必须有绑定本文版本/哈希、逐项范围、人类批准人和UTC时间的Decision Record；Reviewer PASS不等于批准。
 
@@ -581,3 +583,4 @@ Zebra 官方将 Aurora Vision Studio 描述为具有 3D 能力的图形化工程
 |---|---|
 | v0.1 | 首版。拆分 D8-A Viewer 责任边界与 D8-B WPF 宿主形态；定义 WPF Host、Native Core、Transport、Runtime Preview Service、本机/远程数据路径、Render Snapshot、GPU 背压、Picking/Airspace、静态/动态性能矩阵；纳入 Microsoft WPF 互操作约束及商业厂商公开证据边界 |
 | v0.1 审核修订 | 明确 D8-A 不包含 D3D11 等后端选型；D8-B 区分技术可行性与宿主选型 Gate，引入双路径证据/人类 Waiver；补充 Preview Pool 隔离和按 Runtime 生命周期解释的故障注入矩阵 |
+| v0.1 Transport范围一致性修订 | 将独立、宿主中立、可替换的Viewer3D.Transport责任边界纳入D8-A索引；同时明确不批准任何具体传输机制、零拷贝方案或物理部署形态 |

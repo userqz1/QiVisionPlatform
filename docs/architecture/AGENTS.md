@@ -56,7 +56,7 @@
 
 - D8-A 尚待批准：推荐 WPF 只做 Viewer Host，重型点云由原生 `Viewer3D.Core` 渲染，数据经 `Viewer3D.Transport`。
 - D8-B 尚待 Gate A：使用相同 Native Core 比较 `HwndHost`、`D3DImage`/合成和必要时的独立 Viewer 进程。
-- D8-A若批准，不包含D3D11等GPU后端、宿主形态、第三方渲染库、性能预算或隔离等级。
+- D8-A若批准，只包含Host/Core/Transport责任边界；不包含D3D11等GPU后端、宿主形态、第三方渲染库、性能预算、隔离等级、具体Transport机制或物理部署形态。
 - D8-B不能因第一条路径通过提前结案；HwndHost与合成路径必须有可比较证据，或缺失路径有经人类批准的Waiver。
 - 静态点云旋转不能代替动态更新性能；必须分别测试 1/5/10/30 Hz、本机共享内存和远程 LOD。
 - 不得将“厂商提供 WPF/.NET 控件”写成“厂商完整 Studio 使用 WPF”，除非有官方明确证据。

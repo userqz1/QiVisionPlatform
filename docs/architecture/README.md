@@ -85,7 +85,7 @@ flowchart LR
 
 **三份最小预候选**：C-WORKFLOW、C-PROJECT、C-PROTOCOL现已有带稳定条款ID的评审靶子，避免A-102～A-104从空白页起草。它们只登记核心语义、上游依赖、开放项和Conformance入口；DC/DM批准后仍须由各A-1xx工作项补机器可读定义和测试向量，经过独立审查及Human Contract Owner对Gate A最小范围的Decision Record批准，才能关闭A-2xx生产实现入口。有限范围批准不等于完整契约v1.0发布。
 
-其余待决：D8 已拆分为 **D8-A Viewer责任边界**（WPF Host + Native Core + Transport，可先评审且明确不包含D3D11等后端选型）与 **D8-B 宿主形态**（阶段A必须比较 `HwndHost`、`D3DImage`/合成，或对缺失路径形成经人类批准的Waiver；独立进程按隔离收益决定）；另有 D9节点画布组件、D4认证伙伴Plugin SDK开放范围、D6首个参考工业通信适配器、D10 .NET发布形态、D11平台性能预算（阶段A测量、阶段B前冻结）。
+其余待决：D8 已拆分为 **D8-A Viewer责任边界**（WPF Host + Native Core + 独立Transport，可先评审；只批准边界，不批准GPU后端、Transport机制或部署形态）与 **D8-B 宿主形态**（阶段A必须比较 `HwndHost`、`D3DImage`/合成，或对缺失路径形成经人类批准的Waiver；独立进程按隔离收益决定）；另有 D9节点画布组件、D4认证伙伴Plugin SDK开放范围、D6首个参考工业通信适配器、D10 .NET发布形态、D11平台性能预算（阶段A测量、阶段B前冻结）。
 
 ## 相关代码库
 
