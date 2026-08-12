@@ -1,0 +1,11 @@
+{
+  "case_id": "DATA-NEG-PIXEL-METRIC",
+  "expected_rule": "PIXEL_METRIC_SEPARATION",
+  "subject": {
+    "object_kind": "type-registration-proposal",
+    "data_type_id": "qivision.data.metric-point2d",
+    "coordinate_space": "pixel",
+    "coordinate_unit": "px",
+    "length_unit": "none"
+  }
+}

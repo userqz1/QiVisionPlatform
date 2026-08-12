@@ -1,0 +1,5 @@
+{
+  "case_id": "DATA-NEG-VIEW-RANGE",
+  "expected_rule": "BUFFER_RANGE_BOUNDS",
+  "subject": {"contract_version":"qivision.data.gatea/0.1","object_kind":"buffer-view","view_id":"view.range-bad","handle_ref":"handle.1","lease_ref":"lease.1","generation_token":"generation.1","runtime_epoch":"runtime.boot-001","logical_element_type":"uint8","element_size_bytes":1,"shape":[2,2],"byte_strides":[4,1],"byte_offset":0,"valid_byte_length":4,"storage_domain":"cpu","mapping_access":"read-only","layout_id":"bytes","planes":[]}
+}

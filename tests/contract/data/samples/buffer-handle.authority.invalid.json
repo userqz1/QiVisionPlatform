@@ -1,0 +1,5 @@
+{
+  "case_id": "DATA-NEG-HANDLE-AUTHORITY",
+  "expected_rule": "BUFFER_HANDLE_NOT_AUTHORITY",
+  "subject": {"contract_version":"qivision.data.gatea/0.1","object_kind":"buffer-handle","handle_id":"handle.bad","pool_class":"production","generation_token":"generation.1","runtime_epoch":"runtime.boot-001","access_authority":true}
+}

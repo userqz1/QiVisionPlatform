@@ -1,0 +1,32 @@
+WI-A101-DATA-MACHINE-PROJECTION-001 Evidence v2 migration integrity
+Baseline: f24d9c747e7b16f187a5ba35598ee2f20419d6f8
+Reviewed source: 8e92e09c8e96929a5fc4dfb0de80fb29e39df8af
+Audited subject: b069efc188bd1a422001059e55fad69a8eaf6885
+
+Source commits migrated in order without conflict:
+  b9035c7 -> 10e1fb679802c911e8030b35e6a44bedf0d80805  feat(data): add Gate A machine projection
+  457e017 -> 6b111f52b729036c4d81c14c813e197adeb91f04  fix(data): validate conformance schema mutations
+  8e92e09 -> 1c1cbd9ec8bef0c73dfc0fb3dd6129b3265621c4  docs(data): align final evidence ledger
+
+Evidence v2 status synchronization:
+  b069efc188bd1a422001059e55fad69a8eaf6885  docs(data): prepare A101 evidence v2 subject
+
+Command:
+  git diff --quiet 8e92e09c8e96929a5fc4dfb0de80fb29e39df8af..b069efc188bd1a422001059e55fad69a8eaf6885 -- contracts/data tests/contract/data
+Exit code: 0
+Result: PASS; DataTypeId Registry, schemas, validators, vectors and samples are byte-identical to the independently reviewed source.
+
+Command:
+  git diff --name-status 8e92e09c8e96929a5fc4dfb0de80fb29e39df8af..b069efc188bd1a422001059e55fad69a8eaf6885 -- contracts/data tests/contract/data docs/work-items/WI-A101-DATA-MACHINE-PROJECTION-001.md
+Exit code: 0
+Output:
+  M  docs/work-items/WI-A101-DATA-MACHINE-PROJECTION-001.md
+Result: PASS; only Work Item Evidence-v2 authority and review status changed within the A-101 reviewed path set.
+
+Command:
+  git ls-tree -r --name-only 8e92e09c8e96929a5fc4dfb0de80fb29e39df8af -- artifacts/evidence/WI-A101-DATA-MACHINE-PROJECTION-001
+Exit code: 0
+Output: empty
+Result: PASS; the original Git-ignored v1 Evidence was not a tracked authority and was not migrated.
+
+External review input supplied to this migration: the final independent limited review of the A-101 domain source passed and RV-A101-R2-P2-01 was closed. This Builder records that input but does not act as the Reviewer and does not extend it to the new Evidence-v2 envelope.

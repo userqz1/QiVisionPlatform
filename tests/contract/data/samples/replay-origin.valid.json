@@ -1,0 +1,15 @@
+{
+  "case_id": "DATA-SAMPLE-REPLAY-ORIGIN-VALID",
+  "subject": {
+    "contract_version": "qivision.data.gatea/0.1",
+    "object_kind": "replay-origin",
+    "source_recording_id": "recording.smoke.0001",
+    "original_data_id": "data.camera.original.0001",
+    "original_stream_id": "stream.camera.original",
+    "original_sequence_id": 41,
+    "original_event_time_ns": 990000,
+    "original_clock_domain_id": "device.camera-a.boot-003",
+    "artifact_ref": "artifact.frame.0001",
+    "replay_clock_mapping_ref": "mapping.replay.0001"
+  }
+}

@@ -1,0 +1,4 @@
+{
+  "case_id": "DATA-SAMPLE-TRANSFORM-VALID",
+  "subject": {"contract_version":"qivision.data.gatea/0.1","object_kind":"transform","source_frame":"camera:camera-a","target_frame":"world","direction":"T_target_source","vector_convention":"column-vector","translation_mm":[10.0,20.0,30.0],"rotation_xyzw":[0.0,0.0,0.0,1.0],"quaternion_validation_profile_ref":"profile.quaternion-input/1","calibration_revision":"calibration.camera-a.rev-4"}
+}

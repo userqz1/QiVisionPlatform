@@ -1,0 +1,110 @@
+{
+  "schema_version": "qivision.evidence-manifest/2",
+  "work_item": "WI-A101-DATA-MACHINE-PROJECTION-001",
+  "audited_commit": "b069efc188bd1a422001059e55fad69a8eaf6885",
+  "artifacts": [
+    {
+      "id": "migration-integrity",
+      "path": "artifacts/evidence/WI-A101-DATA-MACHINE-PROJECTION-001/v2-migration-integrity.log",
+      "sha256": "E0746A66744CB24A14C2681866DE4C48F15F13A0EE05B2677A09D141CCAA8616"
+    },
+    {
+      "id": "data-validation",
+      "path": "artifacts/evidence/WI-A101-DATA-MACHINE-PROJECTION-001/v2-data-validation.log",
+      "sha256": "6C628FD6C46374D4A54D50CCB7BE03EF4B34ED566BF590D90F9C9C47D9E5BDD9"
+    },
+    {
+      "id": "contract-candidates",
+      "path": "artifacts/evidence/WI-A101-DATA-MACHINE-PROJECTION-001/v2-contract-candidates.log",
+      "sha256": "CC2BACC346BEB0A2D3790105F021B932EC50052621615FEF7C28ACA2B9ED1F90"
+    },
+    {
+      "id": "repository-integrity",
+      "path": "artifacts/evidence/WI-A101-DATA-MACHINE-PROJECTION-001/v2-repository-integrity.log",
+      "sha256": "E038E8B2262E342943CF9F4660714DC051619E8E775D6D16AEAADC11E6E3A47B"
+    },
+    {
+      "id": "subject-governance",
+      "path": "artifacts/evidence/WI-A101-DATA-MACHINE-PROJECTION-001/v2-subject-governance.log",
+      "sha256": "B5E960F4EE4DFD55BE4A2BE71CBA7DBCD01713D1D210860CCB52F322AC18897D"
+    }
+  ],
+  "required_checks": [
+    {
+      "id": "REQ-DATA-VALIDATION",
+      "kind": "command",
+      "command": "node tests/contract/data/validate-data-contract.mjs",
+      "exit_code": 0,
+      "status": "PASS",
+      "evidence_ids": ["data-validation"]
+    },
+    {
+      "id": "REQ-GATEA-CONTRACT-CANDIDATES",
+      "kind": "command",
+      "command": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools\\contract-validation\\Test-GateAContractCandidates.ps1 -RepositoryRoot .",
+      "exit_code": 0,
+      "status": "PASS",
+      "evidence_ids": ["contract-candidates"]
+    },
+    {
+      "id": "REQ-SUBJECT-GOVERNANCE",
+      "kind": "command",
+      "command": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools\\governance\\Invoke-QiVisionGovernanceCheck.ps1 -RepositoryRoot . -BaseRef f24d9c747e7b16f187a5ba35598ee2f20419d6f8 -WorkItemPath docs\\work-items\\WI-A101-DATA-MACHINE-PROJECTION-001.md -EnforceBootstrapIsolation",
+      "exit_code": 0,
+      "status": "PASS",
+      "evidence_ids": ["subject-governance"]
+    },
+    {
+      "id": "REQ-UTF8-MARKDOWN-JSON",
+      "kind": "check-bundle",
+      "commands": [
+        "$strict = New-Object System.Text.UTF8Encoding($false, $true)\n$files = Get-ChildItem -LiteralPath contracts/data,tests/contract/data -Recurse -File\n$jsonCount = 0\nforeach ($file in $files) {\n  $text = $strict.GetString([System.IO.File]::ReadAllBytes($file.FullName))\n  if ($file.Extension -eq '.json') {\n    [void]($text | ConvertFrom-Json)\n    $jsonCount += 1\n  }\n}\nWrite-Output (\"STRICT_UTF8 PASS files={0}\" -f $files.Count)\nWrite-Output (\"JSON_PARSE PASS files={0}\" -f $jsonCount)",
+        "powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools\\contract-validation\\Test-GateAContractCandidates.ps1 -RepositoryRoot .",
+        "powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools\\governance\\Invoke-QiVisionGovernanceCheck.ps1 -RepositoryRoot . -BaseRef f24d9c747e7b16f187a5ba35598ee2f20419d6f8 -WorkItemPath docs\\work-items\\WI-A101-DATA-MACHINE-PROJECTION-001.md -EnforceBootstrapIsolation"
+      ],
+      "exit_codes": [0, 0, 0],
+      "status": "PASS",
+      "evidence_ids": ["repository-integrity", "contract-candidates", "subject-governance"]
+    },
+    {
+      "id": "REQ-DIFF-PROTECTED",
+      "kind": "check-bundle",
+      "commands": [
+        "git diff --check f24d9c747e7b16f187a5ba35598ee2f20419d6f8..b069efc188bd1a422001059e55fad69a8eaf6885",
+        "git diff --quiet 8e92e09c8e96929a5fc4dfb0de80fb29e39df8af..b069efc188bd1a422001059e55fad69a8eaf6885 -- contracts/data tests/contract/data",
+        "powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools\\governance\\Invoke-QiVisionGovernanceCheck.ps1 -RepositoryRoot . -BaseRef f24d9c747e7b16f187a5ba35598ee2f20419d6f8 -WorkItemPath docs\\work-items\\WI-A101-DATA-MACHINE-PROJECTION-001.md -EnforceBootstrapIsolation"
+      ],
+      "exit_codes": [0, 0, 0],
+      "status": "PASS",
+      "evidence_ids": ["migration-integrity", "repository-integrity", "subject-governance"]
+    },
+    {
+      "id": "REQ-EVIDENCE-V2-ENVELOPE",
+      "status": "NOT_VERIFIED",
+      "reason": "The final envelope HEAD, canonical Manifest route and Git blob hashes require layer-3 Reviewer or CI attestation after this immutable envelope commit; they cannot be recursively attested inside the envelope."
+    },
+    {
+      "id": "REQ-INDEPENDENT-L3-SEMANTIC",
+      "kind": "external-review",
+      "status": "PASS",
+      "evidence_ids": ["migration-integrity"]
+    },
+    {
+      "id": "REQ-INDEPENDENT-V2-ENVELOPE-REVIEW",
+      "status": "NOT_VERIFIED",
+      "reason": "The original A-101 Reviewer has not yet reviewed this Evidence-v2 envelope; Reviewer PASS and EVIDENCE-002 must remain external."
+    }
+  ],
+  "acceptance": [
+    {"id": "AC-01", "status": "PASS", "evidence_ids": ["data-validation"]},
+    {"id": "AC-02", "status": "PASS", "evidence_ids": ["data-validation", "contract-candidates"]},
+    {"id": "AC-03", "status": "PASS", "evidence_ids": ["data-validation"]},
+    {"id": "AC-04", "status": "PASS", "evidence_ids": ["data-validation"]},
+    {"id": "AC-05", "status": "PASS", "evidence_ids": ["data-validation"]},
+    {"id": "AC-06", "status": "PASS", "evidence_ids": ["data-validation"]},
+    {"id": "AC-07", "status": "PASS", "evidence_ids": ["data-validation"]},
+    {"id": "AC-08", "status": "PASS", "evidence_ids": ["data-validation"]},
+    {"id": "AC-09", "status": "PASS", "evidence_ids": ["data-validation"]},
+    {"id": "AC-10", "status": "PASS", "evidence_ids": ["migration-integrity", "repository-integrity", "subject-governance"]}
+  ]
+}

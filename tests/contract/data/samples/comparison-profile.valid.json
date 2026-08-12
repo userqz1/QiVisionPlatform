@@ -1,0 +1,4 @@
+{
+  "case_id": "DATA-SAMPLE-PROFILE-VALID",
+  "subject": {"contract_version":"qivision.data.gatea/0.1","object_kind":"comparison-profile","profile_id":"profile.mock-measurement","version":"1","content_hash":"sha256:2f73f1b2f807f259d7dc90b5bb311ebc0cbe1b20671c8b3fbd8f07ce694cbca8","profile_usage":"equivalence","applies_to":{"logical_type":"qivision.data.measurement-result","schema_range":"1.x","field_path":"$.inline_fields.value"},"rule":"exact","nan_policy":"nan-only-equals-nan-at-invalid-position","infinity_policy":"exact-sign","signed_zero_policy":"equal","collection_policy":"ordered","determinism_class":"bitwise"}
+}

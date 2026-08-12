@@ -1,0 +1,209 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.qivision.local/data/gatea/0.1/data-gatea.schema.json",
+  "title": "QiVision Gate A Data Logical Projection Candidate",
+  "description": "Language-neutral logical projection of Data Contract v1.0 for A-101 conformance. It is not a C/C++ ABI, wire encoding, Plugin ABI, Platform Protocol payload or Recording Format.",
+  "oneOf": [
+    {"$ref":"#/$defs/dataObject"},
+    {"$ref":"#/$defs/dataRef"},
+    {"$ref":"#/$defs/transform"},
+    {"$ref":"#/$defs/imageMapping"},
+    {"$ref":"#/$defs/replayOrigin"},
+    {"$ref":"#/$defs/comparisonProfile"}
+  ],
+  "$defs": {
+    "opaqueId": {"type":"string","minLength":1,"maxLength":256},
+    "contractVersion": {"type":"string","const":"qivision.data.gatea/0.1"},
+    "dataTypeId": {"type":"string","pattern":"^qivision\\.data\\.[a-z0-9-]+$","description":"Must resolve in data-type-registry.json; the schema pattern is not a second registry."},
+    "dataRef": {
+      "type":"object",
+      "additionalProperties":false,
+      "required":["object_kind","data_id"],
+      "properties": {
+        "object_kind":{"const":"data-ref"},
+        "data_id":{"$ref":"#/$defs/opaqueId"},
+        "run_id":{"$ref":"#/$defs/opaqueId"}
+      }
+    },
+    "producer": {
+      "type":"object",
+      "additionalProperties":false,
+      "required":["node_instance_id","output_port_id"],
+      "properties": {
+        "node_instance_id":{"$ref":"#/$defs/opaqueId"},
+        "output_port_id":{"$ref":"#/$defs/opaqueId"}
+      }
+    },
+    "lineageEntry": {
+      "type":"object",
+      "additionalProperties":false,
+      "required":["role","data_ref"],
+      "properties": {
+        "role":{"type":"string","enum":["primary","auxiliary","calibration","replay-origin"]},
+        "input_port_id":{"$ref":"#/$defs/opaqueId"},
+        "data_ref":{"$ref":"#/$defs/dataRef"}
+      }
+    },
+    "deviceTime": {
+      "type":"object",
+      "additionalProperties":false,
+      "required":["raw_value","tick_frequency_hz","device_clock_domain_id"],
+      "properties": {
+        "raw_value":{"type":"integer"},
+        "tick_frequency_hz":{"type":"integer","minimum":1},
+        "device_clock_domain_id":{"$ref":"#/$defs/opaqueId"},
+        "wrap_count":{"type":"integer","minimum":0}
+      }
+    },
+    "dataHeader": {
+      "type":"object",
+      "additionalProperties":false,
+      "required":["data_id","type_id","stream_id","sequence_id","event_time_ns","clock_domain_id","time_quality","event_time_semantics","coordinate_frame","producer","lineage","metadata"],
+      "properties": {
+        "data_id":{"$ref":"#/$defs/opaqueId"},
+        "type_id":{"$ref":"#/$defs/dataTypeId"},
+        "stream_id":{"$ref":"#/$defs/opaqueId"},
+        "sequence_id":{"type":"integer","minimum":0},
+        "event_time_ns":{"type":"integer"},
+        "clock_domain_id":{"$ref":"#/$defs/opaqueId"},
+        "wall_clock_ns":{"type":"integer"},
+        "time_quality":{"type":"string","enum":["hardware-synchronized","device-derived","host-event","host-receive","derived"]},
+        "event_time_semantics":{"type":"string","enum":["exposure-start","exposure-midpoint","exposure-end","acquisition-start","acquisition-end","host-receive","event-occurrence","derived-reference"]},
+        "uncertainty_ns":{"type":"integer","minimum":0},
+        "device_time":{"$ref":"#/$defs/deviceTime"},
+        "clock_mapping_ref":{"$ref":"#/$defs/opaqueId"},
+        "acquisition_interval_ns":{"type":"integer","minimum":0},
+        "exposure_time_ns":{"type":"integer","minimum":0},
+        "temporal_model_ref":{"$ref":"#/$defs/opaqueId"},
+        "coordinate_frame":{"$ref":"#/$defs/opaqueId"},
+        "calibration_revision":{"$ref":"#/$defs/opaqueId"},
+        "producer":{"$ref":"#/$defs/producer"},
+        "lineage":{"type":"array","items":{"$ref":"#/$defs/lineageEntry"}},
+        "metadata":{"type":"object"}
+      }
+    },
+    "shape": {
+      "type":"object",
+      "additionalProperties":false,
+      "required":["shape_model","dimensions"],
+      "properties": {
+        "shape_model":{"type":"string","enum":["image-2d","depth-map","organized-point-cloud","unorganized-point-cloud","scalar-object","pixel-region","pixel-contour","transform","result"]},
+        "dimensions":{"type":"array","items":{"type":"integer","minimum":1},"maxItems":8},
+        "is_organized":{"type":"boolean"}
+      }
+    },
+    "logicalLayout": {
+      "type":"object",
+      "additionalProperties":false,
+      "required":["representation","layout_id"],
+      "properties": {
+        "representation":{"type":"string","enum":["inline","payload","mixed"]},
+        "layout_id":{"$ref":"#/$defs/opaqueId"},
+        "pixel_format":{"type":"string","enum":["Mono8","Mono10","Mono12","Mono16","RGB8","BGR8","RGBA8","BGRA8","BayerRG8","BayerGR8","BayerGB8","BayerBG8","Coord3D_C32f","Confidence32f"]}
+      }
+    },
+    "payloadRef": {
+      "type":"object",
+      "additionalProperties":false,
+      "required":["payload_role","buffer_view_ref"],
+      "properties": {
+        "payload_role":{"$ref":"#/$defs/opaqueId"},
+        "buffer_view_ref":{"$ref":"#/$defs/opaqueId"}
+      }
+    },
+    "dataObject": {
+      "type":"object",
+      "additionalProperties":false,
+      "required":["contract_version","object_kind","header","shape","layout","inline_fields","payload_refs"],
+      "properties": {
+        "contract_version":{"$ref":"#/$defs/contractVersion"},
+        "object_kind":{"const":"data-object"},
+        "header":{"$ref":"#/$defs/dataHeader"},
+        "shape":{"$ref":"#/$defs/shape"},
+        "layout":{"$ref":"#/$defs/logicalLayout"},
+        "inline_fields":{"type":"object"},
+        "payload_refs":{"type":"array","items":{"$ref":"#/$defs/payloadRef"}}
+      }
+    },
+    "transform": {
+      "type":"object",
+      "additionalProperties":false,
+      "required":["contract_version","object_kind","source_frame","target_frame","direction","vector_convention","translation_mm","rotation_xyzw"],
+      "properties": {
+        "contract_version":{"$ref":"#/$defs/contractVersion"},
+        "object_kind":{"const":"transform"},
+        "source_frame":{"$ref":"#/$defs/opaqueId"},
+        "target_frame":{"$ref":"#/$defs/opaqueId"},
+        "direction":{"const":"T_target_source"},
+        "vector_convention":{"const":"column-vector"},
+        "translation_mm":{"type":"array","prefixItems":[{"type":"number"},{"type":"number"},{"type":"number"}],"items":false},
+        "rotation_xyzw":{"type":"array","prefixItems":[{"type":"number"},{"type":"number"},{"type":"number"},{"type":"number"}],"items":false},
+        "quaternion_validation_profile_ref":{"$ref":"#/$defs/opaqueId"},
+        "calibration_revision":{"$ref":"#/$defs/opaqueId"}
+      }
+    },
+    "imageMapping": {
+      "type":"object",
+      "additionalProperties":false,
+      "required":["contract_version","object_kind","source_data_ref","target_data_ref","source_resolution","target_resolution","mapping_model_ref","calibration_revision"],
+      "properties": {
+        "contract_version":{"$ref":"#/$defs/contractVersion"},
+        "object_kind":{"const":"image-mapping"},
+        "source_data_ref":{"$ref":"#/$defs/dataRef"},
+        "target_data_ref":{"$ref":"#/$defs/dataRef"},
+        "source_resolution":{"type":"array","prefixItems":[{"type":"integer","minimum":1},{"type":"integer","minimum":1}],"items":false},
+        "target_resolution":{"type":"array","prefixItems":[{"type":"integer","minimum":1},{"type":"integer","minimum":1}],"items":false},
+        "mapping_model_ref":{"$ref":"#/$defs/opaqueId"},
+        "calibration_revision":{"$ref":"#/$defs/opaqueId"}
+      }
+    },
+    "replayOrigin": {
+      "type":"object",
+      "additionalProperties":false,
+      "required":["contract_version","object_kind","source_recording_id","original_data_id","original_stream_id","original_sequence_id","original_event_time_ns","original_clock_domain_id"],
+      "properties": {
+        "contract_version":{"$ref":"#/$defs/contractVersion"},
+        "object_kind":{"const":"replay-origin"},
+        "source_recording_id":{"$ref":"#/$defs/opaqueId"},
+        "original_data_id":{"$ref":"#/$defs/opaqueId"},
+        "original_stream_id":{"$ref":"#/$defs/opaqueId"},
+        "original_sequence_id":{"type":"integer","minimum":0},
+        "original_event_time_ns":{"type":"integer"},
+        "original_clock_domain_id":{"$ref":"#/$defs/opaqueId"},
+        "artifact_ref":{"$ref":"#/$defs/opaqueId"},
+        "replay_clock_mapping_ref":{"$ref":"#/$defs/opaqueId"}
+      }
+    },
+    "comparisonProfile": {
+      "type":"object",
+      "additionalProperties":false,
+      "required":["contract_version","object_kind","profile_id","version","content_hash","profile_usage","applies_to","rule","nan_policy","infinity_policy","signed_zero_policy","collection_policy","determinism_class"],
+      "properties": {
+        "contract_version":{"$ref":"#/$defs/contractVersion"},
+        "object_kind":{"const":"comparison-profile"},
+        "profile_id":{"$ref":"#/$defs/opaqueId"},
+        "version":{"$ref":"#/$defs/opaqueId"},
+        "content_hash":{"$ref":"#/$defs/opaqueId"},
+        "profile_usage":{"type":"string","enum":["validation","equivalence","both"]},
+        "applies_to": {
+          "type":"object","additionalProperties":false,"required":["logical_type","schema_range","field_path"],
+          "properties":{"logical_type":{"$ref":"#/$defs/dataTypeId"},"schema_range":{"$ref":"#/$defs/opaqueId"},"field_path":{"$ref":"#/$defs/opaqueId"}}
+        },
+        "rule":{"type":"string","enum":["exact","abs_rel","ulp","domain_specific","statistical","not_comparable"]},
+        "abs_tolerance":{"type":"number","minimum":0},
+        "rel_tolerance":{"type":"number","minimum":0},
+        "max_ulp":{"type":"integer","minimum":0},
+        "nan_policy":{"$ref":"#/$defs/opaqueId"},
+        "infinity_policy":{"$ref":"#/$defs/opaqueId"},
+        "signed_zero_policy":{"$ref":"#/$defs/opaqueId"},
+        "collection_policy":{"$ref":"#/$defs/opaqueId"},
+        "rotation_policy":{"$ref":"#/$defs/opaqueId"},
+        "quaternion_unit_policy": {
+          "type":"object","additionalProperties":false,"required":["action"],
+          "properties":{"action":{"type":"string","enum":["reject","normalize-within-tolerance","accept-within-tolerance"]},"norm_tolerance":{"type":"number","minimum":0}}
+        },
+        "determinism_class":{"type":"string","enum":["bitwise","tolerance","statistical","not_comparable"]}
+      }
+    }
+  }
+}

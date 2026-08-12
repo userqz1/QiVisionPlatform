@@ -1,0 +1,5 @@
+{
+  "case_id": "DATA-NEG-GLOBAL-TOLERANCE",
+  "expected_rule": "NO_GLOBAL_TOLERANCE",
+  "subject": {"contract_version":"qivision.data.gatea/0.1","object_kind":"comparison-profile","profile_id":"profile.bad-global","version":"1","content_hash":"sha256:bad","profile_usage":"equivalence","applies_to":{"logical_type":"qivision.data.measurement-result","schema_range":"1.x","field_path":"$"},"rule":"exact","global_tolerance":0.001,"nan_policy":"exact","infinity_policy":"exact-sign","signed_zero_policy":"equal","collection_policy":"ordered","determinism_class":"bitwise"}
+}

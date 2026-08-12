@@ -1,0 +1,16 @@
+WI-A101-DATA-MACHINE-PROJECTION-001 Gate A candidate structural validation
+Audited subject: b069efc188bd1a422001059e55fad69a8eaf6885
+
+Command:
+  powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools\contract-validation\Test-GateAContractCandidates.ps1 -RepositoryRoot .
+Exit code: 0
+Output:
+[PASS] JSON-001: 55 candidate schema/vector/sample files parse as strict UTF-8 JSON.
+[PASS] SCHEMA-001: three Gate A candidates declare JSON Schema 2020-12 and the Protocol candidate preserves wire-format neutrality.
+[PASS] VECTOR-001: WF 14/14, PRJ 12/12 and PP 16/16 vectors are unique, clause-mapped and have explicit case/expect data.
+[PASS] CLAUSE-001: every WF/PRJ/PP vector clause resolves to a heading in its authoritative candidate; DC-14 resolves to approved C-DATA.
+[PASS] BOUNDARY-001: machine candidates do not own BufferRef, host-local paths or a concrete Protocol transport/codec.
+[PASS] SAMPLE-001: 16 required current/legacy/negative samples are present and parse; this check does not claim generic JSON-Schema execution.
+[PASS] CONSISTENCY-001: profile/command registries, command coverage, sample references and negative-sample preconditions are internally consistent.
+[PASS] WORKFLOW-001: cancellation/completion, timeout/success, crash/terminal and cancel/effect races plus cancelled re-entry have deterministic rules.
+PASS: Gate A contract candidate structural validation completed.

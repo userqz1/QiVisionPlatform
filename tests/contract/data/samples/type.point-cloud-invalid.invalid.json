@@ -1,0 +1,9 @@
+{
+  "case_id": "DATA-NEG-POINT-CLOUD-INVALID",
+  "expected_rule": "POINTCLOUD_INVALID_POLICY",
+  "subject": {
+    "object_kind": "type-registration-proposal",
+    "data_type_id": "qivision.data.point-cloud",
+    "invalid_value_policy": "organized-omit-points"
+  }
+}

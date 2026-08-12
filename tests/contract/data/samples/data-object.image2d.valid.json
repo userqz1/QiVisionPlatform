@@ -1,0 +1,25 @@
+{
+  "case_id": "DATA-SAMPLE-IMAGE2D-VALID",
+  "subject": {
+    "contract_version": "qivision.data.gatea/0.1",
+    "object_kind": "data-object",
+    "header": {
+      "data_id": "data.image.0001",
+      "type_id": "qivision.data.image2d",
+      "stream_id": "stream.camera-a.boot-001",
+      "sequence_id": 1,
+      "event_time_ns": 1000000,
+      "clock_domain_id": "runtime.boot-001",
+      "time_quality": "host-receive",
+      "event_time_semantics": "host-receive",
+      "coordinate_frame": "camera:camera-a",
+      "producer": {"node_instance_id":"replay","output_port_id":"image"},
+      "lineage": [],
+      "metadata": {"source":"synthetic-smoke"}
+    },
+    "shape": {"shape_model":"image-2d","dimensions":[480,640]},
+    "layout": {"representation":"payload","layout_id":"image.interleaved.rows-top-down","pixel_format":"Mono8"},
+    "inline_fields": {},
+    "payload_refs": [{"payload_role":"image","buffer_view_ref":"view.image.0001"}]
+  }
+}
