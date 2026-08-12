@@ -196,6 +196,45 @@ QiVisionPlatform/
 - R-PREVIEW 使用非阻塞短租约和独立 Preview Pool；压缩、IPC、Viewer等待不得持有 Production Buffer 租约。
 - generation 只检测已经安全释放的陈旧引用，不得强制撤销仍在读取的合法内存；跨进程超时本身不构成安全释放证明。
 
+### 7.1 进程级依赖导航图
+
+```mermaid
+flowchart LR
+    CONTRACTS["五项 Contracts（含 C-PROTOCOL · C-DATA）"]
+    subgraph STUDIOPROC["Studio 进程"]
+        SCLIENT["S-CLIENT"]
+        SDOMAIN["S-DOMAIN / S-SHELL / S-EDITOR"]
+        VHOST["S-VIEW3D-HOST"]
+    end
+    subgraph NEUTRAL["宿主中立模块"]
+        VTRANS["V3D-TRANSPORT"]
+        VCORE["V3D-CORE"]
+    end
+    subgraph RTPROC["Runtime 进程"]
+        RBASE["R-BASE"]
+        RBUFFER["R-BUFFER"]
+        PROTO["R-PROTOCOL"]
+        PREVIEW["R-PREVIEW"]
+    end
+
+    CONTRACTS --> SCLIENT
+    CONTRACTS --> VTRANS
+    CONTRACTS --> PROTO
+    CONTRACTS --> PREVIEW
+    SCLIENT --> SDOMAIN
+    VTRANS --> VCORE
+    VCORE --> VHOST
+    RBASE --> PROTO
+    RBASE --> PREVIEW
+    RBUFFER --> PREVIEW
+```
+
+> **阅读说明**　**本图只表达构建期依赖，不表达运行期数据流。箭头方向与 §10 权威 DAG 一致，由「被依赖方」指向「依赖方」**——`A --> B` 读作「B 依赖 A」。每条边都逐条对应 §10 的一条边，**不使用聚合节点概括依赖集合不同的模块**：`CONTRACTS --> PCLIENT`、`PCLIENT --> STUDIO`、`CONTRACTS --> VTRANS`、`VTRANS --> VCORE`、`VCORE --> STUDIO`、`CONTRACTS --> PROTOCOL`、`CONTRACTS --> PREVIEW`、`BASE --> PROTOCOL`、`BASE --> PREVIEW`、`BUFFER --> PREVIEW`。
+>
+> 本图只表达三件事：`S-CLIENT` 与 `R-PROTOCOL` **之间没有构建依赖**，两侧各自依赖 Platform Protocol 契约，跨进程交互只发生在契约语义上；`V3D-CORE` 与 `V3D-TRANSPORT` 是**宿主中立模块**，既不属于 Studio 也不进入 Runtime Core，且按上表 `V3D-CORE` 依赖 `V3D-TRANSPORT`，不是相反；`R-PROTOCOL` 只依赖 `R-BASE`，而 `R-PREVIEW` 依赖 `R-BASE` 与 `R-BUFFER`——两者的基础依赖集合不同，因此分别画出。图中未出现的 Runtime 模块（如 `R-WORKFLOW`、`R-PLUGIN`、`R-HOST`）不代表它们不存在，只代表本图不涉及；完整依赖见 §10。
+>
+> **预览数据面的运行期方向不在本图内。** 按上方规则，`R-PREVIEW` 只依赖公开 `PreviewSink`，Platform Protocol Preview 适配器与 `V3D-TRANSPORT` 服务端都可以实现该接口；控制面与数据面的分离见《总体架构设计 v0.4》§8。**规范性依赖以上方表格的「允许的核心依赖」列与强制规则为准**；模块间完整依赖 DAG 见 §10，本图不重复其内容。图中不表达渲染后端、宿主形态或线程模型——那些属于 D8-A / D8-B，**均未批准**。
+
 ---
 
 ## 8. 数据持久化与管理模块
@@ -237,6 +276,44 @@ QiVisionPlatform/
 | PLUG-* | 具体插件 | 五类插件之间不直接依赖；经契约或 Runtime 协调 |
 
 语言 SDK 的行为测试必须来自共同的语言无关测试向量。不得让不同语言 SDK 各自解释错误、超时或版本协商。
+
+### 9.1 插件与第三方 SDK 边界导航图
+
+```mermaid
+flowchart TB
+    subgraph CORESIDE["Runtime Core 侧：厂商类型与算法私有 C++ 类型不得进入"]
+        RBASE["R-BASE"]
+        RBUFFER["R-BUFFER"]
+        PLUGHOST["R-PLUGIN：发现 · 校验 · 装载 · 隔离 Host"]
+    end
+    PLUGSDK["Plugin SDK 边界：公开 SPI · Manifest · Buffer 访问<br/>不暴露 Runtime 私有类型"]
+    subgraph IMPLSIDE["实现方：公开 SDK 之上的同级实现，彼此不直接依赖"]
+        DEVADAPT["设备 / 通信适配（R-ADAPTER）"]
+        ALGOADAPT["QiVision 算法适配（R-ADAPTER）"]
+        CAPPLUG["第三方能力插件"]
+    end
+    subgraph PRIVSIDE["各自私有依赖：不得越过 Plugin SDK 边界上浮"]
+        VENDOR["厂商 SDK 与驱动"]
+        ALGOABI["Algorithm SDK：qivision_c"]
+        ENGINE["第三方私有引擎"]
+    end
+
+    RBASE --> PLUGHOST
+    RBUFFER --> PLUGHOST
+    PLUGSDK --> PLUGHOST
+    PLUGSDK --> DEVADAPT
+    PLUGSDK --> ALGOADAPT
+    PLUGSDK --> CAPPLUG
+    VENDOR --> DEVADAPT
+    ALGOABI --> ALGOADAPT
+    ENGINE --> CAPPLUG
+```
+
+> **阅读说明**　**箭头方向与 §10 权威 DAG 一致，由「被依赖方」指向「依赖方」**——`A --> B` 读作「B 依赖 A」。**禁令在本图中由分组标题承载，不由箭头承载**，因此图中没有任何一条线代表被禁止的方向。图中不使用聚合节点：`R-PLUGIN` 的基础依赖按 §10 只有 `BASE --> PLUGINHOST` 与 `BUFFER --> PLUGINHOST` 两条，因此只画 `R-BASE` 与 `R-BUFFER`；`R-WORKFLOW`、`R-PROTOCOL` 与插件边界无关，不出现在本图，也不因此被暗示为 `R-PLUGIN` 的依赖。
+>
+> 本图只表达一条主干：**三类实现是公开 Plugin SDK 之上的同级实现，不存在「第三方插件必须经过 R-ADAPTER」这种从属关系。** 上表 `R-ADAPTER` 行明确它「像第三方插件一样只依赖候选公开 SDK」，`qivision_c` 由 QiVision 算法适配消费，而不是每个算法插件都消费它。三条私有依赖分别是：设备适配到厂商 SDK、QiVision 算法适配到 `qivision_c`、第三方能力插件到自己的私有引擎。
+>
+> `Algorithm SDK`（`qivision_c`）与 `Platform SDK` 是**不同产品**，见上表 `P-ALGO-SDK` 与 `P-SDK` 两行；`PLUG-*` 行规定五类插件之间不直接依赖，经契约或 Runtime 协调。**完整禁止依赖清单以 §10 末尾的文本块为准，模块级依赖以 §10 的 DAG 为准。五类插件的定义与信任分级不在本文档，属第三方插件体系设计专题。**
 
 ---
 
@@ -320,6 +397,43 @@ D-RUNSTORE/D-CATALOG → 图像或点云大BLOB
 D-RECORDING → Workflow私有状态/Preview Pool/无界队列
 D-CATALOG/D-RETENTION → Artifact Store私有文件或私有数据库表
 ```
+
+### 10.1 禁止依赖方向导航图
+
+```mermaid
+flowchart LR
+    CONTRACTS["五项 Contracts"]
+    RCORE["Runtime Core"]
+    STUDIO["Studio"]
+    PUBSDK["Public SDK"]
+    WPF["WPF / .NET"]
+    VENDOR["厂商设备 SDK 与驱动"]
+    ALGOLIB["具体算法库：qivision_c 等"]
+    PLUGINBIN["Plugin binary"]
+    RTPRIV["Runtime private headers"]
+    PLUGA["Plugin A"]
+    PLUGB["Plugin B"]
+
+    CONTRACTS -. "🔴 不得依赖" .-> RCORE
+    CONTRACTS -. "🔴 不得依赖" .-> STUDIO
+    CONTRACTS -. "🔴 不得依赖" .-> VENDOR
+    RCORE -. "🔴 不得依赖" .-> WPF
+    RCORE -. "🔴 不得依赖" .-> VENDOR
+    RCORE -. "🔴 不得依赖" .-> ALGOLIB
+    STUDIO -. "🔴 不得依赖" .-> VENDOR
+    STUDIO -. "🔴 不得依赖" .-> ALGOLIB
+    STUDIO -. "🔴 不得依赖" .-> PLUGINBIN
+    PUBSDK -. "🔴 不得依赖" .-> RTPRIV
+    PLUGA -. "🔴 不得依赖" .-> PLUGB
+```
+
+> **⚠️ 箭头方向说明（与上方 DAG 相反，务必先读这一段）**
+>
+> 本图的箭头方向与**上方文本块**一致：`X ⇢ Y` 读作「**X 不得依赖 Y**」，箭头由**禁止的依赖方**指向**被依赖方**。这与本节开头 §10 的权威 DAG **方向相反**——那张图由「被依赖方」指向「依赖方」。两张图相邻但约定相反，是因为各自忠实于所概括的对象；判断依赖是否合法时，允许方向看 §10 的 DAG，禁止方向看本图上方的文本块。
+>
+> **阅读说明**　本图是上方文本块中若干条禁令的导航摘要，**只覆盖 11 条代表性禁令，不是完整清单**。**完整且规范的禁止依赖清单以上方文本块为准**（其中还包括 `Workflow Engine → Operator Gateway/PLC/MES`、`Viewer3D.Core → Runtime private headers/算法 ABI/设备 SDK`、`Viewer3DHost → 逐点托管对象集合`、`R-PREVIEW → WPF/Viewer3D.Core/Workflow 私有状态`、`D-RUNSTORE/D-CATALOG → 图像或点云大 BLOB`、`D-RECORDING → Workflow 私有状态/Preview Pool/无界队列`、`D-CATALOG/D-RETENTION → Artifact Store 私有文件或私有数据库表` 等条目）。
+>
+> 图中所有连线都是**被禁止的方向**；本图不表达任何允许的依赖。`Contracts ⇢ Runtime / Studio / 厂商库`、`Runtime Core ⇢ WPF/.NET/具体设备/具体算法库`、`Studio ⇢ 厂商 SDK/qivision_c/Plugin binary` 三组与 `AGENTS.md`「Architecture invariants」中「WPF、厂商 SDK、算法内部不进入 Runtime Core 与长期契约」一致。本图 11 条连线与上方文本块的逐条对应关系由 `artifacts/evidence/WI-DOC-VIS-001/check_forbidden_edges.py` 机械断言，并同时断言反向不成立。
 
 ---
 
@@ -426,6 +540,28 @@ ADR 至少记录问题、候选方案、选择、代价、兼容影响、迁移�
 
 ---
 
+## 17. 文档绘图约定
+
+架构文档中的图只作导航用途，规范性结论以对应条款和表格为准。为避免读者靠猜测判断箭头含义，本仓库架构文档遵循以下约定。
+
+**强制规则：新增或实质重绘的依赖图、数据流图与禁止关系图，若箭头语义不能由标准图类型和边标签唯一确定，必须在图内或紧邻图前声明。** 这类图不得共用未声明的箭头，也不得在同一张图里混用两种未加标注的语义。标准 `sequenceDiagram` 的消息语义与 `stateDiagram` 的迁移语义已由图类型本身确定，无需重复说明。
+
+**本规则不追溯。** 既有的无歧义图不因未附声明而判为缺陷；它们在后续实质修改时再逐步统一。
+
+**长期统一目标**（新增与重绘的图应采用）：
+
+| 记法 | 含义 |
+|---|---|
+| `A --> B` | A 依赖 B |
+| `A -->` 并标注「发布 / 发送」等动词 | 运行期数据流，箭头方向即数据流向 |
+| `A -. 不得依赖 .-> B` | 禁止 A 依赖 B |
+
+**当前例外，必须按图内声明阅读**：§10 的权威 DAG 采用相反方向（由被依赖方指向依赖方），§7.1 与 §9.1 为与之保持一致也采用该方向；§10 末尾禁止依赖文本块及其导航图 §10.1 则采用「不得依赖方 → 被依赖方」。**本次不翻转既有权威 DAG**，以免把绘图约定的变更扩大为依赖结论的变更；统一方向应作为独立工作项处理，并在同一次变更中同时更新 DAG、引用它的导航图与相关阅读说明。
+
+另外三条既有约束在此一并登记，便于绘图时对照：**同一条规则只保留一张权威图**，其他位置以链接引用；**不使用聚合节点概括依赖集合不同的模块**，例如不得用一个「Runtime Core」节点同时表示 `R-BASE`、`R-BUFFER`、`R-WORKFLOW` 与 `R-PROTOCOL` 的依赖关系；**候选项在图中必须带候选标记**，不得画成已批准事实。
+
+---
+
 ## 变更记录
 
 | 版本 | 主要变更 |
@@ -436,3 +572,4 @@ ADR 至少记录问题、候选方案、选择、代价、兼容影响、迁移�
 | v0.1 数据管理与归类修订 | V3D-CORE/V3D-TRANSPORT移出Studio章节；新增D-ARTIFACT/D-RUNSTORE/D-RECORDING/D-CATALOG/D-RETENTION，禁止全局DataManager并冻结三类资源隔离与持久化依赖方向 |
 | v0.1 契约预候选索引修订 | C-PROTOCOL、C-WORKFLOW、C-PROJECT链接到各自最小预候选并明确未批准状态，不改变模块依赖方向 |
 | v0.1 Bootstrap目录一致性修订 | Operator产品域统一为`operator/{gateway,web}`，分别承载安全会话边界与Web HMI；消除与总体架构`operator-web/`命名冲突 |
+| v0.1 文档绘图约定修订 | 新增不改变产品语义的绘图约定；要求有歧义的新图显式声明箭头语义，登记§10权威DAG方向为待独立统一的当前例外，不追溯否定既有无歧义图 |
