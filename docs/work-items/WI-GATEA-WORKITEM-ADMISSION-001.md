@@ -40,13 +40,13 @@
 
 ```yaml
 write_set:
+  - docs/architecture/AGENTS.md
   - docs/architecture/QiVision_Gate_A_实施准备与任务依赖_v0.1.md
   - docs/gates/preparation/GATE_A_ENTRY_STATUS.md
   - docs/work-items/WI-GATEA-WORKITEM-ADMISSION-001.md
   - artifacts/evidence/WI-GATEA-WORKITEM-ADMISSION-001/**
 read_only:
   - AGENTS.md
-  - docs/architecture/AGENTS.md
   - docs/architecture/QiVision通用视觉平台_总体架构设计_v0.4.md
   - docs/architecture/QiVision_模块边界与依赖规则_v0.1.md
   - docs/architecture/decisions/**
@@ -90,6 +90,8 @@ protected:
 6. Given变更集，When 执行治理范围检查，Then 只有write_set和Evidence路径发生变化，protected路径没有改动。
 7. Given修订文档，When 执行UTF-8、Markdown本地链接、Mermaid围栏和旧冲突措辞检查，Then 命令退出码为0且保留原始日志。
 8. Given最终Builder commit，When 校验Evidence Manifest，Then commit、命令、退出码、制品SHA-256和未验证Reviewer门可被机器判定。
+9. GivenA-201～A-212基线表，When 执行Admission验证，Then 每项原模块、可判定输出和Reviewer等级逐字保留，直接依赖DAG无环，且12个局部门均有唯一Applicability判定。
+10. GivenA-209或A-212，When 将#3J误改为`NA`，Then Admission验证必须失败；同样，任何`NA`覆盖已登记的直接或继承消费关系都必须失败。
 
 ## 7. 必须运行
 
@@ -115,6 +117,17 @@ NOT_APPLICABLE 产品构建/单元/性能：本Work Item只修改治理文档；
 - Reviewer：Builder证据不得关闭独立Reviewer的`NOT_VERIFIED`。
 - Assumptions：未合分支引用只作盘点，可能在审查前被取代。
 - Risks/rollback：若矩阵与DAG或批准边界冲突，回退本提交并由架构Owner裁决；不得通过改契约消除冲突。
+
+## 8.1 第一轮Reviewer Finding修复（不重置轮次）
+
+本节继续原Work Item的第一轮审查计数，不新建工作项、不改变Finding编号；以下均为Builder修复，仍等待原Reviewer复审，不能写作Reviewer PASS。
+
+| Finding | Builder关闭动作 | 复审状态 |
+|---|---|---|
+| `RV-GATEA-P1-01` | 按Orchestrator新增授权同步`docs/architecture/AGENTS.md`，明确G-01～G-03全局门、局部门消费闭包及#9/#10边界 | 待独立Reviewer复审 |
+| `RV-GATEA-P1-02` | A-209、A-212显式登记#3J=`D`，并对全部12项执行完整Applicability闭包校验 | 待独立Reviewer复审 |
+| `RV-GATEA-P1-03` | 恢复基线每个A-2xx的模块、可判定输出与Reviewer等级原文，只追加依赖、Applicability、状态和`READY`条件 | 待独立Reviewer复审 |
+| `RV-GATEA-P2-01` | Admission验证新增闭包、A-209/A-212负向守卫、DAG无环、消费关系与基线输出保留检查；最终Manifest绑定7个最终制品 | 待独立Reviewer复审 |
 
 ## 9. 停止条件
 

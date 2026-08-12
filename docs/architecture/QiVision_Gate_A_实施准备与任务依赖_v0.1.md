@@ -316,22 +316,22 @@ Gate A 的 C-PLUGIN 只需要内置节点注册边界，不在此波次冻结对
 
 ## 7. 实现波次 A-2xx
 
-下表同时是按工作项准入矩阵。每项都必须先通过G-01～G-03，再检查“适用局部门”和“直接依赖”；表中未列入的#9、#10对所有A-2xx均为`NOT_APPLICABLE`。若某项新增性能承诺，则#9自动转为适用且在真实目标机证据形成前保持`BLOCKED`。
+下表同时是按工作项准入矩阵。每项都必须先通过G-01～G-03，再检查直接依赖和Applicability闭包。闭包对每个局部门均显式取值：`D`表示本项直接消费，`I`表示经列明的直接依赖继承，`NA`表示已按消费关系证明为`NOT_APPLICABLE`。若某项新增性能承诺，#9自动由`NA`转为`D`，并在真实目标机证据形成前保持`BLOCKED`；#10仍只适用于A-303/D8-B。
 
-| WI | 模块 / 可判定输出 | 直接依赖 | 适用局部门 | `NOT_APPLICABLE`入口 | 当前判定与转为`READY`的必要条件 | 默认审查 |
-|---|---|---|---|---|---|---|
-| A-201 | R-BASE；日志、指标、ID、时钟域、取消原语和基础状态可独立测试 | P-002 | #5任务实例、#6、#7（Windows/Linux Runtime） | #1～#3、#8～#11 | **BLOCKED**：G-03未关闭，且本项Work Item、可消费MODULE审查和双平台环境证据未齐；全部关闭后为`READY` | Sol High |
-| A-202 | R-BUFFER；分配、只读映射、释放、失效检测及跨进程安全回收 | **A-101、A-201** | #1、#2、#5任务实例、#6、#7（Windows/Linux Runtime） | #3、#8～#11 | **BLOCKED**：G-03、A-101机器投影、A-201和本项任务包/双平台证据未齐；不得以Data Contract Markdown替代A-101 | Sol XHigh |
-| A-203 | R-WORKFLOW；三节点DAG正常、失败、取消状态可重放 | A-102、A-201、A-202 | #1、#2、#3 Workflow、#5任务实例、#6、#7（Windows/Linux Runtime） | #3 Project/Protocol、#8～#11 | **BLOCKED**：A-102已由批准快照关闭；G-03、A-201/A-202和本项任务包/双平台证据未齐；全部关闭后为`READY` | Sol XHigh |
-| A-204 | R-PROTOCOL；最小服务面、能力协商和错误映射可测 | A-104、A-201 | #3 Protocol、#5任务实例、#6、#7（Windows/Linux Runtime） | #1、#2、#3 Workflow/Project、#8～#11 | **BLOCKED**：A-104已由批准快照关闭；G-03、A-201和本项任务包/双平台证据未齐；全部关闭后为`READY` | Sol XHigh |
-| A-205 | S-CLIENT；非WPF客户端完成连接、启停、状态和订阅 | A-104 | #3 Protocol、#5任务实例、#6、#7（Windows） | #1、#2、#3 Workflow/Project、#8～#11 | **BLOCKED**：A-104已由批准快照关闭；G-03和本项任务包/Windows证据未齐；全部关闭后为`READY` | Sol High |
-| A-206 | R-HOST；组合既有Runtime模块形成Debug Host | A-203、A-204、A-208、A-209、A-210、A-211、A-212 | #5任务实例、#6、#7（Windows/Linux Runtime）；并继承直接依赖已关闭的契约/数据门 | #9、#10；其他入口按上游传播 | **BLOCKED**：G-03、全部直接依赖和本项任务包/双平台证据未齐；全部关闭后为`READY` | Sol High |
-| A-207 | S-SHELL；WPF启动/监督Debug Runtime并按会话策略终止 | P-002、A-205、A-206 | #3 Protocol、#5任务实例、#6、#7（Windows） | #1、#2、#3 Workflow/Project、#8～#11 | **BLOCKED**：P-002已关闭；G-03、A-205/A-206和本项任务包/Windows证据未齐；全部关闭后为`READY` | Sol High |
-| A-208 | PLUG-REPLAY/MOCK/SINK；标准数据经三节点产生确定结果 | P-004标准Replay、A-103、A-202、A-203 | #1、#2、#3 Workflow/Project、#5任务实例、#6、#7（Windows/Linux Runtime）、#8 | #3 Protocol、#9～#11 | **BLOCKED**：A-103已由批准快照关闭；G-03、标准Replay权威Registry、A-202/A-203和本项任务包/双平台证据未齐；全部关闭后为`READY` | Sol High |
-| A-209 | RunRecord；保存运行版本、输入引用、节点结果、错误和lineage索引 | A-203、A-210、A-212 | #1、#2、#3 Workflow、#5任务实例、#6、#7（Windows/Linux Runtime） | #3 Project/Protocol、#8～#11 | **BLOCKED**：G-03、直接依赖和本项任务包/双平台证据未齐；全部关闭后为`READY` | Sol XHigh |
-| A-210 | Minimal Artifact Store；不可变Artifact、原子发布和失败清理 | A-201、A-103 | #2、#3 Project、#5任务实例、#6、#7（Windows/Linux Runtime） | #1、#3 Workflow/Protocol、#8～#11 | **BLOCKED**：A-103已由批准快照关闭；G-03、A-201和本项任务包/双平台证据未齐；全部关闭后为`READY`；OD-1不授权生产自动删除 | Sol XHigh |
-| A-211 | R-PREVIEW；隔离Preview Pool、有界latest-wins且不反压Production | A-102、A-104、A-202 | #1、#2、#3 Workflow/Protocol、#5任务实例、#6、#7（Windows/Linux Runtime）、#11 | #3 Project、#8～#10 | **BLOCKED**：A-102/A-104和D8-A已由批准快照关闭；G-03、A-202和本项任务包/双平台证据未齐 | Sol XHigh |
-| A-212 | D-RECORDING最小骨架；独立Staging、显式缺失并提交A-210 | A-102、A-202、A-210 | #1、#2、#3 Workflow、#5任务实例、#6、#7（Windows/Linux Runtime） | #3 Project/Protocol、#8～#11 | **BLOCKED**：A-102已由批准快照关闭；G-03、A-202/A-210和本项任务包/双平台证据未齐；全部关闭后为`READY` | Sol XHigh |
+| WI | 模块 | 可判定输出 | 默认审查 | 直接依赖 | Applicability闭包 | 当前状态 | `READY`必要条件 |
+|---|---|---|---|---|---|---|---|
+| A-201 | R-BASE | 日志、指标、ID、时钟域、取消原语和基础状态可独立测试 | Sol High | P-002 | #1=NA;#2=NA;#3W=NA;#3J=NA;#3P=NA;#5=D;#6=D;#7=D(W+L);#8=NA;#9=NA;#10=NA;#11=NA | **BLOCKED** | G-03、本项Work Item、可消费MODULE审查和Windows/Linux环境证据全部关闭 |
+| A-202 | R-BUFFER | 分配、只读映射、释放、失效检测；无旧引用读新数据；跨进程崩溃/挂起不产生泄漏累积或不安全复用 | Sol XHigh | **A-101、A-201** | #1=D;#2=D;#3W=NA;#3J=NA;#3P=NA;#5=D;#6=D;#7=D(W+L);#8=NA;#9=NA;#10=NA;#11=NA | **BLOCKED** | G-03、A-101机器投影、A-201、本项任务包和Windows/Linux证据全部关闭；Data Contract Markdown不得替代A-101 |
+| A-203 | R-WORKFLOW | 加载三节点 DAG；正常、失败、取消状态可重放测试 | Sol XHigh | A-102、A-201、A-202 | #1=D;#2=D;#3W=D;#3J=NA;#3P=NA;#5=D;#6=D;#7=D(W+L);#8=NA;#9=NA;#10=NA;#11=NA | **BLOCKED** | A-102已关闭；G-03、A-201/A-202、本项任务包和Windows/Linux证据全部关闭 |
+| A-204 | R-PROTOCOL | 最小服务面、能力协商和错误映射；无业务负载往返可测 | Sol XHigh | A-104、A-201 | #1=NA;#2=NA;#3W=NA;#3J=NA;#3P=D;#5=D;#6=D;#7=D(W+L);#8=NA;#9=NA;#10=NA;#11=NA | **BLOCKED** | A-104已关闭；G-03、A-201、本项任务包和Windows/Linux证据全部关闭 |
+| A-205 | S-CLIENT | 非 WPF 客户端可完成连接、启停、状态和订阅 | Sol High | A-104 | #1=NA;#2=NA;#3W=NA;#3J=NA;#3P=D;#5=D;#6=D;#7=D(W);#8=NA;#9=NA;#10=NA;#11=NA | **BLOCKED** | A-104已关闭；G-03、本项任务包和Windows证据全部关闭 |
+| A-206 | R-HOST | 组合既有 Runtime 模块，形成 Debug Host；不承载模块内部逻辑 | Sol High | A-203、A-204、A-208、A-209、A-210、A-211、A-212 | #1=I;#2=I;#3W=I;#3J=I;#3P=I;#5=D;#6=D;#7=D(W+L);#8=I;#9=NA;#10=NA;#11=I | **BLOCKED** | G-03、全部直接依赖、本项任务包和Windows/Linux证据全部关闭 |
+| A-207 | S-SHELL | WPF 启动/监督 Debug Runtime；会话结束按策略终止 | Sol High | P-002、A-205、A-206 | #1=I;#2=I;#3W=I;#3J=I;#3P=D;#5=D;#6=D;#7=D(W);#8=I;#9=NA;#10=NA;#11=I | **BLOCKED** | P-002已关闭；G-03、A-205/A-206、本项任务包和Windows证据全部关闭 |
+| A-208 | PLUG-REPLAY/MOCK/SINK | 标准数据经过三节点产生确定结果；Sink的Actuation模拟路径不等待RunRecord/Artifact磁盘I/O；实现不进入 Engine | Sol High | P-004、A-103、A-202、A-203 | #1=D;#2=D;#3W=D;#3J=D;#3P=NA;#5=D;#6=D;#7=D(W+L);#8=D;#9=NA;#10=NA;#11=NA | **BLOCKED** | A-103已关闭；G-03、标准Replay权威Registry、A-202/A-203、本项任务包和Windows/Linux证据全部关闭 |
+| A-209 | RunRecord | 保存运行版本、输入引用、节点结果、错误和 lineage 索引 | Sol XHigh | A-203、A-210、A-212 | #1=D;#2=D;#3W=D;#3J=D;#3P=NA;#5=D;#6=D;#7=D(W+L);#8=NA;#9=NA;#10=NA;#11=NA | **BLOCKED** | G-03、全部直接依赖、本项任务包和Windows/Linux证据全部关闭 |
+| A-210 | Minimal Artifact Store | 不可变本地Artifact、临时写入、checksum、Manifest原子发布和失败清理；不建设完整Recording | Sol XHigh | A-201、A-103 | #1=NA;#2=D;#3W=NA;#3J=D;#3P=NA;#5=D;#6=D;#7=D(W+L);#8=NA;#9=NA;#10=NA;#11=NA | **BLOCKED** | A-103已关闭；G-03、A-201、本项任务包和Windows/Linux证据全部关闭；OD-1不授权生产自动删除 |
+| A-211 | R-PREVIEW | 非阻塞抽取、独立Preview Pool、有界latest-wins、断开/慢消费统计；不反压Production Pool | Sol XHigh | A-102、A-104、A-202 | #1=D;#2=D;#3W=D;#3J=NA;#3P=D;#5=D;#6=D;#7=D(W+L);#8=NA;#9=NA;#10=NA;#11=D | **BLOCKED** | A-102/A-104和D8-A已关闭；G-03、A-202、本项任务包和Windows/Linux证据全部关闭 |
+| A-212 | D-RECORDING最小骨架 | 通过DataPublicationPort进入独立Staging；Best-effort缺失显式、Required拒绝/失败可测；提交给A-210，不冻结正式Recording Format | Sol XHigh | A-102、A-202、A-210 | #1=D;#2=D;#3W=D;#3J=D;#3P=NA;#5=D;#6=D;#7=D(W+L);#8=NA;#9=NA;#10=NA;#11=NA | **BLOCKED** | A-102已关闭；G-03、A-202/A-210、本项任务包和Windows/Linux证据全部关闭 |
 
 每项必须有独立`MODULE.md`或明确挂靠已有模块；R-HOST只能做组合根，不得变成“先把所有Runtime都写在host里”。当前main没有任何A-2xx达到`READY`；这是一项可由入口证据变化重新计算的事实，不是永久串行化要求。
 
