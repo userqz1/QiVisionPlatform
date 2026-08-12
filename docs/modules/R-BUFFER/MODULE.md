@@ -175,7 +175,7 @@ Lease Deadline和heartbeat年龄都由Host本地单调Clock判断；远端进程
 quarantine同时具有两套不能互相替代的记账：
 
 - **故障预算**：按holder/session与Export策略累计`quarantine_bytes`，用于熔断、拒绝新Export和事故处置；
-- **物理容量损失**：区域仍归其`origin_pool_id`，原属池的`allocatable_capacity`必须立即下调并暴露`capacity_lost_to_quarantine`，直到同一物理区域满足安全回收证明；不得把它重分类到Plugin/Export账本后让Production容量衰减失去归因。
+- **物理容量损失**：区域仍归其`origin_pool_id`，必须从`in_use`原子转入`capacity_lost_to_quarantine`，并持续排除在可分配容量之外，直到同一物理区域满足安全回收证明；不得再次扣减`free_allocatable`，也不得把它重分类到Plugin/Export账本后让Production容量衰减失去归因。
 
 若共享Arena无法把被隔离物理页准确归因到原始Pool reservation，或无法证明Production保留能力仍成立，就必须采用物理分区、Production预分配或独立Export区域。quarantine预算“尚未超限”不代表原属池健康；任一原属池低水位仍按自身容量策略处理。
 
@@ -191,6 +191,8 @@ configured_capacity
 ```
 
 `allocatable_capacity`在本文专指`free_allocatable`，不是配置上限。区域由active/in-use进入quarantined时，从`in_use`转入`capacity_lost_to_quarantine`，不得再次从`free_allocatable`扣减；安全reclaimed后从lost转入free或按正常provider退役进入`provider_unavailable`。所有转换必须保持等式，四舍五入/对齐开销也要归入明确互斥分类，不能成为“消失字节”。
+
+若需表达池在故障后的有效上限，使用独立派生量：`effective_capacity = configured_capacity - capacity_lost_to_quarantine - provider_unavailable`。它不能与`free_allocatable`同名，也不能作为第二套独立计数来源。
 
 ## 7. 资源池、背压与数据访问
 
