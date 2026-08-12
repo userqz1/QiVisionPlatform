@@ -23,24 +23,38 @@ Gate A 不是一次性 MVP。除明确标记为 Spike 的 3D 宿主实验外，�
 
 ## 2. Gate A 入口条件
 
-以下全部满足后才启动生产代码实现：
+Gate A生产开工采用“**全局治理门 + 按工作项依赖准入**”。全局门保护所有A-2xx的仓库与审查治理；局部门只约束实际消费对应契约、环境、数据或架构边界的工作项。任何局部准入都不改变已批准DC/DM/Workflow/Project/Protocol语义，也不降低第10节Gate A退出强度。
 
-- [x] Data Contract DC-1～DC-14已由[DR-DC-S-001](./decisions/DR-DC-S-001.md)与[DR-DC-T-001](./decisions/DR-DC-T-001.md)逐项批准，形成[v1.0语义快照](./QiVision_Data_Contract_Specification_v1.0.md)；
-- [x] 数据管理 DM-1～DM-16已由[DR-DM-L-001](./decisions/DR-DM-L-001.md)、[DR-DM-E-001](./decisions/DR-DM-E-001.md)与[DR-DM-S-001](./decisions/DR-DM-S-001.md)逐项批准，形成Gate A所依赖的生命周期/资源池/引用/崩溃语义快照；OD-1仍开放；
-- [x] A-102～A-104已把[C-WORKFLOW](./QiVision_Workflow_Contract_Minimal_Candidate_v0.1.md)、[C-PROJECT](./QiVision_Project_Recipe_Contract_Minimal_Candidate_v0.1.md)、[C-PROTOCOL](./QiVision_Platform_Protocol_Minimal_Candidate_v0.1.md)提升为经[DR-WORKFLOW-GATEA-001](./decisions/DR-WORKFLOW-GATEA-001.md)、[DR-PROJECT-GATEA-001](./decisions/DR-PROJECT-GATEA-001.md)、[DR-PROTOCOL-GATEA-001](./decisions/DR-PROTOCOL-GATEA-001.md)批准的Gate A范围快照；这不等于三份完整v1.0已发布；
-- [x] 代码仓库、根`AGENTS.md`、CMake preset、.NET solution和CI骨架已建立；证据见[P-002 Bootstrap](../gates/P-002/P-002_BOOTSTRAP_EVIDENCE.md)与[入口状态表](../gates/preparation/GATE_A_ENTRY_STATUS.md)，Linux实际执行仍归后续环境入口；
-- [x] Builder使用独立分支/worktree、Reviewer默认只读的规则与治理器已建立；每个具体任务仍须登记唯一角色，证据见[入口状态表](../gates/preparation/GATE_A_ENTRY_STATUS.md)；
-- [ ] 每个启动任务已有 `MODULE.md` 和 Work Item；
-- [ ] Windows x64 与 Linux x64 构建环境版本已记录；
-- [ ] 标准 Replay 输入、预期摘要、许可来源和内容哈希已登记；
-- [ ] 性能基线硬件、构建模式、数据集和报告格式已登记；
-- [ ] 3D 冒烟所需代表性点云、目标工控机和观测工具已准备；
-- [x] D8-A（WPF Host + Native Core + Transport）已由[DR-D8-A-001](./decisions/DR-D8-A-001.md)批准；
-- [ ] Review Eval 至少建立第一批种子缺陷，用来校准 Sol High/XHigh。
+状态只有三种：`READY`表示全局门和本项全部适用的局部门均已有可恢复证据，且直接依赖已达到可消费状态；`BLOCKED`表示至少一项适用条件未关闭；`NOT_APPLICABLE`表示该入口不属于本项依赖，不能被用作阻塞理由。状态必须在Work Item中逐项登记并由独立Reviewer复核；不得用“整体大致就绪”替代可判定证据。
 
-本节是**生产代码实现入口**，不是 P 波次或 A-1xx 契约工作的入口。未满足时允许做文档评审、最小契约预候选、A-1xx 契约工作、仓库 Bootstrap 或隔离 Spike；A-102～A-104正是关闭第3项的工作，不形成循环。对应Gate A范围快照未经人类批准前，不允许 A-2xx 消费者模块自行猜测长期语义。批准可以只覆盖Gate A最小服务面，但范围内条款一旦被生产代码消费，就必须按长期契约变更规则治理。
+### 2.1 全局治理门
 
-### 2.1 契约分批评审顺序
+| 全局门 | 来源入口 | 当前要求 | 对A-2xx的作用 |
+|---|---:|---|---|
+| G-01 仓库与Bootstrap | #4 | 代码仓库、根`AGENTS.md`、CMake preset、.NET solution和CI骨架已有可恢复证据 | 所有A-2xx必须满足；证据见[P-002 Bootstrap](../gates/P-002/P-002_BOOTSTRAP_EVIDENCE.md) |
+| G-02 治理机制 | #5（机制部分） | 独立分支/worktree、唯一Builder、Reviewer默认只读、写集和治理器机制已经建立 | 所有A-2xx必须服从；具体任务角色、写集和Evidence属于该任务的局部门 |
+| G-03 Review Eval | #12 | 首批种子缺陷和至少一次干净Reviewer dry-run形成可恢复证据，用于校准Sol High/XHigh | 未满足时所有A-2xx均为`BLOCKED`；Reviewer PASS不能由Builder自证 |
+
+### 2.2 工作项局部门
+
+| 入口 | 局部依赖规则 | 不适用时的处理 |
+|---:|---|---|
+| #1 Data Contract | 仅阻塞直接编码、转换或验证C-DATA语义的消费者；必须引用已批准DC快照，机器投影还须由A-101提供 | 不消费C-DATA语义的工作项记`NOT_APPLICABLE` |
+| #2 数据管理DM-1～DM-16 | 仅阻塞Buffer生命周期、资源池、Workflow交付、Preview隔离、RunRecord、Artifact或Recording消费者；OD-1开放不授权生产自动删除 | 不消费上述语义的工作项记`NOT_APPLICABLE` |
+| #3 Workflow / Project / Protocol Gate A范围 | 按三份已批准范围分别绑定实际消费者，不把三份契约捆成一个无差别门 | 未消费的契约分项记`NOT_APPLICABLE` |
+| #5 任务实例 | 启动的Work Item必须登记唯一Builder、独立Reviewer、精确写集和Evidence路径 | 对其他Work Item的角色登记记`NOT_APPLICABLE` |
+| #6 MODULE / Work Item | 本项必须有可审查`MODULE.md`或明确挂靠已有模块，并有完整Work Item | 不得借用其他模块或其他分支候选关闭本项条件 |
+| #7 目标环境 | 本项声明的平台必须登记并实际验证；Windows-only项不等待Linux，跨平台Runtime项必须有Windows x64与Linux x64证据 | 未声明的平台记`NOT_APPLICABLE`，不得外推支持事实 |
+| #8 Replay数据 | 仅阻塞消费标准Replay输入、摘要、许可或内容哈希的A-208及其下游集成消费者 | 不读取该Registry的工作项记`NOT_APPLICABLE` |
+| #9 性能目标机 | 只阻塞A-302及任何明确作出性能承诺的Work Item | A-201～A-212若不作性能承诺均记`NOT_APPLICABLE`；不得用未测硬件事实替代基线 |
+| #10 3D数据/目标机 | 只阻塞A-303/D8-B | A-201～A-212均记`NOT_APPLICABLE`；不得用合成或开发机事实冒充目标机证据 |
+| #11 D8-A | 仅阻塞A-211中涉及Viewer/Preview边界的部分及A-303/D8-B | 其他A-2xx记`NOT_APPLICABLE` |
+
+#1、#2及#3对应的批准事实保持不变：Data Contract DC-1～DC-14已由[DR-DC-S-001](./decisions/DR-DC-S-001.md)与[DR-DC-T-001](./decisions/DR-DC-T-001.md)批准；DM-1～DM-16已由[DR-DM-L-001](./decisions/DR-DM-L-001.md)、[DR-DM-E-001](./decisions/DR-DM-E-001.md)与[DR-DM-S-001](./decisions/DR-DM-S-001.md)批准；Workflow、Project/Recipe、Platform Protocol Gate A范围已由[DR-WORKFLOW-GATEA-001](./decisions/DR-WORKFLOW-GATEA-001.md)、[DR-PROJECT-GATEA-001](./decisions/DR-PROJECT-GATEA-001.md)、[DR-PROTOCOL-GATEA-001](./decisions/DR-PROTOCOL-GATEA-001.md)批准。这些有限范围批准不等于三份完整契约v1.0发布。
+
+本节是**A-2xx生产代码实现入口**，不是P波次、A-1xx契约工作或获准隔离Spike的入口。未满足局部门时，只阻塞实际依赖它的工作项；但全局门未满足时不得启动任何A-2xx生产实现。范围内条款一旦被生产代码消费，仍必须按长期契约变更规则治理。
+
+### 2.3 契约分批评审顺序
 
 不得把30项DC/DM决策和后续产品决策一次性打包批准。推荐按语义耦合分五个正式批次，每批产生独立Decision Record：
 
@@ -58,7 +72,7 @@ D8-A可以独立先审；D8-B必须等待Gate A Spike证据。D4、D6、D9、D10
 
 虽然分批评审，**五个DC/DM批次仍须在Gate A消费者生产实现前全部批准**：Gate A本身已包含RunRecord、Minimal Artifact、Recording Staging和DataPublicationPort，不能把DM-E、DM-S或DM-16推迟到阶段C。每批的`☑`只链接带人类批准人、UTC时间和源文档哈希的Decision Record；Reviewer PASS不能代替批准。
 
-### 2.2 当前启动准备缺口
+### 2.4 当前启动准备缺口
 
 下表是执行准备状态，不新增架构决策。D8-A清单实际有**7个索引项**（6项责任边界 + 1项明确排除），加上DC 14项和DM 16项，共37个上游决策索引；不能把Transport责任边界或明确排除项漏算成“默认同意”。此外，A-102～A-104各自还要产生一份Gate A范围的契约批准记录，不能只凭Reviewer PASS进入A-2xx。
 
@@ -199,7 +213,7 @@ flowchart TD
     V1 --> F1
 ```
 
-图中的箭头表示“必须先有可依赖快照”，不是要求所有上游实现 100% 产品化才启动下游。
+图中的箭头表示“必须先有可依赖快照”，不是要求所有上游实现 100% 产品化才启动下游；第2.1节全局治理门适用于所有A-2xx，因此不在每条DAG边上重复绘制。`A-101 --> A-202`是硬直接依赖：Data Contract v1.0 Markdown语义快照不能替代A-101产出的机器可消费类型/BufferView投影与Conformance入口。
 
 ### 4.1 DAG 合并语义
 
@@ -302,22 +316,24 @@ Gate A 的 C-PLUGIN 只需要内置节点注册边界，不在此波次冻结对
 
 ## 7. 实现波次 A-2xx
 
-| WI | 模块 | 可判定输出 | 默认审查 |
-|---|---|---|---|
-| A-201 | R-BASE | 日志、指标、ID、时钟域、取消原语和基础状态可独立测试 | Sol High |
-| A-202 | R-BUFFER | 分配、只读映射、释放、失效检测；无旧引用读新数据；跨进程崩溃/挂起不产生泄漏累积或不安全复用 | Sol XHigh |
-| A-203 | R-WORKFLOW | 加载三节点 DAG；正常、失败、取消状态可重放测试 | Sol XHigh |
-| A-204 | R-PROTOCOL | 最小服务面、能力协商和错误映射；无业务负载往返可测 | Sol XHigh |
-| A-205 | S-CLIENT | 非 WPF 客户端可完成连接、启停、状态和订阅 | Sol High |
-| A-206 | R-HOST | 组合既有 Runtime 模块，形成 Debug Host；不承载模块内部逻辑 | Sol High |
-| A-207 | S-SHELL | WPF 启动/监督 Debug Runtime；会话结束按策略终止 | Sol High |
-| A-208 | PLUG-REPLAY/MOCK/SINK | 标准数据经过三节点产生确定结果；Sink的Actuation模拟路径不等待RunRecord/Artifact磁盘I/O；实现不进入 Engine | Sol High |
-| A-209 | RunRecord | 保存运行版本、输入引用、节点结果、错误和 lineage 索引 | Sol XHigh |
-| A-210 | Minimal Artifact Store | 不可变本地Artifact、临时写入、checksum、Manifest原子发布和失败清理；不建设完整Recording | Sol XHigh |
-| A-211 | R-PREVIEW | 非阻塞抽取、独立Preview Pool、有界latest-wins、断开/慢消费统计；不反压Production Pool | Sol XHigh |
-| A-212 | D-RECORDING最小骨架 | 通过DataPublicationPort进入独立Staging；Best-effort缺失显式、Required拒绝/失败可测；提交给A-210，不冻结正式Recording Format | Sol XHigh |
+下表同时是按工作项准入矩阵。每项都必须先通过G-01～G-03，再检查直接依赖和Applicability闭包。闭包对每个局部门均显式取值：`D`表示本项直接消费，`I`表示经列明的直接依赖继承，`NA`表示已按消费关系证明为`NOT_APPLICABLE`。若某项新增性能承诺，#9自动由`NA`转为`D`，并在真实目标机证据形成前保持`BLOCKED`；#10仍只适用于A-303/D8-B。
 
-每项必须有独立 `MODULE.md` 或明确挂靠已有模块；R-HOST 只能做组合根，不得变成“先把所有 Runtime 都写在 host 里”。
+| WI | 模块 | 可判定输出 | 默认审查 | 直接依赖 | Applicability闭包 | 当前状态 | `READY`必要条件 |
+|---|---|---|---|---|---|---|---|
+| A-201 | R-BASE | 日志、指标、ID、时钟域、取消原语和基础状态可独立测试 | Sol High | P-002 | #1=NA;#2=NA;#3W=NA;#3J=NA;#3P=NA;#5=D;#6=D;#7=D(W+L);#8=NA;#9=NA;#10=NA;#11=NA | **BLOCKED** | G-03、本项Work Item、可消费MODULE审查和Windows/Linux环境证据全部关闭 |
+| A-202 | R-BUFFER | 分配、只读映射、释放、失效检测；无旧引用读新数据；跨进程崩溃/挂起不产生泄漏累积或不安全复用 | Sol XHigh | **A-101、A-201** | #1=D;#2=D;#3W=NA;#3J=NA;#3P=NA;#5=D;#6=D;#7=D(W+L);#8=NA;#9=NA;#10=NA;#11=NA | **BLOCKED** | G-03、A-101机器投影、A-201、本项任务包和Windows/Linux证据全部关闭；Data Contract Markdown不得替代A-101 |
+| A-203 | R-WORKFLOW | 加载三节点 DAG；正常、失败、取消状态可重放测试 | Sol XHigh | A-102、A-201、A-202 | #1=D;#2=D;#3W=D;#3J=NA;#3P=NA;#5=D;#6=D;#7=D(W+L);#8=NA;#9=NA;#10=NA;#11=NA | **BLOCKED** | A-102已关闭；G-03、A-201/A-202、本项任务包和Windows/Linux证据全部关闭 |
+| A-204 | R-PROTOCOL | 最小服务面、能力协商和错误映射；无业务负载往返可测 | Sol XHigh | A-104、A-201 | #1=NA;#2=NA;#3W=NA;#3J=NA;#3P=D;#5=D;#6=D;#7=D(W+L);#8=NA;#9=NA;#10=NA;#11=NA | **BLOCKED** | A-104已关闭；G-03、A-201、本项任务包和Windows/Linux证据全部关闭 |
+| A-205 | S-CLIENT | 非 WPF 客户端可完成连接、启停、状态和订阅 | Sol High | A-104 | #1=NA;#2=NA;#3W=NA;#3J=NA;#3P=D;#5=D;#6=D;#7=D(W);#8=NA;#9=NA;#10=NA;#11=NA | **BLOCKED** | A-104已关闭；G-03、本项任务包和Windows证据全部关闭 |
+| A-206 | R-HOST | 组合既有 Runtime 模块，形成 Debug Host；不承载模块内部逻辑 | Sol High | A-203、A-204、A-208、A-209、A-210、A-211、A-212 | #1=I;#2=I;#3W=I;#3J=I;#3P=I;#5=D;#6=D;#7=D(W+L);#8=I;#9=NA;#10=NA;#11=I | **BLOCKED** | G-03、全部直接依赖、本项任务包和Windows/Linux证据全部关闭 |
+| A-207 | S-SHELL | WPF 启动/监督 Debug Runtime；会话结束按策略终止 | Sol High | P-002、A-205、A-206 | #1=I;#2=I;#3W=I;#3J=I;#3P=D;#5=D;#6=D;#7=D(W);#8=I;#9=NA;#10=NA;#11=I | **BLOCKED** | P-002已关闭；G-03、A-205/A-206、本项任务包和Windows证据全部关闭 |
+| A-208 | PLUG-REPLAY/MOCK/SINK | 标准数据经过三节点产生确定结果；Sink的Actuation模拟路径不等待RunRecord/Artifact磁盘I/O；实现不进入 Engine | Sol High | P-004、A-103、A-202、A-203 | #1=D;#2=D;#3W=D;#3J=D;#3P=NA;#5=D;#6=D;#7=D(W+L);#8=D;#9=NA;#10=NA;#11=NA | **BLOCKED** | A-103已关闭；G-03、标准Replay权威Registry、A-202/A-203、本项任务包和Windows/Linux证据全部关闭 |
+| A-209 | RunRecord | 保存运行版本、输入引用、节点结果、错误和 lineage 索引 | Sol XHigh | A-203、A-210、A-212 | #1=D;#2=D;#3W=D;#3J=D;#3P=NA;#5=D;#6=D;#7=D(W+L);#8=NA;#9=NA;#10=NA;#11=NA | **BLOCKED** | G-03、全部直接依赖、本项任务包和Windows/Linux证据全部关闭 |
+| A-210 | Minimal Artifact Store | 不可变本地Artifact、临时写入、checksum、Manifest原子发布和失败清理；不建设完整Recording | Sol XHigh | A-201、A-103 | #1=NA;#2=D;#3W=NA;#3J=D;#3P=NA;#5=D;#6=D;#7=D(W+L);#8=NA;#9=NA;#10=NA;#11=NA | **BLOCKED** | A-103已关闭；G-03、A-201、本项任务包和Windows/Linux证据全部关闭；OD-1不授权生产自动删除 |
+| A-211 | R-PREVIEW | 非阻塞抽取、独立Preview Pool、有界latest-wins、断开/慢消费统计；不反压Production Pool | Sol XHigh | A-102、A-104、A-202 | #1=D;#2=D;#3W=D;#3J=NA;#3P=D;#5=D;#6=D;#7=D(W+L);#8=NA;#9=NA;#10=NA;#11=D | **BLOCKED** | A-102/A-104和D8-A已关闭；G-03、A-202、本项任务包和Windows/Linux证据全部关闭 |
+| A-212 | D-RECORDING最小骨架 | 通过DataPublicationPort进入独立Staging；Best-effort缺失显式、Required拒绝/失败可测；提交给A-210，不冻结正式Recording Format | Sol XHigh | A-102、A-202、A-210 | #1=D;#2=D;#3W=D;#3J=D;#3P=NA;#5=D;#6=D;#7=D(W+L);#8=NA;#9=NA;#10=NA;#11=NA | **BLOCKED** | A-102已关闭；G-03、A-202/A-210、本项任务包和Windows/Linux证据全部关闭 |
+
+每项必须有独立`MODULE.md`或明确挂靠已有模块；R-HOST只能做组合根，不得变成“先把所有Runtime都写在host里”。当前main没有任何A-2xx达到`READY`；这是一项可由入口证据变化重新计算的事实，不是永久串行化要求。
 
 ### 7.1 写集示例
 
@@ -483,6 +499,7 @@ Gate-A-Evidence/
 
 | 版本 | 主要变更 |
 |---|---|
+| v0.1 按工作项准入修订 | 将Gate A生产入口拆为#4/#5治理机制/#12全局门和消费者局部门；登记A-201～A-212直接依赖、READY/BLOCKED/NOT_APPLICABLE规则；明确A-202硬依赖A-101，#9仅约束A-302/性能承诺，#10仅约束A-303/D8-B；不改变已批准契约、模块边界、任务DAG语义或Gate退出标准 |
 | v0.1 开工收口候选 | 建立入口证据台账；依据main中P-002制品关闭仓库骨架与worktree治理两项，其他环境/数据/硬件/Review Eval缺口保持未验证；接入A-102～A-104机器候选准备 |
 | v0.1 DM-L批准状态同步 | 登记DR-DM-L-001与七项批准边界；DM-E/DM-S及完整DM入口继续未关闭，A-2xx仍未授权 |
 | v0.1 | 将总体架构 Gate A 拆为准备、契约、实现和集成四个波次；定义入口/退出条件、任务 DAG、写集示例、模型审查层级和必备证据制品 |

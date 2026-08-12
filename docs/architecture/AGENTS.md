@@ -66,7 +66,10 @@
 - Data Contract DC-1～DC-14已批准并形成v1.0语义快照；DM与三份Gate A契约范围也已批准，消费者生产实现仍须等待其余环境、数据、硬件和任务入口。
 - 数据管理DM-1～DM-16已形成批准的Gate A依赖快照；OD-1仍开放且生产Artifact自动物理删除未获授权。
 - Workflow、Project/Recipe、Platform Protocol已由A-102～A-104补全机器定义和Conformance入口，并获Human Contract Owner限范围批准；Gate A范围批准不等于完整契约v1.0发布。
-- 契约入口虽已关闭，A-2xx仍须满足任务MODULE/Work Item、环境、数据、硬件、3D和Review Eval等其余Gate A入口；未满足时只允许对应准备工作与隔离Spike。
+- Gate A生产开工采用“全局治理门 + 按工作项局部门”：G-01（入口#4仓库与Bootstrap）、G-02（入口#5的治理机制）和G-03（入口#12 Review Eval）是每个生产Work Item都必须满足的全局门。
+- 入口#1～#3、#5的任务实例、#6～#8和#11只约束实际消费对应契约、模块、环境、数据或Viewer边界的工作项；依赖链必须传播上游适用门。工作项只有在全局门、全部直接或继承适用的局部门以及直接依赖均有可恢复证据时才可标记`READY`，否则为`BLOCKED`；经消费关系证明不适用的入口标记`NOT_APPLICABLE`。
+- 入口#9只阻塞A-302及明确作出性能承诺的工作项；入口#10只阻塞A-303/D8-B。二者不得阻塞不依赖目标机、GPU、3D样本或性能事实的A-2xx。
+- 具体A-201～A-212依赖闭包、状态和证据判定由Gate A实施准备与入口状态页维护；本节同步治理边界，不改变任何已批准契约、Decision Record或长期模块边界，也不代表Human Approval。
 
 ## Data Contract 当前状态
 

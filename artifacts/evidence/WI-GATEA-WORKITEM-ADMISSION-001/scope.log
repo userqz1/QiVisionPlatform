@@ -1,0 +1,51 @@
+check=Scope
+head=3716cd75b1b763e549ab7f5d72b3d7d4f14401e7
+base=f24d9c747e7b16f187a5ba35598ee2f20419d6f8
+utc=2026-08-12T20:35:15.2434368Z
+PASS enumerated changed files against baseline
+PASS changed path is authorized: docs/architecture/AGENTS.md
+PASS changed path is authorized: docs/architecture/QiVision_Gate_A_实施准备与任务依赖_v0.1.md
+PASS changed path is authorized: docs/gates/preparation/GATE_A_ENTRY_STATUS.md
+PASS changed path is authorized: docs/work-items/WI-GATEA-WORKITEM-ADMISSION-001.md
+PASS expected changed path is present: docs/architecture/AGENTS.md
+PASS expected changed path is present: docs/architecture/QiVision_Gate_A_实施准备与任务依赖_v0.1.md
+PASS expected changed path is present: docs/gates/preparation/GATE_A_ENTRY_STATUS.md
+PASS expected changed path is present: docs/work-items/WI-GATEA-WORKITEM-ADMISSION-001.md
+PASS exactly four tracked documentation paths changed
+PASS protected prefix unchanged for docs/architecture/AGENTS.md: contracts/
+PASS protected prefix unchanged for docs/architecture/AGENTS.md: docs/architecture/decisions/
+PASS protected prefix unchanged for docs/architecture/AGENTS.md: docs/modules/
+PASS protected prefix unchanged for docs/architecture/AGENTS.md: runtime-cpp/
+PASS protected prefix unchanged for docs/architecture/AGENTS.md: studio-dotnet/
+PASS protected prefix unchanged for docs/architecture/AGENTS.md: viewer-native/
+PASS protected prefix unchanged for docs/architecture/AGENTS.md: plugins/
+PASS protected prefix unchanged for docs/architecture/AGENTS.md: ci/
+PASS protected prefix unchanged for docs/architecture/AGENTS.md: tools/governance/
+PASS protected prefix unchanged for docs/architecture/QiVision_Gate_A_实施准备与任务依赖_v0.1.md: contracts/
+PASS protected prefix unchanged for docs/architecture/QiVision_Gate_A_实施准备与任务依赖_v0.1.md: docs/architecture/decisions/
+PASS protected prefix unchanged for docs/architecture/QiVision_Gate_A_实施准备与任务依赖_v0.1.md: docs/modules/
+PASS protected prefix unchanged for docs/architecture/QiVision_Gate_A_实施准备与任务依赖_v0.1.md: runtime-cpp/
+PASS protected prefix unchanged for docs/architecture/QiVision_Gate_A_实施准备与任务依赖_v0.1.md: studio-dotnet/
+PASS protected prefix unchanged for docs/architecture/QiVision_Gate_A_实施准备与任务依赖_v0.1.md: viewer-native/
+PASS protected prefix unchanged for docs/architecture/QiVision_Gate_A_实施准备与任务依赖_v0.1.md: plugins/
+PASS protected prefix unchanged for docs/architecture/QiVision_Gate_A_实施准备与任务依赖_v0.1.md: ci/
+PASS protected prefix unchanged for docs/architecture/QiVision_Gate_A_实施准备与任务依赖_v0.1.md: tools/governance/
+PASS protected prefix unchanged for docs/gates/preparation/GATE_A_ENTRY_STATUS.md: contracts/
+PASS protected prefix unchanged for docs/gates/preparation/GATE_A_ENTRY_STATUS.md: docs/architecture/decisions/
+PASS protected prefix unchanged for docs/gates/preparation/GATE_A_ENTRY_STATUS.md: docs/modules/
+PASS protected prefix unchanged for docs/gates/preparation/GATE_A_ENTRY_STATUS.md: runtime-cpp/
+PASS protected prefix unchanged for docs/gates/preparation/GATE_A_ENTRY_STATUS.md: studio-dotnet/
+PASS protected prefix unchanged for docs/gates/preparation/GATE_A_ENTRY_STATUS.md: viewer-native/
+PASS protected prefix unchanged for docs/gates/preparation/GATE_A_ENTRY_STATUS.md: plugins/
+PASS protected prefix unchanged for docs/gates/preparation/GATE_A_ENTRY_STATUS.md: ci/
+PASS protected prefix unchanged for docs/gates/preparation/GATE_A_ENTRY_STATUS.md: tools/governance/
+PASS protected prefix unchanged for docs/work-items/WI-GATEA-WORKITEM-ADMISSION-001.md: contracts/
+PASS protected prefix unchanged for docs/work-items/WI-GATEA-WORKITEM-ADMISSION-001.md: docs/architecture/decisions/
+PASS protected prefix unchanged for docs/work-items/WI-GATEA-WORKITEM-ADMISSION-001.md: docs/modules/
+PASS protected prefix unchanged for docs/work-items/WI-GATEA-WORKITEM-ADMISSION-001.md: runtime-cpp/
+PASS protected prefix unchanged for docs/work-items/WI-GATEA-WORKITEM-ADMISSION-001.md: studio-dotnet/
+PASS protected prefix unchanged for docs/work-items/WI-GATEA-WORKITEM-ADMISSION-001.md: viewer-native/
+PASS protected prefix unchanged for docs/work-items/WI-GATEA-WORKITEM-ADMISSION-001.md: plugins/
+PASS protected prefix unchanged for docs/work-items/WI-GATEA-WORKITEM-ADMISSION-001.md: ci/
+PASS protected prefix unchanged for docs/work-items/WI-GATEA-WORKITEM-ADMISSION-001.md: tools/governance/
+PASS resolved audited HEAD

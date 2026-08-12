@@ -1,0 +1,6 @@
+check=Links
+head=3716cd75b1b763e549ab7f5d72b3d7d4f14401e7
+base=f24d9c747e7b16f187a5ba35598ee2f20419d6f8
+utc=2026-08-12T20:35:15.2834928Z
+PASS all 289 local Markdown links resolve
+PASS resolved audited HEAD

@@ -1,0 +1,29 @@
+WI-GATEA-WORKITEM-ADMISSION-001 migration integrity
+V2_BASELINE: f24d9c747e7b16f187a5ba35598ee2f20419d6f8
+REVIEWED_GATE: 6d1e9d0291bfad7dc3fa717e7ac2695befc463a3
+AUDITED_COMMIT: 3716cd75b1b763e549ab7f5d72b3d7d4f14401e7
+
+Cherry-picks, in original order:
+  25a7546 -> 041e437  docs(gatea): admit A-2xx by work-item dependencies
+  6d1e9d0 -> 2d4b8b6  fix(gatea): close work-item admission review findings
+RESULT: PASS; both cherry-picks completed without conflict.
+
+COMMAND: git diff --quiet 6d1e9d0291bfad7dc3fa717e7ac2695befc463a3..3716cd75b1b763e549ab7f5d72b3d7d4f14401e7 -- docs/architecture/AGENTS.md "docs/architecture/QiVision_Gate_A_实施准备与任务依赖_v0.1.md" docs/gates/preparation/GATE_A_ENTRY_STATUS.md
+EXIT_CODE: 0
+RESULT: PASS; all three Gate-domain documents are byte-identical to the
+Round2-reviewed branch.
+
+COMMAND: git -c core.quotepath=false diff --name-status 6d1e9d0291bfad7dc3fa717e7ac2695befc463a3..3716cd75b1b763e549ab7f5d72b3d7d4f14401e7 -- docs/architecture/AGENTS.md "docs/architecture/QiVision_Gate_A_实施准备与任务依赖_v0.1.md" docs/gates/preparation/GATE_A_ENTRY_STATUS.md docs/work-items/WI-GATEA-WORKITEM-ADMISSION-001.md
+EXIT_CODE: 0
+OUTPUT:
+M	docs/work-items/WI-GATEA-WORKITEM-ADMISSION-001.md
+RESULT: PASS; only the Work Item evidence authority, branch/baseline, existing
+Round2 PASS, and v2 attestation boundary were synchronized.
+
+COMMAND: git diff --check f24d9c747e7b16f187a5ba35598ee2f20419d6f8..3716cd75b1b763e549ab7f5d72b3d7d4f14401e7
+EXIT_CODE: 0
+OUTPUT: <empty>
+RESULT: PASS.
+
+The ignored local v1 Evidence directory from the original worktree was not
+copied or used as current authority.
