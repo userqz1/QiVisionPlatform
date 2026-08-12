@@ -211,7 +211,8 @@ flowchart LR
         VCORE["V3D-CORE"]
     end
     subgraph RTPROC["Runtime 进程"]
-        RCORE["Runtime Core 其余模块"]
+        RBASE["R-BASE"]
+        RBUFFER["R-BUFFER"]
         PROTO["R-PROTOCOL"]
         PREVIEW["R-PREVIEW"]
     end
@@ -223,13 +224,14 @@ flowchart LR
     SCLIENT --> SDOMAIN
     VTRANS --> VCORE
     VCORE --> VHOST
-    RCORE --> PROTO
-    RCORE --> PREVIEW
+    RBASE --> PROTO
+    RBASE --> PREVIEW
+    RBUFFER --> PREVIEW
 ```
 
-> **阅读说明**　**本图只表达构建期依赖，不表达运行期数据流。箭头方向与 §10 权威 DAG 一致，由「被依赖方」指向「依赖方」**——`A --> B` 读作「B 依赖 A」。每条边都能在 §10 找到对应边：`CONTRACTS --> PCLIENT`、`PCLIENT --> STUDIO`、`CONTRACTS --> VTRANS`、`VTRANS --> VCORE`、`VCORE --> STUDIO`、`CONTRACTS --> PROTOCOL`、`CONTRACTS --> PREVIEW`、`BASE --> PROTOCOL`、`BASE / BUFFER --> PREVIEW`。
+> **阅读说明**　**本图只表达构建期依赖，不表达运行期数据流。箭头方向与 §10 权威 DAG 一致，由「被依赖方」指向「依赖方」**——`A --> B` 读作「B 依赖 A」。每条边都逐条对应 §10 的一条边，**不使用聚合节点概括依赖集合不同的模块**：`CONTRACTS --> PCLIENT`、`PCLIENT --> STUDIO`、`CONTRACTS --> VTRANS`、`VTRANS --> VCORE`、`VCORE --> STUDIO`、`CONTRACTS --> PROTOCOL`、`CONTRACTS --> PREVIEW`、`BASE --> PROTOCOL`、`BASE --> PREVIEW`、`BUFFER --> PREVIEW`。
 >
-> 本图只表达三件事：`S-CLIENT` 与 `R-PROTOCOL` **之间没有构建依赖**，两侧各自依赖 Platform Protocol 契约，跨进程交互只发生在契约语义上；`V3D-CORE` 与 `V3D-TRANSPORT` 是**宿主中立模块**，既不属于 Studio 也不进入 Runtime Core，且按上表 `V3D-CORE` 依赖 `V3D-TRANSPORT`，不是相反；`R-PROTOCOL` 与 `R-PREVIEW` 都建立在 Runtime Core 其余模块之上。
+> 本图只表达三件事：`S-CLIENT` 与 `R-PROTOCOL` **之间没有构建依赖**，两侧各自依赖 Platform Protocol 契约，跨进程交互只发生在契约语义上；`V3D-CORE` 与 `V3D-TRANSPORT` 是**宿主中立模块**，既不属于 Studio 也不进入 Runtime Core，且按上表 `V3D-CORE` 依赖 `V3D-TRANSPORT`，不是相反；`R-PROTOCOL` 只依赖 `R-BASE`，而 `R-PREVIEW` 依赖 `R-BASE` 与 `R-BUFFER`——两者的基础依赖集合不同，因此分别画出。图中未出现的 Runtime 模块（如 `R-WORKFLOW`、`R-PLUGIN`、`R-HOST`）不代表它们不存在，只代表本图不涉及；完整依赖见 §10。
 >
 > **预览数据面的运行期方向不在本图内。** 按上方规则，`R-PREVIEW` 只依赖公开 `PreviewSink`，Platform Protocol Preview 适配器与 `V3D-TRANSPORT` 服务端都可以实现该接口；控制面与数据面的分离见《总体架构设计 v0.4》§8。**规范性依赖以上方表格的「允许的核心依赖」列与强制规则为准**；模块间完整依赖 DAG 见 §10，本图不重复其内容。图中不表达渲染后端、宿主形态或线程模型——那些属于 D8-A / D8-B，**均未批准**。
 
@@ -280,7 +282,8 @@ flowchart LR
 ```mermaid
 flowchart TB
     subgraph CORESIDE["Runtime Core 侧：厂商类型与算法私有 C++ 类型不得进入"]
-        RCORE["Runtime Core：R-BASE · R-BUFFER · R-WORKFLOW · R-PROTOCOL"]
+        RBASE["R-BASE"]
+        RBUFFER["R-BUFFER"]
         PLUGHOST["R-PLUGIN：发现 · 校验 · 装载 · 隔离 Host"]
     end
     PLUGSDK["Plugin SDK 边界：公开 SPI · Manifest · Buffer 访问<br/>不暴露 Runtime 私有类型"]
@@ -295,7 +298,8 @@ flowchart TB
         ENGINE["第三方私有引擎"]
     end
 
-    RCORE --> PLUGHOST
+    RBASE --> PLUGHOST
+    RBUFFER --> PLUGHOST
     PLUGSDK --> PLUGHOST
     PLUGSDK --> DEVADAPT
     PLUGSDK --> ALGOADAPT
@@ -305,7 +309,7 @@ flowchart TB
     ENGINE --> CAPPLUG
 ```
 
-> **阅读说明**　**箭头方向与 §10 权威 DAG 一致，由「被依赖方」指向「依赖方」**——`A --> B` 读作「B 依赖 A」。**禁令在本图中由分组标题承载，不由箭头承载**，因此图中没有任何一条线代表被禁止的方向。
+> **阅读说明**　**箭头方向与 §10 权威 DAG 一致，由「被依赖方」指向「依赖方」**——`A --> B` 读作「B 依赖 A」。**禁令在本图中由分组标题承载，不由箭头承载**，因此图中没有任何一条线代表被禁止的方向。图中不使用聚合节点：`R-PLUGIN` 的基础依赖按 §10 只有 `BASE --> PLUGINHOST` 与 `BUFFER --> PLUGINHOST` 两条，因此只画 `R-BASE` 与 `R-BUFFER`；`R-WORKFLOW`、`R-PROTOCOL` 与插件边界无关，不出现在本图，也不因此被暗示为 `R-PLUGIN` 的依赖。
 >
 > 本图只表达一条主干：**三类实现是公开 Plugin SDK 之上的同级实现，不存在「第三方插件必须经过 R-ADAPTER」这种从属关系。** 上表 `R-ADAPTER` 行明确它「像第三方插件一样只依赖候选公开 SDK」，`qivision_c` 由 QiVision 算法适配消费，而不是每个算法插件都消费它。三条私有依赖分别是：设备适配到厂商 SDK、QiVision 算法适配到 `qivision_c`、第三方能力插件到自己的私有引擎。
 >
@@ -533,6 +537,26 @@ ADR 至少记录问题、候选方案、选择、代价、兼容影响、迁移�
 6. Reviewer 能在不询问 Builder 私有意图的情况下判定 PASS/BLOCK。
 
 不满足这些条件时可以做调研或 Spike，但不得把 Spike 直接当作生产实现合并。
+
+---
+
+## 17. 文档绘图约定
+
+架构文档中的图只作导航用途，规范性结论以对应条款和表格为准。为避免读者靠猜测判断箭头含义，本仓库架构文档遵循以下约定。
+
+**强制规则：每张图必须在图内或紧邻图前声明其箭头语义。** 依赖图、运行期数据流图和禁止关系图不得共用未声明的箭头，也不得在同一张图里混用两种未加标注的语义。缺少声明的图按缺陷处理。
+
+**长期统一目标**（新增与重绘的图应采用）：
+
+| 记法 | 含义 |
+|---|---|
+| `A --> B` | A 依赖 B |
+| `A -->` 并标注「发布 / 发送」等动词 | 运行期数据流，箭头方向即数据流向 |
+| `A -. 不得依赖 .-> B` | 禁止 A 依赖 B |
+
+**当前例外，必须按图内声明阅读**：§10 的权威 DAG 采用相反方向（由被依赖方指向依赖方），§7.1 与 §9.1 为与之保持一致也采用该方向；§10 末尾禁止依赖文本块及其导航图 §10.1 则采用「不得依赖方 → 被依赖方」。**本次不翻转既有权威 DAG**，以免把绘图约定的变更扩大为依赖结论的变更；统一方向应作为独立工作项处理，并在同一次变更中同时更新 DAG、引用它的导航图与相关阅读说明。
+
+另外三条既有约束在此一并登记，便于绘图时对照：**同一条规则只保留一张权威图**，其他位置以链接引用；**不使用聚合节点概括依赖集合不同的模块**，例如不得用一个「Runtime Core」节点同时表示 `R-BASE`、`R-BUFFER`、`R-WORKFLOW` 与 `R-PROTOCOL` 的依赖关系；**候选项在图中必须带候选标记**，不得画成已批准事实。
 
 ---
 

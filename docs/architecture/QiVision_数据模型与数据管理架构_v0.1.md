@@ -457,27 +457,32 @@ ExternalEffectRecord
 ```mermaid
 sequenceDiagram
     autonumber
-    participant WF as "Workflow（Runtime 侧）"
-    participant EFF as "ExternalEffectRecord（Runtime 拥有）"
-    participant ACT as "Actuation Sink（PLC 等外部目标）"
-    participant REC as "Recording Service"
-    participant RUN as "RunRecord / 事件面"
+    participant WF as Workflow（Runtime 侧）
+    participant EFF as ExternalEffectRecord（Runtime 拥有）
+    participant ACT as Actuation Sink（PLC 等外部目标）
+    participant REC as Recording Service
+    participant RUN as RunRecord / 事件面
 
-    Note over EFF: "初始 delivery_state = not_attempted"
-    WF->>EFF: "在投递边界先置 dispatching"
-    WF->>ACT: "投递 OK/NG（内存内有界，不等磁盘）"
-    ACT-->>WF: "确认，声明 acknowledgement_semantics"
-    WF->>EFF: "按所声明层级置 acknowledged 或 applied_confirmed"
-    Note over EFF: "确认丢失或 Runtime 在发送窗口崩溃时置 unknown<br/>不得猜成成功或失败"
-    WF->>REC: "并行提交 Required Recording"
-    REC-->>RUN: "committed，或最终失败"
-    alt "delivery_state 属于 dispatching / acknowledged / applied_confirmed / unknown 且 Required Recording 最终失败"
-        RUN->>RUN: "产生 RequiredEvidenceGapAfterActuation"
-        Note over RUN: "携带 Run、effect、Recording Policy、缺失范围<br/>按 Project/Job Policy 预先映射的处置执行"
+    Note over EFF: 初始 delivery_state = not_attempted
+    par 外部副作用路径 · 内存内有界 · 不等磁盘
+        WF->>EFF: 在投递边界先置 dispatching
+        WF->>ACT: 投递 OK/NG
+        ACT-->>WF: 确认，并声明 acknowledgement_semantics
+        WF->>EFF: 按所声明层级置 acknowledged 或 applied_confirmed
+        Note over EFF: 确认丢失或 Runtime 在发送窗口崩溃时置 unknown<br/>不得猜成成功或失败
+    and Required Recording 路径 · 不阻塞投递
+        WF->>REC: 提交 Required Recording
+        REC-->>RUN: committed，或最终失败
+    end
+    alt delivery_state 属于 dispatching / acknowledged / applied_confirmed / unknown 且 Required Recording 最终失败
+        RUN->>RUN: 产生 RequiredEvidenceGapAfterActuation
+        Note over RUN: 携带 Run、effect、Recording Policy、缺失范围<br/>按 Project/Job Policy 预先映射的处置执行
     end
 ```
 
 > **阅读说明**　本图是本节末尾若干条规则与 §10 RunRecord 模型的导航摘要，只表达一条主干：**Actuation 投递与结果持久化是两条并行路径**，二者交叉失败时必须产生独立事件，而不是退化成普通 `run_state=failed`。
+>
+> **`par` 的两条泳道是真正并行的，不是先后关系**：Required Recording **不等待** PLC 确认，Actuation 投递也**不等待** Recording 落盘。图中不表达两条路径的相对完成顺序——本规格只要求投递不进入磁盘等待，未规定谁先完成。
 >
 > 三处顺序与归属是刻意画出来的，都能在上方条款找到依据：`ExternalEffectRecord` 由 Runtime 拥有，**状态在投递边界先落到 `dispatching` 再发出外部命令**，否则存在「副作用已逸出而其状态尚不存在」的崩溃窗口；外部目标的确认**经 Runtime 回写**，不直接改写记录；`alt` 条件严格等于上方条款列举的四个状态，不含 `not_attempted` 与 `failed`。上方 `delivery_state` 的完整取值为 `not_attempted | dispatching | acknowledged | applied_confirmed | failed | unknown`，`acknowledgement_semantics` 的取值为 `none | transport | command_accepted | physical_effect`；**`acknowledged` 只能表示所声明层级的确认**，TCP 写成功、PLC 收到命令与物理工件已剔除不是同一事实。
 >
