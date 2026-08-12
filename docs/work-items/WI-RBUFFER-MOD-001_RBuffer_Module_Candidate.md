@@ -5,9 +5,9 @@
 | Work Item | `WI-RBUFFER-MOD-001` |
 | 风险等级 | L3 · 并发/内存/跨进程安全 |
 | Builder | Codex root；仅生成候选与Builder证据 |
-| Reviewer | 必须独立，建议GPT-5.6 Sol XHigh |
-| 基线 | `main@18af00a` |
-| 状态 | Active；Reviewer/Human均未批准 |
+| Reviewer | 独立Sol XHigh三轮有限复审PASS；不构成Human Approval |
+| 基线 | `main@2fd49d7` |
+| 状态 | 独立Reviewer已PASS；Human未批准；仅候选文档可考虑合入 |
 | 产品实现授权 | 无 |
 
 ## 1. 目标
