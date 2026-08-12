@@ -65,7 +65,7 @@ protected:
 ## 5. 实现约束
 
 - R-BASE只定义Runtime内部机制，不成为第六项长期契约。
-- 每项能力必须通过“两个独立消费者 + 稳定语义 + 无业务依赖 + 跨平台可测”的准入门。
+- 每项能力/依赖/内部设施必须提交Admission Record并逐项通过`RB-ADM-01～06`；改名或放入私有实现不豁免。
 - Status机械载体不得抢占共享Error Model的规范性Owner。
 - Deadline只基于同一Clock Domain单调时钟；UTC不用于等待间隔。
 - 取消只表达请求，不冒充终止、释放或副作用回滚。
@@ -81,7 +81,7 @@ protected:
 5. 取消回调、Sink关闭和异常边界没有use-after-free、异常穿透或无界等待。
 6. Log/Metric/Trace慢、断、异常不改变业务结果，正式业务事实不只存在观察面。
 7. StrongId内部类型安全与跨契约Wire编码Owner分离，没有用裸字符串/整数伪造统一ID模型。
-8. RB-CF-01～12覆盖Windows/Linux结构严格等价和主要负向路径。
+8. RB-CF-01～12覆盖运行时语义，RB-ARC-01～08覆盖common/utils渗入负向路径。
 9. RBAS-OD-01～06没有被Builder偷批或用实现选择掩盖。
 10. 没有修改长期架构、公共契约、产品代码、根构建或治理工具。
 
@@ -90,8 +90,10 @@ protected:
 ```text
 Markdown UTF-8/local-link/fence validation: REQUIRED
 MODULE required-section and template-topic coverage: REQUIRED
-common/utils admission and forbidden-dependency terminology scan: REQUIRED
-RB-CF-01..12 / RBAS-OD-01..06 traceability check: REQUIRED
+Admission Record RB-ADM-01..06 schema/required-field validation: REQUIRED
+R-BASE public-type/dependency/global/thread/queue negative fixtures RB-ARC-01..08: REQUIRED
+Architecture Report inputs/hashes/status and rejected-fingerprint index validation: REQUIRED
+RB-CF-01..12 / RB-ARC-01..08 / RBAS-OD-01..06 traceability check: REQUIRED
 Governance write-set/protected-path check with non-ASCII fix: REQUIRED
 Independent L3 Reviewer: REQUIRED before merge consideration
 Product build: NOT APPLICABLE
@@ -100,8 +102,9 @@ Product build: NOT APPLICABLE
 ## 8. 完成证据
 
 - `docs/modules/R-BASE/MODULE.md`及章节/模板主题覆盖报告；
-- 准入规则与相邻Owner唯一性检查；
-- RB-CF与RBAS-OD追踪结果；
+- Admission Record、RB-ADM逐项证据、Owner裁决与拒绝/supersedes索引；
+- 公共头类型来源、依赖白名单、global/Singleton、线程/队列/后端负向Fixture；
+- RB-CF、RB-ARC与RBAS-OD追踪结果；
 - UTF-8、链接、围栏、写集、受保护路径与Bootstrap隔离报告；
 - 哈希绑定Evidence Manifest；
 - 独立Review Report。
@@ -117,9 +120,9 @@ Product build: NOT APPLICABLE
 ## 10. Done Checklist
 
 - [ ] MODULE章节与模板主题完整
-- [ ] 稳定叶子和准入门可机械审查
+- [ ] RB-ADM准入记录、Owner和拒绝流程可审计
 - [ ] 相邻Owner唯一，无第六项契约
 - [ ] 时间/取消/Status/诊断故障路径可测试
-- [ ] RB-CF与RBAS-OD追踪完整
+- [ ] RB-CF、RB-ARC与RBAS-OD追踪完整
 - [ ] Evidence Pack完整
 - [ ] 独立Reviewer PASS

@@ -41,16 +41,38 @@ R-BASE为Windows/Linux C++ Runtime模块提供一致、可测试且不依赖业�
 
 ### 2.2 新能力准入测试
 
-任何新增R-BASE能力必须同时满足：
+任何新增或扩展的公共/内部能力、依赖、后台设施、第三方库、公共头导出或进程级状态都必须创建一份[《R-BASE Admission Record》](./RBASE_ADMISSION_RECORD_TEMPLATE.md)，并逐项通过以下稳定规则：
 
-1. 至少两个独立Runtime模块具有相同语义需求，而不是仅仅代码相似；
-2. 不依赖设备、算法、Workflow、Protocol、Project、Studio或持久化业务类型；
-3. 能用平台无关测试证明Windows/Linux语义一致；
-4. 失败、取消、Deadline和资源释放行为可判定；
-5. 不需要修改公共ABI/IDL或长期契约才能实现；
-6. 找不到更窄、更有语义Owner的归属模块。
+| ID | 必须证明 | 最低证据 |
+|---|---|---|
+| `RB-ADM-01` | 至少两个独立Runtime模块具有相同**语义**需求，而不是仅仅代码相似 | 两个消费模块、各自不同用例、候选API/行为及为何不能保持局部的说明 |
+| `RB-ADM-02` | 不依赖设备、算法、Workflow、Protocol、Project、Studio、持久化或其他业务类型 | include/import/link/type-source清单与依赖图；业务DTO/Schema扫描结果 |
+| `RB-ADM-03` | 能以平台无关测试证明Windows/Linux语义一致 | 测试向量、两平台结果、工具链/构建Profile；不支持项必须明确失败 |
+| `RB-ADM-04` | 失败、取消、Deadline、资源、线程和关闭行为可判定且有界 | 故障/并发/关闭测试，分配、锁、线程、队列与I/O预算说明 |
+| `RB-ADM-05` | 不修改或暗中冻结公共ABI/IDL/长期契约，也不re-export第三方布局 | 公共头类型来源、ABI/IDL影响分析与相邻契约Owner确认 |
+| `RB-ADM-06` | 找不到更窄且更有语义的Owner | 至少比较“留在每个消费者”“提取到相邻窄模块”“进入R-BASE”三种归属及拒绝理由 |
 
-未通过任一项，能力留在消费模块。代码重复本身不构成上移理由。
+规则适用于“实现细节”名义下的新队列、线程、缓存、注册表和SDK适配；改名、放入`detail/`或仅私有链接都不会豁免准入。代码重复本身不构成上移理由。
+
+### 2.3 裁决职责与拒绝流程
+
+| 角色 | 职责 | 不得做 |
+|---|---|---|
+| Proposer/Builder | 填写Admission Record、提供候选API/依赖和全部证据 | 自行宣布准入PASS，或用未登记“实现细节”绕过记录 |
+| R-BASE Owner | 检查记录完整性、公共面/依赖/资源边界，并给出ACCEPT/REJECT建议 | 代替相邻Owner定义业务语义 |
+| Adjacent Semantic Owner | 确认该能力没有抢占其契约/模块Owner，或明确指出更窄归属 | 因减少本模块代码而把业务语义推入R-BASE |
+| Independent Architecture Reviewer | 逐项复验`RB-ADM-*`和负向Conformance，输出PASS/BLOCK | 将工具PASS升级成人类架构批准 |
+| Human Architecture Owner | 对进入R-BASE的边界变化作最终批准并留下可追溯记录 | 省略前述证据或把批量文件默认全批 |
+
+裁决规则：
+
+1. 任一`RB-ADM-*`为FAIL/NOT_VERIFIED，结果即`REJECT`，能力留在消费模块；不得以Waiver默认为R-BASE能力。
+2. R-BASE Owner与Adjacent Owner有归属争议时停止实现，提交ADR/RFC给Human Architecture Owner；争议未关闭前不得合并。
+3. ACCEPT与REJECT都必须保存Admission Record、审查结论、审计提交、证据哈希和supersedes关系；拒绝记录用于防止换名重提绕门。
+4. 同一提案的范围、依赖、公共类型、资源模型或Owner实质变化后必须新建记录，不得沿用旧PASS。
+5. 公共头、根构建、依赖白名单和准入索引由Integrator独占写入；普通Builder只能提交候选记录与自己的实现写集。
+
+准入记录的权威目录为`docs/modules/R-BASE/admissions/`，文件名使用`RB-ADMISSION-<NNN>.md`；首次真实提案时才创建，不为不存在的能力伪造记录。Integrator维护同目录机器可读索引，至少登记Admission ID、fingerprint、状态、审计提交、记录哈希和supersedes；`REJECTED`记录永久保留。执行任务系统指定当次真实角色身份，长期MODULE只定义职责，不记录易过期负责人。
 
 ## 3. 公共边界与权威归属
 
@@ -240,6 +262,51 @@ Sanitizer/platform:       Windows x64 + Linux x64; ASan/UBSan/TSan where support
 | RB-CF-11 | Runtime关闭时诊断入口仍有并发提交 | 入口有界关闭或丢弃并计数；Exporter排空由其Owner负责，R-BASE析构不抛异常/无限等待 |
 | RB-CF-12 | 未批准Error Code被尝试加入R-BASE | 架构检查失败并要求转交Error Model Owner |
 
+### 10.2 Architecture Admission负向Conformance
+
+这些测试验证“什么不能进入R-BASE”，与运行时`RB-CF-*`同为合并前必需证据：
+
+| ID | 负向Fixture/审查输入 | 必须结果 |
+|---|---|---|
+| `RB-ARC-01` | 公共头include或别名re-export第三方容器/日志/Telemetry类型 | BLOCK，报告来源头和泄漏类型；私有实现可用不等于公共面可导出 |
+| `RB-ARC-02` | 候选加入字符串便利函数、容器别名、宏集合或只有代码相似的helper | Admission缺语义证据或窄Owner，REJECT并留在消费者 |
+| `RB-ARC-03` | 候选类型引用Workflow/Protocol/Device/Project/DataObject DTO或Schema | include/type-source/schema检查BLOCK，转交相邻Owner |
+| `RB-ARC-04` | 函数静态可变对象、进程Singleton或隐藏Service Locator | global/state扫描与生命周期审查BLOCK |
+| `RB-ARC-05` | 私有实现引入Exporter/Crash后端、后台线程、通用队列或远程/磁盘I/O | Admission未登记资源/关闭/依赖即BLOCK；已登记仍须`RB-ADM-02/04/06`裁决 |
+| `RB-ARC-06` | 根target/include/import/link出现白名单外依赖或第三方类型进入安装头 | 依赖审计BLOCK并输出最短依赖路径 |
+| `RB-ARC-07` | 同一被拒提案更名或移入`detail/`再次提交 | 通过fingerprint/supersedes索引关联旧REJECT，不重置准入结论 |
+| `RB-ARC-08` | Admission Record缺消费者、Owner签署、证据哈希或平台结果 | Schema/字段校验BLOCK，不进入语义审查 |
+
+Architecture Test至少产生：公共头类型来源清单、include/import/link依赖图、可变全局/Singleton扫描、线程/队列/后端资源清单、Admission Record字段校验和负向Fixture结果。简单术语扫描只能作为辅助，不能单独证明通过。
+
+### 10.3 Architecture Test输入、判定与证据契约
+
+未来准入工具的物理实现可替换，但每次审查必须消费并产出以下等价制品：
+
+| 输入/输出 | 必需内容 | 缺失时状态 |
+|---|---|---|
+| Admission Record | `RB-ADM-01～06`、角色结论、审计提交、证据哈希、fingerprint/supersedes | BLOCK |
+| Build Graph | target/include/import/link闭包及允许列表版本 | BLOCK |
+| Public Type Origin | 安装头全部公开类型、别名、模板和宏的来源 | BLOCK |
+| Resource Inventory | mutable global、Singleton、线程、队列、I/O、Exporter/Crash后端、分配与关闭行为 | BLOCK |
+| Negative Fixtures | `RB-ARC-01～08`逐项故障样本，证明检查能失败而不是只跑成功样本 | BLOCK |
+| Architecture Report | 每个RB-ADM/RB-ARC的PASS/BLOCK/NOT_VERIFIED、定位、工具版本与输入哈希 | 不得进入Reviewer PASS |
+
+候选命令语义为：
+
+```text
+qivision-architecture-check rbase-admission
+  --record <RB-ADMISSION-NNN.md>
+  --build-graph <machine-readable graph>
+  --public-type-origin <machine-readable inventory>
+  --resource-inventory <machine-readable inventory>
+  --fixture-root <RB-ARC-01..08>
+  --rejection-index <admissions index>
+  --output <architecture-report>
+```
+
+真实脚本名、语言和文件编码由后续治理Work Item决定，不构成公共产品接口；但参数所代表的输入不得省略。机器检查验证记录完整性、依赖/类型来源、资源清单和负向Fixture；`RB-ADM-01`的“相同语义”与`RB-ADM-06`的Owner归属仍必须由Adjacent Owner和独立Reviewer判断，不能让关键词扫描自动PASS。
+
 ## 11. 兼容、升级与迁移
 
 - R-BASE内部C++ API在Gate A前可演进；不承诺跨编译器稳定ABI。
@@ -285,9 +352,9 @@ protected:
 
 - [ ] R-BASE详细边界经独立Reviewer确认无P0/P1 BLOCK；Reviewer PASS不替代人类决定。
 - [ ] `RBAS-OD-01～06`关闭或明确分派到Gate前Owner。
-- [ ] 新能力准入测试写入Architecture Test/Review模板。
+- [ ] 每项新增能力/依赖/内部设施具有完整Admission Record，`RB-ADM-01～06`均有证据和裁决。
 - [ ] Clock/Deadline、取消、Status、ID和诊断端口具备机器可读内部接口候选。
-- [ ] RB-CF-01～12在Windows/Linux有可重复证据。
+- [ ] RB-CF-01～12与RB-ARC-01～08具有可重复证据和负向Fixture。
 - [ ] Thread/ASan/UBSan等可用矩阵覆盖取消回调与关闭竞态。
 - [ ] 依赖审计证明R-BASE未链接业务模块、协议/序列化、WPF/.NET、厂商SDK或Telemetry后端。
 - [ ] 观察Sink慢、断、异常不会传播到业务关键路径，正式业务事实不只存在观察面。
@@ -311,4 +378,5 @@ protected:
 
 | 版本 | 主要变更 |
 |---|---|
+| v0.1准入复审修订 | 将common/utils准入原则升级为RB-ADM-01～06；增加Admission Record、五方职责、拒绝/争议流程和RB-ARC-01～08负向Conformance |
 | v0.1候选 | 定义R-BASE为Runtime稳定叶子；覆盖准入规则、强类型ID、Clock/Deadline、取消、Status/Result、诊断端口、并发/关闭、Conformance和六项边界未决问题；明确禁止演化为common/utils或第六项契约 |
