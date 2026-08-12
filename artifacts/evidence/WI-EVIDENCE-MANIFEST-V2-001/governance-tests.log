@@ -1,0 +1,6 @@
+COMMAND: powershell.exe -NoProfile -ExecutionPolicy Bypass -File tests\governance\Test-QiVisionGovernance.Tests.ps1
+warning: unable to access 'C:\Users\zqfly/.config/git/ignore': Permission denied
+warning: unable to access 'C:\Users\zqfly/.config/git/ignore': Permission denied
+warning: unable to access 'C:\Users\zqfly/.config/git/ignore': Permission denied
+PASS: governance unit and negative-path tests (v1 regression; v2 two positive plus 17 negative cases).
+EXIT_CODE: 0

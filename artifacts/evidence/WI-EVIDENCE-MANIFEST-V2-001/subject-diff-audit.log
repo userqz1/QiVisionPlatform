@@ -1,0 +1,12 @@
+audited_commit=6c0932b4edd2ba51eca80e196eddac27bda14cfe
+baseline=8f44a96bd3506138f5435f74f912cbda17f6b0bc
+baseline..audited paths:
+docs/gates/integration/EVIDENCE_MANIFEST_SPEC_v0.2.md
+docs/work-items/README.md
+docs/work-items/WI-EVIDENCE-MANIFEST-V2-001.md
+tests/governance/Test-QiVisionGovernance.Tests.ps1
+tools/governance/QiVision.Governance.psm1
+git diff --check:
+diff_check_exit=0
+git status --porcelain:
+status_exit=0

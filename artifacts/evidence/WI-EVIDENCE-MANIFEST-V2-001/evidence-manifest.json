@@ -1,0 +1,96 @@
+{
+  "schema_version": "qivision.evidence-manifest/2",
+  "work_item": "WI-EVIDENCE-MANIFEST-V2-001",
+  "audited_commit": "6c0932b4edd2ba51eca80e196eddac27bda14cfe",
+  "artifacts": [
+    {
+      "id": "governance-tests",
+      "path": "artifacts/evidence/WI-EVIDENCE-MANIFEST-V2-001/governance-tests.log",
+      "sha256": "6312FE31B8A438DBA2F9CEFC202504A4609032C81B6BA2244C81CA458C25A405"
+    },
+    {
+      "id": "subject-governance",
+      "path": "artifacts/evidence/WI-EVIDENCE-MANIFEST-V2-001/subject-governance.log",
+      "sha256": "57E0E24A6C7F84585519632F11F5238175F27A257252622EE320BCEC494C92F4"
+    },
+    {
+      "id": "subject-diff-audit",
+      "path": "artifacts/evidence/WI-EVIDENCE-MANIFEST-V2-001/subject-diff-audit.log",
+      "sha256": "1134D6354BA251ADA9E8A063EE81194C6DE5B907EA88B06871C94BEBF2B7B59E"
+    }
+  ],
+  "required_checks": [
+    {
+      "id": "REQ-GOVERNANCE-UNIT",
+      "kind": "command",
+      "command": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File tests\\governance\\Test-QiVisionGovernance.Tests.ps1",
+      "exit_code": 0,
+      "status": "PASS",
+      "evidence_ids": ["governance-tests"]
+    },
+    {
+      "id": "REQ-FINAL-SCOPED-GOVERNANCE",
+      "kind": "command",
+      "status": "NOT_VERIFIED",
+      "reason": "The final evidence-envelope HEAD does not exist until this Manifest is committed; its post-commit result is reported externally and cannot be added to the same envelope without extending HEAD again."
+    },
+    {
+      "id": "REQ-DIFF-CLEAN",
+      "kind": "command",
+      "command": "git diff --check 8f44a96bd3506138f5435f74f912cbda17f6b0bc..6c0932b4edd2ba51eca80e196eddac27bda14cfe; git status --porcelain",
+      "exit_code": 0,
+      "status": "PASS",
+      "evidence_ids": ["subject-diff-audit"]
+    },
+    {
+      "id": "REQ-UTF8-DOCS",
+      "kind": "command",
+      "command": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools\\governance\\Invoke-QiVisionGovernanceCheck.ps1 -RepositoryRoot <worktree> -BaseRef 8f44a96bd3506138f5435f74f912cbda17f6b0bc -WorkItemPath docs\\work-items\\WI-EVIDENCE-MANIFEST-V2-001.md -EnforceBootstrapIsolation",
+      "exit_code": 0,
+      "status": "PASS",
+      "evidence_ids": ["subject-governance"]
+    },
+    {
+      "id": "REQ-INDEPENDENT-REVIEW",
+      "status": "NOT_VERIFIED",
+      "reason": "Independent Reviewer has not reviewed this Builder branch."
+    }
+  ],
+  "acceptance": [
+    {
+      "id": "AC-01",
+      "status": "PASS",
+      "evidence_ids": ["governance-tests"]
+    },
+    {
+      "id": "AC-02",
+      "status": "PASS",
+      "evidence_ids": ["governance-tests"]
+    },
+    {
+      "id": "AC-03",
+      "status": "PASS",
+      "evidence_ids": ["governance-tests"]
+    },
+    {
+      "id": "AC-04",
+      "status": "PASS",
+      "evidence_ids": ["governance-tests"]
+    },
+    {
+      "id": "AC-05",
+      "status": "PASS",
+      "evidence_ids": ["governance-tests"]
+    },
+    {
+      "id": "AC-06",
+      "status": "PASS",
+      "evidence_ids": ["governance-tests"]
+    },
+    {
+      "id": "AC-07",
+      "status": "NOT_VERIFIED",
+      "reason": "Final v2 validation is executed only after the evidence envelope becomes a clean committed HEAD."
+    }
+  ]
+}
