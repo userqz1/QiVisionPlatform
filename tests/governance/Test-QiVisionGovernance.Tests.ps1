@@ -105,6 +105,43 @@ Stop.
     $manifest | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $manifestPath -Encoding UTF8
     $badManifestCheck = Test-QiVisionEvidenceManifest -RepositoryRoot $tempRoot -WorkItemPath $workItem -EvidenceManifestPath $manifestPath -ExpectedHead 'abc123'
     Assert-True ($badManifestCheck.status -eq 'BLOCK') 'Artifact hash mismatch must BLOCK.'
+
+    # Regression: Git defaults to octal-quoting non-ASCII paths. Build the
+    # path from code points so this Windows PowerShell 5.1 script stays ASCII,
+    # then prove the real Git diff result still matches a protected rule.
+    $nonAsciiName = -join @(
+        [char]0x6A21, [char]0x5757, [char]0x8FB9, [char]0x754C,
+        [char]0x4E0E, [char]0x4F9D, [char]0x8D56, [char]0x89C4,
+        [char]0x5219)
+    $gitRoot = Join-Path $tempRoot 'git-nonascii'
+    $protectedDirectory = Join-Path $gitRoot 'docs\architecture'
+    New-Item -ItemType Directory -Path $protectedDirectory -Force | Out-Null
+    $protectedRelative = "docs/architecture/$nonAsciiName.md"
+    $protectedFile = Join-Path $protectedDirectory "$nonAsciiName.md"
+    'baseline' | Set-Content -LiteralPath $protectedFile -Encoding UTF8
+
+    & git -C $gitRoot init --quiet
+    if ($LASTEXITCODE -ne 0) { throw 'git init failed in non-ASCII path regression test.' }
+    & git -C $gitRoot config core.quotepath true
+    & git -C $gitRoot config user.name 'QiVision Governance Test'
+    & git -C $gitRoot config user.email 'governance-test@invalid.example'
+    & git -C $gitRoot add -- $protectedRelative
+    & git -C $gitRoot commit --quiet -m 'baseline'
+    if ($LASTEXITCODE -ne 0) { throw 'baseline commit failed in non-ASCII path regression test.' }
+    'protected change' | Add-Content -LiteralPath $protectedFile -Encoding UTF8
+    & git -C $gitRoot add -- $protectedRelative
+    & git -C $gitRoot commit --quiet -m 'modify protected non-ASCII path'
+    if ($LASTEXITCODE -ne 0) { throw 'change commit failed in non-ASCII path regression test.' }
+
+    $changedFiles = @(Get-QiVisionChangedFiles -RepositoryRoot $gitRoot -BaseRef 'HEAD~1')
+    Assert-True ($changedFiles -contains $protectedRelative) 'Changed-file discovery must return the UTF-8 repository path, not a quoted octal path.'
+    $nonAsciiScope = [pscustomobject]@{
+        write_set = @('docs/out/**')
+        read_only = @('docs/**')
+        protected = @($protectedRelative)
+    }
+    $nonAsciiChecks = @(Test-QiVisionWorkItemChanges -ChangedFiles $changedFiles -Scope $nonAsciiScope)
+    Assert-True (@($nonAsciiChecks | Where-Object { $_.id -eq 'SCOPE-002' -and $_.status -eq 'BLOCK' }).Count -eq 1) 'A changed protected non-ASCII path must BLOCK SCOPE-002.'
 }
 finally {
     $resolvedTemp = [System.IO.Path]::GetFullPath($tempRoot)

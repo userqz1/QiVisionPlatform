@@ -31,7 +31,11 @@ function Invoke-QiVisionGit {
     )
 
     $safePath = ([System.IO.Path]::GetFullPath($RepositoryRoot)).Replace('\\', '/')
-    $output = @(& git -c "safe.directory=$safePath" -c 'core.excludesfile=' -C $RepositoryRoot @GitArguments 2>&1)
+    # Git quotes non-ASCII paths as octal escapes by default. Scope rules are
+    # parsed as UTF-8 text, so quoted output can both reject an allowed path
+    # and hide a protected-path match. Normalize Git at the process boundary
+    # instead of requiring every caller to remember this option.
+    $output = @(& git -c "safe.directory=$safePath" -c 'core.excludesfile=' -c 'core.quotepath=false' -C $RepositoryRoot @GitArguments 2>&1)
     $exitCode = $LASTEXITCODE
     if ($exitCode -ne 0) {
         throw "git $($GitArguments -join ' ') failed with exit code $exitCode.`n$($output -join [Environment]::NewLine)"
