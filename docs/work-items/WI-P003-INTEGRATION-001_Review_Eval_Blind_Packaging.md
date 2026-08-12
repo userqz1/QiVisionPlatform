@@ -4,7 +4,7 @@
 |---|---|
 | Work Item | `WI-P003-INTEGRATION-001` |
 | 标题 | 把 P-003 Review Eval 种子、Schema 与工具迁移到当前 main，并产出匿名盲审包 |
-| 状态 | 交叉修复完成，待原 Reviewer 复审；repair Evidence 待治理 v2 封装 |
+| 状态 | P1-02/P2-01/P2-02 已有限复审关闭；Evidence v2 封装待原 Reviewer 复审，独立盲审未执行 |
 | Builder | Claude（本卡） |
 | Reviewer | 独立 Reviewer，必须与 Builder 隔离；**本卡执行者不得充当盲审 Reviewer** |
 | 依赖 | `WI-P003-001` 候选（`claude/wi-p003-001@d7c252c`）；`DR-DM-L-001`、`DR-DM-E-001`、`DR-DM-S-001`、`DR-DC-S-001`、`DR-DC-T-001` |
@@ -98,6 +98,7 @@ Summarize over case_id results with the anonymisation map: REQUIRED
 Summarize without the map must not silently score: REQUIRED
 Review Eval negative + positive test suite: REQUIRED
 Governance scope and markdown check: REQUIRED
+Evidence v2 final-envelope validation: REQUIRED, externally attested after envelope commit
 Independent blind review: REQUIRED, NOT PERFORMED BY THIS WORK ITEM
 Product build: NOT APPLICABLE (P-002 Bootstrap)
 ```
@@ -108,11 +109,13 @@ Product build: NOT APPLICABLE (P-002 Bootstrap)
 - 工具：`tests/review-eval/tools/review_eval.py`（validate / package / verify / summarize）；
 - 匿名盲审包：`tests/review-eval/packages/blind/**`（含 `INDEX.json` 与逐包 `BLIND_MANIFEST.json`）；
 - 答案包：`tests/review-eval/packages/answer/**`（含 `ANON_MAP.json`，禁止交付）；
-- 反向测试：`tests/review-eval/tools/test_review_eval.py`（31 项）；
+- 反向测试：`tests/review-eval/tools/test_review_eval.py`（34 项）；
 - Gate 文档：`docs/gates/review-eval/REVIEW_EVAL_BASELINE.md`；
-- 原始日志与 Evidence Manifest：`artifacts/evidence/WI-P003-INTEGRATION-001/**`、`docs/gates/review-eval/P003_EVIDENCE_MANIFEST.json`。
-- 交叉修复未绑定记录：`repair-tests.NOT_VERIFIED.log`、
-  `repair-commands.NOT_VERIFIED.log`；仅供治理 v2 封装，不构成当前 Evidence PASS。
+- 当前权威 Evidence v2 envelope：
+  `artifacts/evidence/WI-P003-INTEGRATION-001/evidence-manifest.json` 及其声明的同根 artifacts；
+- `docs/gates/review-eval/P003_EVIDENCE_MANIFEST.json` 是只绑定旧迁移提交
+  `960e616` 的 historical v1 记录；旧日志（包括 `repair-*.NOT_VERIFIED.log`）只保留历史，
+  不得作为最终 audited subject 或 v2 envelope 的当前权威证据。
 
 ## 9. 停止条件
 
@@ -131,7 +134,8 @@ Product build: NOT APPLICABLE (P-002 Bootstrap)
 - [x] 6 个匿名盲审包，无答案产物、无类别提示、无原始目录名
 - [x] 盲审包内容哈希 + 答案侧匿名映射
 - [x] 答案泄露 / 重复 ID / 缺失 Finding / 未注入缺陷反向测试
-- [x] Evidence Manifest 与原始日志
+- [x] 领域修复 P1-02/P2-01/P2-02 已有限复审关闭
+- [ ] Evidence v2 envelope 绑定最终 audited subject 并经原 Reviewer 复审
 - [ ] 独立盲审执行（**不由本卡完成**）
 - [ ] 独立 Reviewer PASS
 
@@ -158,3 +162,16 @@ Product build: NOT APPLICABLE (P-002 Bootstrap)
 本 repair commit 的 Evidence 状态保持 `NOT_VERIFIED`，等待独立治理 v2 任务完成
 最终提交绑定。这里不得把旧 Evidence Manifest 的历史 PASS 冒充为 repair commit 的
 绑定证据，也不得宣称关闭 `P1-01`。
+
+## 12. Evidence v2 重建边界
+
+本分支从已通过独立安全审查的 Evidence Manifest v2 基线重建 P-003。最终
+`audited_commit` 必须包含迁移主体、Schema/工具修复、整数/number 兼容修复以及本状态同步；
+其后只允许一个纯 `artifacts/evidence/WI-P003-INTEGRATION-001/**` envelope 提交。
+
+- RV-P003 的 P1-02、P2-01、P2-02 有限复审结论为 CLOSED，可作为外部审查输入登记；
+- P1-01 只能由原 Reviewer 对最终 v2 envelope 的复审关闭，Builder 不得自行关闭；
+- 独立真实盲审仍未执行，Gate A 入口 #12、整体 EVIDENCE-002、检测率和 Reviewer PASS
+  均保持 `NOT_VERIFIED`；
+- envelope 内的最终 HEAD 治理只能由提交后的外部 Reviewer/CI attestation 记录，
+  不得递归写回同一 envelope。

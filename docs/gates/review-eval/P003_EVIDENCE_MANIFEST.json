@@ -3,10 +3,10 @@
   "work_item": "WI-P003-INTEGRATION-001",
   "builder_commit": "960e61621d7937e3a92635e355aca8dcc463ce60",
   "base_commit": "8f44a96bd3506138f5435f74f912cbda17f6b0bc",
-  "note": "Documents the audited commit listed in builder_commit. A manifest cannot hash itself, so this file and its verification log land in the NEXT commit. When governance-evidence.log was captured, EVIDENCE-003 passed against the audited HEAD and GIT-001 reported exactly one uncommitted file: this manifest. A Reviewer should audit builder_commit, not the tip.",
+  "note": "HISTORICAL v1 record only. It documents the audited migration commit listed in builder_commit and does not bind the later P003 repairs or the current Evidence v2 rebuilt subject/envelope. The canonical current Manifest, once committed, is artifacts/evidence/WI-P003-INTEGRATION-001/evidence-manifest.json. Historical PASS entries below must not be treated as current Evidence closure.",
   "repair_evidence_status": {
     "status": "NOT_VERIFIED",
-    "reason": "The P1-02/P2-01/P2-02 cross-repair is intentionally not commit-bound by this v1 manifest. Evidence binding P1-01 remains open for the independent governance v2 task; historical PASS entries below apply only to builder_commit 960e61621d7937e3a92635e355aca8dcc463ce60."
+    "reason": "HISTORICAL: P1-02/P2-01/P2-02 were not commit-bound by this v1 manifest. This file remains only as the record for builder_commit 960e61621d7937e3a92635e355aca8dcc463ce60; the rebuilt v2 envelope is authoritative for the final repaired subject."
   },
   "artifacts": [
     {
