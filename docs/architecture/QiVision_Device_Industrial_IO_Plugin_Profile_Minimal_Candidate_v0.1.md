@@ -13,7 +13,7 @@
 
 本候选只定义设备与工业I/O插件必须共同理解的**语言无关语义**。C ABI结构、Plugin Protocol消息、共享内存布局、厂商SDK包装类和具体传输不在本候选中。规范词`必须/不得/应/可以`均为候选条款，只有Human Contract Owner批准并产生Decision Record后才能成为Gate输入。
 
-依赖状态：C-DATA、C-WORKFLOW、C-PROJECT和DM仍未批准；C-PLUGIN基础契约尚无最小候选。因此本Profile可以评审，但在C-PLUGIN明确Manifest、Host API、隔离和版本规则前不能提升为v1.0。
+依赖状态：C-DATA v1.0、DM-1～DM-16以及C-WORKFLOW/C-PROJECT/C-PROTOCOL的Gate A最小范围已经批准；这些有限批准不等于Device Profile或C-PLUGIN获批。C-PLUGIN基础契约仍无正式最小候选，因此本Profile可以继续评审，但在C-PLUGIN明确Manifest、Host API、隔离和版本规则并完成独立批准前不能提升为v1.0。
 
 ## 2. 公共语义对象
 

@@ -46,6 +46,7 @@ write_set:
   - docs/architecture/QiVision_Gate_A_实施准备与任务依赖_v0.1.md
   - docs/architecture/QiVision通用视觉平台_总体架构设计_v0.4.md
   - docs/architecture/QiVision_模块边界与依赖规则_v0.1.md
+  - docs/architecture/QiVision_Device_Industrial_IO_Plugin_Profile_Minimal_Candidate_v0.1.md
   - docs/architecture/AGENTS.md
   - docs/architecture/README.md
   - docs/architecture/decisions/DR-DM-E-001.md
