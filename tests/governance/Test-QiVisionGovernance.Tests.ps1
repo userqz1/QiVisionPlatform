@@ -445,6 +445,10 @@ Stop.
     $badManifestCheck = Test-QiVisionEvidenceManifest -RepositoryRoot $v1Root -WorkItemPath $v1WorkItem -EvidenceManifestPath $manifestPath -ExpectedHead 'abc123'
     Assert-True ($badManifestCheck.status -eq 'BLOCK') 'Artifact hash mismatch must BLOCK.'
 
+    [System.IO.File]::WriteAllBytes($manifestPath, [byte[]](123, 34, 115, 99, 104, 101, 109, 97, 34, 58, 34, 255, 34, 125))
+    $invalidUntrackedV1 = Test-QiVisionEvidenceManifest -RepositoryRoot $v1Root -WorkItemPath $v1WorkItem -EvidenceManifestPath $manifestPath -ExpectedHead 'abc123'
+    Assert-True ($invalidUntrackedV1.id -eq 'EVIDENCE-003' -and $invalidUntrackedV1.status -eq 'BLOCK' -and $invalidUntrackedV1.message -match 'Legacy untracked v1 Evidence Manifest is not strict UTF-8 JSON') 'An untracked v1 Manifest absent from HEAD with invalid UTF-8 bytes must return structured EVIDENCE-003 BLOCK.'
+
     # P0 route authority: when the Manifest path exists at HEAD, both schema
     # routing and all Manifest fields come from that blob. A checkout filtered
     # into another version cannot choose the validator.
@@ -736,4 +740,4 @@ if ($failures.Count -gt 0) {
     exit 1
 }
 
-Write-Output 'PASS: governance unit and negative-path tests (v1 fallback; tracked HEAD v1/v2/unknown routing; filter/UTF-8/binary/large-file/SHA-1/SHA-256 coverage; 5 isolated mutation-to-PASS cases).'
+Write-Output 'PASS: governance unit and negative-path tests (strict UTF-8 v1 fallback; tracked HEAD v1/v2/unknown routing; filter/binary/large-file/SHA-1/SHA-256 coverage; 5 isolated mutation-to-PASS cases).'

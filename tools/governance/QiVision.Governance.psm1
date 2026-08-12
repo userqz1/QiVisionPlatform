@@ -651,10 +651,15 @@ function Invoke-QiVisionEvidenceManifestValidation {
             if (-not (Test-Path -LiteralPath $EvidenceManifestPath -PathType Leaf)) {
                 throw "Evidence Manifest not found: $EvidenceManifestPath"
             }
-            $manifest = [System.IO.File]::ReadAllText($EvidenceManifestPath, [System.Text.Encoding]::UTF8) | ConvertFrom-Json
+            $legacyStrictUtf8 = [System.Text.UTF8Encoding]::new($false, $true)
+            $legacyManifestText = $legacyStrictUtf8.GetString([System.IO.File]::ReadAllBytes($EvidenceManifestPath))
+            if ($legacyManifestText.Length -gt 0 -and $legacyManifestText[0] -eq [char]0xFEFF) {
+                $legacyManifestText = $legacyManifestText.Substring(1)
+            }
+            $manifest = $legacyManifestText | ConvertFrom-Json
         }
         catch {
-            return New-QiVisionCheck -Id 'EVIDENCE-003' -Status 'BLOCK' -Message "Legacy untracked v1 Evidence Manifest is not valid JSON: $($_.Exception.Message)"
+            return New-QiVisionCheck -Id 'EVIDENCE-003' -Status 'BLOCK' -Message "Legacy untracked v1 Evidence Manifest is not strict UTF-8 JSON: $($_.Exception.Message)"
         }
         $fallbackSchema = if (@($manifest.PSObject.Properties.Name) -contains 'schema_version') {
             [string]$manifest.schema_version

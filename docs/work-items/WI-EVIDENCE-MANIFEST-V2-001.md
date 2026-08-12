@@ -132,3 +132,7 @@ REQUIRED Independent Reviewer before Done
 - HEAD存在规范Manifest blob时，v1、v2、未知版本、UTF-8和JSON判定全部且只能来自HEAD blob；checkout不得参与路由或替换其他Manifest字段；
 - HEAD中确认不存在该路径时，才允许隔离的未跟踪v1兼容入口；Git错误、非普通文件、未跟踪v2或未知版本均不得进入该入口；
 - clean/smudge回归覆盖HEAD `/999`→checkout v1/v2、HEAD v1→checkout v2、HEAD v2→checkout v1，并包含只把HEAD路由从`/999`改为v1后的BLOCK→PASS翻转。
+
+### Round 3 untracked v1 UTF-8 修复
+
+旧envelope `bfd31b200afaa8a84dd9b93f79284fb700860ee8`的隔离untracked v1兼容入口仍使用宽松UTF-8解码，已失效。该入口改为严格UTF-8解码；非法字节或JSON错误必须结构化返回`EVIDENCE-003 BLOCK`，合法untracked v1兼容行为及其他规则不变。
