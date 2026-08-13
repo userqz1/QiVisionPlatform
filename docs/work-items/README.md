@@ -1,5 +1,7 @@
 # Work Items
 
+- [WI-GOV-PS51-001 · Bootstrap path normalization fix](WI-GOV-PS51-001_Bootstrap_Path_Normalization_Fix.md)
+
 Every active task must use one Work Item, one Builder, an independent Reviewer, and an isolated branch/worktree.
 
 ## Claude first batch
