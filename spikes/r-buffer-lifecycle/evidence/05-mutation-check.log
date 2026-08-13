@@ -1,0 +1,124 @@
+$ python tools/mutation_check.py
+=== baseline ===
+baseline: all tests pass
+
+M1-stale-check-removed           CAUGHT by 8 test(s)
+M2-active-lease-check-removed    CAUGHT by 5 test(s)
+M3-timeout-reclaims              CAUGHT by 30 test(s)
+M4-confirmation-uses-or          CAUGHT by 2 test(s)
+M5-circuit-breaker-ignored       CAUGHT by 2 test(s)
+M6-generation-wraps              CAUGHT by 8 test(s)
+M7-suspect-still-grants-leases   CAUGHT by 4 test(s)
+M8-fault-report-ignores-generation CAUGHT by 2 test(s)
+M9-fault-report-accepts-any-state CAUGHT by 1 test(s)
+M10-publish-always-succeeds      CAUGHT by 3 test(s)
+M11-recycle-ignores-generation   CAUGHT by 2 test(s)
+M12-confirmation-ignores-generation CAUGHT by 1 test(s)
+M13-abandon-does-not-advance-generation CAUGHT by 4 test(s)
+M14-fault-report-ignores-writer-token CAUGHT by 1 test(s)
+M15-confirmation-ignores-writer-token CAUGHT by 1 test(s)
+M16-quarantine-counter-inflates  CAUGHT by 1 test(s)
+
+=== summary ===
+
+M1-stale-check-removed  [CAUGHT]
+  claim 1: generation mismatch must reject the map
+    - old_handle_maps_to_stale_reference
+    - stale_handle_never_observes_the_next_frame
+    - stale_rejection_is_counted
+    - old_handle_stale_after_abandon_and_reacquire
+    - every_superseded_handle_stays_stale
+    - handle_is_stale_after_confirmed_reclaim
+    ... and 2 more
+
+M2-active-lease-check-removed  [CAUGHT]
+  claim 2: an active reader must block recycling
+    - recycle_denied_while_a_reader_holds_the_slot
+    - recycle_allowed_once_the_last_reader_releases
+    - every_reader_must_release_before_reuse
+    - readers_bytes_stay_stable_under_recycle_pressure
+    - concurrent_readers_never_observe_a_foreign_generation
+
+M3-timeout-reclaims  [CAUGHT]
+  claim 3: unresponsiveness alone must never reclaim
+    - confirmed_death_still_denied_while_local_reader_active
+    - unresponsive_report_records_but_never_reclaims
+    - unresponsive_moves_published_slot_to_suspect
+    - suspect_slot_is_never_handed_out_again
+    - suspect_slot_refuses_new_map
+    - lease_taken_before_suspicion_survives_isolation
+    ... and 24 more
+
+M4-confirmation-uses-or  [CAUGHT]
+  claim 4: BOTH process_dead and mapping_closed are required
+    - process_dead_alone_is_refused
+    - mapping_closed_alone_is_refused
+
+M5-circuit-breaker-ignored  [CAUGHT]
+  claim 5: an open circuit must refuse instead of serving
+    - open_circuit_refuses_instead_of_borrowing
+    - capacity_returns_and_circuit_closes_after_confirmation
+
+M6-generation-wraps  [CAUGHT]
+  claim 6: generation exhaustion must retire, not wrap (ABA)
+    - repeated_abandon_exhausts_observably_without_wraparound
+    - slot_retires_instead_of_wrapping
+    - retired_slot_is_never_handed_out_again
+    - first_epoch_handle_never_matches_a_retired_slot
+    - retired_slot_rejects_its_own_last_handle
+    - retirement_is_charged_to_capacity
+    ... and 2 more
+
+M7-suspect-still-grants-leases  [CAUGHT]
+  RV finding 1: isolation must stop NEW capability (the original defect)
+    - suspect_slot_refuses_new_map
+    - lease_taken_before_suspicion_survives_isolation
+    - escalation_to_quarantine_keeps_refusing_new_map
+    - producer_isolated_mid_write_cannot_publish
+
+M8-fault-report-ignores-generation  [CAUGHT]
+  RV finding 2: a late event must not accuse the current tenant
+    - late_fault_report_does_not_touch_the_new_tenant
+    - abandon_gives_the_next_writer_a_new_generation_and_token
+
+M9-fault-report-accepts-any-state  [CAUGHT]
+  RV finding 2: Empty and Retired have no holder to suspect
+    - fault_report_on_an_empty_slot_is_refused
+
+M10-publish-always-succeeds  [CAUGHT]
+  RV finding 3: publishing must fail when the slot changed mid-write
+    - producer_isolated_mid_write_cannot_publish
+    - producer_isolated_into_quarantine_cannot_publish
+    - a_slot_with_a_live_write_lease_is_never_reclaimed
+
+M11-recycle-ignores-generation  [CAUGHT]
+  RV finding 2: a late recycle must not retire the current tenant
+    - late_recycle_request_does_not_retire_the_new_tenant
+    - abandon_gives_the_next_writer_a_new_generation_and_token
+
+M12-confirmation-ignores-generation  [CAUGHT]
+  RV finding 2: confirming a departed tenant must not reclaim the current one
+    - late_confirmation_does_not_reclaim_the_new_tenant
+
+M13-abandon-does-not-advance-generation  [CAUGHT]
+  round-3 point 1: abandon must advance the generation before reuse
+    - abandon_advances_generation_before_reuse
+    - old_handle_stale_after_abandon_and_reacquire
+    - abandon_gives_the_next_writer_a_new_generation_and_token
+    - repeated_abandon_exhausts_observably_without_wraparound
+
+M14-fault-report-ignores-writer-token  [CAUGHT]
+  round-3 point 2: a fault report must bind the writer token, not just the generation
+    - same_generation_wrong_token_report_is_rejected
+
+M15-confirmation-ignores-writer-token  [CAUGHT]
+  round-3 point 2: confirmation must bind the writer token as well
+    - same_generation_wrong_token_report_is_rejected
+
+M16-quarantine-counter-inflates  [CAUGHT]
+  round-3 point 5: quarantine_events counts the transition, not repeat reports
+    - repeated_reports_on_quarantined_slot_do_not_inflate_metrics
+
+16/16 mutations caught
+MUTATION CHECK: OK
+exit_code=0

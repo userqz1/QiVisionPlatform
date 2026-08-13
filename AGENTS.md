@@ -2,7 +2,7 @@
 
 ## Repository state
 
-This repository is in **P-002 Bootstrap**. Product implementation has not started. Until the Gate A entry conditions in `docs/architecture/QiVision_Gate_A_实施准备与任务依赖_v0.1.md` are satisfied, only contract work, repository bootstrap, Review Eval, test-data preparation, and isolated spikes are allowed.
+Repository Bootstrap and the Gate A contract snapshots are complete. Product implementation may start per Work Item when G-01/G-02, its direct dependencies, and its applicable local gates are satisfied. G-03 Review Eval calibrates reviewer routing and remains required for Gate A exit, but it is not a blanket prerequisite for writing or testing A-2xx code.
 
 ## Authority order
 
@@ -42,6 +42,15 @@ Only the designated Contract Editor may modify an active contract write set. Bui
 - Record exact commands and raw logs in the Evidence Pack. Never report an unrun test as passed.
 - If the same root-cause Finding remains BLOCK after one repair and a second review, stop before a third automatic attempt and escalate to the Orchestrator.
 - Root integration follows the dependency DAG only for tasks connected by a dependency path. Independent siblings with disjoint write sets may merge in completion order.
+
+## Review priority: architecture semantics first
+
+- Human and AI review must focus first on observable correctness, architecture/module boundaries, approved contract semantics, memory/concurrency safety, data integrity, compatibility, cross-platform behavior, security, and measured performance where a budget exists.
+- Only a demonstrated P0/P1 defect in those areas may block implementation or merge. A finding must cite an applicable requirement and an observable failure path; document neatness or reviewer preference is not sufficient.
+- Markdown layout, wording polish, link presentation, file naming, heading order, Base64/encoding representation, hashes, evidence-envelope shape, and report formatting are mechanical safeguards, not architecture priorities. They should be automated or recorded as non-blocking maintenance.
+- A mechanical issue may block only when it demonstrates actual loss/corruption, makes a required machine-consumed artifact unreadable or ambiguous, breaks the build/test path, violates security, or makes an approval/audit source unrecoverable. Otherwise it must not trigger repeated Builder/Reviewer cycles.
+- Missing evidence makes only the unsupported claim `NOT_VERIFIED`; it does not automatically block unrelated implementation. Evidence depth must be proportional to the Work Item's actual risk.
+- An isolated Spike ends when it answers its stated technical question and records unresolved production requirements. It is not polished into product code through repeated review.
 
 ## Architecture invariants
 

@@ -416,7 +416,7 @@ WF-CF-09 的吞吐与延迟等价区间必须在测试前按硬件、构建模�
 7. 与 A-103 的 Workflow Schema、A-104 的 Error/Protocol 面以及后续 Plugin Contract 不存在双重权威定义；
 8. Reviewer 结论、未决项、来源文档版本/哈希和 Evidence Pack 均可追踪；Reviewer `PASS` 后仍须由 Human Contract Owner 按 Decision Record 流程批准，才能形成可供生产实现消费的版本快照。
 
-本工作项已形成机器候选、向量和Human Gate A范围Decision Record。该契约入口已满足，但A-2xx仍须等待Gate A其余环境、数据、硬件、MODULE/Work Item与Review Eval入口。
+本工作项已形成机器候选、向量和Human Gate A范围Decision Record。该契约入口已满足；A-2xx仍须按各自消费关系满足环境、数据、硬件、MODULE/Work Item和直接依赖。Review Eval G-03不再单独阻塞实现，但须在Gate A退出前关闭。
 
 ## 12.1 已批准的Gate A范围
 

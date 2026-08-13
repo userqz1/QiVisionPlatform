@@ -1,5 +1,7 @@
 # Work Items
 
+- [WI-GOV-PS51-001 · Bootstrap path normalization fix](WI-GOV-PS51-001_Bootstrap_Path_Normalization_Fix.md)
+
 Every active task must use one Work Item, one Builder, an independent Reviewer, and an isolated branch/worktree.
 
 ## Claude first batch
@@ -9,9 +11,11 @@ These preparation tasks use explicit write sets and may run concurrently only wh
 1. [`WI-D8A-001`](./WI-D8A-001_Independent_Review.md) — read-only D8-A review and unsigned Decision Record draft.
 2. [`WI-D8A-SCOPE-001`](./WI-D8A-SCOPE-001_Transport_Scope_Consistency.md) — repairs the omitted independent Transport responsibility in the D8-A approval scope; it does not select a transport implementation or approve D8-A.
 3. [`WI-D8A-APPROVAL-001`](./WI-D8A-APPROVAL-001_Publish_Decision_Record.md) — publishes the Human Architecture Owner approval for D8-A.1 through D8-A.7 and updates status indexes only.
-4. [`WI-P003-001`](./WI-P003-001_Review_Eval_Baseline.md) — Review Eval seed corpus and report format.
-5. [`WI-P004-001`](./WI-P004-001_Environment_Inventory.md) — Windows/Linux/target-hardware environment inventory.
-6. [`WI-P004-002`](./WI-P004-002_Test_Data_Registry.md) — licensed Replay and explicitly synthetic 2D/3D test-data registry.
+4. [`WI-D8B-SPIKE-001`](./WI-D8B-SPIKE-001_Viewer_Host_Comparison.md) — isolated same-core HwndHost/D3DImage feasibility and evidence harness; never a product dependency or final D8-B decision by itself.
+   - [`WI-D8B-SPIKE-002`](./WI-D8B-SPIKE-002_Native_Render_Thread.md) — native render-thread and separate-host measurement increment; preserves WI-D8B-SPIKE-001 evidence rather than rewriting it.
+5. [`WI-P003-001`](./WI-P003-001_Review_Eval_Baseline.md) — Review Eval seed corpus and report format.
+6. [`WI-P004-001`](./WI-P004-001_Environment_Inventory.md) — Windows/Linux/target-hardware environment inventory.
+7. [`WI-P004-002`](./WI-P004-002_Test_Data_Registry.md) — licensed Replay and explicitly synthetic 2D/3D test-data registry.
 
 None of these tasks may modify root build files, contract source documents, or mark a human decision as approved.
 
@@ -39,15 +43,23 @@ Both tasks are read-only with respect to contract and architecture source docume
 1. [`WI-P002-INT-001`](./WI-P002-INT-001_Integrator_Governance.md) — repeatable mechanical review harness and first-batch integration gate.
 2. [`WI-EVIDENCE-MANIFEST-V2-001`](./WI-EVIDENCE-MANIFEST-V2-001.md) — separates the audited subject commit from its strictly path-confined, tracked evidence-envelope HEAD without changing Evidence Manifest v1.
 3. [`WI-HW-ARCH-001`](./WI-HW-ARCH-001_Hardware_Integration_Candidate.md) — hardware integration architecture and Device/Industrial I/O Profile candidate.
+4. [`WI-RDEV-MOD-001`](./WI-RDEV-MOD-001_RDevice_Module_Candidate.md) — R-DEVICE existence and MODULE sections 1–4 approved by [`DR-RDEV-001`](../../decisions/DR-RDEV-001.md); no ABI or implementation approval.
 
 Both remain in Review until an independent Reviewer evaluates their evidence. Candidate architecture and profile text do not authorize A-2xx implementation.
+
+## Algorithm integration preparation
+
+1. [`WI-ALGABI-001`](./WI-ALGABI-001_C_ABI_Inventory.md) — read-only inventory of the existing QiVision public C ABI, with deterministic source hashes and Algorithm Adapter risk evidence.
+
+This task observes the existing algorithm ABI only. It does not define a platform contract, implement the Runtime Algorithm Adapter, or authorize A-2xx production work.
 
 ## Runtime module design work
 
 1. [`WI-RBASE-MOD-001`](./WI-RBASE-MOD-001_RBase_Module_Candidate.md) — proposed R-BASE stable-leaf boundary; prevents common/utils growth and does not authorize product implementation.
 2. [`WI-RBASE-REV-001`](./WI-RBASE-REV-001_RBase_Review_Remediation.md) — candidate remediation for the initial-capability authorization and first-Admission index gaps found by `RV-RBASE-001`; limited review only, not product implementation or `EVIDENCE-002` closure.
+3. [`WI-RWORKFLOW-MOD-001`](./WI-RWORKFLOW-MOD-001_RWorkflow_Module_Candidate.md) — proposed Inspection Workflow Engine boundary; keeps plugins, devices, protocol, preview and persistence behind injected ports and does not authorize A-203 implementation.
 
-The R-BASE item remains Active until its candidate and Evidence Manifest pass independent review. It does not authorize A-2xx product implementation.
+Module-candidate review establishes design readiness only. Implementation-period Conformance, Windows/Linux and performance evidence are collected by the corresponding A-2xx work item; they do not trigger repeated full-document reviews of an accepted candidate. No module candidate authorizes A-2xx product implementation by itself.
 
 ## Documentation work
 
