@@ -2,11 +2,11 @@
 
 | 项目 | 值 |
 |---|---|
-| 状态快照 | `main@8f44a96bd3506138f5435f74f912cbda17f6b0bc` |
+| 状态快照 | 统一集成基线；精确版本以当前Git HEAD为准 |
 | 日期 | 2026-08-12 |
 | 用途 | 记录全局治理门和A-201～A-212局部门的可恢复证据；不取代契约批准、Work Item审查或Gate退出 |
 
-本页只陈述main事实。未合并分支均是候选，不得用于把main入口标记为`SATISFIED`或把工作项标记为`READY`。
+本页只陈述当前统一基线事实。未合并分支均是候选，不得用于把入口标记为`SATISFIED`或把工作项标记为`READY`。
 
 ## 全局治理门
 
@@ -28,9 +28,9 @@
 | 3J | Project/Recipe Gate A范围 | **SATISFIED** | `DR-PROJECT-GATEA-001`及绑定Schema/向量；只约束Project/Artifact/Replay消费者 |
 | 3P | Platform Protocol Gate A范围 | **SATISFIED** | `DR-PROTOCOL-GATEA-001`及绑定Registry/向量；只约束Protocol消费者 |
 | 5 | 具体任务角色、写集与Evidence | **PER_WORK_ITEM** | 每项Work Item必须登记唯一Builder、独立Reviewer、精确写集、停止条件和Evidence路径 |
-| 6 | MODULE与Work Item | **PER_WORK_ITEM / NOT_READY** | main只有R-BASE、R-BUFFER候选MODULE，且没有A-201～A-212生产Work Item；不得借用未合分支候选 |
+| 6 | MODULE与Work Item | **PER_WORK_ITEM / NOT_READY** | R-BASE、R-BUFFER、R-DEVICE、R-WORKFLOW已进入统一基线；尚无A-201～A-212生产Work Item，其他模块仍须在对应实现前补齐 |
 | 7 | 目标平台环境 | **PER_WORK_ITEM / NOT_VERIFIED** | Windows已有P-002工具链事实；main没有登记Linux x64实际执行证据。Windows-only项不等待Linux，跨平台Runtime项必须双平台验证 |
-| 8 | 标准Replay、摘要、许可与哈希 | **PER_WORK_ITEM / NOT_VERIFIED** | main没有权威Registry；只阻塞A-208及实际消费该数据的下游集成任务 |
+| 8 | 标准Replay、摘要、许可与哈希 | **PER_WORK_ITEM / NOT_VERIFIED** | P-004单一Registry与派生Readiness已存在，但当前2D Replay仍为`NOT_VERIFIED`、大点云与独立复核仍未齐；只阻塞A-208及实际消费该数据的下游任务 |
 | 9 | 性能目标机与报告格式 | **NOT_VERIFIED** | 只阻塞A-302及明确作出性能承诺的工作项；对不作性能承诺的A-201～A-212为`NOT_APPLICABLE` |
 | 10 | 3D样本、目标机与观测工具 | **NOT_VERIFIED** | 只阻塞A-303/D8-B；对A-201～A-212为`NOT_APPLICABLE` |
 | 11 | D8-A | **SATISFIED** | `DR-D8-A-001`；仅A-211的Viewer/Preview边界及A-303/D8-B适用 |

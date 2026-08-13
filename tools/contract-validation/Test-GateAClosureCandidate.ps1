@@ -57,9 +57,16 @@ $entryStatus = Get-Content -LiteralPath (Join-Path $root 'docs/gates/preparation
 foreach ($requiredState in @('NOT_READY','NOT_VERIFIED')) {
     Assert-True ($entryStatus -match [regex]::Escape($requiredState)) "Gate A entry table lost required state $requiredState."
 }
-Assert-True ($entryStatus -match '#6.*NOT_READY' -or $entryStatus -match '\| 6 \|.*\*\*NOT_READY\*\*') 'Startup MODULE/Work Item entry must remain NOT_READY.'
+$entry6Line = @($entryStatus -split "`r?`n" | Where-Object { $_ -match '^\| 6 \|' }) | Select-Object -First 1
+Assert-True ($null -ne $entry6Line -and $entry6Line -match 'NOT_READY') 'Per-work-item MODULE/Work Item entry must remain NOT_READY until its production Work Item exists.'
 Assert-True ($entryStatus -match '\| 2 \|.*\*\*SATISFIED\*\*') 'DM entry #2 must be SATISFIED after approval publication.'
-Assert-True ($entryStatus -match '\| 3 \|.*\*\*SATISFIED\*\*') 'A-102 through A-104 entry #3 must be SATISFIED after approval publication.'
-Write-Output '[PASS] GATE-001: the entry table preserves unresolved environment, data, hardware, 3D and Review Eval gates.'
+$approvedContractEntries = @('3W', '3J', '3P')
+foreach ($entryId in $approvedContractEntries) {
+    $entryLine = @($entryStatus -split "`r?`n" | Where-Object { $_ -match ('^\| ' + [regex]::Escape($entryId) + ' \|') }) | Select-Object -First 1
+    Assert-True ($null -ne $entryLine -and $entryLine -match 'SATISFIED') "Gate A contract entry $entryId must be SATISFIED after approval publication."
+}
+$g03Line = @($entryStatus -split "`r?`n" | Where-Object { $_ -match '^\| G-03 ' }) | Select-Object -First 1
+Assert-True ($null -ne $g03Line -and $g03Line -match 'NOT_VERIFIED' -and $g03Line -match 'Gate A' -and $g03Line -notmatch 'A-2xx.*BLOCKED') 'Review Eval must remain an explicit Gate A exit condition and must not be restored as a blanket A-2xx blocker.'
+Write-Output '[PASS] GATE-001: the entry table preserves per-work-item module/environment/data gates and the G-03 exit condition.'
 
 Write-Output 'PASS: Gate A closure approval publication validation completed.'

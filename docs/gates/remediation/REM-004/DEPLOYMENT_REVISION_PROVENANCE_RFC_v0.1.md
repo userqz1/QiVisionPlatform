@@ -25,9 +25,9 @@
 | [Workflow Contract 候选](../../../architecture/QiVision_Workflow_Contract_Minimal_Candidate_v0.1.md) | WF-011、RunRecord 事实面 | `580EF3D593D9445ECBD59863BE0C0AD0893BE57B7ADD9393AA21CFF8A9A7384E` |
 | [Platform Protocol 候选](../../../architecture/QiVision_Platform_Protocol_Minimal_Candidate_v0.1.md) | PP-403、PP-405、PP-600～602、PP-801 | `1FCA1849C177F57167014FEF93BA6EB85F4EF1258A3D90FEB16ABDB3EC94FC8B` |
 | [数据模型与数据管理候选](../../../architecture/QiVision_数据模型与数据管理架构_v0.1.md) | §3、§9、§10、§13～15 | `6F64EFAFE0ECA1A8E5AA2BD78A3E0C71458478F630B61212C6FFEA5D5EC5BC46` |
-| [Data Contract 候选](../../../architecture/QiVision_Data_Contract_Specification_v0.1.md) | `snapshot_id`、lineage 边界 | `0DA48B1DD582BC96F14ADF6DF82DBD0F6AD08945322D05016FC22B9522FDA4AD` |
+| [Data Contract v1.0](../../../architecture/QiVision_Data_Contract_Specification_v1.0.md) | `snapshot_id`、lineage 边界 | `0DA48B1DD582BC96F14ADF6DF82DBD0F6AD08945322D05016FC22B9522FDA4AD`（本RFC原始候选输入） |
 
-上述均为未批准候选。本文只检查候选之间是否能形成闭环，不把候选状态提升为批准。
+表中 SHA-256 保留本RFC起草时的原始候选输入身份，不表示当前文件字节。此后 Data Contract v1.0、DM-1～16及Workflow/Project/Protocol Gate A最小范围已经分别批准；本文仍只是部署来源追溯的候选RFC，不扩大这些批准范围，也不自行获得批准。
 
 ## 3. 当前缺口
 
