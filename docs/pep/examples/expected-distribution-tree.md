@@ -1,13 +1,13 @@
 # Mock Camera Viewer — 期望产出目录树
 
 > 声明：非正式 Schema、非商业子产品、Mock 测试夹具。
-> 本文件描述 `dist.mock.camera-viewer-0.1.0-windows-x64-a91c0001` 发布后，客户现场安装包的期望结构。
+> 本文件描述 `distribution-sha256-df9a4dcd113dc7d4731cba28e81f61cad3507f302cb9ef9b921b5c06236eff0a` 发布后，客户现场安装包的期望结构。
 > 每一项哈希必须与 [build-record.example.json](./build-record.example.json) 的 `outputs` 逐条一致。
 
 ## 1. 目录树
 
 ```text
-dist.mock.camera-viewer-0.1.0-windows-x64-a91c0001/
+distribution-sha256-df9a4dcd113dc7d4731cba28e81f61cad3507f302cb9ef9b921b5c06236eff0a/
 ├── bin/
 │   ├── mock-camera-viewer.exe            # mock-sha256-launcher-0001       ← Mock Build Executor
 │   ├── studio-shell.dll                 # mock-sha256-cap-shell-1000      ← cap.studio.shell@1.0.0
@@ -22,7 +22,7 @@ dist.mock.camera-viewer-0.1.0-windows-x64-a91c0001/
 │   ├── brand-index.json                 # mock-sha256-comp-brand-0001
 │   ├── install-descriptor.json          # mock-sha256-comp-install-0001
 │   └── default-workspace.json           # mock-sha256-comp-workspace-0001
-└── distribution-manifest.json           # mock-sha256-manifest-0001（签名：mock-signature-releng-0001）
+└── distribution-manifest.json           # Manifest 文件摘要由打包测试计算；签名投影摘要见 Manifest
 ```
 
 ## 2. 逐项对账表
@@ -39,7 +39,7 @@ dist.mock.camera-viewer-0.1.0-windows-x64-a91c0001/
 | `composition/brand-index.json` | `mock-sha256-comp-brand-0001` | F-MATERIALIZER | ✔ |
 | `composition/install-descriptor.json` | `mock-sha256-comp-install-0001` | F-MATERIALIZER | ✔ |
 | `composition/default-workspace.json` | `mock-sha256-comp-workspace-0001` | F-MATERIALIZER | ✔ |
-| `distribution-manifest.json` | `mock-sha256-manifest-0001` | F-PACKAGE | ✔ |
+| `distribution-manifest.json` | `sha256:f9f106b007c98ce602be04d9ba8a16aedb0e9a6b7b179b10ece6d6bf557fe235` | F-PACKAGE | ✔ |
 
 ## 3. 永不出现在客户现场的内容（负向清单）
 
@@ -57,9 +57,9 @@ dist.mock.camera-viewer-0.1.0-windows-x64-a91c0001/
 
 ## 4. 现场反查路径（Support 旅程）
 
-1. 读取现场 `distribution-manifest.json` → 得 `variant_id = mock-variant-8f3a0001` 与 `build_record_locator = pep://build-records/br-20260813-0001`；
+1. 读取现场 `distribution-manifest.json` → 得目标中立 `variant_id = variant-sha256-9ac2…65d0`、目标与 `build_record_locator = pep://build-records/br-20260813-0001`；
 2. 在 PEP（内部）按定位符打开 Build Record → 得 Plan（六项绑定）与全部输入哈希；
-3. 由 `definition_digest = mock-sha256-def-cameraviewer-0001` 与精确 `pep-mock-release-1.0.0+mock.1` 完整重建"这台现场装的是什么、由什么构成、如何构建"。
+3. 由 Record 中的 Definition semantic digest/source revision、精确 `pep-mock-release-1.0.0+mock.1` 与 Plan Blob 完整重建“这台现场装的是什么、由什么构成、如何构建”。
 
 ## 5. 脱离 PEP 的启动验收
 

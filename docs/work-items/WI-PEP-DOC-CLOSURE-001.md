@@ -2,7 +2,7 @@
 
 | 项目 | 内容 |
 |---|---|
-| 状态 | In Review |
+| 状态 | In Review；ChatGPT Pro 首轮独立语义审查为 BLOCK，修复候选待有限复审 |
 | 基线 | `claude/pep-mother-product-v1-001@c21d8c2` |
 | Builder | Codex |
 | 目标 | 只关闭会阻碍第一阶段生产实现的产品层级、对象身份、失败终态、并发责任和 AI 依赖问题；不扩写格式治理 |
@@ -83,3 +83,16 @@ protected:
 - JSON 示例可解析，Markdown 本地链接存在，Mermaid 围栏成对；
 - 不修改任何已批准契约/Decision Record，不执行权威迁移；
 - 交付 Architecture Owner 一次性审批；批准后由 Integrator 执行迁移、合并并进入 PEP-0 代码工作项。
+
+## 11. ChatGPT Pro 独立审查闭环
+
+审查输入是 GitHub 私有仓库固定 commit `80d99c78579baebe821c80eb9a330dff78d998c0`，审查对话为 `https://chatgpt.com/c/6a7e01dd-3db4-83ea-a536-8d72baf14805`。首轮 Verdict=`BLOCK`，但明确认可母产品层级、Workbench/Forge/Platform Core/Distribution 关系、部署边界与第一阶段 Mock 纵向闭环，不要求推翻方向。
+
+本轮只关闭其实现阻塞项：
+
+1. P0：新增身份与规范化契约，分离 Definition semantic digest/source revision，拆 Plan Core，Variant 目标中立，Distribution 绑定目标与真实 Payload 摘要，增加真实 Golden；
+2. P0：指定 F-PIPELINE 为唯一 Operation Coordinator，统一成功/失败/取消/process_lost 定稿顺序与恢复；
+3. P1：统一模块依赖矩阵和 Ports；明确 Resolver 根集合/依赖闭包/tie-break；Plan Blob 进入 Record；文件库跨进程单写者与持久化幂等；第一阶段取消 Waiver、限制单目标；Brand 成为 Template subtype；Workbench 收窄为四个第一阶段工作面；
+4. 示例同步：Payload type/size、真实 Plan/Payload/Distribution/Mock 签名摘要、四种 Record Golden、Capability requires 不再误画为冲突。
+
+有限复审只允许检查上述 Finding 是否按根因关闭，以及是否新增 P0/P1；不得因排版、标题或证据封装开启新循环。

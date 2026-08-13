@@ -1,60 +1,56 @@
 # PEP 示例集 — Mock Camera Viewer 闭环
 
-> 声明：本目录全部文件为**非正式 Schema、非商业子产品、Mock 测试夹具**。
-> 字段编码不构成正式 Schema（OD-PEP-06）；`mock.camera-viewer` 不是 2D/相机/DNN/3D 任何一条正式子产品线，仅用于验证 PEP 第一阶段纵向闭环。
-> 所有 `mock-sha256-*` / `mock-signature-*` / `mock-variant-*` 均为示意值，不是真实摘要。
+> 本目录是非商业 Mock 测试夹具。业务字段仍为 v0 Mock Schema；身份/摘要字段必须遵守 [PEP 身份与规范化契约](../QiVision_PEP_Identity_Canonicalization_Contract_v0.1.md)。前缀为 `mock-sha256-*` 的能力制品哈希仍是占位测试数据；`variant_id`、Plan/Payload/Distribution 摘要和 canonicalization Golden 是按实际字节计算的基线。
 
-## 1. 七文件闭环
+## 1. 输入、派生与终态证据
 
 ```mermaid
 flowchart LR
-    DEF["product-definition<br/>.example.yaml"] -->|校验+求解| PLAN["resolved-product-plan<br/>.example.json"]
-    CAT["capability-catalog<br/>.example.yaml"] -->|精确 Release 输入| PLAN
-    EXT["product-extension<br/>.example.yaml"] -->|封套+制品哈希| PLAN
-    PLAN -->|组合+Mock构建+打包| MAN["distribution-manifest<br/>.example.json"]
-    PLAN -->|全程事实| REC["build-record<br/>.example.json"]
-    MAN --> TREE["expected-distribution-tree.md"]
-    REC --> TREE
+    DEF["Product Definition"] --> PLAN["Resolved Plan Core"]
+    CAT["Capability Catalog"] --> PLAN
+    ASSET["Asset Library<br/>Template + Brand subtype"] --> PLAN
+    EXT["Product Extension"] --> PLAN
+    PLAN --> MAN["Distribution Manifest<br/>单一 target"]
+    PLAN --> OK["Build Record<br/>succeeded"]
+    PLAN --> FAIL["Build Record<br/>failed"]
+    PLAN --> CANCEL["Build Record<br/>canceled"]
+    PLAN --> LOST["Build Record<br/>failed/process_lost"]
+    MAN --> TREE["Expected Distribution Tree"]
 ```
 
-对应 Forge 流水线：F-VALIDATOR → F-RESOLVER → F-MATERIALIZER → 构建（Mock）→ F-CONFORMANCE → F-PACKAGE → F-PROVENANCE → F-PUBLISH（时序见 [Forge 引擎文档](../QiVision_Forge_引擎模块与接口_v0.1.md) §3）。
+关键文件：
 
-## 2. 共享常量对照表（交叉一致性核对基准）
+- 输入：`product-definition.example.yaml`、`capability-catalog.example.yaml`、`asset-library.example.yaml`、`product-extension.example.yaml`；
+- 确定性计划：`resolved-product-plan.example.json` 与 `canonicalization/plan-core.canonical.json`；
+- 交付：`distribution-manifest.example.json`、`expected-distribution-tree.md`；
+- Operation 终态 Golden：`build-record.example.json`（succeeded）、`build-record.failed.example.json`、`build-record.canceled.example.json`、`build-record.process-lost.example.json`。
 
-| 常量 | 值 | 出现于 |
-|---|---|---|
-| 产品 | `mock.camera-viewer` @ `0.1.0` | definition、extension（compat）、plan、manifest、record、tree（目录名） |
-| Release 兼容范围 | `>=1.0.0 <2.0.0` | definition、extension（compat）、plan（resolved_from_range） |
-| 精确 Release | `pep-mock-release-1.0.0+mock.1` | catalog、plan、manifest、record、tree（§4） |
-| 能力集 | `cap.studio.shell@1.0.0`、`cap.viewer.2d.basic@1.0.0`、`cap.device.acquisition.core@1.0.0` | plan、manifest、record（smoke 裁剪）、tree；definition/catalog 中 ID 与版本分列 |
-| 扩展 | `ext.mock.devices-panel@0.1.0`（Studio UI Contribution） | plan、manifest、record、tree；extension/definition 中 ID 与版本分列 |
-| 定义摘要 | `mock-sha256-def-cameraviewer-0001` | definition（声明）、plan、record、tree §4 |
-| 能力制品哈希 | `mock-sha256-cap-shell-1000` / `mock-sha256-cap-viewer2d-1000` / `mock-sha256-cap-devacq-1000` | catalog、plan、record、tree |
-| 扩展载荷哈希 | `mock-sha256-ext-devpanel-0100` | extension、plan、record、tree |
-| 模板/品牌哈希 | `mock-sha256-tpl-viewerws-1000` / `mock-sha256-brand-default-0001` | catalog（excerpt）、plan |
-| variant | `mock-variant-8f3a0001` = digest(规范化 Plan)（示意） | plan、manifest、record、tree §4 |
-| Plan 摘要 | `mock-sha256-plan-8f3a0001` | plan、record |
-| Distribution | `dist.mock.camera-viewer-0.1.0-windows-x64-a91c0001`；绑定 variant、target、`mock-sha256-dist-content-a91c0001` 与 `mock-directory-v1` | manifest、record、tree |
-| 可启动夹具 | `bin/mock-camera-viewer.exe` / `mock-sha256-launcher-0001` | record、tree；用于脱离 PEP 的启动验收 |
-| Build Record | `br-20260813-0001` | record、manifest（locator）、tree |
-| Record 定稿哈希 | `mock-sha256-record-final-0001` | record |
-| Record 定位符 | `pep://build-records/br-20260813-0001` | manifest、tree |
-| Manifest 文件哈希 | `mock-sha256-manifest-0001` | record、tree |
-| 授权映射 | `cap.device.acquisition.core → feature.mock.camera-basic` | definition、plan |
-| 签名 | 扩展 `mock-signature-productteam-0001`；Manifest `mock-signature-releng-0001`；Record `mock-signature-forge-0001` | extension / manifest+record / record |
-| 组合物（5 件） | `mock-sha256-comp-manifest-0001` 等 5 项 | record、tree |
+## 2. 当前真实身份基线
 
-## 3. 语义要点（示例刻意演示的规则）
+| 对象 | 值 |
+|---|---|
+| Definition semantic SHA-256 | `90384dcbb8f8e5188bf27a4321da53bfbbe4ce8d643548d7fa040e652a5eb5fe` |
+| Definition source revision SHA-256 | `4d4b9fda52bf5087fcec12f7debffca7b82d5367909ff02f09fc549f91ac7bed` |
+| Plan/Variant SHA-256 | `9ac24ffa5c66a60e007a8ab2fa415cfb83977ea6f3f0f9fedd333f59f3c365d0` |
+| Payload Manifest SHA-256 | `beeae586aff669f8aaa364adde3b2f3da7832414b1fcd6fbbdf26363f3889959` |
+| Distribution SHA-256 | `df9a4dcd113dc7d4731cba28e81f61cad3507f302cb9ef9b921b5c06236eff0a` |
+| Mock Manifest signature projection SHA-256 | `c2f06882772c499f4e07aca93cb574f132ac8d40ac4f965e01ffc6449bbca389` |
+| succeeded Record SHA-256 | `ace41f5e3905cab0bb2357f1ad6ede0d2c977c0f5bf5388bc33ad80709e78d6e` |
+| failed Record SHA-256 | `4abde04e06a3c1219b3ec57971f3c8cef5efe9f6c02e7712030f5f69fe17bc04` |
+| canceled Record SHA-256 | `c6f755e9608f98c2446a16febef786a60ec99e026eb0b36afdf932cbc6f05418` |
+| process_lost Record SHA-256 | `f6557ec2fe51f23fc8700337faf7573d520624fc04be765bb8ecb3722ccb15d7` |
 
-1. **范围声明与精确解析分离**：definition 只有 `compat_range`；精确 Release 只出现在 plan/manifest/record。
-2. **ID 与哈希不互替**（DM-2 纪律）：每个对象同时携带稳定 ID 与内容哈希，各司其职。
-3. **封套五要素**：extension 文件的 `envelope` 段完整展示身份/兼容/完整性/签名/制品清单；载荷语义归 Studio Contribution API（候选）。
-4. **最小非敏感 Manifest**：manifest 不含定义原文、Plan、操作者、机器信息；Record 细节只能经内部定位符反查。
-5. **Record 生命周期**：草稿起建（02:00:00Z）→ 阶段事实累积 → 定稿（02:05:45Z）；无对应载荷的检查记 `NOT_APPLICABLE`，与适用但未执行的 `SKIPPED` 分开。
-6. **未选择能力不出厂**：catalog 中的 `cap.workflow.engine` / `cap.runtime.core` 仅演示求解，不出现在 plan/tree。
-7. **发布原子性**：manifest `created_utc`（02:05:30Z）与 record `finalized_utc`（02:05:45Z）都先于对外可见时刻；发布是显式动作。
-8. **子产品独立性**：生成目录含可启动 Mock 夹具；停止 PEP/Forge 并移走内部资产后仍能只凭包内 Manifest 完成自检。
+这些值必须由测试重新计算，不得只做文本比对。Build Record 哈希删除其 `record_hash` 字段后按 JCS 计算；Manifest Mock 签名删除 `signature`、`signature_algorithm`、`signer_key_id` 后计算。
 
-## 4. 一致性核对方法
+## 3. 必须验证的架构断言
 
-对第 2 节的每个常量值在本目录执行文本检索，命中文件集合应与"出现于"列一致；`build-record.example.json` 的 `outputs` 与 `expected-distribution-tree.md` §2 对账表必须逐行相同。此核对已作为 WI-PEP-MOTHER-PRODUCT-V1-001 §7 的必跑项。
+1. Definition 选择项是 Capability 根集合；requires 自动补齐闭包，不把“未显式选择依赖”当冲突。
+2. `variant_id` 不含 target、解析时间或自身字段；一次 Operation 只接受一个 target。
+3. Manifest payload 每项都有 `path/type/sha256/size_bytes`，路径排序与跨平台碰撞检查符合身份契约。
+4. Operation 只有在匹配 outcome 的 Record 已定稿后才进入 succeeded/failed/canceled；process_lost 走 failed。
+5. 第一阶段没有 Waiver：任何适用检查的 FAIL 或 SKIPPED 都阻断 Candidate。
+6. Publish 只消费 sealed Candidate + succeeded Record；PEP/Forge 停止后 Distribution 仍可独立自检。
+
+## 4. 自动核验入口
+
+PEP-0 必须把本目录固化为可执行测试向量：JSON/YAML 解析、JCS/哈希重算、Payload 与输出树对账、四种 Record 终态、Resolver 闭包/冲突以及发布幂等。Markdown 展示完整性不代替这些语义测试。

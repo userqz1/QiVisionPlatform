@@ -2,12 +2,14 @@
   "_mock_notice": "非正式 Schema、非商业子产品、Mock 测试夹具（QiVision PEP 示例；Build Record 不出厂，Manifest 仅携带内部定位符）",
   "schema_hint": "pep.build-record/v0-mock",
   "build_record_id": "br-20260813-0001",
-  "status": "finalized",
+  "record_state": "finalized",
+  "outcome": "succeeded",
   "derivation": {
     "product_id": "mock.camera-viewer",
     "product_version": "0.1.0",
-    "definition_digest": "mock-sha256-def-cameraviewer-0001",
-    "requested_targets": [ "windows-x64" ],
+    "definition_semantic_digest": "sha256:90384dcbb8f8e5188bf27a4321da53bfbbe4ce8d643548d7fa040e652a5eb5fe",
+    "definition_source_revision": "sha256:4d4b9fda52bf5087fcec12f7debffca7b82d5367909ff02f09fc549f91ac7bed",
+    "target": "windows-x64",
     "operator": "mock-build-engineer",
     "started_utc": "2026-08-13T02:00:00Z"
   },
@@ -16,9 +18,9 @@
     "machine_id": "machine-mock-01"
   },
   "resolved_product_plan": {
-    "variant_id": "mock-variant-8f3a0001",
-    "plan_digest": "mock-sha256-plan-8f3a0001",
-    "note": "真实 Record 内嵌 Plan 全文；本示例以摘要引用 resolved-product-plan.example.json"
+    "variant_id": "variant-sha256-9ac24ffa5c66a60e007a8ab2fa415cfb83977ea6f3f0f9fedd333f59f3c365d0",
+    "plan_digest": "sha256:9ac24ffa5c66a60e007a8ab2fa415cfb83977ea6f3f0f9fedd333f59f3c365d0",
+    "plan_blob_ref": "pep://plan-blobs/sha256/9ac24ffa5c66a60e007a8ab2fa415cfb83977ea6f3f0f9fedd333f59f3c365d0"
   },
   "stages": [
     {
@@ -31,7 +33,7 @@
       "stage": "resolve",
       "outcome": "PASS",
       "finished_utc": "2026-08-13T02:01:00Z",
-      "facts": { "variant_id": "mock-variant-8f3a0001", "platform_release_id": "pep-mock-release-1.0.0+mock.1" }
+      "facts": { "variant_id": "variant-sha256-9ac24ffa5c66a60e007a8ab2fa415cfb83977ea6f3f0f9fedd333f59f3c365d0", "platform_release_id": "pep-mock-release-1.0.0+mock.1" }
     },
     {
       "stage": "materialize",
@@ -72,11 +74,12 @@
       "outcome": "PASS",
       "finished_utc": "2026-08-13T02:05:30Z",
       "facts": {
-        "distribution_id": "dist.mock.camera-viewer-0.1.0-windows-x64-a91c0001",
+        "distribution_id": "distribution-sha256-df9a4dcd113dc7d4731cba28e81f61cad3507f302cb9ef9b921b5c06236eff0a",
         "release_channel": "mock",
-        "payload_manifest_digest": "mock-sha256-dist-content-a91c0001",
-        "packaging_profile": "mock-directory-v1",
-        "manifest_signature": "mock-signature-releng-0001"
+        "payload_manifest_digest": "sha256:beeae586aff669f8aaa364adde3b2f3da7832414b1fcd6fbbdf26363f3889959",
+        "packaging_profile_id": "mock-directory",
+        "packaging_profile_version": "1",
+        "manifest_signature": "mock-sha256-c2f06882772c499f4e07aca93cb574f132ac8d40ac4f965e01ffc6449bbca389"
       }
     }
   ],
@@ -91,10 +94,8 @@
     { "path": "composition/brand-index.json", "hash": "mock-sha256-comp-brand-0001", "source": "F-MATERIALIZER" },
     { "path": "composition/install-descriptor.json", "hash": "mock-sha256-comp-install-0001", "source": "F-MATERIALIZER" },
     { "path": "composition/default-workspace.json", "hash": "mock-sha256-comp-workspace-0001", "source": "F-MATERIALIZER" },
-    { "path": "distribution-manifest.json", "hash": "mock-sha256-manifest-0001", "source": "F-PACKAGE" }
+    { "path": "distribution-manifest.json", "hash": "sha256:f9f106b007c98ce602be04d9ba8a16aedb0e9a6b7b179b10ece6d6bf557fe235", "source": "F-PACKAGE" }
   ],
   "finalized_utc": "2026-08-13T02:05:45Z",
-  "record_signer": "mock-forge-engine",
-  "record_signature": "mock-signature-forge-0001",
-  "record_hash": "mock-sha256-record-final-0001"
+  "record_hash": "sha256:ace41f5e3905cab0bb2357f1ad6ede0d2c977c0f5bf5388bc33ad80709e78d6e"
 }

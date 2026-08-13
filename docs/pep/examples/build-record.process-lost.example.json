@@ -1,0 +1,24 @@
+{
+  "schema_hint": "pep.build-record/v0-mock",
+  "build_record_id": "br-20260813-process-lost-0001",
+  "record_state": "finalized",
+  "outcome": "failed",
+  "derivation": {
+    "product_id": "mock.camera-viewer",
+    "product_version": "0.1.0",
+    "target": "windows-x64",
+    "started_utc": "2026-08-13T05:00:00Z"
+  },
+  "recovery": {
+    "owner_lease_expired": true,
+    "executor_absence_confirmed": true,
+    "staging_disposition": "quarantined"
+  },
+  "failure": {
+    "code": "process_lost",
+    "stage": "build",
+    "message": "Coordinator disappeared and executor absence was confirmed"
+  },
+  "finalized_utc": "2026-08-13T05:02:00Z",
+  "record_hash": "sha256:f6557ec2fe51f23fc8700337faf7573d520624fc04be765bb8ecb3722ccb15d7"
+}

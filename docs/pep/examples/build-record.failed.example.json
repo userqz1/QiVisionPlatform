@@ -1,0 +1,19 @@
+{
+  "schema_hint": "pep.build-record/v0-mock",
+  "build_record_id": "br-20260813-failed-0001",
+  "record_state": "finalized",
+  "outcome": "failed",
+  "derivation": {
+    "product_id": "mock.camera-viewer",
+    "product_version": "0.1.0",
+    "target": "windows-x64",
+    "started_utc": "2026-08-13T03:00:00Z"
+  },
+  "failure": {
+    "code": "build_failed",
+    "stage": "build",
+    "message": "Mock executor returned exit code 7"
+  },
+  "finalized_utc": "2026-08-13T03:00:30Z",
+  "record_hash": "sha256:4abde04e06a3c1219b3ec57971f3c8cef5efe9f6c02e7712030f5f69fe17bc04"
+}

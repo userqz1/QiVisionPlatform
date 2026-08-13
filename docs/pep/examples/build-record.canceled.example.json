@@ -1,0 +1,18 @@
+{
+  "schema_hint": "pep.build-record/v0-mock",
+  "build_record_id": "br-20260813-canceled-0001",
+  "record_state": "finalized",
+  "outcome": "canceled",
+  "derivation": {
+    "product_id": "mock.camera-viewer",
+    "product_version": "0.1.0",
+    "target": "windows-x64",
+    "started_utc": "2026-08-13T04:00:00Z"
+  },
+  "cancellation": {
+    "code": "user_requested",
+    "executor_exit_confirmed": true
+  },
+  "finalized_utc": "2026-08-13T04:00:15Z",
+  "record_hash": "sha256:c6f755e9608f98c2446a16febef786a60ec99e026eb0b36afdf932cbc6f05418"
+}

@@ -81,16 +81,16 @@ flowchart LR
 │  ▸ 扩展引用   │  │ ☑ cap.studio.shell            1.0.0            │ │
 │  ▸ 模板/品牌  │  │ ☑ cap.viewer.2d.basic         1.0.0            │ │
 │  ▸ 授权映射   │  │ ☑ cap.device.acquisition.core 1.0.0            │ │
-│              │  │ ☐ cap.workflow.engine   (与当前选择互斥/缺依赖…) │ │
+│              │  │ ☐ cap.workflow.engine   (选择后自动补 runtime.core)│ │
 │              │  └────────────────────────────────────────────────┘ │
-│              │  冲突面板（来自 F-RESOLVER 最小冲突集）:             │
-│              │  ⚠ cap.workflow.engine requires cap.runtime.core    │
+│              │  求解说明: cap.workflow.engine 自动引入               │
+│              │           cap.runtime.core（requires 闭包，不是冲突）│
 ├──────────────┴──────────────────────────────────────────────────────┤
 │ 校验输出: 0 错误 0 警告        定义文件: products/mock.camera-viewer │
 └─────────────────────────────────────────────────────────────────────┘
 ```
 
-编辑的**保存产物就是 Definition 文件本身**（Git 内），不存在 Workbench 私有格式。打开时记录内容摘要，保存时把该摘要作为 `expected_digest` 交给 Forge Engine API；文件已被其他入口修改时显示差异并拒绝静默覆盖。
+编辑的**保存产物就是 Definition 文件本身**（Git 内），不存在 Workbench 私有格式。打开时同时记录 `definition_semantic_digest` 与原文字节 `definition_source_revision`；保存时只把后者作为 `expected_source_revision` 交给 Forge Engine API。即使他人只改了注释/排版，旧源修订也必须冲突并拒绝静默覆盖；语义摘要只供求解与 Variant 身份。
 
 ## 5. Build Pipeline 线框（第一版）
 
@@ -139,7 +139,7 @@ sequenceDiagram
 1. 三入口经 Definition Repository Port 读写**同一份 Product Definition 文件**并使用同一 Forge Engine API；无任何入口私有业务状态或私有持久化格式。UI 的临时选择/布局不属于 Product Definition。
 2. 领域能力等价：所有会改变 Definition、派生状态或发布状态的操作，以及所有领域查询，Workbench、`forge` CLI 与 PEP SDK 必须有等价 API；页面导航、图形布局和可视化交互不要求在 CLI 中复刻。
 3. 错误一致：三入口呈现同一结构化错误（module/rule_id/location）；Workbench 只做可视化，不改写语义。
-4. Definition 在 Git 中，Git 负责历史；运行期并发由 `expected_digest` 条件保存先防覆盖。Workbench 不建独立数据库存放定义，也不自动替用户提交 Git。
+4. Definition 在 Git 中，Git 负责历史；运行期并发由 `expected_source_revision` 条件保存防覆盖。Workbench 不建独立数据库存放定义，也不自动替用户提交 Git。
 5. 判定方式：任何只有某个入口才能完成的**领域状态变化**属于架构违规；纯表现能力不适用本条。
 
 ### 7.1 UI 响应与长任务
@@ -152,7 +152,9 @@ sequenceDiagram
 
 ## 8. 第一版范围（必须）与非第一版
 
-**第一版必须支持**：打开/条件保存定义、选择 Capability、显示冲突、执行 Forge、显示流水线与取消终态、查看输出（含 Plan/Manifest/Record 查看与反查查询）。
+**第一版四个工作面**：① Definition/Catalog（打开、条件保存、选择 Capability）；② Validate/Resolve（错误、自动依赖闭包与真实冲突集）；③ Derivation Pipeline（单目标、进度、取消与四类恢复终态）；④ Distribution/Manifest/Record（候选、显式发布与反查）。这四面覆盖打开定义、选择能力、显示冲突、执行 Forge、显示流水线、查看输出六项验收。
+
+其余七个导航区域保留产品路线图，但第一版只提供只读列表或“后续阶段”占位，不得把十一块页面同时做成实现前置。
 
 **明确非第一版**：完整低代码 UI 设计器（**不得作为第一版前置**）、拖拽式流程编排、Extension 图形化打包向导、多用户实时协同编辑、Web 化远程 Workbench、权限体系完整实现（占位即可）。
 

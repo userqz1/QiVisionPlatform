@@ -1,0 +1,16 @@
+# 独立于 Platform Release Capability Catalog 的 Template 资产示例。
+# Brand 是 Template 的受控 subtype，不是无 Owner 的第十一类资产。
+schema_hint: pep.asset-library/v0-mock
+
+templates:
+  - template_id: tpl.mock.viewer-workspace
+    template_kind: workspace
+    version: 1.0.0
+    hash: mock-sha256-tpl-viewerws-1000
+    owner: mock-platform-team
+
+  - template_id: brand.mock.default
+    template_kind: brand
+    version: 1.0.0
+    hash: mock-sha256-brand-default-0001
+    owner: mock-brand-team

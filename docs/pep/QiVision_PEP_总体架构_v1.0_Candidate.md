@@ -109,6 +109,7 @@ flowchart TB
         DEFREP["**Product Definition Repository**<br/>Git 工作区 + 内容摘要并发检查"]
         BN["**构建节点（Build Nodes）**<br/>执行构建/测试；第一阶段为 Mock 执行器"]
         RECORDS["**Build Record Store**<br/>成功/失败/取消尝试的不可变事实"]
+        CAND["**Candidate Distribution Store**<br/>sealed 未发布产物 · staging/quarantine"]
         REL["**发布库（Release Repository）**<br/>Published Distributions + 成功 Record 绑定<br/>原子可见性发布"]
     end
     WB --> API
@@ -118,6 +119,7 @@ flowchart TB
     API <--> DEFREP
     MODS --> BN
     MODS --> RECORDS
+    MODS --> CAND
     MODS --> REL
 ```
 
@@ -139,12 +141,12 @@ flowchart TB
 
 ```
 Product Definition ──F-VALIDATOR──► 合法定义
-    ──F-RESOLVER──► Resolved Product Plan（精确 Release/制品/能力集 + variant_id）
+    ──F-RESOLVER──► Resolved Product Plan Core（精确 Release/制品/完整能力闭包 + 目标中立 variant_id）
     ──F-MATERIALIZER──► 有限组合物（声明式，可 diff）
-    ──F-PIPELINE + 构建节点──► 构建产物（第一阶段 Mock）
+    ──F-PIPELINE Coordinator + 构建节点──► 单目标构建产物（第一阶段 Mock）
     ──F-CONFORMANCE──► 契约向量 + 载荷 Conformance + 产品冒烟
     ──F-PACKAGE──► Distribution + 签名 Distribution Manifest
-    ──F-PROVENANCE──► Build Record（草稿起建→成功/失败/取消均定稿）
+    ──F-PROVENANCE──► Build Record（草稿起建→成功/失败/取消/process_lost 均由 Coordinator 定稿）
     ──F-PUBLISH──► 发布库原子提交（Record 闭合后 Distribution 才可见）
 ```
 
@@ -194,10 +196,10 @@ Manifest 携带 Build Record 的**内部定位符**供支持反查；子产品�
 ## 8. 安全、签名、可重复构建、来源追溯、升级兼容
 
 - **签名分层**：Platform Release（平台签名）→ Product Extension（发布者签名）→ Distribution + Manifest（产品签名）；插件载荷装载信任归 C-PLUGIN（候选）。配置不能豁免任何一层。
-- **可重复构建**：同一 Resolved Product Plan（绑定定义内容摘要、精确 Release、精确制品哈希、能力/贡献集、资源摘要、Constraint Model 版本）必然产生同一 `variant_id`；构建环境按 P-004 的 `registry_id`/`machine_id` 方式引用入 Build Record。
-- **身份分层**：`variant_id` 只标识解析后的产品语义；`distribution_id` 还必须绑定目标平台与 `payload_manifest_digest`。该摘要覆盖包内有效载荷清单但排除 Distribution Manifest 自身与其签名，避免自引用。真实工具链或产物字节变化时不得复用旧 `distribution_id`，即使 `variant_id` 相同。
+- **可重复身份**：同一 Plan Core（Definition 语义摘要、精确 Release、精确制品哈希、完整能力闭包/贡献集、Template/Brand 摘要、Constraint Model 版本）必然产生同一目标中立 `variant_id`；Definition 原文字节另有 source revision。唯一字段投影、路径/集合排序和真实 Golden 见[身份与规范化契约](./QiVision_PEP_Identity_Canonicalization_Contract_v0.1.md)。
+- **身份分层**：`variant_id` 只标识解析后的产品语义；`distribution_id` 还绑定单一目标平台、`payload_manifest_digest` 与 packaging profile。真实工具链或产物字节变化时不得复用旧 `distribution_id`，即使 `variant_id` 相同。
 - **来源追溯**：给定现场产品 → Manifest → Build Record 定位符 → Plan → 全部输入哈希；反向：给定平台缺陷 → 受影响 Release → 受影响 Variant/Distribution 清单。
-- **原子可见性**：Build Record 持久化闭合后 Distribution 才对外可见；实现可用同库事务/提交屏障/发布指针，本文不锁存储。
+- **终态与原子可见性**：F-PIPELINE 是 Operation 唯一 Coordinator；Operation 终态当且仅当匹配 outcome 的 Build Record 已定稿。成功产物先进入 CandidateStore，只有 succeeded Record 闭合后 F-PUBLISH 才使 Distribution 对外可见。第一阶段文件库使用跨进程单写者租约与发布指针，查询不被写锁阻塞。
 - **升级兼容**：产品升级 = 新 Definition × 新 Release 重新派生；客户 Project/Recipe 迁移完全走 C-PROJECT migration，PEP 域零私有迁移逻辑；Definition 声明 Release 兼容**范围**，派生解析为**精确** Release。
 - **发布不可覆写**：Definition 草稿可以修改；某个 `product_id + product_version + target + release_channel` 首次发布后即绑定精确 Distribution。任何输入或产物变化必须使用新产品版本或新的正式发布键，不得用同版本覆盖现场已经可见的内容。
 
@@ -266,11 +268,11 @@ flowchart LR
 | 开放项 | 第一阶段取值 | 长期边界 |
 |---|---|---|
 | OD-PEP-01 | `.NET` 单栈；Domain/Application/Infrastructure 使用当前仓库 `net10.0` 开发基线，Workbench 使用 WPF `net10.0-windows`；Forge 第一阶段为同进程应用服务，外部构建工具仍是子进程 | 不批准子产品 Runtime 使用 .NET；不形成 Windows/.NET 长期支持承诺；以后可把同一 API 宿主为本地服务 |
-| OD-PEP-02 | 仓库内受管目录 + 内容寻址文件区；Definition 使用 Git 工作区；发布使用 staging + 原子 rename/发布指针 | Repository Port 隔离物理形态，后续可换服务/制品库 |
+| OD-PEP-02 | 仓库内受管目录 + 内容寻址文件区；Definition 使用 Git 工作区；Plan/Operation/Record/Candidate 分区；ReleaseRepo 使用跨进程单写者租约 + 原子发布指针 | Ports 隔离物理形态，后续可换服务/制品库 |
 | OD-PEP-03 | 只实现明确标记的 Mock Signer，不能产生 Production/Trusted 状态 | 真实密钥、证书、轮换和离线签名另立安全决策 |
 | OD-PEP-04 | 只保存/校验 License Feature 声明映射，不实现真实 License 服务 | 真实授权执行不阻塞 Mock 闭环，也不得被 Mock 宣称覆盖 |
 | OD-PEP-05 | 第一阶段夹具只使用 Mock Studio UI Contribution，不装载 Runtime Plugin 或 Standalone Service | C-PLUGIN 与 Service Payload Profile 批准后才能接真实对应载荷 |
-| OD-PEP-06 | PEP-0 冻结**内部 v0.1 Schema**与 Golden；作者格式允许 YAML Codec，摘要统一基于规范化 JSON；这是内部开发契约，不是长期客户格式 | Schema 消费者开工后变更必须带版本与迁移；YAML 库需在代码 Work Item 中显式批准 |
+| OD-PEP-06 | PEP-0 先冻结身份与规范化契约/Golden，再冻结**内部 v0.1 Schema**；作者格式允许 YAML Codec，语义摘要基于 JCS Plan/Identity 投影；这是内部开发契约，不是长期客户格式 | Schema 消费者开工后变更必须带版本与迁移；YAML 库需在代码 Work Item 中显式批准 |
 
 这六个取值足以启动第一阶段，不关闭长期开放问题。若 Human Architecture Owner 不批准其中任一项，只阻塞其直接消费者，不回退已经明确的母产品层级。
 

@@ -32,12 +32,34 @@ flowchart BT
     FPUB["F-PUBLISH<br/>原子发布"] --> FPKG
     FPUB --> FPROV
     FCLI["F-CLI<br/>命令行前端"] --> API["Forge Engine API（门面）"]
+    API --> FVALID
+    API --> FRESOLVE
     API --> FPIPE
+    API --> FPROV
+    API --> FPKG
     API --> FPUB
     API --> FCATALOG
 ```
 
 规则：依赖只允许沿箭头方向；**F-MODEL 零 Forge 内部模块依赖**（序列化 Codec 属边界适配器，不把第三方表示类型泄漏进 Domain）；任何模块不依赖 Workbench/CLI；任何模块不依赖 Runtime/Studio 私有类型；Platform Protocol 不出现在任何模块（资产模型 §3.3）。这 11 项是**逻辑模块**，不要求第一版拆成 11 个程序集或进程。
+
+### 1.1 直接依赖矩阵（权威）
+
+| 模块 | 允许的 Forge 直接依赖 |
+|---|---|
+| F-MODEL | 无 |
+| F-CATALOG | F-MODEL |
+| F-VALIDATOR | F-MODEL、F-CATALOG |
+| F-RESOLVER | F-MODEL、F-CATALOG |
+| F-MATERIALIZER | F-MODEL；资产字节由 Coordinator 经 AssetRepo 先读取后传入，不直连 Catalog |
+| F-CONFORMANCE | F-MODEL |
+| F-PACKAGE | F-MODEL |
+| F-PROVENANCE | F-MODEL |
+| F-PIPELINE | F-VALIDATOR、F-RESOLVER、F-MATERIALIZER、F-CONFORMANCE、F-PACKAGE、F-PROVENANCE，以及 §7.1 的 Ports |
+| F-PUBLISH | F-MODEL、F-PACKAGE/F-PROVENANCE 产物契约，以及 CandidateStore/ReleaseRepo/IdempotencyStore Ports |
+| F-CLI | Forge Engine API |
+
+DAG、此表与模块规格必须一致；实现只能以本表声明直接依赖，不得因类库方便新增跨模块引用。
 
 ## 2. 模块规格（11 模块 × 10 要素）
 
@@ -45,7 +67,7 @@ flowchart BT
 
 | 要素 | 内容 |
 |---|---|
-| 职责 | 十对象（资产模型 §1）的内存模型、规范化与摘要计算（canonicalize + digest；`variant_id` 的唯一计算处）；文本 Codec 经边界端口转换为该模型 |
+| 职责 | 十对象（资产模型 §1）的内存模型，以及[身份与规范化契约](./QiVision_PEP_Identity_Canonicalization_Contract_v0.1.md)规定的投影、JCS 与摘要计算（`variant_id` 的唯一计算处）；文本 Codec 经边界端口转换为该模型 |
 | 非职责 | 不做 I/O、不做校验策略、不做求解、不持有存储 |
 | 输入 | 文本/字节形式的对象表示 |
 | 输出 | 类型化对象、规范化字节串、内容摘要 |
@@ -53,7 +75,7 @@ flowchart BT
 | 禁止依赖 | 其余全部 F-\*、任何 I/O、Workbench/CLI、平台运行库；Codec 私有类型不得进入公共 Domain 接口 |
 | 数据所有权 | 对象形状与规范化规则的唯一权威 |
 | 错误语义 | 解析错误=结构化定位（文件/路径/原因）；摘要计算不可失败（输入已类型化） |
-| 最小测试 | 规范化幂等；同内容异格式→同摘要；同版本异内容→异摘要；逐对象 round-trip |
+| 最小测试 | Golden Vector 逐字节一致；规范化幂等；Definition 语义摘要/源修订分离；Plan Core 不自引用；逐对象 round-trip |
 | AI 可独立实现 | **是**（纯函数域，验收=测试向量） |
 
 ### F-CATALOG — 资产与 Definition Repository 访问
@@ -67,8 +89,8 @@ flowchart BT
 | 允许依赖 | F-MODEL |
 | 禁止依赖 | F-RESOLVER 及以上；网络服务（第一阶段为文件系资产库，OD-PEP-02） |
 | 数据所有权 | 资产库物理布局与索引；Definition Repository Port 的并发写入规则（Definition 原文仍以 Git 工作区为唯一权威） |
-| 错误语义 | 未找到/哈希不符/损坏=显式错误码，绝不静默降级到"最近似资产"；保存 Definition 必须携带 `expected_digest`，内容已被他人修改时返回冲突而非覆盖 |
-| 最小测试 | 入库→取回哈希一致；篡改检测；范围查询确定性排序；Definition 打开→条件保存；陈旧 `expected_digest` 被拒绝且原文件不变 |
+| 错误语义 | 未找到/哈希不符/损坏=显式错误码，绝不静默降级到"最近似资产"；保存 Definition 必须携带 `expected_source_revision`，原始字节已被他人修改时返回冲突而非覆盖 |
+| 最小测试 | 入库→取回哈希一致；篡改检测；范围查询确定性排序；Definition 打开→条件保存；仅注释变化也使旧 `expected_source_revision` 被拒绝且原文件不变 |
 | AI 可独立实现 | **是** |
 
 ### F-VALIDATOR — 定义校验
@@ -90,15 +112,15 @@ flowchart BT
 
 | 要素 | 内容 |
 |---|---|
-| 职责 | Release 兼容范围→**精确 Release**；requires/excludes/版本区间求解；产出 Resolved Product Plan（六项绑定）并经 F-MODEL 计算 `variant_id` |
+| 职责 | 把 Definition 中显式 Capability 当作**根集合**，自动计算 requires 传递闭包；解析 Release/Extension 兼容范围为精确版本；检查 excludes；产出目标中立 Plan Core 并经 F-MODEL 计算 `variant_id` |
 | 非职责 | 不生成文件（归 F-MATERIALIZER）；不建设通用 SAT 生态（规模按数十能力设计） |
 | 输入 | 校验通过的 Definition；Capability Catalog；Constraint Model；Extension 制品清单 |
-| 输出 | Resolved Product Plan；或一个按稳定规则选择的**包含关系最小冲突集**（subset-minimal，不承诺基数全局最小） |
+| 输出 | Resolved Product Plan；或一个按稳定规则选择的**包含关系最小冲突集**（subset-minimal，不承诺基数全局最小）。多解排序固定为：SemVer 优先级降序→完整版本字符串升序→资产摘要升序；多个最小冲突集按其规范化 `constraint_id` 序列字典序取首个 |
 | 允许依赖 | F-MODEL、F-CATALOG |
 | 禁止依赖 | F-PIPELINE 及以上 |
 | 数据所有权 | Plan 的产生（唯一生产者） |
 | 错误语义 | 无解=最小冲突集+人类可读解释，**绝不自动放宽约束** |
-| 最小测试 | 同 Definition+Catalog 快照→同 Plan 摘要（确定性）；requires 传递；excludes 冲突报稳定的 subset-minimal 集；范围解析取最高满足版本且确定 |
+| 最小测试 | 同 Definition+Catalog 快照→同 Plan 摘要（确定性）；根集合自动补齐 requires 闭包；excludes 冲突报稳定的 subset-minimal 集；多版本与多冲突集稳定 tie-break |
 | AI 可独立实现 | **是**（核心算法域，验收=确定性向量） |
 
 ### F-MATERIALIZER — 有限组合物生成
@@ -107,28 +129,28 @@ flowchart BT
 |---|---|
 | 职责 | 从 Plan 生成**封闭清单**内的声明式制品：组合清单、DI/注册表登记、品牌资源索引、安装描述、默认工作区布局 |
 | 非职责 | **不生成业务逻辑代码、节点实现、UI 控件代码**或任何需人工维护的源文件；清单收窄需评审 |
-| 输入 | Resolved Product Plan + 模板/品牌资产（经 F-CATALOG） |
+| 输入 | Resolved Product Plan + Coordinator 通过 AssetRepo 取得并完成摘要校验的模板/品牌资产字节 |
 | 输出 | 组合物文件集（每件可 diff、可评审）+ 逐件哈希 |
-| 允许依赖 | F-MODEL、F-CATALOG（读资产） |
+| 允许依赖 | F-MODEL；不直连 F-CATALOG |
 | 禁止依赖 | F-PIPELINE 及以上 |
 | 数据所有权 | 生成物清单定义 |
 | 错误语义 | 引用的贡献 ID/模板不存在=失败（Plan 阶段应已挡住，此处为纵深防御） |
 | 最小测试 | 同 Plan→逐字节相同产物；产物类型全部在封闭清单内（负向：清单外类型拒绝） |
 | AI 可独立实现 | **是** |
 
-### F-PIPELINE — 流水线编排
+### F-PIPELINE — Operation Coordinator / 流水线编排
 
 | 要素 | 内容 |
 |---|---|
-| 职责 | 按阶段机（校验→求解→组合→构建→Conformance→打包→定稿→发布交接）驱动各模块与构建节点；阶段事实流入 F-PROVENANCE；失败停止与状态回读 |
-| 非职责 | 不实现任何阶段的业务（只编排）；不拥有 Record（归 F-PROVENANCE） |
-| 输入 | 派生请求（product_id@version + 目标平台集） |
+| 职责 | 是**唯一 Transaction/Operation Coordinator**：获取 Operation 所有权租约并在执行前原子建立 Operation + Record 草稿；Resolver 成功后原子持久化 Plan Blob 并把引用追加到草稿，再进入组合/构建；按阶段机驱动模块/Ports；成功、失败、取消与进程丢失都由它命令 F-PROVENANCE 定稿 |
+| 非职责 | 不实现各阶段业务；不拥有 Record Schema/存储（归 F-PROVENANCE）；不发布（发布是成功候选上的独立显式 Operation） |
+| 输入 | 派生请求（product_id@version + **单一**目标平台） |
 | 输出 | 流水线运行状态（可查询/可订阅）；各阶段产物引用 |
-| 允许依赖 | F-VALIDATOR、F-RESOLVER、F-MATERIALIZER、F-CONFORMANCE、F-PACKAGE、F-PROVENANCE（经接口） |
+| 允许依赖 | F-VALIDATOR、F-RESOLVER、F-MATERIALIZER、F-CONFORMANCE、F-PACKAGE、F-PROVENANCE 与 §7.1 的 AssetRepo/RecordStore/CandidateStore/BuildExecutor/ConformanceProvider/Clock/Id/Event Ports |
 | 禁止依赖 | F-PUBLISH（发布由 API 层显式触发，避免"构建完自动可见"）；Workbench/CLI |
-| 数据所有权 | 流水线状态机 |
-| 错误语义 | 任一阶段失败→后续阶段不执行→Record 写入失败事实并 `FinalizeFailed`→流水线才进入 FAILED；失败可重跑=新派生（新 Record），**无就地续跑**（第一阶段简化） |
-| 最小测试 | 阶段顺序不变式；失败短路；每阶段事实入 Record；Mock 执行器全链路 |
+| 数据所有权 | Operation 状态机与 Coordinator owner lease；不拥有 Record 内容 |
+| 错误语义 | 核心不变量：`Operation 终态 ⇔ 对应 Build Record 已以匹配 outcome 定稿`。任一阶段失败先定稿 failed Record 再置 Operation failed；取消同理。第一阶段不原地续跑；重试创建新 Operation/Record |
+| 最小测试 | 成功/失败/取消/process_lost 四条终态；阶段顺序与失败短路；终态前 Record 已定稿；进程丢失扫描不产生假成功；Mock 执行器全链路 |
 | AI 可独立实现 | **是** |
 
 ### F-CONFORMANCE — 一致性检查
@@ -142,8 +164,8 @@ flowchart BT
 | 允许依赖 | F-MODEL；被 F-PIPELINE 调用 |
 | 禁止依赖 | F-PACKAGE 及以上 |
 | 数据所有权 | 检查调度矩阵（哪些能力触发哪些检查） |
-| 错误语义 | 不适用于当前载荷/目标的检查记 NOT_APPLICABLE，不属于缺证据；适用检查由 Plan 标为 `required` 或 `optional`。任一 FAIL 或 required SKIPPED→不得打包；optional SKIPPED 只有显式 Waiver 才能继续且聚合为 PASS_WITH_WAIVER，不能伪装成全绿 |
-| 最小测试 | 能力集→检查集映射确定；NOT_APPLICABLE 与 SKIPPED 不混用；FAIL/required SKIPPED 阻断；optional SKIPPED 无 Waiver 阻断、有 Waiver 时状态为 PASS_WITH_WAIVER；第一阶段 Mock 检查器可插拔 |
+| 错误语义 | 不适用于当前载荷/目标的检查记 NOT_APPLICABLE，不属于缺证据。第一阶段所有适用检查均为 required；任一 FAIL 或 SKIPPED 都阻断，不提供 Waiver/PASS_WITH_WAIVER 路径。Waiver 对象、权限和审计契约完成后才可另行引入 |
+| 最小测试 | 能力集→检查集映射确定；NOT_APPLICABLE 与 SKIPPED 不混用；任一适用 FAIL/SKIPPED 阻断；第一阶段不存在可绕过的 Waiver 输入；Mock 检查器可插拔 |
 | AI 可独立实现 | **是** |
 
 ### F-PACKAGE — 打包与 Distribution Manifest
@@ -165,30 +187,30 @@ flowchart BT
 
 | 要素 | 内容 |
 |---|---|
-| 职责 | Record 生命周期与 Store Port：**派生开始建草稿**→各阶段累积事实（含环境 `registry_id`/`machine_id` 引用、逐产物哈希、UTC、操作者）→对 `succeeded/failed/canceled` 任一终态执行 Finalize 并持久化不可变记录；成功记录在 Manifest/产物签名事实齐备后定稿，失败/取消记录在终态事实齐备后定稿 |
+| 职责 | Record Schema 与 Store Port：创建草稿、追加阶段事实、按 Coordinator 的唯一终态命令定稿；`record_state=draft|finalized` 与 `outcome=succeeded|failed|canceled` 分离；成功记录在 Manifest/产物签名事实齐备后定稿，失败/取消在原因齐备后定稿 |
 | 非职责 | 不发布（归 F-PUBLISH）；不产生 Plan（归 F-RESOLVER，Record 只存） |
 | 输入 | 各阶段事实追加；定稿指令 |
 | 输出 | 草稿句柄；不可变定稿 Record 引用 + 整体哈希 |
 | 允许依赖 | F-MODEL |
 | 禁止依赖 | 其余业务模块（事实由调用方推入，Record 不反向拉取） |
 | 数据所有权 | Record 结构、生命周期状态与 Store Port；发布库只绑定成功 Record，不拥有失败事实 |
-| 错误语义 | 定稿后任何追加=错误；无草稿即派生=拒绝启动（"记录先于过程"）；流水线终止但 Record 仍为草稿属于系统错误并由恢复扫描显式报告 |
-| 最小测试 | 成功/失败/取消三条草稿→定稿路径；定稿后追加被拒；定稿哈希稳定；缺草稿启动被拒；孤儿草稿可被发现而不被伪装成完成 |
+| 错误语义 | 定稿后任何追加=错误；无草稿即 Operation 不启动；Resolver 已成功但 Plan Blob/Record 引用未原子闭合时不得进入下游。F-PROVENANCE 不自行猜测 outcome。Coordinator owner lease 过期后，恢复器须确认执行器不存在，再以 `failed/process_lost` 定稿并隔离 staging；不得把孤儿草稿只报告后永久悬挂 |
+| 最小测试 | 成功/失败/取消/process_lost 四个 Golden；定稿后追加拒绝；定稿哈希稳定；Plan Blob 原子引用；活跃 owner 不被误收口；孤儿 staging 被隔离并可清理 |
 | AI 可独立实现 | **是** |
 
 ### F-PUBLISH — 原子发布
 
 | 要素 | 内容 |
 |---|---|
-| 职责 | **原子可见性**：成功 Record 持久化闭合后，Distribution 才对外可见；发布指针/事务/屏障任选实现；发布列表查询；维护正式发布键的不可覆写绑定 |
+| 职责 | **原子可见性**：只从 CandidateStore 读取 sealed Distribution；成功 Record 持久化闭合后才写 ReleaseRepo 可见指针；维护正式发布键不可覆写与持久化幂等台账 |
 | 非职责 | 不重算内容（只发布 F-PACKAGE/F-PROVENANCE 的定稿产物）；不做分发 CDN |
 | 输入 | 定稿 Record + Distribution |
 | 输出 | 发布凭据（发布时刻、指针版本）；可见性状态 |
 | 允许依赖 | F-MODEL、F-PACKAGE/F-PROVENANCE 的产物契约 |
 | 禁止依赖 | F-PIPELINE（发布是独立显式动作） |
 | 数据所有权 | 发布库可见性状态 |
-| 错误语义 | 事务失败=整体不可见（无半发布）；失败/取消 Record 不可发布；同 `product_id+product_version+target+release_channel` 已绑定不同 Distribution 时拒绝覆盖；重复发布同一 Distribution 为幂等成功或明确幂等结果 |
-| 最小测试 | 断点注入：Record 写失败→Distribution 不可见；发布前查询不可见；失败 Record 被拒；同版本覆盖被拒；同 Distribution 重试幂等 |
+| 错误语义 | 第一阶段 ReleaseRepo 使用**跨进程单写者租约**；第二个 Forge Host 的写请求明确拒绝，查询不受影响。事务失败=整体不可见；失败/取消 Record 不可发布；正式发布键已绑定不同 Distribution 时拒绝；同 `idempotency_key` 配不同 request digest 返回 `IdempotencyConflict`；同 key+digest 重试返回原结果 |
+| 最小测试 | 双进程竞争只有一个写者；断点注入无半发布；失败 Record 拒绝；同版本覆盖拒绝；相同 key+digest 幂等、相同 key+不同 digest 冲突 |
 | AI 可独立实现 | **是** |
 
 ### F-CLI — 命令行前端
@@ -213,17 +235,21 @@ sequenceDiagram
     autonumber
     participant UI as Workbench / F-CLI
     participant API as Forge Engine API
-    participant PIPE as F-PIPELINE
+    participant PIPE as F-PIPELINE / Coordinator
     participant PROV as F-PROVENANCE
-    UI->>API: derive(product_id@version, targets)
-    API->>PROV: 建 Build Record 草稿
-    API->>PIPE: 启动流水线(草稿句柄)
-    PIPE->>PIPE: F-VALIDATOR → F-RESOLVER(Plan+variant_id) → F-MATERIALIZER → 构建节点(Mock) → F-CONFORMANCE → F-PACKAGE(签名 Manifest)
+    participant CAND as CandidateStore
+    UI->>API: derive(product_id@version, target)
+    API->>PIPE: 启动 Operation（单一 target）
+    PIPE->>PROV: 原子建立 Operation + Record 草稿
+    PIPE->>PIPE: F-VALIDATOR → F-RESOLVER(Plan+variant_id)
+    PIPE->>PROV: 原子写 Plan Blob + 追加 Record 引用
+    PIPE->>PIPE: F-MATERIALIZER → 构建节点(Mock) → F-CONFORMANCE → F-PACKAGE(签名 Manifest)
     PIPE->>PROV: 各阶段事实累积
-    PIPE-->>API: 流水线完成(产物引用)
-    API->>PROV: Finalize Record(定稿)
+    PIPE->>PROV: FinalizeSucceeded(产物/签名事实)
+    PIPE->>CAND: Seal candidate Distribution
+    PIPE-->>API: Operation=succeeded（Record 已匹配定稿）
     UI->>API: publish(distribution_id)   %% 显式动作
-    API->>API: F-PUBLISH 原子提交(Record+Distribution)
+    API->>API: F-PUBLISH 从 CandidateStore 原子提交可见指针
     API-->>UI: 发布凭据(此刻起对外可见)
 ```
 
@@ -246,23 +272,25 @@ sequenceDiagram
     PIPE-->>PIPE: 终态 FAILED；重试=全新派生(新草稿新 Record)，无就地续跑
 ```
 
+进程丢失恢复使用相同收口顺序：恢复器发现 Coordinator owner lease 过期后，必须先确认对应 Build Executor 进程树不存在，再把 staging 移入 quarantine、写入 `failure.code=process_lost`、定稿 failed Record，最后把 Operation 置为 failed。第一阶段不恢复到中间阶段；仍存活或无法确认的执行器保持非终态并告警，禁止复用其 staging。
+
 ## 5. 时序：发布原子可见性
 
 ```mermaid
 sequenceDiagram
     autonumber
     participant API as Forge Engine API
-    participant PROV as F-PROVENANCE
+    participant CAND as CandidateStore
     participant REL as 发布库
     participant Q as 任意查询方
-    API->>PROV: Finalize Record → 整体哈希
-    API->>REL: 事务开始：写入 Distribution + 定稿 Record
+    API->>CAND: 读取 sealed Distribution + succeeded Record 引用
+    API->>REL: 取得跨进程单写者租约，准备不可变对象与发布指针
     Q->>REL: 查询 distribution_id
     REL-->>Q: 不可见（事务未提交）
     API->>REL: 提交（发布指针前移）
     Q->>REL: 再查询
     REL-->>Q: 可见：Distribution + Manifest（Record 定位符有效）
-    Note over REL: 提交失败 ⇒ 指针不动 ⇒ 二者均不可见，无半发布状态
+    Note over REL: 提交失败 ⇒ 指针不动 ⇒ 新 Distribution 不可见；<br/>持久化幂等台账阻止同 key 不同请求
 ```
 
 ## 6. Workbench / CLI / CI 与同一 Forge API
@@ -285,14 +313,33 @@ flowchart LR
 
 | 类别 | 最小操作 | 关键输入/输出 |
 |---|---|---|
-| Definition | `List/Open/Create/SaveDefinition` | 保存必须携带 `expected_digest`，成功返回新 Revision；冲突不覆盖 |
+| Definition | `List/Open/Create/SaveDefinition` | 打开返回 semantic digest + source revision；保存必须携带 `expected_source_revision`，成功返回新 Revision；冲突不覆盖 |
 | Catalog | `List/GetPlatformRelease/Capability/Extension/Template` | 返回精确身份、版本、摘要和兼容信息 |
 | Analysis | `ValidateDefinition`、`ResolveDefinition` | 完整错误清单；Plan 或稳定的 subset-minimal 冲突集 |
-| Derivation | `StartDerivation`、`GetOperation`、`CancelOperation` | 立即返回 `operation_id/build_record_id`；长操作异步执行 |
+| Derivation | `StartDerivation`、`GetOperation`、`CancelOperation` | 第一阶段只接受单一 target；立即返回 `operation_id/build_record_id`；长操作异步执行 |
 | Observation | `GetOperationEvents`、`GetArtifacts`、`GetBuildRecord` | 以游标查询进度；断线重连不丢终态 |
 | Release | `PreviewManifest`、`PublishDistribution`、`ListDistributions` | 发布显式触发；`idempotency_key`；返回发布键与凭据 |
 
 所有改变状态的请求必须有 `request_id`；可重试操作还必须有 `idempotency_key`。API 返回的对象使用 F-MODEL 类型或只读 DTO，不返回文件句柄、数据库实体、WPF 类型或构建工具私有对象。
+
+### 7.1 第一阶段 Ports 语义契约
+
+下表冻结语义责任，不冻结 C# 方法名或存储实现；每个 Port 必须有内存测试替身和文件系适配器 Conformance。
+
+| Port | 唯一责任 | 必需语义 |
+|---|---|---|
+| `DefinitionRepo` | Definition 原文 | list/open/create/conditional-save；返回 semantic digest 与 source revision |
+| `AssetRepo` | Release/Capability/Extension/Template 不可变对象 | 精确身份读取、范围枚举、内容摘要校验、确定性排序 |
+| `PlanBlobStore` | 规范 Plan Core 字节 | put-if-absent、按 digest 读取、不可覆写；Resolver 成功后与 Record 引用原子闭合，下游开始前必须存在 |
+| `OperationStore` | Coordinator 状态与 owner lease | compare-and-swap 状态、owner identity/lease/heartbeat、终态不可逆 |
+| `RecordStore` | Build Record 草稿与定稿 | append fact、finalize once、按 ID/hash 读；不决定 outcome |
+| `CandidateStore` | 未发布 sealed Distribution 与 staging quarantine | seal、read、quarantine、cleanup；Candidate 不等于 Published |
+| `ReleaseRepo` | 已发布对象与正式发布键 | 跨进程 single-writer lease、原子可见指针、不可覆写绑定、只读查询 |
+| `IdempotencyStore` | 可重试写请求结果 | key + request digest + final response；同 key 异 digest 冲突 |
+| `BuildExecutor` | 外部构建/测试进程 | start/cancel/confirm-exited、stdout/stderr/exit code、process identity |
+| `Signer` | Distribution Manifest 签名 | 输入精确签名投影字节；返回算法、key ID、signature；第一阶段 Mock |
+| `ConformanceProvider` | 专用检查执行 | 检查 ID/版本、输入摘要、PASS/FAIL/SKIPPED/NOT_APPLICABLE 与理由 |
+| `Clock/Id/EventStore` | 时间、唯一身份、Operation 事件 | UTC+单调时序；不可碰撞 ID；事件游标断线续读且终态不丢 |
 
 ## 8. 并发、取消与进程责任
 
@@ -304,9 +351,9 @@ PEP 的并发模型与子产品 Runtime 的实时线程模型完全分离。PEP 
 | Forge Application | 短命令、查询、状态转换 | 不在调用线程执行外部工具；每个命令有 request/operation 身份 |
 | Pipeline Scheduler | 派生 DAG | 使用有界队列和有界并行度；只并行无依赖阶段/目标；不得为每个任务创建永久线程 |
 | Build Executor | 编译、测试、打包工具 | 默认子进程隔离；捕获 stdout/stderr/exit code；取消先协作终止，超时后才结束进程树 |
-| Repository I/O | Definition、资产、Record、发布库 | 条件写入/临时文件+原子替换；发布键使用细粒度互斥，不能用一个全局锁串行所有查询 |
+| Repository I/O | Definition、资产、Plan/Operation/Record、Candidate、发布库 | 条件写入/临时文件+原子替换；第一阶段写发布库前取得仓库级跨进程单写者租约，查询无需该锁 |
 
-状态机至少包含 `queued/running/cancel_requested/succeeded/failed/canceled`。取消是请求而不是成功事实：只有执行器停止、阶段终态写入且 Build Record 定稿后，操作才成为 `canceled`。Workbench 关闭不得使已开始的操作被记录为成功或失去终态；第一阶段同进程形态可以明确取消并等待收口，后续服务化则允许 Workbench 重新连接 `operation_id`。
+状态机至少包含 `queued/running/cancel_requested/succeeded/failed/canceled`。取消是请求而不是成功事实：只有执行器停止、阶段终态写入且 Build Record 以 `outcome=canceled` 定稿后，Operation 才成为 `canceled`。Workbench 关闭不得使已开始的操作被记录为成功或失去终态；第一阶段同进程形态必须请求取消并等待收口。Coordinator 以 owner identity + lease + heartbeat 表明存活，恢复规则见 §3；不能仅凭时间到期宣告子进程死亡。
 
 第一阶段资源预算写在 Forge 配置/运行环境，不进入 Product Definition：最大并发派生数、每类构建执行器并行数、日志/临时目录上限。具体默认数值由实现基线测试给出，本文不编造。
 
@@ -316,10 +363,10 @@ PEP 的并发模型与子产品 Runtime 的实时线程模型完全分离。PEP 
 
 | 波次 | 工作内容 | 解锁条件 | 可并行范围 |
 |---|---|---|---|
-| PEP-0 | F-MODEL、第一阶段 DTO/API、示例向量固化 | OD-PEP-01/02/06 的第一阶段取值确认 | 单一公共模型写者 |
+| PEP-0 | 身份/规范化契约与 Golden、F-MODEL、第一阶段 DTO/API/Ports | OD-PEP-01/02/06 的第一阶段取值确认 | 单一公共模型写者；P0 契约不得由模块 Builder 分叉 |
 | PEP-1 | F-CATALOG 两个 Repository Port；F-VALIDATOR；F-RESOLVER | PEP-0 合并 | 三项可分支实现，但公共类型只由 PEP-0 Owner 修改 |
-| PEP-2 | F-MATERIALIZER；F-PROVENANCE | PEP-1 的只读接口稳定 | 两项可并行 |
-| PEP-3 | F-PIPELINE；Mock Build Executor；F-CONFORMANCE；F-PACKAGE；F-PUBLISH | PEP-1/2 合并 | 执行器/Conformance/Package 可并行，Pipeline 最后集成 |
+| PEP-2 | F-MATERIALIZER；F-PROVENANCE；Plan/Operation/Record/Candidate Store 适配器 | PEP-1 的只读接口稳定 | 模块可并行，Port Contract 只由 PEP-0 Owner 修改 |
+| PEP-3 | F-PIPELINE Coordinator；Mock Build Executor；F-CONFORMANCE；F-PACKAGE；F-PUBLISH | PEP-1/2 合并 | 执行器/Conformance/Package/Publish 可并行，Coordinator 最后集成 |
 | PEP-4 | F-CLI 与最小 Workbench | Forge Engine API 纵向闭环通过 | CLI 与 Workbench 可并行，均不得直连 F-* 内部模块 |
 | PEP-5 | 端到端验收 | PEP-4 合并 | Workbench/CLI 各跑一次；PEP 停止后 Mock Distribution 独立启动 |
 
@@ -349,12 +396,12 @@ pep-dotnet/
 ## 10. 错误语义总则
 
 - 所有错误结构化：`{module, rule_id, location, message, evidence}`；
-- **不静默**：无降级、无自动放宽、SKIPPED 必带原因且不聚合为 PASS；
+- **不静默**：无降级、无自动放宽、SKIPPED 必带原因且第一阶段一律阻断适用检查；
 - **不半途**：失败短路 + 成功/失败/取消 Record 均定稿 + 发布原子性 ⇒ 对客户只有“成功发布”或“不可见”，对内部则保留每次尝试的不可变终态事实。
 
 ## 11. 第一阶段实现范围
 
-全部 11 个逻辑模块覆盖最小能力，但按 §9 波次实现，不要求 11 个程序集。两处为 Mock 并显式标注：构建节点=Mock 执行器（按 Plan 生成可启动夹具、占位能力制品和确定哈希）；签名=Mock 签名（格式真实、密钥体系待 OD-PEP-03）。资产库/发布库=仓库内目录形态（OD-PEP-02）。验收=examples/ 的 Mock Camera Viewer 闭环从 Workbench 与 F-CLI 各跑通一次，并在 PEP/Forge 停止后独立启动生成夹具。
+全部 11 个逻辑模块覆盖最小能力，但按 §9 波次实现，不要求 11 个程序集。第一阶段一次派生仅一个 target，不提供 Waiver。两处为 Mock 并显式标注：构建节点=Mock 执行器（按 Plan 生成可启动夹具、占位能力制品和确定哈希）；签名=Mock Signer（对真实投影字节签名，密钥体系待 OD-PEP-03）。资产库/CandidateStore/发布库=仓库内目录形态；ReleaseRepo 写入采用跨进程单写者租约。验收=examples/ 的 Mock Camera Viewer 闭环从 Workbench 与 F-CLI 各跑通一次，并在 PEP/Forge 停止后独立启动生成夹具。
 
 ## 变更记录
 

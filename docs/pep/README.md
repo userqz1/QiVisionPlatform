@@ -14,11 +14,12 @@
 |---|---|---|
 | 1 | [QiVision_PEP_总体架构_v1.0_Candidate.md](./QiVision_PEP_总体架构_v1.0_Candidate.md) | PEP 是什么、为什么是母产品、十条唯一产品关系、部署边界、三阶段范围、开放决策 OD-PEP-01~06 |
 | 2 | [QiVision_PEP_资产模型与产品派生_v0.1.md](./QiVision_PEP_资产模型与产品派生_v0.1.md) | 十对象权威表、对象不变量、六条边界澄清、产品演进与派生数据流、契约不动声明 |
-| 3 | [QiVision_Forge_引擎模块与接口_v0.1.md](./QiVision_Forge_引擎模块与接口_v0.1.md) | 11 个 F-\* 逻辑模块、第一阶段 API、并发/取消/子进程责任、AI 实现波次与 Mock 验收 |
-| 4 | [QiVision_PEP_产品功能与Workbench设计_v0.1.md](./QiVision_PEP_产品功能与Workbench设计_v0.1.md) | 六角色、十一功能区、信息架构/导航/线框、UI-CLI-SDK 单一模型规则、第一版六项必须 |
-| 5 | [examples/](./examples/README.md) | Mock Camera Viewer 七文件闭环（Definition→Catalog→Extension→Plan→Manifest→Record→输出树），交叉常量对照表 |
-| 6 | [迁移执行方案](../architecture/drafts/QiVision_PEP_文档迁移执行方案_v0.1.md) | 批准后旧文档逐份处置动作（本轮零执行） |
-| 7 | [WI-PEP-MOTHER-PRODUCT-V1-001](../work-items/WI-PEP-MOTHER-PRODUCT-V1-001.md) | 本候选集的工作卡（写集/验收/停止条件） |
+| 3 | [QiVision_PEP_Identity_Canonicalization_Contract_v0.1.md](./QiVision_PEP_Identity_Canonicalization_Contract_v0.1.md) | 多 Agent 必须共享的身份投影、JCS、Variant/Distribution/Record 哈希与 Golden |
+| 4 | [QiVision_Forge_引擎模块与接口_v0.1.md](./QiVision_Forge_引擎模块与接口_v0.1.md) | 11 个 F-\* 逻辑模块、直接依赖矩阵、Ports、Operation Coordinator、恢复/发布并发与实现波次 |
+| 5 | [QiVision_PEP_产品功能与Workbench设计_v0.1.md](./QiVision_PEP_产品功能与Workbench设计_v0.1.md) | 六角色、产品信息架构、第一版四工作面、UI-CLI-SDK 单一模型规则 |
+| 6 | [examples/](./examples/README.md) | Mock Camera Viewer 输入/Plan/Manifest、真实摘要 Golden 与四种 Build Record 终态 |
+| 7 | [迁移执行方案](../architecture/drafts/QiVision_PEP_文档迁移执行方案_v0.1.md) | 批准后旧文档逐份处置动作（本轮零执行） |
+| 8 | [WI-PEP-MOTHER-PRODUCT-V1-001](../work-items/WI-PEP-MOTHER-PRODUCT-V1-001.md) | 本候选集的工作卡（写集/验收/停止条件） |
 
 ## 命名纪律（速查）
 

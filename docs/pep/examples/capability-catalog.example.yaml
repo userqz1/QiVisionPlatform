@@ -36,8 +36,8 @@ capabilities:
     requires: [cap.studio.shell]
     excludes: []
 
-  # 以下两项不被 mock.camera-viewer 选择，仅用于演示 requires 求解与最小冲突集
-  # （Workbench 设计文档 §4 冲突面板示例即来源于此）。
+  # 以下两项不被 mock.camera-viewer 选择；若选择 workflow.engine，Resolver
+  # 必须自动把 runtime.core 加入 requires 闭包，不能把缺少显式根选择误报为冲突。
   - capability_id: cap.workflow.engine
     version: 1.0.0
     summary: 工作流引擎（Mock，演示用）
@@ -55,15 +55,3 @@ capabilities:
         hash: mock-sha256-cap-runtime-1000
     requires: []
     excludes: []
-
-# Template/品牌属资产库独立区域，不属于 Release Catalog；
-# 并入本文件仅为把示例集控制在七个文件内（语义见资产模型 §1）。
-asset_library_excerpt:
-  templates:
-    - template_id: tpl.mock.viewer-workspace
-      version: 1.0.0
-      hash: mock-sha256-tpl-viewerws-1000
-  brands:
-    - brand_id: brand.mock.default
-      version: 1.0.0
-      hash: mock-sha256-brand-default-0001
