@@ -34,8 +34,9 @@ Algorithm SDK 现有 C ABI继续保留，并与Platform SDK严格区分
 | **[硬件集成层架构](./QiVision_硬件集成层架构_v0.1.md)** | **设备长期生命周期候选**：R-DEVICE、Capability组合、Session/重连代次、配置、采集、触发、工业I/O、诊断与跨平台部署 |
 | [Device & Industrial I/O Plugin Profile最小候选](./QiVision_Device_Industrial_IO_Plugin_Profile_Minimal_Candidate_v0.1.md) | C-PLUGIN下的硬件Profile评审靶子；HW条款、20项Conformance和6项开放项，未批准且不定义ABI |
 | **[模块边界与依赖规则](./QiVision_模块边界与依赖规则_v0.1.md)** | 长期工程模块、允许/禁止依赖、Agent 写入所有权与架构适应性检查 |
+| **[平台实现架构与接口总览](./QiVision_平台实现架构与接口总览_v0.1.md)** | 将总体架构映射为六层模块、内部端口、跨进程接口、运行链路与当前设计缺口 |
 | **[AI 协作开发与审查规范](./QiVision_AI协作开发与审查规范_v0.1.md)** | Orchestrator/Builder/Reviewer、Duo Agent、Evidence Pack、Sol High/XHigh 审查门与 Review Eval |
-| **[Gate A 实施准备与任务依赖](./QiVision_Gate_A_实施准备与任务依赖_v0.1.md)** | **准备计划，尚未开工**；入口/退出、任务 DAG、写集与证据制品 |
+| **[Gate A 实施准备与任务依赖](./QiVision_Gate_A_实施准备与任务依赖_v0.1.md)** | 已允许按工作项准入生产实现；维护入口/退出、任务DAG与直接依赖，G-03在Gate A退出前关闭 |
 | [MODULE 模板](./templates/QiVision_MODULE_TEMPLATE.md) · [WORK ITEM 模板](./templates/QiVision_WORK_ITEM_TEMPLATE.md) · [REVIEW REPORT 模板](./templates/QiVision_REVIEW_REPORT_TEMPLATE.md) · [DECISION RECORD 模板](./templates/QiVision_DECISION_RECORD_TEMPLATE.md) | 模块、任务、独立审查和人类契约批准的标准格式 |
 | [商业平台跨平台策略调研](./商业工业视觉平台_跨平台策略调研_v0.1.md) | HALCON、MERLIC、Aurora、Cognex、NI、KEYENCE、Basler（资料截至 2026-08，立项前需复核） |
 
@@ -73,7 +74,7 @@ flowchart LR
 
 ## 当前实施状态
 
-**尚未进入平台生产代码实现。** Data Contract v1.0、DM-1～DM-16及Workflow/Project/Protocol三份Gate A最小范围已经批准，契约入口#1～#3已关闭；MODULE/Work Item、Linux环境、Replay数据、目标硬件/性能、3D准备与Review Eval仍未全部满足，因此A-2xx尚不可启动。
+**平台已允许按工作项进入生产代码实现。** Data Contract v1.0、DM-1～DM-16及Workflow/Project/Protocol三份Gate A最小范围已经批准，契约入口#1～#3已关闭；每个A-2xx仍须分别满足其MODULE/Work Item、直接依赖、目标环境、数据与测试门。Review Eval G-03与实现并行推进，并在Gate A退出前关闭，不再单独阻塞A-2xx开工。
 
 ## 当前最高优先级
 

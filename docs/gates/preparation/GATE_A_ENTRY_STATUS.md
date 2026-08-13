@@ -14,7 +14,7 @@
 |---|---:|---|---|
 | G-01 仓库与Bootstrap | #4 | **SATISFIED** | [P-002 Bootstrap Evidence](../P-002/P-002_BOOTSTRAP_EVIDENCE.md)；根`AGENTS.md`、CMake/.NET/CI骨架和Git历史存在 |
 | G-02 治理机制 | #5（机制部分） | **SATISFIED** | 根`AGENTS.md`、Work Item/Review/Evidence模板、治理器和worktree机制存在；具体任务角色、写集和Evidence仍逐项检查 |
-| G-03 Review Eval | #12 | **NOT_VERIFIED** | main尚无首批种子缺陷的闭合证据及至少一次干净Reviewer dry-run；关闭前所有A-2xx均为`BLOCKED` |
+| G-03 Review Eval | #12 | **NOT_VERIFIED** | main尚无首批种子缺陷的闭合证据及至少一次干净Reviewer dry-run；不阻塞A-2xx实现，Gate A退出前必须关闭 |
 
 ## 局部入口来源状态
 
@@ -37,24 +37,24 @@
 
 ## A-201～A-212 当前准入
 
-所有工作项当前都因G-03为`BLOCKED`；下表再列出各自尚未关闭的直接依赖和局部门。Applicability闭包中的`D`、`I`、`NA`分别表示直接适用、经直接依赖继承、按消费关系证明为`NOT_APPLICABLE`；`NA`不表示对应来源已完成，也不得覆盖真实消费关系。
+G-03不再参与A-2xx开工状态聚合。下表只依据G-01/G-02、直接依赖和局部门列出当前状态。Applicability闭包中的`D`、`I`、`NA`分别表示直接适用、经直接依赖继承、按消费关系证明为`NOT_APPLICABLE`；`NA`不表示对应来源已完成，也不得覆盖真实消费关系。
 
 | WI | 直接依赖 | 当前状态 | Applicability闭包 | 本项主要未决条件 |
 |---|---|---|---|---|
-| A-201 | P-002 | **BLOCKED** | #1=NA;#2=NA;#3W=NA;#3J=NA;#3P=NA;#5=D;#6=D;#7=D(W+L);#8=NA;#9=NA;#10=NA;#11=NA | #5、#6、Windows/Linux #7、G-03 |
-| A-202 | **A-101、A-201** | **BLOCKED** | #1=D;#2=D;#3W=NA;#3J=NA;#3P=NA;#5=D;#6=D;#7=D(W+L);#8=NA;#9=NA;#10=NA;#11=NA | A-101机器投影、A-201、#5、#6、Windows/Linux #7、G-03 |
-| A-203 | A-102、A-201、A-202 | **BLOCKED** | #1=D;#2=D;#3W=D;#3J=NA;#3P=NA;#5=D;#6=D;#7=D(W+L);#8=NA;#9=NA;#10=NA;#11=NA | A-102已关闭；A-201/A-202、#5、#6、Windows/Linux #7、G-03未齐 |
-| A-204 | A-104、A-201 | **BLOCKED** | #1=NA;#2=NA;#3W=NA;#3J=NA;#3P=D;#5=D;#6=D;#7=D(W+L);#8=NA;#9=NA;#10=NA;#11=NA | A-104已关闭；A-201、#5、#6、Windows/Linux #7、G-03未齐 |
-| A-205 | A-104 | **BLOCKED** | #1=NA;#2=NA;#3W=NA;#3J=NA;#3P=D;#5=D;#6=D;#7=D(W);#8=NA;#9=NA;#10=NA;#11=NA | A-104已关闭；#5、#6、Windows #7、G-03未齐 |
-| A-206 | A-203、A-204、A-208、A-209、A-210、A-211、A-212 | **BLOCKED** | #1=I;#2=I;#3W=I;#3J=I;#3P=I;#5=D;#6=D;#7=D(W+L);#8=I;#9=NA;#10=NA;#11=I | 全部直接依赖、#5、#6、Windows/Linux #7、G-03 |
-| A-207 | P-002、A-205、A-206 | **BLOCKED** | #1=I;#2=I;#3W=I;#3J=I;#3P=D;#5=D;#6=D;#7=D(W);#8=I;#9=NA;#10=NA;#11=I | P-002已关闭；A-205/A-206、#5、#6、Windows #7、G-03未齐 |
-| A-208 | P-004、A-103、A-202、A-203 | **BLOCKED** | #1=D;#2=D;#3W=D;#3J=D;#3P=NA;#5=D;#6=D;#7=D(W+L);#8=D;#9=NA;#10=NA;#11=NA | A-103已关闭；权威Replay Registry、A-202/A-203、#5、#6、Windows/Linux #7、#8、G-03未齐 |
-| A-209 | A-203、A-210、A-212 | **BLOCKED** | #1=D;#2=D;#3W=D;#3J=D;#3P=NA;#5=D;#6=D;#7=D(W+L);#8=NA;#9=NA;#10=NA;#11=NA | Project契约#3J显式适用；直接依赖、#5、#6、Windows/Linux #7、G-03未齐 |
-| A-210 | A-201、A-103 | **BLOCKED** | #1=NA;#2=D;#3W=NA;#3J=D;#3P=NA;#5=D;#6=D;#7=D(W+L);#8=NA;#9=NA;#10=NA;#11=NA | A-103已关闭；A-201、#5、#6、Windows/Linux #7、G-03未齐 |
-| A-211 | A-102、A-104、A-202 | **BLOCKED** | #1=D;#2=D;#3W=D;#3J=NA;#3P=D;#5=D;#6=D;#7=D(W+L);#8=NA;#9=NA;#10=NA;#11=D | A-102/A-104与#11已关闭；A-202、#5、#6、Windows/Linux #7、G-03未齐 |
-| A-212 | A-102、A-202、A-210 | **BLOCKED** | #1=D;#2=D;#3W=D;#3J=D;#3P=NA;#5=D;#6=D;#7=D(W+L);#8=NA;#9=NA;#10=NA;#11=NA | Project契约#3J显式适用；A-102已关闭；A-202/A-210、#5、#6、Windows/Linux #7、G-03未齐 |
+| A-201 | P-002 | **BLOCKED** | #1=NA;#2=NA;#3W=NA;#3J=NA;#3P=NA;#5=D;#6=D;#7=D(W+L);#8=NA;#9=NA;#10=NA;#11=NA | #5、#6、Windows/Linux #7 |
+| A-202 | **A-101、A-201** | **BLOCKED** | #1=D;#2=D;#3W=NA;#3J=NA;#3P=NA;#5=D;#6=D;#7=D(W+L);#8=NA;#9=NA;#10=NA;#11=NA | A-101机器投影、A-201、#5、#6、Windows/Linux #7 |
+| A-203 | A-102、A-201、A-202 | **BLOCKED** | #1=D;#2=D;#3W=D;#3J=NA;#3P=NA;#5=D;#6=D;#7=D(W+L);#8=NA;#9=NA;#10=NA;#11=NA | A-102已关闭；A-201/A-202、#5、#6、Windows/Linux #7未齐 |
+| A-204 | A-104、A-201 | **BLOCKED** | #1=NA;#2=NA;#3W=NA;#3J=NA;#3P=D;#5=D;#6=D;#7=D(W+L);#8=NA;#9=NA;#10=NA;#11=NA | A-104已关闭；A-201、#5、#6、Windows/Linux #7未齐 |
+| A-205 | A-104 | **BLOCKED** | #1=NA;#2=NA;#3W=NA;#3J=NA;#3P=D;#5=D;#6=D;#7=D(W);#8=NA;#9=NA;#10=NA;#11=NA | A-104已关闭；#5、#6、Windows #7未齐 |
+| A-206 | A-203、A-204、A-208、A-209、A-210、A-211、A-212 | **BLOCKED** | #1=I;#2=I;#3W=I;#3J=I;#3P=I;#5=D;#6=D;#7=D(W+L);#8=I;#9=NA;#10=NA;#11=I | 全部直接依赖、#5、#6、Windows/Linux #7 |
+| A-207 | P-002、A-205、A-206 | **BLOCKED** | #1=I;#2=I;#3W=I;#3J=I;#3P=D;#5=D;#6=D;#7=D(W);#8=I;#9=NA;#10=NA;#11=I | P-002已关闭；A-205/A-206、#5、#6、Windows #7未齐 |
+| A-208 | P-004、A-103、A-202、A-203 | **BLOCKED** | #1=D;#2=D;#3W=D;#3J=D;#3P=NA;#5=D;#6=D;#7=D(W+L);#8=D;#9=NA;#10=NA;#11=NA | A-103已关闭；权威Replay Registry、A-202/A-203、#5、#6、Windows/Linux #7、#8未齐 |
+| A-209 | A-203、A-210、A-212 | **BLOCKED** | #1=D;#2=D;#3W=D;#3J=D;#3P=NA;#5=D;#6=D;#7=D(W+L);#8=NA;#9=NA;#10=NA;#11=NA | Project契约#3J显式适用；直接依赖、#5、#6、Windows/Linux #7未齐 |
+| A-210 | A-201、A-103 | **BLOCKED** | #1=NA;#2=D;#3W=NA;#3J=D;#3P=NA;#5=D;#6=D;#7=D(W+L);#8=NA;#9=NA;#10=NA;#11=NA | A-103已关闭；A-201、#5、#6、Windows/Linux #7未齐 |
+| A-211 | A-102、A-104、A-202 | **BLOCKED** | #1=D;#2=D;#3W=D;#3J=NA;#3P=D;#5=D;#6=D;#7=D(W+L);#8=NA;#9=NA;#10=NA;#11=D | A-102/A-104与#11已关闭；A-202、#5、#6、Windows/Linux #7未齐 |
+| A-212 | A-102、A-202、A-210 | **BLOCKED** | #1=D;#2=D;#3W=D;#3J=D;#3P=NA;#5=D;#6=D;#7=D(W+L);#8=NA;#9=NA;#10=NA;#11=NA | Project契约#3J显式适用；A-102已关闭；A-202/A-210、#5、#6、Windows/Linux #7未齐 |
 
-当且仅当某一行的G-01～G-03、全部适用局部门和直接依赖都有可恢复证据时，该行才可改为`READY`。其他行未就绪不阻塞它；任何条件失效则回到`BLOCKED`。
+当且仅当某一行的G-01/G-02、全部适用局部门和直接依赖都有可恢复证据时，该行才可改为`READY`。其他行未就绪不阻塞它；任何条件失效则回到`BLOCKED`。G-03独立跟踪，并在Gate A退出前关闭。
 
 ## 未合并候选盘点
 
@@ -71,8 +71,8 @@
 
 ## 最近可执行收敛顺序
 
-1. 在当前main的干净上下文闭合P-003 Review Eval，使G-03具备独立可恢复证据；
-2. 为不依赖Replay、性能目标机或3D目标机的首批A-201/A-204/A-205/A-210分别建立任务包，并按其直接依赖判定是否可开工；
-3. 显式完成A-101机器投影后再准入A-202；A-202不得仅凭Data Contract v1.0 Markdown启动；
+1. 为不依赖Replay、性能目标机或3D目标机的首批A-201/A-204/A-205/A-210分别建立任务包，并按其直接依赖判定是否可开工；
+2. 显式完成A-101机器投影后再准入A-202；A-202不得仅凭Data Contract v1.0 Markdown启动；
+3. P-003 Review Eval与实现并行闭合，最迟在Gate A退出前形成G-03独立可恢复证据；
 4. 收敛P-004单一Replay Registry后再准入A-208；#9留给A-302/性能承诺，#10留给A-303/D8-B；
 5. 任何Linux、GPU、目标工控机、真实数据或性能事实必须由实际环境/数据的人类Owner提供或见证，不得由文档推断。
