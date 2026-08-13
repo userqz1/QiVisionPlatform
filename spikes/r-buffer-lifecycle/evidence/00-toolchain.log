@@ -1,0 +1,7 @@
+$ toolchain facts
+cmake version 4.3.3
+generator     : Visual Studio 17 2022, -A x64
+cxx_standard  : C++20 (CMAKE_CXX_STANDARD 20, extensions OFF)
+set(CMAKE_CXX_COMPILER_VERSION "19.44.35228.0")
+os            : Microsoft Windows [°æ±¾ 10.0.26200.9168]
+exit_code=0

@@ -1,0 +1,64 @@
+$ python tools/mutation_check.py
+=== baseline ===
+baseline: all tests pass
+
+M1-stale-check-removed           CAUGHT by 7 test(s)
+M2-active-lease-check-removed    CAUGHT by 5 test(s)
+M3-timeout-reclaims              CAUGHT by 22 test(s)
+M4-confirmation-uses-or          CAUGHT by 2 test(s)
+M5-circuit-breaker-ignored       CAUGHT by 2 test(s)
+M6-generation-wraps              CAUGHT by 7 test(s)
+
+=== summary ===
+
+M1-stale-check-removed  [CAUGHT]
+  claim 1: generation mismatch must reject the map
+    - old_handle_maps_to_stale_reference
+    - stale_handle_never_observes_the_next_frame
+    - stale_rejection_is_counted
+    - every_superseded_handle_stays_stale
+    - handle_is_stale_after_confirmed_reclaim
+    - first_epoch_handle_never_matches_a_retired_slot
+    ... and 1 more
+
+M2-active-lease-check-removed  [CAUGHT]
+  claim 2: an active reader must block recycling
+    - recycle_denied_while_a_reader_holds_the_slot
+    - recycle_allowed_once_the_last_reader_releases
+    - every_reader_must_release_before_reuse
+    - readers_bytes_stay_stable_under_recycle_pressure
+    - concurrent_readers_never_observe_a_foreign_generation
+
+M3-timeout-reclaims  [CAUGHT]
+  claim 3: unresponsiveness alone must never reclaim
+    - confirmed_death_still_denied_while_local_reader_active
+    - unresponsive_report_never_reports_ok
+    - unresponsive_moves_published_slot_to_suspect
+    - suspect_slot_is_never_handed_out_again
+    - suspect_slot_remains_readable_at_its_own_generation
+    - repeated_suspicion_escalates_to_quarantine
+    ... and 16 more
+
+M4-confirmation-uses-or  [CAUGHT]
+  claim 4: BOTH process_dead and mapping_closed are required
+    - process_dead_alone_is_refused
+    - mapping_closed_alone_is_refused
+
+M5-circuit-breaker-ignored  [CAUGHT]
+  claim 5: an open circuit must refuse instead of serving
+    - open_circuit_refuses_instead_of_borrowing
+    - capacity_returns_and_circuit_closes_after_confirmation
+
+M6-generation-wraps  [CAUGHT]
+  claim 6: generation exhaustion must retire, not wrap (ABA)
+    - slot_retires_instead_of_wrapping
+    - retired_slot_is_never_handed_out_again
+    - first_epoch_handle_never_matches_a_retired_slot
+    - retired_slot_rejects_its_own_last_handle
+    - retirement_is_charged_to_capacity
+    - confirmed_reclaim_at_the_boundary_also_retires
+    ... and 1 more
+
+6/6 mutations caught
+MUTATION CHECK: OK
+exit_code=0

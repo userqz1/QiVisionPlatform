@@ -1,0 +1,9 @@
+$ ctest --test-dir build -C Release --output-on-failure
+Test project C:/Users/zqfly/dev/QiVisionPlatform-worktrees/spike-rbuffer-lifecycle-001/spikes/r-buffer-lifecycle/build
+    Start 1: spike_buffer_pool_tests
+1/1 Test #1: spike_buffer_pool_tests ..........   Passed    0.02 sec
+
+100% tests passed, 0 tests failed out of 1
+
+Total Test time (real) =   0.03 sec
+exit_code=0
