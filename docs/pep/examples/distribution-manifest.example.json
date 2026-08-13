@@ -1,0 +1,37 @@
+{
+  "_mock_notice": "非正式 Schema、非商业子产品、Mock 测试夹具（QiVision PEP 示例；最小非敏感集——不含 Definition 原文、Plan、内部路径、操作者与机器信息）",
+  "schema_hint": "pep.distribution-manifest/v0-mock",
+  "distribution_id": "dist.mock.camera-viewer-0.1.0-windows-x64-a91c0001",
+  "product_id": "mock.camera-viewer",
+  "product_version": "0.1.0",
+  "release_channel": "mock",
+  "variant_id": "mock-variant-8f3a0001",
+  "platform_release_id": "pep-mock-release-1.0.0+mock.1",
+  "target": "windows-x64",
+  "payload_manifest_digest": "mock-sha256-dist-content-a91c0001",
+  "packaging_profile": "mock-directory-v1",
+  "capabilities": [
+    "cap.studio.shell@1.0.0",
+    "cap.viewer.2d.basic@1.0.0",
+    "cap.device.acquisition.core@1.0.0"
+  ],
+  "extensions": [
+    "ext.mock.devices-panel@0.1.0"
+  ],
+  "payloads": [
+    { "path": "bin/mock-camera-viewer.exe", "hash": "mock-sha256-launcher-0001" },
+    { "path": "bin/studio-shell.dll", "hash": "mock-sha256-cap-shell-1000" },
+    { "path": "bin/viewer2d-basic.dll", "hash": "mock-sha256-cap-viewer2d-1000" },
+    { "path": "bin/device-acquisition-core.dll", "hash": "mock-sha256-cap-devacq-1000" },
+    { "path": "extensions/devices-panel/devices-panel.contribution.zip", "hash": "mock-sha256-ext-devpanel-0100" },
+    { "path": "composition/composition-manifest.json", "hash": "mock-sha256-comp-manifest-0001" },
+    { "path": "composition/module-registrations.json", "hash": "mock-sha256-comp-registry-0001" },
+    { "path": "composition/brand-index.json", "hash": "mock-sha256-comp-brand-0001" },
+    { "path": "composition/install-descriptor.json", "hash": "mock-sha256-comp-install-0001" },
+    { "path": "composition/default-workspace.json", "hash": "mock-sha256-comp-workspace-0001" }
+  ],
+  "build_record_locator": "pep://build-records/br-20260813-0001",
+  "created_utc": "2026-08-13T02:05:30Z",
+  "signer": "mock-release-engineering",
+  "signature": "mock-signature-releng-0001"
+}

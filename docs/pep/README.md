@@ -1,0 +1,31 @@
+# docs/pep — QiVision PEP 母产品文档集（候选）
+
+> **一句话**：QiVision PEP（Product Engineering Platform）是我们唯一的母产品——一个带图形界面（PEP Workbench）、以 QiVision Forge Engine 为生成核心的内部软件产品工程平台；它管理 Platform Releases、Capability Packages、Product Extensions、Templates、Product Definitions 五类资产，产出可安装的 Product Distributions；2D/相机/DNN/3D 是未来经 PEP 派生的子产品，不是第一阶段目标。
+
+| 项目 | 内容 |
+|---|---|
+| 状态 | **候选**（WI-PEP-MOTHER-PRODUCT-V1-001；待 Codex 架构语义审核，未合并、未取得权威地位） |
+| 基线 | `main@097c53b`；输入资料 `claude/docs-product-platform-001@fd9dbb6`（冻结，只读，不合并） |
+| 批准后 | 本目录成为最高架构文档层；迁移动作见执行方案（下表），本轮零执行 |
+
+## 阅读顺序
+
+| # | 文档 | 回答的问题 |
+|---|---|---|
+| 1 | [QiVision_PEP_总体架构_v1.0_Candidate.md](./QiVision_PEP_总体架构_v1.0_Candidate.md) | PEP 是什么、为什么是母产品、十条唯一产品关系、部署边界、三阶段范围、开放决策 OD-PEP-01~06 |
+| 2 | [QiVision_PEP_资产模型与产品派生_v0.1.md](./QiVision_PEP_资产模型与产品派生_v0.1.md) | 十对象权威表、对象不变量、六条边界澄清、产品演进与派生数据流、契约不动声明 |
+| 3 | [QiVision_Forge_引擎模块与接口_v0.1.md](./QiVision_Forge_引擎模块与接口_v0.1.md) | 11 个 F-\* 逻辑模块、第一阶段 API、并发/取消/子进程责任、AI 实现波次与 Mock 验收 |
+| 4 | [QiVision_PEP_产品功能与Workbench设计_v0.1.md](./QiVision_PEP_产品功能与Workbench设计_v0.1.md) | 六角色、十一功能区、信息架构/导航/线框、UI-CLI-SDK 单一模型规则、第一版六项必须 |
+| 5 | [examples/](./examples/README.md) | Mock Camera Viewer 七文件闭环（Definition→Catalog→Extension→Plan→Manifest→Record→输出树），交叉常量对照表 |
+| 6 | [迁移执行方案](../architecture/drafts/QiVision_PEP_文档迁移执行方案_v0.1.md) | 批准后旧文档逐份处置动作（本轮零执行） |
+| 7 | [WI-PEP-MOTHER-PRODUCT-V1-001](../work-items/WI-PEP-MOTHER-PRODUCT-V1-001.md) | 本候选集的工作卡（写集/验收/停止条件） |
+
+## 命名纪律（速查）
+
+规范术语：**QiVision PEP**（母产品）/ **PEP Workbench**（图形界面）/ **QiVision Forge Engine**（生成核心，中文别名"产品工厂"）/ **Platform Core**（平台底座）/ **Capability Package**（共享能力包）/ **Product Extension**（产品专属扩展，**不缩写为 PEP**）/ **Product Definition** / **Product Distribution**。
+
+三条反命名规则：不把 Platform Core 称作母产品；不把 Forge Engine 当独立母产品或部署到客户现场；PEP 不是无界面的 CI 脚本集合。
+
+## Mock 示例的性质
+
+`examples/` 全部内容为**非正式 Schema、非商业子产品、Mock 测试夹具**：`mock.camera-viewer` 只用于验证第一阶段纵向闭环（Workbench→Definition→Forge→Plan→Mock 构建/测试→Distribution→Manifest/Record），不属于任何正式产品线。

@@ -1,0 +1,37 @@
+# =============================================================================
+# Product Extension 封套示例 — ext.mock.devices-panel
+# 声明：非正式 Schema、非商业子产品、Mock 测试夹具。
+# 封套只统一五件事（资产模型 §2）；载荷语义归各 Owner——本载荷为
+# Studio UI Contribution，判据归 Studio Contribution API（候选）。
+# =============================================================================
+schema_hint: pep.product-extension/v0-mock
+
+envelope:
+  # 1) 身份与版本（产品命名空间，独立 semver）
+  extension_id: ext.mock.devices-panel
+  version: 0.1.0
+  publisher: mock-product-team
+
+  # 2) 兼容约束
+  compat:
+    products: [mock.camera-viewer]
+    platform_release_range: ">=1.0.0 <2.0.0"
+    requires_capabilities: [cap.studio.shell]
+
+  # 3) 内容摘要与完整性
+  content_digest: mock-sha256-ext-envelope-0100
+
+  # 4) 发布者签名
+  signature: mock-signature-productteam-0001
+
+  # 5) 制品清单（精确制品绑定发生在 Resolved Product Plan）
+  artifacts:
+    - path: extensions/devices-panel/devices-panel.contribution.zip
+      hash: mock-sha256-ext-devpanel-0100
+
+payload:
+  type: studio-ui-contribution
+  owner: "Studio Contribution API（候选）"
+  entry: devices-panel.contribution.zip
+  contributes:
+    - dock_panel: mock-devices    # 在 Studio 壳中登记一个"设备列表"停靠面板（Mock）

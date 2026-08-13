@@ -1,0 +1,43 @@
+{
+  "_mock_notice": "非正式 Schema、非商业子产品、Mock 测试夹具（QiVision PEP 示例；字段编码不构成正式 Schema，OD-PEP-06）",
+  "schema_hint": "pep.resolved-product-plan/v0-mock",
+  "variant_id": "mock-variant-8f3a0001",
+  "plan_digest": "mock-sha256-plan-8f3a0001",
+  "resolved_utc": "2026-08-13T02:01:00Z",
+  "bindings": {
+    "1_definition": {
+      "product_id": "mock.camera-viewer",
+      "product_version": "0.1.0",
+      "definition_digest": "mock-sha256-def-cameraviewer-0001"
+    },
+    "2_platform_release": {
+      "platform_release_id": "pep-mock-release-1.0.0+mock.1",
+      "resolved_from_range": ">=1.0.0 <2.0.0"
+    },
+    "3_artifacts": [
+      { "artifact": "bin/studio-shell.dll", "hash": "mock-sha256-cap-shell-1000", "source": "cap.studio.shell@1.0.0" },
+      { "artifact": "bin/viewer2d-basic.dll", "hash": "mock-sha256-cap-viewer2d-1000", "source": "cap.viewer.2d.basic@1.0.0" },
+      { "artifact": "bin/device-acquisition-core.dll", "hash": "mock-sha256-cap-devacq-1000", "source": "cap.device.acquisition.core@1.0.0" },
+      { "artifact": "extensions/devices-panel/devices-panel.contribution.zip", "hash": "mock-sha256-ext-devpanel-0100", "source": "ext.mock.devices-panel@0.1.0" }
+    ],
+    "4_resolved_set": {
+      "capabilities": [
+        "cap.studio.shell@1.0.0",
+        "cap.viewer.2d.basic@1.0.0",
+        "cap.device.acquisition.core@1.0.0"
+      ],
+      "contributions": [
+        "ext.mock.devices-panel@0.1.0#dock_panel:mock-devices"
+      ],
+      "license_features": {
+        "cap.device.acquisition.core": "feature.mock.camera-basic"
+      }
+    },
+    "5_template_brand": {
+      "template": { "template_id": "tpl.mock.viewer-workspace", "version": "1.0.0", "hash": "mock-sha256-tpl-viewerws-1000" },
+      "brand": { "brand_id": "brand.mock.default", "version": "1.0.0", "hash": "mock-sha256-brand-default-0001" }
+    },
+    "6_constraint_model": { "constraint_model_version": 1 }
+  },
+  "targets": [ "windows-x64" ]
+}
