@@ -4,7 +4,7 @@
 |---|---|
 | Work Item | `WI-DOCS-PRODUCT-PLATFORM-001` |
 | 标题 | 产品平台与产品派生 L2 架构候选 + 现有设计文档整合盘点 |
-| 状态 | 首轮审查 BLOCK（RV-PP-001～004）；修复已提交，待 Codex **有限复审**（只审 `b159b0b..HEAD` 差异，不再全文审查） |
+| 状态 | 二轮有限复审仅 RV-PP-001 仍 BLOCK；封套化修复已提交，待 Codex 复核 `01c7d63..HEAD` 差异（002/003/004 已 CLOSED，不再重审） |
 | Builder | Claude（本卡） |
 | Reviewer | Codex，架构语义审查；与 Builder 隔离 |
 | 依赖 | 总体架构 v0.4、模块边界 v0.1、五项契约现状、已批准 DR；旧目录只读参考 |
@@ -95,7 +95,9 @@ Codex limited re-review of the fix diff only: REQUIRED before merge
 
 | Finding | 处置 |
 |---|---|
-| RV-PP-001 | 新增 Platform Capability / Product Extension Package 两类资产、显式晋升机制；同步 §1/§2/§4/§5/§7/§8/§11 与 OD-PP-08 |
+| RV-PP-001（一轮） | 新增 Platform Capability / Product Extension Package 两类资产、显式晋升机制；同步 §1/§2/§4/§5/§7/§8/§11 与 OD-PP-08 |
+| RV-PP-001（二轮封套化） | Extension Package 定性为**产品域通用包封套**：封套只统一 extension_id/版本、目标兼容约束、内容摘要与完整性、发布者签名、Plan 精确绑定五要素；载荷分 Runtime Plugin（归 C-PLUGIN）/ Studio UI Contribution（归 Studio Contribution API 与扩展加载器，不入 Runtime ABI）/ Template（归 Template Schema，默认无代码执行）三类；Conformance 分封套层与 Payload 专用层；装载/信任裁决按 Payload 收窄；封套兼容归产品平台规范、Payload API 兼容归各 Owner；§13 拆分登记 envelope 规范、Studio UI Contribution API、Template Package 格式，Runtime Plugin Payload 继续依赖 C-PLUGIN |
+| RV-PP-004（措辞澄清） | "一次事务"改为**原子可见性语义**：Record 持久化闭合后 Distribution 才公开可见；同库事务/提交屏障/发布指针均可实现，L2 不锁定存储实现 |
 | RV-PP-002 | Release 范围声明与精确解析分离；新增 Resolved Product Plan（六项绑定）；`variant_id` 改由规范化 Plan 摘要派生 |
 | RV-PP-003 | 新增签名 Distribution Manifest（最小非敏感集 + Record 内部定位符；非 Definition、不依赖 Factory） |
 | RV-PP-004 | Build Record 草稿起建 → 签名后定稿 → 与 Distribution 原子发布；发布前对外不可见 |

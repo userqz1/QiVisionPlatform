@@ -85,7 +85,7 @@ flowchart TB
 |---|---|---|---|---|---|---|
 | Product Definition | `product_id`（如 `qivision.studio.general`） | `product_version`（semver） | 产品团队 | Factory | 设计期编辑，构建期消费；不随产品交付 | 一个官方产品的声明式定义：身份、能力与扩展选择、组合、品牌、授权映射 |
 | **Platform Capability**（RV-PP-001） | `capability_id`（命名空间化） | 随 Platform Release | 平台团队 | Product Definition 引用 | 设计期定义，构建期解析，运行期以模块/插件形态存在 | **共享平台**登记的可选能力单元，映射到模块/插件/UI 贡献/节点目录/模板/License Feature |
-| **Product Extension Package**（RV-PP-001） | `extension_id`（产品命名空间下） | 独立 semver | **产品团队** | Product Definition 引用 | 设计期开发，构建期解析并过 Conformance，安装期分发，运行期由插件体系裁决装载 | **产品自有**能力资产：签名插件 / UI 扩展 / 模板包；仅依赖公开契约与 SDK，不得修改 Runtime Core |
+| **Product Extension Package**（RV-PP-001） | `extension_id`（产品命名空间下） | 独立 semver | **产品团队** | Product Definition 引用 | 设计期开发，构建期过封套检查与各 Payload 专用 Conformance，安装期分发，运行期各 Payload 由其语义 Owner 裁决（插件→C-PLUGIN，UI 贡献→Studio，模板→模板 Owner） | **产品域通用包封套**，载荷分三类：Runtime Plugin / Studio UI Contribution / Template（语义各归其 Owner，见 §2.3） |
 | Platform Release | `platform_release_id` | 平台版本 + 构建号 | 平台 CI | Factory | 构建期输入（不可变） | 不可变、已签名、已过 Conformance 的平台资产快照 |
 | **Resolved Product Plan**（RV-PP-002） | 其规范化内容摘要 | 每次派生唯一 | Factory 求解阶段 | 构建/记录阶段 | 构建期制品 | 一次派生的完整解析结果：绑定定义内容摘要、精确 Release、精确制品、求解能力/贡献、资源摘要与 Constraint Model 版本 |
 | Product Variant | `variant_id` ＝ 规范化 Resolved Product Plan 的摘要派生 | 隐含 | Factory | 构建阶段 | 构建期身份 | 具体可构建组合的确定性身份 |
@@ -137,10 +137,23 @@ flowchart LR
 - 每个能力声明 `requires` / `excludes` / 平台版本区间，进入 Constraint Model；
 - 内容映射（含哪些模块、插件、UI 贡献、节点目录、模板、License Feature）由 Platform Release 携带，产品定义不复制。
 
-**Product Extension Package**（RV-PP-001）
-- 产品自有的能力资产，形态限于：签名插件、UI 扩展（贡献 ID 词汇内）、模板包；
-- **只能依赖公开契约与 SDK**，不得引用 Runtime 私有头或修改 Runtime Core；
-- 必须通过与平台插件同一套 Conformance 与签名要求；装载裁决权与信任分级完全归插件体系，产品身份不带来任何豁免；
+**Product Extension Package**（RV-PP-001，第二轮修订）
+- 定性：产品域的**通用包封套（envelope）**，**不是一种统一的运行期插件类型**。封套层只统一五件事：
+  1. `extension_id` 与版本；
+  2. 目标产品 / Platform Release 兼容约束；
+  3. 内容摘要与包完整性；
+  4. Product Extension 发布者签名；
+  5. 在 Resolved Product Plan 中的精确制品绑定。
+- 封套内载荷（Payload）分三类，**各归其语义 Owner**，封套不重定义任何载荷语义：
+
+  | Payload | 语义 Owner | 边界规则 |
+  |---|---|---|
+  | Runtime Plugin Payload | **C-PLUGIN** | Manifest、信任、隔离、装载生命周期与 Plugin Conformance 全归 C-PLUGIN；产品身份不带来任何豁免；仅依赖公开契约与 SDK，不得修改 Runtime Core |
+  | Studio UI Contribution Payload | **Studio Contribution API 与 Studio 扩展加载器** | 可依赖 Studio 公开 UI SDK；不得进入 Runtime，也不得进入 C-PLUGIN 的 Runtime ABI |
+  | Template Payload | **Template Schema 及 Project/Recipe 兼容校验** | 声明式资产；默认不具备代码执行能力，不经 Plugin Host 装载 |
+
+- Conformance 分两层：所有扩展包先通过**通用封套完整性/签名/兼容检查**；每种 Payload 还必须通过其语义 Owner 定义的**专用 Conformance**；
+- 装载与信任裁决按 Payload 收窄：**只有 Runtime Plugin Payload** 的装载、信任与隔离归 C-PLUGIN；UI Contribution 归 Studio，Template 归模板 Owner；
 - 独立版本化并以精确制品哈希进入派生（见 Resolved Product Plan）；
 - 被证明真正通用后，经**显式晋升流程**移交所有权成为 Platform Capability 进入 Platform Release（晋升准入标准为 OD-PP-08）；晋升是唯一从产品资产变为平台资产的通道。
 
@@ -169,7 +182,7 @@ flowchart LR
 **Product Build Record**（RV-PP-004 生命周期）
 - **派生开始即建草稿**，流水线各阶段向其累积事实（校验结论、Plan、构建环境引用——沿用 P-004 `registry_id`/`machine_id` 引用方式、各阶段产物哈希、操作者与 UTC 时间）；
 - Distribution 签名完成后**先定稿（Finalize）**：定稿后不可变；
-- 发布库**原子提交** Distribution 与定稿 Build Record，提交完成前二者对外均不可见——不存在"已发布但记录缺失"的窗口；
+- 发布采用**原子可见性语义**：Build Record 持久化闭合后，Distribution 才能转为公开可见——不存在"已发布但记录缺失"的窗口。具体实现可用同库事务、提交屏障或发布指针切换，**L2 不锁定存储实现**；
 - 与 Evidence Manifest v2 同族但属于产品域，**不复用也不修改**治理域的 Evidence 机制。
 
 ---
@@ -207,7 +220,7 @@ flowchart TB
     G --> H["7 Conformance<br/>契约向量 + 扩展包 Conformance + 产品冒烟"]
     H --> I["8 签名<br/>Distribution + Distribution Manifest (RV-PP-003)"]
     I --> J["9 Finalize Build Record<br/>定稿后不可变 (RV-PP-004)"]
-    J --> K["10 原子发布<br/>发布库一次事务提交 Distribution + 定稿 Record<br/>提交完成前对外不可见"]
+    J --> K["10 原子可见性发布<br/>Record 持久化闭合后 Distribution 才公开可见<br/>（同库事务/提交屏障/发布指针均可，L2 不锁实现）"]
     PR["Platform Release"] --> C
     PR --> D
     PR --> G
@@ -230,10 +243,10 @@ flowchart TB
 | 4 | 组合 → **Resolved Product Plan** | 贡献 ID 不存在即失败 | 只操作稳定 ID；不触碰 WPF 类型（§6）；Plan 定稿并派生 `variant_id`（RV-PP-002） |
 | 5 | 有限胶水生成 | — | 产物枚举见 §5.1；全部是可 diff 的声明式制品 |
 | 6 | 构建 | 标准构建失败语义 | 复用平台构建链；Factory 不 patch 平台二进制 |
-| 7 | Conformance | 任一失败则不进入签名 | 契约向量（`tests/contract/**` 机制）+ **扩展包 Conformance**（RV-PP-001）+ 按声明能力集选择的产品冒烟 |
+| 7 | Conformance | 任一失败则不进入签名 | 契约向量（`tests/contract/**` 机制）+ **扩展包封套检查与各 Payload 专用 Conformance**（RV-PP-001）+ 按声明能力集选择的产品冒烟 |
 | 8 | 签名 | 无签名不发布 | Distribution 与 **Distribution Manifest**（RV-PP-003）一并签名；平台/产品/插件分层签名，插件签名归 C-PLUGIN |
 | 9 | **Finalize Build Record** | 定稿失败则不发布 | RV-PP-004：签名之后、发布之前定稿；定稿后不可变 |
-| 10 | **原子发布** | 事务失败则整体不可见 | RV-PP-004：发布库一次事务提交 Distribution + 定稿 Record；不存在"已发布但记录缺失"的窗口 |
+| 10 | **原子可见性发布** | 可见性切换失败则整体不可见 | RV-PP-004：**原子可见性语义**——Record 持久化闭合后 Distribution 才公开可见；同库事务、提交屏障或发布指针均可实现，L2 不锁定存储实现 |
 
 ---
 
@@ -243,7 +256,7 @@ flowchart TB
 |---|---|---|
 | ① 声明式 Product Definition | 一切产品；阶段一唯一方式 | **即权威本身** |
 | ② CLI / 脚本 | CI、批量派生、diff、校验 | 读写①，无私有状态 |
-| ③ 代码扩展 | 产品确需的新能力 | 两条合法路径（RV-PP-001）：**产品自有** → 开发为 Product Extension Package（仅公开契约+SDK，过 Conformance，签名），被①按 `extension_id` 选择；**确属通用** → 经显式晋升成为 Platform Capability 进入 Platform Release 后被①选择。两条路径都不产生第二种产品格式 |
+| ③ 代码扩展 | 产品确需的新能力 | 两条合法路径（RV-PP-001）：**产品自有** → 开发为 Product Extension Package（封套签名 + 各 Payload 过其 Owner 专用 Conformance），被①按 `extension_id` 选择；**确属通用** → 经显式晋升成为 Platform Capability 进入 Platform Release 后被①选择。两条路径都不产生第二种产品格式 |
 | ④ 图形化 Product Configurator | 阶段二起的内部编辑体验 | **只是①的编辑器**：打开、校验、保存同一份定义 |
 
 三条硬规则：
@@ -301,7 +314,7 @@ flowchart TB
         end
         subgraph RT["Runtime（按产品选择）"]
             RCORE["R-* 模块（来自 Platform Release）"]
-            PLUGS["选定插件集：平台能力插件 + 产品扩展插件<br/>（各自签名，C-PLUGIN 裁决装载）"]
+            PLUGS["选定插件集：平台能力插件 + 扩展包 Runtime Plugin 载荷<br/>（各自签名，C-PLUGIN 裁决装载；UI 贡献载荷归 Studio 装载）"]
         end
         TPL["内置模板集（含扩展包模板）"]
         LIC["License Feature 映射（校验机制归平台 L6）"]
@@ -319,7 +332,7 @@ flowchart TB
 | 关切 | 机制 | 归属 |
 |---|---|---|
 | 依赖/互斥 | Capability 的 requires/excludes，Constraint Model 随 Release 发布，派生期求解 | 平台声明，Factory 执行 |
-| 版本兼容 | 定义声明 Release 兼容范围，派生解析为精确 `platform_release_id`（RV-PP-002）；插件与扩展包版本兼容归 C-PLUGIN；契约版本语义归各契约 §版本条款 | 分层，产品域不重定义 |
+| 版本兼容 | 定义声明 Release 兼容范围，派生解析为精确 `platform_release_id`（RV-PP-002）；**通用封套兼容归产品平台 Extension Package 规范；各 Payload 的 API 兼容归对应 Owner**（Runtime Plugin→C-PLUGIN，UI 贡献→Studio Contribution API，模板→Template Schema）；契约版本语义归各契约 §版本条款 | 分层，产品域不重定义 |
 | 能力晋升 | Product Extension 证明通用 → 显式晋升为 Platform Capability：所有权移交平台、进入 Release 与 Constraint Model、原扩展 ID 弃用并在下个产品版本改选平台能力（RV-PP-001；准入标准 OD-PP-08） | 平台裁决，产品提请 |
 | 产品升级 | 产品新版本 = 新 Definition 版本 × 新 Release 重新派生；客户 Project/Recipe 迁移完全走 C-PROJECT migration 机制，产品域**零私有迁移逻辑** | C-PROJECT |
 | 安全/签名 | Release 签名（平台）、Distribution 签名（产品）、插件签名（C-PLUGIN）三层；配置不能豁免任何一层 | 分层 |
@@ -411,8 +424,11 @@ flowchart TB
 | L3 | Studio 贡献点机制设计（贡献 ID 词汇的定义方） | Studio UI 架构（已有候选 WI-STUDIO-UI-ARCH-001） |
 | L3 | Capability Registry 与 Constraint Model 设计 | 本文批准 |
 | L3 | Product Factory 流水线与 Build Record 设计（含草稿→定稿→原子发布机制与 Resolved Product Plan 规范化规则） | 本文批准；Evidence v2 经验可借鉴但不复用 |
-| L3 | Product Extension Package 规范与晋升流程设计 | 本文批准 + C-PLUGIN 可依赖 |
-| L4 | Distribution Manifest 信息模型与签名规格 | 上一行 + OD-PP-04 |
+| L3 | Product Extension Package **envelope** 规范（封套五要素 + 晋升流程） | 本文批准 |
+| L4 | Studio UI Contribution API（UI Contribution Payload 的 Owner 规格） | 本文批准 + Studio 技术方案 |
+| L4 | Template Package 格式（Template Payload 的 Schema 与 Project/Recipe 兼容校验） | 本文批准 + C-PROJECT |
+| — | Runtime Plugin Payload 不新增文档，继续依赖 **C-PLUGIN**（其缺口即 OD-PP-02） | — |
+| L4 | Distribution Manifest 信息模型与签名规格 | envelope 规范 + OD-PP-04 |
 | L4 | Product Definition 信息模型与机器 Schema | 上述 L3 + C-PLUGIN Manifest 可依赖 |
 | L4 | 产品签名与发布库规范 | 签名身份体系决策（OD-PP-04） |
 | L4 | Configurator 设计 | 阶段二进入条件满足 |
@@ -434,5 +450,6 @@ flowchart TB
 
 | 版本 | 变更 |
 |---|---|
+| v0.1 二轮修订 | RV-PP-001 封套化：Product Extension Package 定性为产品域通用包封套（统一五要素），载荷分 Runtime Plugin / Studio UI Contribution / Template 三类并各归其语义 Owner；Conformance 分封套层+Payload 层；装载/信任裁决按 Payload 收窄；封套兼容归产品平台规范、Payload API 兼容归各 Owner；§13 按 Payload 拆分登记后续文档。另将"原子发布一次事务"澄清为**原子可见性语义**（Record 闭合后 Distribution 才公开可见；同库事务/提交屏障/发布指针均可，L2 不锁存储实现） |
 | v0.1 审查修订 | 关闭 RV-PP-001～004：新增 Platform Capability / Product Extension Package 两类资产与显式晋升机制（001）；Release 范围声明与精确解析分离，新增 Resolved Product Plan，`variant_id` 改由规范化 Plan 摘要派生（002）；新增签名 Distribution Manifest 随产品交付（003）；Build Record 改为草稿起建→签名后定稿→与 Distribution 原子发布（004）。删除"定义之外全部是运行期对象"总断言，对象表增加生命周期列。新增 OD-PP-08 与三项 L3/L4 |
 | v0.1 | 首版 L2 候选。定位（Domain/Product Engineering、三层、客户边界）；七对象模型与身份纪律；与七类既有对象的边界；十阶段派生流水线；四种开发方式单一权威规则；UI 组合与 WPF 隔离；变化管理；四个参考产品的组合差异；三阶段建设；十条失败模式；契约/模块依赖与 C-PLUGIN 风险；字段分类示例；L3/L4 清单与 7 项开放项。吸收旧目录未入库草案 §3 并登记其冲突 |
