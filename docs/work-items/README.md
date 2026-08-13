@@ -45,6 +45,12 @@ Both tasks are read-only with respect to contract and architecture source docume
 
 Both remain in Review until an independent Reviewer evaluates their evidence. Candidate architecture and profile text do not authorize A-2xx implementation.
 
+## Algorithm integration preparation
+
+1. [`WI-ALGABI-001`](./WI-ALGABI-001_C_ABI_Inventory.md) — read-only inventory of the existing QiVision public C ABI, with deterministic source hashes and Algorithm Adapter risk evidence.
+
+This task observes the existing algorithm ABI only. It does not define a platform contract, implement the Runtime Algorithm Adapter, or authorize A-2xx production work.
+
 ## Runtime module design work
 
 1. [`WI-RBASE-MOD-001`](./WI-RBASE-MOD-001_RBase_Module_Candidate.md) — proposed R-BASE stable-leaf boundary; prevents common/utils growth and does not authorize product implementation.
