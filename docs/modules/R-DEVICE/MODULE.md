@@ -6,7 +6,7 @@
 | 名称 | Runtime Device Service |
 | 状态 | **责任边界已由[DR-RDEV-001](../../../decisions/DR-RDEV-001.md)批准；生产实现仍未授权** |
 | 适用 Gate | Hardware Profile preparation；首个设备服务 Work Item 前必须批准模块归属 |
-| 契约快照 | C-DATA、C-WORKFLOW、C-PROJECT、C-PROTOCOL、C-PLUGIN Device/I/O Profile 当前均为未批准候选 |
+| 契约快照 | C-DATA v1.0与C-WORKFLOW/C-PROJECT/C-PROTOCOL Gate A最小范围已批准；C-PLUGIN及Device/I/O Profile仍为未批准候选 |
 | 上游架构 | [硬件集成层架构](../../architecture/QiVision_硬件集成层架构_v0.1.md) |
 | 下游 Profile | [Device & Industrial I/O Plugin Profile](../../architecture/QiVision_Device_Industrial_IO_Plugin_Profile_Minimal_Candidate_v0.1.md) |
 

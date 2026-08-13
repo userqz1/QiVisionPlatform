@@ -6,7 +6,7 @@
 | 名称 | Runtime Base |
 | 状态 | **Proposed；模块已存在于总体边界，本文详细设计尚未批准且不授权生产实现** |
 | 适用 Gate | Gate A Runtime骨架前 |
-| 契约快照 | C-DATA、C-WORKFLOW、C-PROTOCOL等仍为未批准候选；R-BASE不得提前固化其字段或枚举 |
+| 契约快照 | Data Contract v1.0及C-WORKFLOW/C-PROTOCOL Gate A最小范围已批准；R-BASE仍不得拥有或复制其业务字段、枚举与Wire语义 |
 | 上游架构 | [模块边界与依赖规则](../../architecture/QiVision_模块边界与依赖规则_v0.1.md) |
 
 > R-BASE是Runtime依赖图的稳定叶子，不是第六项长期契约，也不是`common/utils`目录。它提供跨模块复用的基础机制和注入端口，但不拥有业务状态、业务错误码、协议编码、数据契约或策略。

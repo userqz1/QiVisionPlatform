@@ -6,12 +6,12 @@
 | 名称 | Workflow Engine |
 | 状态 | **Proposed；仅模块设计候选，不授权 A-2xx 生产实现** |
 | 适用 Gate | Gate A · A-203 Workflow Skeleton |
-| 契约快照 | C-DATA、C-WORKFLOW 与 DM-1～16 均为未批准候选；本文只登记依赖，不冻结 ABI/IDL |
+| 契约快照 | Data Contract v1.0、DM-1～16及C-WORKFLOW Gate A最小范围已批准；本文仍只登记模块消费边界，不冻结完整Workflow v1.0、ABI或IDL |
 | 上游架构 | [模块边界与依赖规则](../../architecture/QiVision_模块边界与依赖规则_v0.1.md) |
 | 直接契约输入 | [Workflow Contract Minimal Candidate](../../architecture/QiVision_Workflow_Contract_Minimal_Candidate_v0.1.md) |
 | 直接模块输入 | [R-BASE](../R-BASE/MODULE.md)、[R-BUFFER](../R-BUFFER/MODULE.md) |
 
-> 本文设计的是 Inspection Pipeline 的运行时执行模块，不是 Studio 画布、Job Orchestration、插件宿主、设备管理器、持久化服务或协议服务器。候选中的逻辑端口名称只用于划分责任，不能在上游契约批准前被实现者固化成公共 C++ API、ABI 或 Wire Schema。
+> 本文设计的是 Inspection Pipeline 的运行时执行模块，不是 Studio 画布、Job Orchestration、插件宿主、设备管理器、持久化服务或协议服务器。候选中的逻辑端口名称只用于划分责任；生产实现只能消费已批准的Gate A范围，不得把候选或未批准范围固化成公共 C++ API、ABI 或 Wire Schema。
 
 ## 1. 目的
 
