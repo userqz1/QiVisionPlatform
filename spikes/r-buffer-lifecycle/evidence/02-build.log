@@ -1,0 +1,32 @@
+$ cmake --build build --config Release
+适用于 .NET Framework MSBuild 版本 17.14.40+3e7442088
+
+  1>Checking Build System
+  Building Custom Rule C:/Users/zqfly/dev/QiVisionPlatform-worktrees/spike-rbuffer-lifecycle-001/spikes/r-buffer-lifecycle/CMakeLists.txt
+  正在扫描源以查找模块依赖项...
+  buffer_pool.cpp
+  正在编译...
+  buffer_pool.cpp
+  spike_buffer_pool.vcxproj -> C:\Users\zqfly\dev\QiVisionPlatform-worktrees\spike-rbuffer-lifecycle-001\spikes\r-buffer-lifecycle\build\Release\spike_buffer_pool.lib
+  Building Custom Rule C:/Users/zqfly/dev/QiVisionPlatform-worktrees/spike-rbuffer-lifecycle-001/spikes/r-buffer-lifecycle/CMakeLists.txt
+  正在扫描源以查找模块依赖项...
+  test_stale_reference.cpp
+  main.cpp
+  test_confirmed_reclaim.cpp
+  test_suspect_quarantine.cpp
+  test_active_lease.cpp
+  test_generation_exhaustion.cpp
+  test_capacity_circuit.cpp
+  test_concurrency.cpp
+  正在编译...
+  test_active_lease.cpp
+  test_confirmed_reclaim.cpp
+  test_stale_reference.cpp
+  test_generation_exhaustion.cpp
+  test_concurrency.cpp
+  main.cpp
+  test_suspect_quarantine.cpp
+  test_capacity_circuit.cpp
+  spike_buffer_pool_tests.vcxproj -> C:\Users\zqfly\dev\QiVisionPlatform-worktrees\spike-rbuffer-lifecycle-001\spikes\r-buffer-lifecycle\build\Release\spike_buffer_pool_tests.exe
+  Building Custom Rule C:/Users/zqfly/dev/QiVisionPlatform-worktrees/spike-rbuffer-lifecycle-001/spikes/r-buffer-lifecycle/CMakeLists.txt
+exit_code=0
