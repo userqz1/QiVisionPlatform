@@ -1,0 +1,383 @@
+# QiVision 产品平台与产品派生架构
+
+| 项目 | 内容 |
+|---|---|
+| 文档 | `QiVision_产品平台与产品派生架构_v0.1` |
+| 层级 | **L2 子系统架构候选**（产品平台与产品派生领域） |
+| 状态 | Proposed；仅供独立审查，**不授权产品实现**，不冻结任何 JSON/YAML 编码 |
+| 权威依据 | [总体架构 v0.4](./QiVision通用视觉平台_总体架构设计_v0.4.md)（§13 项目/配方/部署包、§15 五项契约、§17 仓库结构、§18 分阶段）、[模块边界 v0.1](./QiVision_模块边界与依赖规则_v0.1.md)、已批准 Decision Record |
+| 输入草案 | 旧目录未入库草案《架构文档体系与设计交付规范_v0.1》§3 的产品平台定位与对象区分被本文吸收并扩展；该草案不在 main，冲突已在[《现有设计文档整合盘点》](./drafts/QiVision_现有设计文档整合盘点.md)登记 |
+| 本文不是什么 | 不是完整接口规格，不是实现设计，不是 Product Definition Schema，不新增任何 Gate 或治理流程，不修改五项契约语义与任何批准状态 |
+
+---
+
+## 0. 一句话定位
+
+QiVision 是一个**内部产品平台**（软件产品线）：Domain Engineering 维护共享的 Platform Core 资产，Product Engineering 用声明式 Product Definition 从**版本化 Platform Release** 派生出各个官方产品；派生工具（Internal Product Factory）只在内部构建期运行，**客户产品只依赖 Platform Release 的产物，不依赖在线运行的 Product Factory**。
+
+产品平台不是 Runtime 的第七层，而是**利用现有 Studio、Runtime、插件、UI 贡献和授权能力组装官方产品的组合机制**。它组合已有能力，不发明新的运行期语义。
+
+---
+
+## 1. 定位与角色
+
+### 1.1 两类工程活动
+
+| 活动 | 名称 | 产出 | 归属 |
+|---|---|---|---|
+| 领域工程 | Domain Engineering | Platform Core：契约、Runtime/Studio 模块、SDK、官方插件、模板、Conformance | 平台团队；受五项契约与模块边界治理 |
+| 产品工程 | Product Engineering | Product Definition、Product Variant、Product Distribution、产品测试与支持矩阵 | 产品团队；只消费版本化平台资产 |
+
+两者的边界是**单向的**：产品工程发现的共性需求以"新 Capability Package 需求"的形式回流给领域工程排期，**不允许**以产品私有补丁、fork 或 clone-and-own 的方式在产品侧自行实现平台能力。这是防止产品线退化为多套分叉代码库的核心机制。
+
+### 1.2 三个层
+
+| 层 | 内容 | 交付边界 |
+|---|---|---|
+| **QiVision Platform Core** | 五项契约、Runtime（R-\*）、Studio（S-\*）、V3D-\*、D-\*、SDK、官方插件（PLUG-\*）、模板库、Conformance 向量 | 以 **Platform Release** 形式版本化交付给产品工程；部分随产品交付给客户 |
+| **Internal Product Factory** | Product Definition 校验器、约束求解、组合器、有限胶水生成、构建/签名/发布流水线、Build Record 存储 | **只在内部运行，永不交付客户**；客户产品安装物中不存在任何 Factory 引用 |
+| **QiVision Products** | General Studio、Device Manager、Operator Console、后续 2D/3D 专业产品 | 以 **Product Distribution** 交付客户；运行期不知道 Factory 存在 |
+
+### 1.3 上下文图
+
+```mermaid
+flowchart TB
+    subgraph DE["Domain Engineering（平台团队）"]
+        CORE["Platform Core 源码<br/>契约 · R-* · S-* · 插件 · SDK · 模板"]
+        REL["Platform Release<br/>版本化 · 签名 · 不可变"]
+        CORE -->|构建 · Conformance · 签名| REL
+    end
+
+    subgraph PE["Product Engineering（产品团队）"]
+        DEF["Product Definitions<br/>声明式 · 单一权威 · 入库版本化"]
+        FACTORY["Internal Product Factory<br/>校验 · 求解 · 组合 · 构建 · 签名 · 发布"]
+        DEF --> FACTORY
+        REL --> FACTORY
+        FACTORY --> DIST["Product Distribution<br/>+ Product Build Record"]
+    end
+
+    DIST -->|安装物 · 发布说明 · 支持矩阵| CUST["客户现场<br/>产品运行期不依赖 Factory"]
+    CUST -.->|需求反馈| PE
+    PE -.->|共性需求 → 新 Capability Package| DE
+```
+
+### 1.4 客户依赖边界
+
+- 客户产品在**构建期**由 Factory 从某个精确 `platform_release_id` 派生；
+- 客户产品在**运行期**只包含 Platform Release 的产物子集 + 产品组合物 + 品牌资源；
+- Factory、Product Definition 原文、Build Record、内部支持矩阵**均不出现在客户安装物中**；
+- 客户可见的是：Product Distribution、其签名、版本号、发布说明和公开支持范围。
+
+---
+
+## 2. 产品派生对象模型
+
+### 2.1 对象身份与关系表
+
+沿用平台已批准的身份纪律（DM-2：身份与内容哈希严格分离；P-004：稳定 ID 与快照 ID 分离）：**ID 表达身份，哈希表达内容，二者不得互相替代**。
+
+| 对象 | 稳定身份 | 版本化 | 生产者 | 消费者 | 一句话定义 |
+|---|---|---|---|---|---|
+| Product Definition | `product_id`（如 `qivision.studio.general`） | `product_version`（semver） | 产品团队 | Factory | 一个官方产品的声明式定义：身份、能力选择、组合、品牌、授权映射 |
+| Capability Package | `capability_id`（命名空间化） | 随 Platform Release | 平台团队 | Product Definition 引用 | 平台侧登记的可选能力单元，映射到模块/插件/UI 贡献/节点目录/模板/License Feature |
+| Platform Release | `platform_release_id` | 平台版本 + 构建号 | 平台 CI | Factory | 不可变、已签名、已过 Conformance 的平台资产快照 |
+| Product Variant | `variant_id`（由 definition × release × 求解结果确定性派生） | 隐含 | Factory | 构建阶段 | Definition 对某个 Release 求解后的具体可构建组合 |
+| Product Distribution | `distribution_id`（variant × 目标平台） | 随产品版本 | Factory | 客户 | 已构建、已签名的可安装产物集 |
+| Product Build Record | `build_record_id` | 每次构建唯一 | Factory | 审计/支持 | 从输入哈希到输出哈希的完整追溯记录 |
+| Compatibility/Constraint Model | 随 Platform Release 发布 | 随 Release | 平台团队 | Factory 求解器 | requires/excludes 与版本区间规则 |
+
+### 2.2 对象关系
+
+```mermaid
+flowchart LR
+    PD["Product Definition<br/>product_id@version"]
+    CAP["Capability Package<br/>capability_id"]
+    PR["Platform Release<br/>platform_release_id"]
+    CCM["Constraint Model"]
+    PV["Product Variant<br/>variant_id"]
+    DIST["Product Distribution<br/>distribution_id"]
+    BR["Product Build Record"]
+
+    PD -->|按 ID+版本区间引用| CAP
+    PR -->|提供并版本化| CAP
+    PR --> CCM
+    PD --> PV
+    PR --> PV
+    CCM -->|求解| PV
+    PV -->|按目标平台构建| DIST
+    PV --> BR
+    DIST --> BR
+```
+
+### 2.3 各对象的关键不变量
+
+**Product Definition**
+- 是产品的**唯一权威**：四种开发方式（§5）都读写同一份定义；
+- 只**引用**平台对象（`capability_id`、`platform_release_id` 版本区间、模板 ID、License Feature ID），不内嵌其内容；
+- 不含现场设备地址、工艺阈值、密钥或任何客户数据（§10）；
+- 入 Git 仓库、按产品版本化、走正常评审。
+
+**Capability Package**
+- 平台侧的**选择词汇**，不是新的装载单位：运行期装载单位仍是模块与插件，信任与签名仍由 C-PLUGIN 体系裁决（候选，见 §11）；
+- 每个包声明 `requires` / `excludes` / 平台版本区间，进入 Constraint Model；
+- 包的内容映射（含哪些模块、插件、UI 贡献、节点目录、模板、License Feature）由 Platform Release 携带，产品定义不复制。
+
+**Platform Release**
+- 不可变：发布后任何修改都产生新 `platform_release_id`；
+- 自带 Conformance 通过证据与签名；
+- 产品**只允许 pin 到 Release**，不允许引用平台仓库的任意 commit 或未发布构建。
+
+**Product Variant / Distribution / Build Record**
+- `variant_id` 由（`product_id@version` × `platform_release_id` × 求解出的能力集）确定性派生 —— 同输入必得同 ID；
+- Distribution 按目标平台（Windows x64 / Linux x64，遵循总体架构 §5 平台矩阵）分别产出并分别签名；
+- Build Record 记录：定义哈希、Release ID、求解结果、全部输入/输出内容哈希、构建环境引用（沿用 P-004 `registry_id`/`machine_id` 引用方式）、签名指纹、操作者与 UTC 时间。它与 Evidence Manifest v2 同族但属于产品域，**不复用也不修改**治理域的 Evidence 机制。
+
+---
+
+## 3. 产品定义与既有对象的边界
+
+Product Definition 最容易与七类既有对象混淆。逐项区分（前六行吸收自旧目录草案 §3.1，按当前 main 契约状态修订并扩展）：
+
+| 对象 | 谁定义 | 表达什么 | 何时变化 | Product Definition 与它的关系 | 绝不允许 |
+|---|---|---|---|---|---|
+| **Project** | 客户工程师/SI | 一个视觉工程的结构、资源与 Workflow Revision（C-PROJECT） | 工程开发时 | 产品可内置**模板**引导新建 Project；不包含任何具体 Project | 产品定义保存客户工程内容 |
+| **Recipe** | 工艺/生产人员 | 已有 Workflow 允许变化的生产参数（C-PROJECT） | 换型/生产时 | 同上，只经模板引用 | 产品定义保存工艺阈值 |
+| **Deployment** | 工程师/运维 | Project Revision 在目标 Runtime 的设备/资源/环境绑定（`project.qvpkg`，总体架构 §13） | 部署时 | 完全无关：Deployment 是客户运行期对象；产品定义只决定装出来的产品**支持**哪些部署能力 | 产品定义记录现场设备地址 |
+| **Plugin** | 平台/伙伴/客户开发者 | 可装载、版本化、授权、隔离的能力包（C-PLUGIN 候选） | 安装/升级时 | 产品定义**选择**随产品分发的官方插件集；插件信任、签名、隔离裁决权全在插件体系 | 通过产品配置绕过插件信任等级 |
+| **Workflow Node** | 插件作者 | 执行角色（C-WORKFLOW INode），经插件提供 | 插件版本变化时 | 产品定义选择**节点目录的默认可见子集**；不定义节点、不改节点语义 | 产品定义修改节点行为或注入私有节点语义 |
+| **Template** | 平台或方案团队 | 新建 Project/Recipe/Operator 页面的起始内容 | 资产创建时 | 产品定义按 ID 引用随产品内置的模板集 | 把模板内容内嵌进产品定义 |
+| **License Feature** | 商务 + 平台 | 商业授权的最小计费/开关单元 | 商务策略变化时 | 产品定义声明 **Capability → License Feature 映射**；授权的校验与执行是平台机制（L6 License，机制未设计，OD-PP-01） | 通过产品配置绕过授权检查 |
+
+一条总规则：**Product Definition 是构建期对象，上表其余全部是运行期对象**（Plugin 横跨两期，装载裁决在运行期）。构建期对象永远不进入客户现场的变更循环。
+
+---
+
+## 4. 产品派生流水线（构建期）
+
+```mermaid
+flowchart TB
+    A["Product Definition<br/>(product_id@version)"] --> B["1 Schema / 语义校验<br/>字段合法 · 引用可解析 · 禁止字段不存在"]
+    B --> C["2 功能依赖与互斥求解<br/>requires/excludes · 平台版本区间"]
+    C --> D["3 组件与插件解析<br/>capability → 模块/插件精确版本集"]
+    D --> E["4 UI/节点/模板/授权组合<br/>贡献清单 · 节点目录 · 模板集 · Feature 映射"]
+    E --> F["5 生成有限胶水与资源<br/>组合清单 · 品牌索引 · 安装描述"]
+    F --> G["6 构建<br/>按目标平台产出安装物"]
+    G --> H["7 Conformance<br/>契约向量 + 产品冒烟"]
+    H --> I["8 签名<br/>产品签名身份"]
+    I --> J["9 发布<br/>Distribution 入发布库"]
+    J --> K["10 可追溯记录<br/>Product Build Record"]
+    PR["Platform Release"] --> C
+    PR --> D
+    PR --> G
+```
+
+各阶段的裁决规则：
+
+| # | 阶段 | 失败处理 | 关键约束 |
+|---|---|---|---|
+| 1 | Schema/语义校验 | 显式报错清单，拒绝进入求解 | 禁止字段（§10）在此挡下；未知字段拒绝而非忽略 |
+| 2 | 依赖/互斥求解 | 无解时输出**最小冲突集**，不自动放宽 | 规模按数十个 Capability 设计，**不建设通用 SAT 生态**（防过度工程） |
+| 3 | 组件/插件解析 | 缺失/版本不满足即失败 | 只从 pinned Platform Release 解析；不取仓库任意 commit |
+| 4 | 组合 | 贡献 ID 不存在即失败 | 只操作稳定 ID；不触碰 WPF 类型（§6） |
+| 5 | 有限胶水生成 | — | 产物枚举见 §5.1；全部是可 diff 的声明式制品 |
+| 6 | 构建 | 标准构建失败语义 | 复用平台构建链；Factory 不 patch 平台二进制 |
+| 7 | Conformance | 任一失败则不进入签名 | 契约向量（`tests/contract/**` 机制）+ 按声明能力集选择的产品冒烟 |
+| 8 | 签名 | 无签名不发布 | 平台产物与产品产物分层签名；插件签名归 C-PLUGIN |
+| 9 | 发布 | — | 发布库只收 8 的产物 |
+| 10 | Build Record | 记录不完整则发布无效 | 输入输出全哈希绑定；等价于产品域的"证据先于宣称" |
+
+---
+
+## 5. 四种内部开发方式
+
+| 方式 | 适用 | 与权威的关系 |
+|---|---|---|
+| ① 声明式 Product Definition | 一切产品；阶段一唯一方式 | **即权威本身** |
+| ② CLI / 脚本 | CI、批量派生、diff、校验 | 读写①，无私有状态 |
+| ③ 代码扩展 | 产品确需的新能力 | **不走产品定义**：按正常平台机制开发为模块/插件，进入 Platform Release 后再被①选择 |
+| ④ 图形化 Product Configurator | 阶段二起的内部编辑体验 | **只是①的编辑器**：打开、校验、保存同一份定义 |
+
+三条硬规则：
+
+1. **四者共用同一份 Product Definition，不存在第二种产品格式。** Configurator 的保存产物就是①的文件；CLI 的输入输出就是①的文件。
+2. **Configurator 不是运行时。** 它不参与构建、不持有独立数据库、不产生只有它能理解的状态；删掉 Configurator，产品线照常运转。
+3. **代码扩展不绕过平台。** 产品需要的新能力先成为平台能力（哪怕只有一个产品用），产品定义只做选择。这是 §1.1 单向边界在开发方式上的投影。
+
+### 5.1 "有限胶水生成"的封闭清单
+
+生成器只允许产出以下**声明式、可 diff、可评审**的制品，本清单收窄需评审：
+
+- 组合清单（模块/插件/贡献的最终集合，供装载器消费）；
+- DI/注册表登记列表；
+- 品牌资源索引（图标、名称、主题引用）;
+- 安装器描述与快捷方式定义；
+- 默认工作区布局声明。
+
+**明确不生成**：业务逻辑代码、节点实现、UI 控件代码、任何需要人工后续维护的源文件（§10 失败模式七）。
+
+---
+
+## 6. UI 与功能组合
+
+### 6.1 组合词汇
+
+产品定义通过**稳定贡献 ID**选择，全部 ID 由平台侧（Studio 模块与插件）定义并随 Platform Release 发布：
+
+| 组合面 | 提供方 | 产品定义做什么 |
+|---|---|---|
+| 菜单、命令、Dock 面板 | S-SHELL/S-EDITOR 等 Studio 模块暴露的贡献点 | 选择贡献集合与默认布局 |
+| Viewer 工具 | S-VIEW2D、S-VIEW3D-HOST（+V3D-\*） | 选择启用的 Viewer 能力包 |
+| Workflow Node Catalog | 插件（经 C-WORKFLOW registry 机制） | 选择默认可见的目录子集 |
+| 设备/算法能力包 | 官方插件（R-DEVICE 词汇、算法 Adapter） | 选择随产品分发的插件集 |
+| Project/Recipe/Operator 模板 | 平台/方案团队模板库 | 按 ID 引用内置模板集 |
+| 品牌 | 产品自有资源 | 提供名称、图标、主题、发布渠道 |
+| 授权映射 | 商务定义的 License Feature | 声明 Capability → Feature 映射 |
+
+### 6.2 WPF 隔离
+
+**WPF 类型不进入 Product Definition，也不进入任何 Runtime 契约。** 产品定义只写抽象贡献 ID；Studio 内部把 ID 映射到 WPF 实现。这是模块边界既有规则（"WPF 只属于 Studio 表现层"）在产品域的延伸——它保证：
+
+- 产品定义可以描述**不含 Studio 的产品**（如 Operator Console：Runtime + HMI Service + 浏览器）；
+- 未来更换 Studio 技术栈（D1 的 §16 重评触发条件）不会波及任何产品定义。
+
+### 6.3 运行期产品结构
+
+```mermaid
+flowchart TB
+    subgraph INSTALL["某产品在客户现场的安装物（Distribution 展开）"]
+        BRAND["品牌资源 + 产品身份"]
+        subgraph STUDIO["Studio（若该产品含工程端）"]
+            SHELL["S-SHELL + 选定 Studio 模块"]
+            CONTRIB["组合清单：菜单/面板/Viewer/节点目录"]
+        end
+        subgraph RT["Runtime（按产品选择）"]
+            RCORE["R-* 模块（来自 Platform Release）"]
+            PLUGS["选定插件集（各自签名，C-PLUGIN 裁决装载）"]
+        end
+        TPL["内置模板集"]
+        LIC["License Feature 映射（校验机制归平台 L6）"]
+    end
+    STUDIO -->|Platform Protocol| RT
+```
+
+运行期没有 Factory；产品不知道自己是被派生出来的。装载、信任、授权检查全部走平台既有机制——产品组合物只是这些机制的**输入**，不是旁路。
+
+---
+
+## 7. 变化管理
+
+| 关切 | 机制 | 归属 |
+|---|---|---|
+| 依赖/互斥 | Capability 的 requires/excludes，Constraint Model 随 Release 发布，派生期求解 | 平台声明，Factory 执行 |
+| 版本兼容 | 产品 pin `platform_release_id`；插件版本兼容归 C-PLUGIN；契约版本语义归各契约 §版本条款 | 分层，产品域不重定义 |
+| 产品升级 | 产品新版本 = 新 Definition 版本 × 新 Release 重新派生；客户 Project/Recipe 迁移完全走 C-PROJECT migration 机制，产品域**零私有迁移逻辑** | C-PROJECT |
+| 安全/签名 | Release 签名（平台）、Distribution 签名（产品）、插件签名（C-PLUGIN）三层；配置不能豁免任何一层 | 分层 |
+| 授权 | 映射在产品定义，执行在平台 License 机制（OD-PP-01） | 平台 |
+| 构建来源追溯 | Build Record 全哈希绑定；支持"给定现场产品版本 → 反查全部输入" | Factory |
+| 支持与测试矩阵 | 每个发布的 Variant 进入支持矩阵；测试选择按声明能力集裁剪，矩阵爆炸由"产品数 × pinned Release 数"自然约束（不承诺任意组合可支持） | 产品工程 |
+| 单向依赖 | 产品专属代码只能以插件/模块形式进入 Platform Release 后被选择；**Runtime Core 不出现任何 `#if PRODUCT_X`**；Factory 不 patch 平台二进制 | 架构不变量 |
+
+---
+
+## 8. 首批参考产品
+
+以下只说明**组合差异**，全部使用现有架构词汇，不虚构未批准的功能：
+
+| 产品 | 组合（能力选择的差异） | 共享 |
+|---|---|---|
+| **QiVision General Studio** | 完整工程端：S-SHELL/S-EDITOR/S-VIEW2D/S-VIEW3D-HOST + Debug Runtime + 全部官方节点目录与模板 | 同一 Platform Release、同一五项契约、同一插件信任体系、同一 Conformance |
+| **QiVision Device Manager** | 以设备能力包与诊断面板为中心的工程端子集：S-SHELL + 设备相关面板/插件 + `qivision-devicectl` 能力；无（或最小化）Workflow 编辑面 | 同上 |
+| **QiVision Operator Console** | 不含 Studio：Production Runtime + HMI Service（Operator Gateway）+ Operator 模板 + 品牌；浏览器交付（总体架构 §5：Operator = Web） | 同上 |
+| **后续 2D/3D 专业产品** | 差异集中在 Viewer 能力包（S-VIEW2D vs V3D 栈）与节点目录子集 | 同上 |
+
+判据：**任何两个产品的差异都必须能表达为 Product Definition 的差异**。做不到时，说明缺一个平台能力（回流 Domain Engineering），而不是给某个产品开后门。
+
+---
+
+## 9. 分阶段建设
+
+与总体架构 §18 阶段对齐；**完整图形化 Product Designer 不是平台代码开工的前置条件**：
+
+| 阶段 | 内容 | 进入条件 |
+|---|---|---|
+| **一** | 手写 Product Definition + CLI/CI 组合；General Studio 是第一个（也可能唯一的）定义 | 平台阶段 A/B 产出可组合资产后即可；文档与定义先行 |
+| **二** | 有 ≥2 个真实产品后建设内部表单/图形化 Configurator（只是编辑器，§5） | 真实产品暴露出编辑痛点，而非预测 |
+| **三** | 只对**重复且稳定**的内容做有限代码生成（§5.1 清单内） | 同类胶水手写 ≥3 次且格式已稳定 |
+
+反向约束：阶段一没有 Factory 服务，"Factory"就是仓库里的校验脚本 + CI 任务；不先建平台性基础设施再等产品。
+
+---
+
+## 10. 非目标与失败模式
+
+| # | 不做/不允许 | 为什么是失败模式 |
+|---|---|---|
+| 1 | 任意应用生成器 | 产品平台的词汇封闭于平台能力；开放词汇=失去契约保护 |
+| 2 | 面向客户的万能低代码平台 | 客户差异走 Project/Recipe/插件/模板（README 已定原则）；产品派生是**内部**机制 |
+| 3 | Product Definition 保存现场设备地址、工艺阈值、密钥 | 混淆构建期与运行期对象；泄漏客户数据进产品仓库 |
+| 4 | 通过配置绕过插件信任与授权 | 组合物只是平台安全机制的输入，永远不是旁路 |
+| 5 | 为每个产品 fork Runtime Core | 产品线退化为 N 套代码库；修复无法一次性传播 |
+| 6 | clone-and-own | 同上；共性需求必须回流平台 |
+| 7 | 生成大量难以维护的业务代码 | 生成物限定于 §5.1 封闭清单；生成的"代码"只有声明式制品 |
+| 8 | Configurator 演化为第二运行时/第二格式 | §5 硬规则 2；一旦发生即为架构违规 |
+| 9 | Factory 成为客户依赖 | §1.4 边界；客户产物中出现 Factory 引用即为发布阻断缺陷 |
+| 10 | 产品定义直接引用平台仓库 commit | 绕过 Release 的不可变性与 Conformance 证据 |
+
+---
+
+## 11. 与五项契约和现有模块的依赖
+
+| 契约 | 产品平台如何消费 | 现状与风险 |
+|---|---|---|
+| C-DATA（v1.0 已批准） | 不直接消费；经模块/插件间接 | 无 |
+| C-WORKFLOW（Gate A 范围批准） | 节点目录选择依赖其 registry 机制 | 完整 v1.0 未发布，目录字段不冻结 |
+| C-PROJECT（Gate A 范围批准） | 模板引用其 Project/Recipe 结构；产品升级依赖其 migration | 同上 |
+| C-PROTOCOL（Gate A 范围批准） | 产品结构中 Studio↔Runtime 通信的既有边界 | 无新增要求 |
+| **C-PLUGIN（契约目录为空）** | **最重依赖**：插件选择、信任、签名、License Feature 载体都在其 Manifest 语义上 | **本文最大外部风险**：`contracts/plugin/` 仅有 `.gitkeep`，仅有候选文档（插件体系设计、Device Profile）。产品域字段凡触及插件 Manifest 者一律标注"待 C-PLUGIN"（OD-PP-02） |
+
+模块依赖：产品定义的选择词汇来自模块边界 v0.1 定义的 26 个模块与插件类型；本文不新增模块，仅在 L3 阶段可能提出 `S-SHELL` 贡献点机制与 Factory 工具的归属建议（见 §12）。
+
+## 12. 产品定义字段分类示例（不冻结编码）
+
+仅示意**字段的类别与纪律**，具体 JSON/YAML 编码、字段名与 Schema 属 L4（OD-PP-03）：
+
+| 类别 | 示例字段 | 纪律 |
+|---|---|---|
+| 身份 | product_id、product_version、显示名、发布渠道 | 稳定 ID，semver |
+| 派生输入 | platform_release 版本区间、目标平台集 | 只允许 pin Release |
+| 能力选择 | capability 引用列表（含版本区间） | 只写 ID，不内嵌内容 |
+| UI 组合 | 贡献 ID 集、默认布局、节点目录子集、Viewer 能力 | 无 WPF 类型 |
+| 内容 | 模板 ID 集 | 引用，不内嵌 |
+| 品牌 | 图标/主题/名称资源引用 | 产品自有资源 |
+| 授权 | capability→license feature 映射 | 只有映射，无执行逻辑 |
+| 元数据 | 维护者、支持声明、变更说明 | — |
+| **禁止** | 设备地址、工艺阈值、密钥、客户数据、绝对路径、平台仓库 commit | 校验阶段 1 直接拒绝 |
+
+## 13. 需要后续形成的 L3/L4 文档
+
+| 层 | 文档 | 前置 |
+|---|---|---|
+| L3 | Studio 贡献点机制设计（贡献 ID 词汇的定义方） | Studio UI 架构（已有候选 WI-STUDIO-UI-ARCH-001） |
+| L3 | Capability Registry 与 Constraint Model 设计 | 本文批准 |
+| L3 | Product Factory 流水线与 Build Record 设计 | 本文批准；Evidence v2 经验可借鉴但不复用 |
+| L4 | Product Definition 信息模型与机器 Schema | 上述 L3 + C-PLUGIN Manifest 可依赖 |
+| L4 | 产品签名与发布库规范 | 签名身份体系决策（OD-PP-04） |
+| L4 | Configurator 设计 | 阶段二进入条件满足 |
+
+## 14. 开放项
+
+| ID | 开放项 | 阻塞什么 |
+|---|---|---|
+| OD-PP-01 | License 执行机制归属与设计（总体架构 L6 仅一行"License"） | 授权映射只能停留在声明层 |
+| OD-PP-02 | C-PLUGIN 契约为空；插件 Manifest 语义未冻结 | 能力包→插件映射、信任与 Feature 载体字段 |
+| OD-PP-03 | Product Definition 机器 Schema 的时机与位置（L4） | 阶段一用文档+校验脚本约定 |
+| OD-PP-04 | 产品/平台/插件三层签名身份与证书体系 | 流水线阶段 8 |
+| OD-PP-05 | Operator Console 的分发形态（Runtime+Web 的打包与升级边界） | 参考产品三 |
+| OD-PP-06 | 支持矩阵的测试选择策略（按能力集裁剪的规则） | 流水线阶段 7 的产品冒烟范围 |
+| OD-PP-07 | Factory 工具在仓库结构（总体架构 §17）中的目录归属 | L3 Factory 设计 |
+
+## 变更记录
+
+| 版本 | 变更 |
+|---|---|
+| v0.1 | 首版 L2 候选。定位（Domain/Product Engineering、三层、客户边界）；七对象模型与身份纪律；与七类既有对象的边界；十阶段派生流水线；四种开发方式单一权威规则；UI 组合与 WPF 隔离；变化管理；四个参考产品的组合差异；三阶段建设；十条失败模式；契约/模块依赖与 C-PLUGIN 风险；字段分类示例；L3/L4 清单与 7 项开放项。吸收旧目录未入库草案 §3 并登记其冲突 |

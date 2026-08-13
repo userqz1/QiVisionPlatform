@@ -1,0 +1,114 @@
+# WI-DOCS-PRODUCT-PLATFORM-001 — 产品平台架构候选与文档整合盘点
+
+| 项目 | 内容 |
+|---|---|
+| Work Item | `WI-DOCS-PRODUCT-PLATFORM-001` |
+| 标题 | 产品平台与产品派生 L2 架构候选 + 现有设计文档整合盘点 |
+| 状态 | Builder 完成，待 Codex 架构语义审查 |
+| Builder | Claude（本卡） |
+| Reviewer | Codex，架构语义审查；与 Builder 隔离 |
+| 依赖 | 总体架构 v0.4、模块边界 v0.1、五项契约现状、已批准 DR；旧目录只读参考 |
+| 风险等级 | L2（新增候选文档，零现有文件修改） |
+
+## 1. 目标
+
+1. 形成 L2 子系统架构候选《QiVision_产品平台与产品派生架构_v0.1》：产品平台定位（Domain/Product Engineering、Platform Core / Product Factory / Products 三层、客户依赖边界）、七个派生对象及身份纪律、与七类既有对象的边界、十阶段派生流水线、四种开发方式的单一权威规则、UI 组合与 WPF 隔离、变化管理、四个参考产品、三阶段建设、非目标与失败模式。
+2. 形成《现有设计文档整合盘点》草案：对 main 现有设计文档逐份/逐组登记权威职责、重复、过期、Keep/Modify/Merge/Archive/Delete Candidate 建议、目标权威与需保留证据；登记旧目录与 main 的全部冲突。
+
+## 2. 非目标
+
+- 不是完整接口规格、实现设计或 Product Definition 机器 Schema；
+- 不删除、移动、重命名任何现有文档；不改任何批准状态；
+- 不修改 Data/Workflow/Project/Protocol/Plugin 契约语义；
+- 不新增 Gate 或治理流程；不实现代码；
+- 不在旧目录形成第二套权威（旧目录只读）。
+
+## 3. 输入与权威依据
+
+| 输入 | 用途 |
+|---|---|
+| `main@07881cc6dbdecfc35aa72fc786221c284f1cd2f8` | 唯一规范来源与盘点快照 |
+| 总体架构 v0.4 §13/§15/§17/§18、模块边界 v0.1、插件体系 §9/§12、README 目标客户原则 | 产品平台架构的既有词汇与边界 |
+| DM-2 / P-004 身份纪律、Evidence v2 | 对象身份与追溯设计的既有先例 |
+| 旧目录《架构文档体系与设计交付规范_v0.1》§2/§3（未入库草案，只读） | 定位与对象区分的先行思考，吸收并登记冲突 |
+
+## 4. 写入范围
+
+```yaml
+write_set:
+  - docs/architecture/QiVision_产品平台与产品派生架构_v0.1.md
+  - docs/architecture/drafts/QiVision_现有设计文档整合盘点.md
+  - docs/work-items/WI-DOCS-PRODUCT-PLATFORM-001_Product_Platform_Architecture.md
+read_only:
+  - docs/architecture/**
+  - docs/gates/**
+  - docs/modules/**
+  - docs/work-items/**
+  - contracts/**
+protected:
+  - contracts/**
+  - docs/architecture/decisions/**
+  - docs/gates/preparation/GATE_A_ENTRY_STATUS.md
+  - CMakeLists.txt
+  - CMakePresets.json
+  - QiVisionPlatform.sln
+  - Directory.Build.props
+  - global.json
+  - cmake/**
+  - ci/**
+  - AGENTS.md
+  - README.md
+```
+
+## 5. 实现约束
+
+- 产品平台是组合机制，不是 Runtime 第七层；组合物只是平台安全/授权机制的输入，永远不是旁路；
+- 四种开发方式共用同一 Product Definition，图形化配置器只是编辑器；
+- WPF 类型不进入 Product Definition 与 Runtime 契约；
+- 客户产品只依赖版本化 Platform Release，不依赖在线 Factory；
+- 盘点只登记与建议，不执行；旧目录冲突以 main 为事实；
+- 不虚构未批准的产品功能；参考产品仅用组合差异表达。
+
+## 6. 验收场景
+
+1. 架构候选覆盖任务书列出的全部十项内容与全部要求制品（上下文图、构建期流程、运行期结构、身份关系表、字段分类示例、契约/模块依赖、L3/L4 清单、开放项）。
+2. 七类既有对象（Project/Recipe/Deployment/Plugin/Workflow Node/Template/License Feature）逐项与 Product Definition 区分，且不与已批准契约冲突。
+3. C-PLUGIN 空缺被如实登记为依赖风险而非被绕过。
+4. 盘点对 main 全部设计文档有逐份或逐组结论，每条建议附目标权威与需保留证据；本轮零执行。
+5. 旧目录 17 份顶层文件与 main 的哈希对比结论、两份孤本的处置建议完整登记。
+6. 相对 main 的改动恰为 3 个新增文件，无任何现有文件被修改。
+
+## 7. 必须运行
+
+```text
+Write-set audit (exactly 3 added files, 0 modified): REQUIRED
+Markdown fence/link integrity of the two deliverables: REQUIRED
+Old-directory vs main hash comparison (evidence for inventory §8): REQUIRED
+Governance scope check: REQUIRED
+Product build: NOT APPLICABLE (documentation-only)
+Codex architecture semantic review: REQUIRED before merge
+```
+
+## 8. 完成证据
+
+- 两份交付物与本卡（write_set 全集）；
+- 盘点 §8 的哈希对比表（命令输出已在会话记录，数值写入文档）；
+- 治理检查输出（提交后由 Reviewer 复跑核对）。
+
+## 9. 停止条件
+
+- 需要修改任何现有文档才能完成表述；
+- 需要新增 Gate、治理流程或机器 Schema；
+- 发现两份交付物之间或与已批准契约的语义冲突无法在候选层表达。
+
+## 10. Done Checklist
+
+- [x] 架构候选十项内容与全部要求制品
+- [x] 七对象边界表与身份纪律
+- [x] 派生流水线与失败处理
+- [x] 四种开发方式单一权威规则
+- [x] 非目标与失败模式十条
+- [x] 盘点逐份/逐组登记与五热点
+- [x] 旧目录冲突登记（哈希对比 + 两孤本）
+- [x] 零现有文件修改
+- [ ] Codex 架构语义审查
