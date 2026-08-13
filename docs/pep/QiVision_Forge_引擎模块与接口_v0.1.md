@@ -55,8 +55,8 @@ flowchart BT
 | F-CONFORMANCE | F-MODEL | 无；Provider 由 Coordinator 调用并把结果传入 |
 | F-PACKAGE | F-MODEL | Signer |
 | F-PROVENANCE | F-MODEL | RecordStore |
-| F-PIPELINE | F-VALIDATOR、F-RESOLVER、F-MATERIALIZER、F-CONFORMANCE、F-PACKAGE、F-PROVENANCE | OperationStore、PlanBlobStore、CandidateStore、AssetRepo、BuildExecutor、ConformanceProvider、Clock、Id、EventStore；Record 只经 F-PROVENANCE，不直持 RecordStore |
-| F-PUBLISH | F-MODEL、F-PACKAGE/F-PROVENANCE 产物契约 | CandidateStore、ReleaseRepo、IdempotencyStore |
+| F-PIPELINE | F-VALIDATOR、F-RESOLVER、F-MATERIALIZER、F-CONFORMANCE、F-PACKAGE、F-PROVENANCE | OperationStore、PlanBlobStore、CandidateStore、AssetRepo、BuildExecutor、ConformanceProvider、IdempotencyStore、Clock、Id、EventStore；Record 只经 F-PROVENANCE，不直持 RecordStore |
+| F-PUBLISH | F-MODEL、F-PACKAGE/F-PROVENANCE 产物契约 | CandidateStore、ReleaseRepo、PublishOperationStore、IdempotencyStore、Clock、Id、EventStore |
 | F-CLI | Forge Engine API | 无 |
 
 DAG、此表与模块规格必须一致；实现只能以本表声明直接依赖，不得因类库方便新增跨模块引用。
@@ -146,7 +146,7 @@ DAG、此表与模块规格必须一致；实现只能以本表声明直接依�
 | 非职责 | 不实现各阶段业务；不拥有 Record Schema/存储（归 F-PROVENANCE）；不发布（发布是成功候选上的独立显式 Operation） |
 | 输入 | 派生请求（product_id@version + **单一**目标平台） |
 | 输出 | 流水线运行状态（可查询/可订阅）；各阶段产物引用 |
-| 允许依赖 | F-VALIDATOR、F-RESOLVER、F-MATERIALIZER、F-CONFORMANCE、F-PACKAGE、F-PROVENANCE；持有 OperationStore、PlanBlobStore、CandidateStore、AssetRepo、BuildExecutor、ConformanceProvider、Clock、Id、EventStore Ports；Record 只经 F-PROVENANCE，不直持 RecordStore |
+| 允许依赖 | F-VALIDATOR、F-RESOLVER、F-MATERIALIZER、F-CONFORMANCE、F-PACKAGE、F-PROVENANCE；持有 OperationStore、PlanBlobStore、CandidateStore、AssetRepo、BuildExecutor、ConformanceProvider、IdempotencyStore、Clock、Id、EventStore Ports；Record 只经 F-PROVENANCE，不直持 RecordStore |
 | 禁止依赖 | F-PUBLISH（发布由 API 层显式触发，避免"构建完自动可见"）；Workbench/CLI |
 | 数据所有权 | Operation 状态机与 Coordinator owner lease；不拥有 Record 内容 |
 | 错误语义 | 核心不变量：`Operation 终态 ⇔ 对应 Build Record 已以匹配 outcome 定稿`；其中 `succeeded` 还要求 Record 引用一个已 sealed、身份匹配的 Candidate。任一阶段失败先定稿 failed Record 再置 Operation failed；取消同理。Candidate 已 sealed 但 Record 尚未成功定稿时发生崩溃，该 Candidate 必须进入 quarantine，恢复器以 `failed/process_lost` 收口，不得补写假成功。第一阶段不原地续跑；重试创建新 Operation/Record |
@@ -202,15 +202,15 @@ DAG、此表与模块规格必须一致；实现只能以本表声明直接依�
 
 | 要素 | 内容 |
 |---|---|
-| 职责 | **原子可见性**：只从 CandidateStore 读取 sealed Distribution；成功 Record 持久化闭合后才写 ReleaseRepo 可见指针；维护正式发布键不可覆写与持久化幂等台账 |
+| 职责 | **原子可见性**：只从 CandidateStore 读取 sealed Distribution；成功 Record 持久化闭合后才写 ReleaseRepo 可见指针；维护可恢复 PublishOperation、正式发布键不可覆写与持久化幂等台账 |
 | 非职责 | 不重算内容（只发布 F-PACKAGE/F-PROVENANCE 的定稿产物）；不做分发 CDN |
 | 输入 | 精确 `candidate_id`；由 CandidateStore 读取 sealed Candidate，并校验其 succeeded Record 引用、`distribution_id` 与 Manifest 摘要一致 |
-| 输出 | 发布凭据（发布时刻、指针版本）；可见性状态 |
-| 允许依赖 | F-MODEL、F-PACKAGE/F-PROVENANCE 的产物契约；持有 CandidateStore、ReleaseRepo、IdempotencyStore Ports |
+| 输出 | `publish_operation_id`；终态 Publication Receipt（发布时刻、指针版本）；可见性状态 |
+| 允许依赖 | F-MODEL、F-PACKAGE/F-PROVENANCE 的产物契约；持有 CandidateStore、ReleaseRepo、PublishOperationStore、IdempotencyStore、Clock、Id、EventStore Ports |
 | 禁止依赖 | F-PIPELINE（发布是独立显式动作） |
-| 数据所有权 | 发布库可见性状态 |
-| 错误语义 | 第一阶段 ReleaseRepo 使用**跨进程单写者租约**；第二个 Forge Host 的写请求明确拒绝，查询不受影响。事务失败=整体不可见；失败/取消 Record 不可发布；正式发布键已绑定不同 `candidate_id` 时拒绝，即使两者 `distribution_id` 相同；同 `idempotency_key` 配不同 request digest 返回 `IdempotencyConflict`；同 key+digest 重试返回原结果 |
-| 最小测试 | 双进程竞争只有一个写者；断点注入无半发布；失败 Record 拒绝；同一发布键绑定不同 Candidate 时拒绝（包括同 Distribution、不同 Candidate）；相同 key+digest 幂等、相同 key+不同 digest 冲突 |
+| 数据所有权 | PublishOperation 状态机与发布库可见性状态 |
+| 错误语义 | 第一阶段 ReleaseRepo 使用**跨进程单写者租约**；第二个 Forge Host 的写请求明确拒绝，查询不受影响。binding 可见前失败=整体不可见并持久化 failed Operation；binding 可见后必须恢复为 succeeded 与同一 Receipt，不得报告 failed。失败/取消 Record 不可发布；正式发布键已绑定不同 `candidate_id` 时拒绝，即使两者 `distribution_id` 相同；同 `idempotency_key` 配不同 request digest 返回 `IdempotencyConflict`；同 key+digest 重试返回原结果 |
+| 最小测试 | 双进程竞争只有一个写者；各提交断点注入无半发布；binding 后崩溃恢复为同一 succeeded/Receipt；失败 Record 拒绝；同一发布键绑定不同 Candidate 时拒绝（包括同 Distribution、不同 Candidate）；相同 key+digest 幂等、相同 key+不同 digest 冲突 |
 | AI 可独立实现 | **是** |
 
 ### F-CLI — 命令行前端
@@ -310,7 +310,7 @@ flowchart LR
 
 ## 7. Forge Engine API 第一阶段能力面
 
-这是应用层能力面，不是网络协议或公开 ABI。第一阶段可以是同进程 `.NET` 接口；以后改为本地服务时必须保持命令、查询、身份和错误语义，不得让 Workbench 直接依赖 F-* 实现类。
+这是应用层能力面，不是网络协议或公开 ABI。第一阶段可以是同进程 `.NET` 接口；以后改为本地服务时必须保持命令、查询、身份和错误语义，不得让 Workbench 直接依赖 F-* 实现类。命令封套、过程对象、状态、事件、Port 最小操作和崩溃恢复顺序以 [PEP Application Contract 最小候选](./QiVision_PEP_Application_Contract_Minimal_Candidate_v0.1.md)为唯一候选来源；本节只保留模块导航。
 
 | 类别 | 最小操作 | 关键输入/输出 |
 |---|---|---|
@@ -319,7 +319,7 @@ flowchart LR
 | Analysis | `ValidateDefinition`、`ResolveDefinition` | 完整错误清单；Plan 或稳定的 subset-minimal 冲突集 |
 | Derivation | `StartDerivation`、`GetOperation`、`CancelOperation` | 第一阶段只接受单一 target；立即返回 `operation_id/build_record_id`；长操作异步执行 |
 | Observation | `GetOperationEvents`、`GetArtifacts`、`GetBuildRecord` | 以游标查询进度；断线重连不丢终态 |
-| Release | `PreviewManifest`、`PublishCandidate`、`ListDistributions` | 以精确 `candidate_id` 显式发布；`idempotency_key`；返回发布键与凭据 |
+| Release | `PreviewManifest`、`PublishCandidate`、`GetPublishOperation`、`ListDistributions` | 以精确 `candidate_id` 显式发布；`idempotency_key`；立即返回 Operation，终态返回发布键与凭据 |
 
 所有改变状态的请求必须有 `request_id`；可重试操作还必须有 `idempotency_key`。API 返回的对象使用 F-MODEL 类型或只读 DTO，不返回文件句柄、数据库实体、WPF 类型或构建工具私有对象。
 
@@ -333,6 +333,7 @@ flowchart LR
 | `AssetRepo` | Release/Capability/Extension/Template 不可变对象 | 精确身份读取、范围枚举、内容摘要校验、确定性排序 |
 | `PlanBlobStore` | 规范 Plan Core 字节 | put-if-absent、按 digest 读取、不可覆写；Resolver 成功后与 Record 引用原子闭合，下游开始前必须存在 |
 | `OperationStore` | Coordinator 状态与 owner lease | compare-and-swap 状态、owner identity/lease/heartbeat、终态不可逆 |
+| `PublishOperationStore` | 发布 Operation 状态 | create-if-absent、compare-and-swap 状态、终态不可逆；binding 可见后只可收口为 succeeded |
 | `RecordStore` | Build Record 草稿与定稿 | append fact、finalize once、按 ID/hash 读；不决定 outcome |
 | `CandidateStore` | 未发布 sealed Distribution 与 staging quarantine | 以 `candidate_id` 为不可变键执行 seal/read/quarantine/cleanup；同一 `distribution_id` 可有多个不同 Manifest 的 Candidate；Candidate 不等于 Published |
 | `ReleaseRepo` | 已发布对象与正式发布键 | 跨进程 single-writer lease、原子可见指针；正式发布键不可覆写地绑定精确 `candidate_id` 并同时记录其 `distribution_id`；只读查询 |
@@ -340,7 +341,7 @@ flowchart LR
 | `BuildExecutor` | 外部构建/测试进程 | start/cancel/confirm-exited、stdout/stderr/exit code、process identity |
 | `Signer` | Distribution Manifest 签名 | 输入精确签名投影字节；返回算法、key ID、signature；第一阶段 Mock |
 | `ConformanceProvider` | 专用检查执行 | 检查 ID/版本、输入摘要、PASS/FAIL/SKIPPED/NOT_APPLICABLE 与理由 |
-| `Clock/Id/EventStore` | 时间、唯一身份、Operation 事件 | UTC+单调时序；不可碰撞 ID；事件游标断线续读且终态不丢 |
+| `Clock/Id/EventStore` | 时间、唯一身份、Derivation/Publish Operation 事件 | UTC+单调时序；不可碰撞 ID；事件游标断线续读且终态不丢 |
 
 ## 8. 并发、取消与进程责任
 
@@ -364,7 +365,7 @@ PEP 的并发模型与子产品 Runtime 的实时线程模型完全分离。PEP 
 
 | 波次 | 工作内容 | 解锁条件 | 可并行范围 |
 |---|---|---|---|
-| PEP-0 | 身份/规范化契约与 Golden、F-MODEL、第一阶段 DTO/API/Ports | OD-PEP-01/02/06 的第一阶段取值确认 | 单一公共模型写者；P0 契约不得由模块 Builder 分叉 |
+| PEP-0 | 身份/规范化契约与 Golden、F-MODEL、Product Definition v0.1 Schema、Application DTO/API/Ports/Error Registry/状态与恢复向量 | OD-PEP-01/02/06 的第一阶段取值确认 | 单一公共模型写者；公共契约不得由模块 Builder 分叉；完成定义见 Application Contract §10 |
 | PEP-1 | F-CATALOG 两个 Repository Port；F-VALIDATOR；F-RESOLVER | PEP-0 合并 | 三项可分支实现，但公共类型只由 PEP-0 Owner 修改 |
 | PEP-2 | F-MATERIALIZER；F-PROVENANCE；Plan/Operation/Record/Candidate Store 适配器 | PEP-1 的只读接口稳定 | 模块可并行，Port Contract 只由 PEP-0 Owner 修改 |
 | PEP-3 | F-PIPELINE Coordinator；Mock Build Executor；F-CONFORMANCE；F-PACKAGE；F-PUBLISH | PEP-1/2 合并 | 执行器/Conformance/Package/Publish 可并行，Coordinator 最后集成 |

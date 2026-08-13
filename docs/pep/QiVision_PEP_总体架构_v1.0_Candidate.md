@@ -6,7 +6,7 @@
 | 层级 | **最高架构候选**：经 Codex 审核与迁移方案执行后成为最高架构文档；现行《总体架构设计 v0.4》届时降为 Platform Core 架构（见[迁移方案](../architecture/drafts/QiVision_PEP_文档迁移执行方案_v0.1.md)） |
 | 状态 | v1.0 Candidate；未批准前不改变任何现行权威顺序 |
 | 输入 | 裁定者唯一产品关系十条；`claude/docs-product-platform-001@fd9dbb6` 三份候选（冻结输入）；main 上契约/DR/模块索引/实现架构（只读） |
-| 本文不是什么 | 不是接口规格（见 Forge 文档）、不是 UI 规格（见 Workbench 文档）、不是 Schema（见资产模型与示例）；不修改任何已批准契约与 Decision Record |
+| 本文不是什么 | 不是接口规格（见 Forge 文档与 PEP Application Contract）、不是 UI 规格（见 Workbench 文档）、不是 Schema（见资产模型与示例）；不修改任何已批准契约与 Decision Record |
 
 ---
 
@@ -150,7 +150,7 @@ Product Definition ──F-VALIDATOR──► 合法定义
     ──F-PUBLISH──► 发布库原子提交（Record 闭合后 Distribution 才可见）
 ```
 
-模块细节与时序见 [Forge 引擎文档](./QiVision_Forge_引擎模块与接口_v0.1.md)；对象不变量见[资产模型文档](./QiVision_PEP_资产模型与产品派生_v0.1.md)；一条可核对的 Mock 闭环见 [examples/](./examples/README.md)。
+模块细节与时序见 [Forge 引擎文档](./QiVision_Forge_引擎模块与接口_v0.1.md)；跨入口命令/查询、过程状态、事件、错误、Port 与恢复顺序见 [PEP Application Contract 最小候选](./QiVision_PEP_Application_Contract_Minimal_Candidate_v0.1.md)；对象不变量见[资产模型文档](./QiVision_PEP_资产模型与产品派生_v0.1.md)；一条可核对的 Mock 闭环见 [examples/](./examples/README.md)。
 
 ## 6. 部署边界（图 4）：什么进客户安装包，什么永不进入
 

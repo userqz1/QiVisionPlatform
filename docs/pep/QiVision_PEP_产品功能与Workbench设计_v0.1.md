@@ -144,6 +144,7 @@ sequenceDiagram
 
 ### 7.1 UI 响应与长任务
 
+- Workbench、F-CLI 与 PEP SDK 的命令、查询、过程状态、事件和错误只消费 [PEP Application Contract 最小候选](./QiVision_PEP_Application_Contract_Minimal_Candidate_v0.1.md)的 PEP-0 机器投影，不自行定义 UI 专用业务状态；
 - Workbench UI 线程只渲染快照、提交命令和消费进度，不执行校验、求解、哈希、目录扫描、构建或签名；
 - `derive/publish` 等长任务立即返回 `operation_id`，Pipeline 页面按游标读取事件，页面切换不取消任务；
 - 用户关闭 Workbench 时若存在运行任务，必须明确选择“请求取消并等待收口”或“保持后台运行”（后者仅在 Forge 服务化后可用），不得把关闭窗口当作构建成功；
