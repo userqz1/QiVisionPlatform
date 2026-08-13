@@ -217,7 +217,7 @@ SPIKE_TEST(concurrent_suspicion_never_reclaims) {
             for (unsigned i = 0; i < 2000; ++i) {
                 const SlotIndex index = (t + i) % 2;
                 const BufferHandle target{index, index == 0 ? gen_a : gen_b};
-                (void)pool.report_holder_unresponsive(target);
+                (void)pool.report_holder_unresponsive(target, pool.writer_token_of(target.index));
                 // Whatever the interleaving, no fault report may advance a generation.
                 if (pool.generation_of(index) != target.generation) {
                     generation_moved.fetch_add(1, std::memory_order_relaxed);
@@ -252,6 +252,9 @@ SPIKE_TEST(concurrent_late_reports_never_disturb_the_current_tenant) {
     BufferPool pool(config);
 
     const BufferHandle departed = produce_frame(pool);
+    // The identity a late reporter would actually carry: the DEPARTED tenancy's own
+    // handle and token, captured before the tenancy ended.
+    const WriterToken departed_token = pool.writer_token_of(departed.index);
     CHECK_EQ(pool.recycle_published(departed), ReclaimStatus::Ok);
 
     std::atomic<bool> stop{false};
@@ -263,8 +266,8 @@ SPIKE_TEST(concurrent_late_reports_never_disturb_the_current_tenant) {
     for (unsigned t = 0; t < 4; ++t) {
         reporters.emplace_back([&]() {
             while (!stop.load(std::memory_order_relaxed)) {
-                // Always names the tenant that is already gone.
-                if (pool.report_holder_unresponsive(departed) ==
+                // Always names the tenancy that is already gone.
+                if (pool.report_holder_unresponsive(departed, departed_token) ==
                     FaultReportStatus::Accepted) {
                     accepted.fetch_add(1, std::memory_order_relaxed);
                 }

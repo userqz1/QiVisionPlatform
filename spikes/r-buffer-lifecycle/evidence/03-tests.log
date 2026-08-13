@@ -1,11 +1,12 @@
 $ ./build/Release/spike_buffer_pool_tests.exe
-running 62 test(s)
+running 67 test(s)
 
   [ ok ] recycle_advances_generation
   [ ok ] old_handle_maps_to_stale_reference
   [ ok ] stale_handle_never_observes_the_next_frame
   [ ok ] stale_rejection_is_counted
-  [ ok ] abandoned_write_does_not_advance_generation
+  [ ok ] abandon_advances_generation_before_reuse
+  [ ok ] old_handle_stale_after_abandon_and_reacquire
   [ ok ] handle_for_unpublished_slot_is_not_readable
   [ ok ] out_of_range_index_is_rejected
   [ ok ] every_superseded_handle_stays_stale
@@ -26,6 +27,7 @@ running 62 test(s)
   [ ok ] repeated_suspicion_escalates_to_quarantine
   [ ok ] quarantined_slot_is_not_reusable_and_not_mappable
   [ ok ] quarantine_is_bounded_by_the_pool
+  [ ok ] repeated_reports_on_quarantined_slot_do_not_inflate_metrics
   [ ok ] unresolved_suspicion_is_counted
   [ ok ] process_dead_alone_is_refused
   [ ok ] mapping_closed_alone_is_refused
@@ -37,13 +39,16 @@ running 62 test(s)
   [ ok ] confirmation_clears_the_suspicion_counter
   [ ok ] out_of_range_confirmation_is_rejected
   [ ok ] late_fault_report_does_not_touch_the_new_tenant
+  [ ok ] same_generation_wrong_token_report_is_rejected
   [ ok ] late_confirmation_does_not_reclaim_the_new_tenant
   [ ok ] late_recycle_request_does_not_retire_the_new_tenant
   [ ok ] fault_report_on_an_empty_slot_is_refused
   [ ok ] producer_isolated_mid_write_cannot_publish
   [ ok ] producer_isolated_into_quarantine_cannot_publish
   [ ok ] a_slot_with_a_live_write_lease_is_never_reclaimed
-  [ ok ] successive_writers_in_one_generation_get_distinct_tokens
+  [ ok ] abandon_gives_the_next_writer_a_new_generation_and_token
+  [ ok ] abandoned_writer_cannot_publish
+  [ ok ] repeated_abandon_exhausts_observably_without_wraparound
   [ ok ] publishing_a_spent_lease_reports_no_lease
   [ ok ] capacity_loss_is_visible_in_metrics
   [ ok ] circuit_opens_at_the_configured_threshold
@@ -64,5 +69,5 @@ running 62 test(s)
   [ ok ] concurrent_suspicion_never_reclaims
   [ ok ] concurrent_late_reports_never_disturb_the_current_tenant
 
-62 passed, 0 failed, 62 total
+67 passed, 0 failed, 67 total
 exit_code=0

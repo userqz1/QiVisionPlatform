@@ -48,7 +48,7 @@ MUTATIONS = [
         "    return advance_generation_locked(slot);\n"
         "}\n"
         "\n"
-        "FaultReportStatus BufferPool::report_holder_unresponsive(BufferHandle handle) {",
+        "FaultReportStatus BufferPool::report_holder_unresponsive(BufferHandle handle,",
         "    if (false) {\n"
         "        ++counters_.reclaim_denied_active_leases;\n"
         "        return ReclaimStatus::ActiveLeases;\n"
@@ -56,7 +56,7 @@ MUTATIONS = [
         "    return advance_generation_locked(slot);\n"
         "}\n"
         "\n"
-        "FaultReportStatus BufferPool::report_holder_unresponsive(BufferHandle handle) {",
+        "FaultReportStatus BufferPool::report_holder_unresponsive(BufferHandle handle,",
     ),
     (
         "M3-timeout-reclaims",
@@ -175,6 +175,63 @@ MUTATIONS = [
         "    if (false) {\n"
         "        ++counters_.stale_fault_reports_ignored;\n"
         "        return ReclaimStatus::StaleGeneration;\n"
+        "    }",
+    ),
+    # --- mutations added for the round-3 authorization -----------------------------
+    (
+        "M13-abandon-does-not-advance-generation",
+        "round-3 point 1: abandon must advance the generation before reuse",
+        SRC,
+        "        (void)advance_generation_locked(slot);\n"
+        "    }\n"
+        "    // Suspect/Quarantined: the write lease is released, but the slot stays isolated.",
+        "        slot.state = SlotState::Empty;\n"
+        "    }\n"
+        "    // Suspect/Quarantined: the write lease is released, but the slot stays isolated.",
+    ),
+    (
+        "M14-fault-report-ignores-writer-token",
+        "round-3 point 2: a fault report must bind the writer token, not just the generation",
+        SRC,
+        "    if (slot.writer_token != writer_token) {\n"
+        "        ++counters_.stale_writer_token_rejections;\n"
+        "        return FaultReportStatus::StaleWriterToken;\n"
+        "    }",
+        "    if (false) {\n"
+        "        ++counters_.stale_writer_token_rejections;\n"
+        "        return FaultReportStatus::StaleWriterToken;\n"
+        "    }",
+    ),
+    (
+        "M15-confirmation-ignores-writer-token",
+        "round-3 point 2: confirmation must bind the writer token as well",
+        SRC,
+        "    if (slot.writer_token != writer_token) {\n"
+        "        ++counters_.stale_writer_token_rejections;\n"
+        "        return ReclaimStatus::StaleWriterToken;\n"
+        "    }",
+        "    if (false) {\n"
+        "        ++counters_.stale_writer_token_rejections;\n"
+        "        return ReclaimStatus::StaleWriterToken;\n"
+        "    }",
+    ),
+    (
+        "M16-quarantine-counter-inflates",
+        "round-3 point 5: quarantine_events counts the transition, not repeat reports",
+        SRC,
+        "    if (slot.state != SlotState::Quarantined) {\n"
+        "        slot.state = SlotState::Suspect;\n"
+        "        if (slot.unresolved_suspicions >= config_.suspicion_limit_before_quarantine) {\n"
+        "            slot.state = SlotState::Quarantined;\n"
+        "            ++counters_.quarantine_events;\n"
+        "        }\n"
+        "    }",
+        "    if (slot.state != SlotState::Retired) {\n"
+        "        slot.state = SlotState::Suspect;\n"
+        "        if (slot.unresolved_suspicions >= config_.suspicion_limit_before_quarantine) {\n"
+        "            slot.state = SlotState::Quarantined;\n"
+        "            ++counters_.quarantine_events;\n"
+        "        }\n"
         "    }",
     ),
 ]

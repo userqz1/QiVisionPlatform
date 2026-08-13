@@ -89,8 +89,8 @@ SPIKE_TEST(confirmed_death_still_denied_while_local_reader_active) {
     MapResult reader = pool.map(handle);
     CHECK_EQ(reader.status, MapStatus::Ok);
 
-    CHECK_EQ(pool.report_holder_unresponsive(handle), FaultReportStatus::Accepted);
-    CHECK_EQ(pool.confirm_holder_status(handle, HolderStatus{true, true}),
+    CHECK_EQ(pool.report_holder_unresponsive(handle, pool.writer_token_of(handle.index)), FaultReportStatus::Accepted);
+    CHECK_EQ(pool.confirm_holder_status(handle, pool.writer_token_of(handle.index), HolderStatus{true, true}),
              ReclaimStatus::ActiveLeases);
     CHECK_EQ(pool.generation_of(handle.index), handle.generation);
 

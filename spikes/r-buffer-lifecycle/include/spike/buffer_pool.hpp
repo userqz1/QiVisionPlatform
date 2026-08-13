@@ -31,9 +31,12 @@ namespace spike {
 using SlotIndex = std::uint32_t;
 using GenerationValue = std::uint64_t;
 
-// Identifies one write occupancy of a slot. Distinct from the generation: abandoning a
-// write lease returns the slot without advancing the generation, so generation alone
-// cannot tell two successive writers apart. (RV finding 3)
+// Identifies one write occupancy of a slot. Since the round-3 revision the generation
+// advances whenever a write tenancy ends (publish+recycle, abandon, or confirmed
+// reclamation), so each generation carries AT MOST ONE writer token. The token is kept
+// as defence in depth for the same-generation case a serialized cross-process form
+// could still present: a liveness event must name BOTH the generation and the writer
+// token to touch a tenancy. (round-3 authorization, point 2)
 using WriterToken = std::uint64_t;
 
 // ---------------------------------------------------------------------------
@@ -107,12 +110,15 @@ enum class PublishStatus {
 
 std::string_view to_string(PublishStatus status) noexcept;
 
-// A liveness event names a tenant, not just a slot. An event that arrives after its
-// tenant is gone must not touch whoever holds the slot now. (RV finding 2)
+// A liveness event names a tenancy — (index, generation, writer token) — not just a
+// slot. An event that arrives after its tenancy ended must not touch whoever holds the
+// slot now, and within one generation a wrong writer token is rejected too.
+// (RV finding 2 + round-3 point 2)
 enum class FaultReportStatus {
-    Accepted,            // recorded against the named tenant
-    StaleGeneration,     // the event belongs to a previous tenant: ignored
-    NotApplicableState,  // Empty / Filling / Retired: nothing to suspect
+    Accepted,            // recorded against the named tenancy
+    StaleGeneration,     // the event belongs to a previous tenancy: ignored
+    StaleWriterToken,    // generation matches but the writer token does not: ignored
+    NotApplicableState,  // Empty / Retired: no tenancy to accuse
     IndexOutOfRange,
 };
 
@@ -132,7 +138,8 @@ enum class ReclaimStatus {
     NotConfirmedDead,    // holder death and mapping closure were not BOTH confirmed
     NotReclaimable,      // wrong state for reclamation
     GenerationExhausted, // slot retired instead of being recycled
-    StaleGeneration,     // the request names a tenant that no longer holds the slot
+    StaleGeneration,     // the request names a tenancy that no longer holds the slot
+    StaleWriterToken,    // generation matches but the writer token does not
     IndexOutOfRange,
 };
 
@@ -199,7 +206,8 @@ struct PoolMetrics {
     std::uint64_t acquire_denied_no_free_slot{0};
     std::uint64_t quarantine_events{0};
     std::uint64_t generation_advances{0};
-    std::uint64_t stale_fault_reports_ignored{0};  // late events about departed tenants
+    std::uint64_t stale_fault_reports_ignored{0};  // late events about departed tenancies
+    std::uint64_t stale_writer_token_rejections{0};  // same-generation wrong-token events
     std::uint64_t publish_rejections{0};           // frames discarded instead of faked
 };
 
@@ -334,23 +342,32 @@ public:
 
     // --- lifetime signals (the caller owns the policy; the pool owns the rules) ---
     //
-    // Every signal names a tenant by BufferHandle, not merely a slot. A late event
-    // about a departed tenant must not touch whoever holds the slot now. (RV finding 2)
+    // Fault and confirmation signals name a full tenancy: BufferHandle (index +
+    // generation) AND the tenancy's writer token. A late event about a departed
+    // tenancy must not touch whoever holds the slot now; within one generation a
+    // wrong writer token is equally rejected. (RV finding 2 + round-3 point 2)
 
     // A holder stopped answering. This alone NEVER permits reuse.
-    FaultReportStatus report_holder_unresponsive(BufferHandle handle);
+    FaultReportStatus report_holder_unresponsive(BufferHandle handle,
+                                                 WriterToken writer_token);
 
     // Both facts confirmed => the slot may be recycled and the generation advanced.
     // Either fact missing => refused.
-    ReclaimStatus confirm_holder_status(BufferHandle handle, HolderStatus status);
+    ReclaimStatus confirm_holder_status(BufferHandle handle, WriterToken writer_token,
+                                        HolderStatus status);
 
     // Normal path: producer-side recycle of a published frame nobody is reading.
+    // Deliberately generation-bound only: since abandon also advances the generation,
+    // each generation holds at most one write tenancy, so an old tenancy's recycle
+    // request is always caught as StaleGeneration — a token adds nothing here.
     ReclaimStatus recycle_published(BufferHandle handle);
 
     // --- observation ---
     [[nodiscard]] PoolMetrics metrics() const;
     [[nodiscard]] SlotState state_of(SlotIndex index) const;
     [[nodiscard]] GenerationValue generation_of(SlotIndex index) const;
+    // The current tenancy's writer token (0 if no tenancy ever started, or index OOR).
+    [[nodiscard]] WriterToken writer_token_of(SlotIndex index) const;
     [[nodiscard]] std::size_t active_read_leases(SlotIndex index) const;
     [[nodiscard]] std::size_t total_slots() const noexcept { return config_.slot_count; }
 

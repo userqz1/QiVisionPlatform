@@ -71,18 +71,43 @@ SPIKE_TEST(stale_rejection_is_counted) {
     CHECK_EQ(pool.metrics().stale_map_rejections, 2u);
 }
 
-// A frame nobody published cannot produce a stale handle later, so abandoning a write
-// lease must not burn a generation.
-SPIKE_TEST(abandoned_write_does_not_advance_generation) {
+// Round-3 semantics (R-BUFFER MODULE): abandoning ENDS the write tenancy, and the slot
+// must advance its generation before it can be allocated again. The generation counts
+// issued capability epochs, not published frames — so an abandon burns one on purpose.
+SPIKE_TEST(abandon_advances_generation_before_reuse) {
     BufferPool pool(single_slot());
     const GenerationValue before = pool.generation_of(0);
     {
         AcquireResult acquired = pool.acquire_for_write();
         CHECK_EQ(acquired.status, AcquireStatus::Ok);
         CHECK_EQ(pool.state_of(0), SlotState::Filling);
-    }  // abandoned
+    }  // abandoned by destructor
     CHECK_EQ(pool.state_of(0), SlotState::Empty);
-    CHECK_EQ(pool.generation_of(0), before);
+    CHECK(pool.generation_of(0) > before);
+    CHECK_EQ(pool.metrics().generation_advances, 1u);
+}
+
+// Round-3 required test: acquire -> abandon -> reacquire, the old handle is stale.
+SPIKE_TEST(old_handle_stale_after_abandon_and_reacquire) {
+    BufferPool pool(single_slot());
+    AcquireResult first = pool.acquire_for_write();
+    CHECK_EQ(first.status, AcquireStatus::Ok);
+    const BufferHandle old_handle = first.lease.handle();
+    first.lease.abandon();
+
+    AcquireResult second = pool.acquire_for_write();
+    CHECK_EQ(second.status, AcquireStatus::Ok);
+    CHECK(second.lease.handle().generation > old_handle.generation);
+
+    MapResult mapped = pool.map(old_handle);
+    CHECK_EQ(mapped.status, MapStatus::StaleReference);
+    CHECK(!mapped.lease.valid());
+
+    // The successor's frame is intact and its own.
+    const PublishResult published = second.lease.publish();
+    CHECK_EQ(published.status, PublishStatus::Ok);
+    CHECK_EQ(pool.map(old_handle).status, MapStatus::StaleReference);
+    CHECK_EQ(pool.map(published.handle).status, MapStatus::Ok);
 }
 
 SPIKE_TEST(handle_for_unpublished_slot_is_not_readable) {

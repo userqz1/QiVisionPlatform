@@ -52,6 +52,7 @@ std::string_view to_string(FaultReportStatus status) noexcept {
     switch (status) {
         case FaultReportStatus::Accepted:           return "Accepted";
         case FaultReportStatus::StaleGeneration:    return "StaleGeneration";
+        case FaultReportStatus::StaleWriterToken:   return "StaleWriterToken";
         case FaultReportStatus::NotApplicableState: return "NotApplicableState";
         case FaultReportStatus::IndexOutOfRange:    return "IndexOutOfRange";
     }
@@ -75,6 +76,7 @@ std::string_view to_string(ReclaimStatus status) noexcept {
         case ReclaimStatus::NotReclaimable:      return "NotReclaimable";
         case ReclaimStatus::GenerationExhausted: return "GenerationExhausted";
         case ReclaimStatus::StaleGeneration:     return "StaleGeneration";
+        case ReclaimStatus::StaleWriterToken:    return "StaleWriterToken";
         case ReclaimStatus::IndexOutOfRange:     return "IndexOutOfRange";
     }
     return "<unknown ReclaimStatus>";
@@ -311,9 +313,18 @@ void BufferPool::abandon_write_lease(BufferHandle handle, WriterToken token) noe
     }
     slot.write_lease_active = false;
     if (slot.state == SlotState::Filling) {
-        // No reader could have seen this frame, so the generation does not move.
-        slot.state = SlotState::Empty;
+        // Round-3 semantics, per R-BUFFER MODULE ("generation 只在确认可回收后推进",
+        // Filling -> Reclaimable -> Free advances the generation): abandoning ENDS the
+        // write tenancy, and the slot must advance its generation before it can be
+        // allocated again. The generation therefore counts issued capability epochs,
+        // not published frames - a repeat acquire/abandon producer burns generations,
+        // which is accepted and surfaces as observable exhaustion/retirement instead
+        // of hiding the fault. Every handle, token, publish, fault report or reclaim
+        // request from the abandoned tenancy is stale from this point on.
+        (void)advance_generation_locked(slot);
     }
+    // Suspect/Quarantined: the write lease is released, but the slot stays isolated.
+    // Reclamation of an isolated slot belongs exclusively to confirm_holder_status.
 }
 
 ReclaimStatus BufferPool::advance_generation_locked(Slot& slot) noexcept {
@@ -357,21 +368,22 @@ ReclaimStatus BufferPool::recycle_published(BufferHandle handle) {
     return advance_generation_locked(slot);
 }
 
-FaultReportStatus BufferPool::report_holder_unresponsive(BufferHandle handle) {
+FaultReportStatus BufferPool::report_holder_unresponsive(BufferHandle handle,
+                                                         WriterToken writer_token) {
     std::lock_guard guard(lock_);
     if (handle.index >= slots_.size()) {
         return FaultReportStatus::IndexOutOfRange;
     }
     Slot& slot = slots_[handle.index];
 
-    // A liveness event is about one tenant. Arriving late, it must not accuse whoever
+    // A liveness event is about one tenancy. Arriving late, it must not accuse whoever
     // holds the slot now, and it must not accumulate against an empty slot.
     // (RV finding 2: this used to key on SlotIndex alone.)
     if (slot.generation != handle.generation) {
         ++counters_.stale_fault_reports_ignored;
         return FaultReportStatus::StaleGeneration;
     }
-    // A slot must have a tenant for the report to be about someone. Empty has none and
+    // A slot must have a tenancy for the report to be about someone. Empty has none and
     // Retired is gone. Filling DOES have one - the producer - and a producer that dies
     // mid-write is precisely the cross-process case DM-4 is concerned with, so it is
     // isolated like any other unresponsive holder. Its write lease can then no longer
@@ -380,16 +392,27 @@ FaultReportStatus BufferPool::report_holder_unresponsive(BufferHandle handle) {
         ++counters_.stale_fault_reports_ignored;
         return FaultReportStatus::NotApplicableState;
     }
+    // Defence in depth (round-3 point 2): even with a matching generation, the event
+    // must name the tenancy's writer token. Since abandon now advances the generation,
+    // each generation has at most one token - a mismatch is a stale or forged event.
+    if (slot.writer_token != writer_token) {
+        ++counters_.stale_writer_token_rejections;
+        return FaultReportStatus::StaleWriterToken;
+    }
 
     ++slot.unresolved_suspicions;
-    slot.state = SlotState::Suspect;
 
     // Repeated unresolved suspicion escalates to a bounded quarantine. The slot is
     // still not reusable — quarantine is where capacity loss becomes visible, not a
-    // back door to reuse.
-    if (slot.unresolved_suspicions >= config_.suspicion_limit_before_quarantine) {
-        slot.state = SlotState::Quarantined;
-        ++counters_.quarantine_events;
+    // back door to reuse. quarantine_events counts the TRANSITION, not the reports:
+    // a slot already quarantined stays quarantined and the counter does not inflate.
+    // (round-3 point 5, closing the round-2 P2 metric finding)
+    if (slot.state != SlotState::Quarantined) {
+        slot.state = SlotState::Suspect;
+        if (slot.unresolved_suspicions >= config_.suspicion_limit_before_quarantine) {
+            slot.state = SlotState::Quarantined;
+            ++counters_.quarantine_events;
+        }
     }
 
     // Never a reclamation: unresponsiveness alone is not evidence that reuse is safe.
@@ -397,20 +420,27 @@ FaultReportStatus BufferPool::report_holder_unresponsive(BufferHandle handle) {
     return FaultReportStatus::Accepted;
 }
 
-ReclaimStatus BufferPool::confirm_holder_status(BufferHandle handle, HolderStatus status) {
+ReclaimStatus BufferPool::confirm_holder_status(BufferHandle handle,
+                                                WriterToken writer_token,
+                                                HolderStatus status) {
     std::lock_guard guard(lock_);
     if (handle.index >= slots_.size()) {
         return ReclaimStatus::IndexOutOfRange;
     }
     Slot& slot = slots_[handle.index];
 
-    // Confirming the death of a departed tenant must not reclaim the current one.
+    // Confirming the death of a departed tenancy must not reclaim the current one.
     if (slot.generation != handle.generation) {
         ++counters_.stale_fault_reports_ignored;
         return ReclaimStatus::StaleGeneration;
     }
     if (slot.state != SlotState::Suspect && slot.state != SlotState::Quarantined) {
         return ReclaimStatus::NotReclaimable;
+    }
+    // Same double binding as the fault report (round-3 point 2).
+    if (slot.writer_token != writer_token) {
+        ++counters_.stale_writer_token_rejections;
+        return ReclaimStatus::StaleWriterToken;
     }
 
     // Both facts, or nothing. A dead process whose mapping is still open can still
@@ -469,6 +499,11 @@ SlotState BufferPool::state_of(SlotIndex index) const {
 GenerationValue BufferPool::generation_of(SlotIndex index) const {
     std::lock_guard guard(lock_);
     return index < slots_.size() ? slots_[index].generation : 0;
+}
+
+WriterToken BufferPool::writer_token_of(SlotIndex index) const {
+    std::lock_guard guard(lock_);
+    return index < slots_.size() ? slots_[index].writer_token : 0;
 }
 
 std::size_t BufferPool::active_read_leases(SlotIndex index) const {

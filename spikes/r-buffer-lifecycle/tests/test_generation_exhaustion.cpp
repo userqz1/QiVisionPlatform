@@ -103,10 +103,10 @@ SPIKE_TEST(confirmed_reclaim_at_the_boundary_also_retires) {
     BufferPool pool(config);
 
     const BufferHandle handle = produce_frame(pool);
-    (void)pool.report_holder_unresponsive(handle);
+    (void)pool.report_holder_unresponsive(handle, pool.writer_token_of(handle.index));
     CHECK_EQ(pool.state_of(handle.index), SlotState::Suspect);
 
-    CHECK_EQ(pool.confirm_holder_status(handle, HolderStatus{true, true}),
+    CHECK_EQ(pool.confirm_holder_status(handle, pool.writer_token_of(handle.index), HolderStatus{true, true}),
              ReclaimStatus::GenerationExhausted);
     CHECK_EQ(pool.state_of(handle.index), SlotState::Retired);
     CHECK_EQ(pool.generation_of(handle.index), 1u);

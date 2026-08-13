@@ -24,7 +24,7 @@
 
 ## 这是什么
 
-一个能独立构建和执行的最小 Buffer 槽位生命周期模型，用来验证架构已经断言、但此前从未被代码检验过的五件事。
+一个能独立构建和执行的最小 Buffer 槽位生命周期模型，用来验证架构已经断言、但此前从未被代码检验过的行为（断言清单见下表）。
 
 值得带走的想法只有一个：**槽位因怀疑而离开池子，只因确认而回到池子，这两个事件之间的缺口被计入容量损失，而不是被隐藏。**
 
@@ -34,7 +34,7 @@
 Empty ──acquire_for_write──► Filling ──publish──► Published
   ▲                             │                    │
   │                             │ abandon            │ recycle_published
-  │                             │ (generation 不变)   │ (generation++)
+  │                             │ (generation++)     │ (generation++)
   └─────────────────────────────┴────────────────────┘
 
 Filling/Published ──report_holder_unresponsive──► Suspect ──(重复)──► Quarantined
@@ -44,8 +44,26 @@ Filling/Published ──report_holder_unresponsive──► Suspect ──(重�
                                                               ▼
                                                     Empty (generation++)
 
-任意状态 ──generation 耗尽──► Retired（永久离池，计入容量损失）
+任意 generation 推进点 ──耗尽──► Retired（永久离池，计入容量损失，不回绕）
 ```
+
+### generation 语义（第三轮授权修订）
+
+**generation 表示每次已发放的 Buffer 能力世代，不是成功发布帧计数。** 写入租期以三种方式
+结束——publish+recycle、abandon、确认死亡回收——每种都推进 generation。因此：
+
+- 一个 generation 至多存在一个写入租期（`WriterToken` 与 generation 一一对应）；
+- abandon 后，旧 `BufferHandle`、旧 `WriterToken` 的 publish、故障报告、回收请求全部过期；
+- 反复 acquire→abandon 的故障生产者会**可观测地**烧尽 generation 并使槽位退役——
+  这是把隐藏故障暴露为可见容量损失，不允许静默回绕，也不允许借其他资源池掩盖；
+- 计数器宽度仍不是本 Spike 的决策（`max_generation` 只是测试参数）。
+
+### 故障事件的双重绑定
+
+生命周期信号指名**完整租期**：`(index, generation, writer_token)`。generation 不符 →
+`StaleGeneration`；generation 相符但 token 不符 → `StaleWriterToken`（纵深防御，防
+序列化跨进程形态下的同代碰撞）。`recycle_published` 只绑 generation——由于 abandon 也
+推进 generation，每代至多一个租期，token 在回收路径上不增加信息。
 
 `Suspect` 与 `Quarantined` **都不可复用，也都不再发放新能力**。二者的区别只是容量是否已被计损。
 
@@ -59,11 +77,11 @@ Filling/Published ──report_holder_unresponsive──► Suspect ──(重�
 
 生产者也是持有者：写入途中被隔离的槽位，其 `WriteLease` 无法再发布（`PublishStatus::SlotNotFilling`），半写的帧被丢弃而不是变成可见帧。
 
-### 每个生命周期信号都指名租户
+### 每个生命周期信号都指名租期
 
-`report_holder_unresponsive` / `confirm_holder_status` / `recycle_published` 全部接受 `BufferHandle` 而非裸 `SlotIndex`。迟到的事件指名的是已经离开的租户，会被 `StaleGeneration` 拒绝，不会波及当前租户。`Empty`/`Retired` 无租户可指控，返回 `NotApplicableState`。
+`report_holder_unresponsive` 与 `confirm_holder_status` 接受 `BufferHandle` + `WriterToken` 双绑定；`recycle_published` 接受 `BufferHandle`（generation 与租期一一对应，见上）。迟到的事件指名的是已经结束的租期，会被 `StaleGeneration` / `StaleWriterToken` 拒绝，不会波及当前租期。`Empty`/`Retired` 无租期可指控，返回 `NotApplicableState`。
 
-## 验证的五条断言
+## 验证的断言
 
 | # | 断言 | 主要测试 |
 |---|---|---|
@@ -75,8 +93,11 @@ Filling/Published ──report_holder_unresponsive──► Suspect ──(重�
 | 6 | 并发与负向覆盖，含 generation 回绕策略入口 | `concurrent_readers_never_observe_a_foreign_generation`、`slot_retires_instead_of_wrapping` |
 | 7 | 迟到的生命周期事件不得污染新租户 | `late_fault_report_does_not_touch_the_new_tenant`、`concurrent_late_reports_never_disturb_the_current_tenant` |
 | 8 | 状态改变后 publish 必须显式失败，不得返回"看似成功"的句柄 | `producer_isolated_mid_write_cannot_publish` |
+| 9 | abandon 结束租期并推进 generation；旧租期一切身份过期 | `abandon_advances_generation_before_reuse`、`old_handle_stale_after_abandon_and_reacquire`、`abandoned_writer_cannot_publish` |
+| 10 | 故障事件双绑定 generation+WriterToken；同代错 token 被拒 | `same_generation_wrong_token_report_is_rejected`、`abandon_gives_the_next_writer_a_new_generation_and_token` |
+| 11 | 反复 abandon 可观测耗尽，不回绕、不借用 | `repeated_abandon_exhausts_observably_without_wraparound` |
 
-### 三个刻意不覆盖的分支
+### 两个刻意不覆盖的分支
 
 `PublishStatus` 里 `GenerationChanged` 和 `WriterSuperseded` 通过当前 API **不可达**，原因分别是"回收拒绝带活跃写租约的槽位"和"两个活跃写租约不可能共存于同一租期"。它们被保留为防御性检查（跨进程实现从序列化形式重建租约时就会可达），但**不写假装覆盖它们的测试**。不可达的原因本身由 `a_slot_with_a_live_write_lease_is_never_reclaimed` 断言。
 
@@ -119,14 +140,14 @@ python tools/mutation_check.py
 
 存活的变异 = 套件有洞。**锚点失效也算失败** —— 代码移动导致变异没被应用时，静默计入"已捕获"正是这个工具该防的假保证。
 
-当前 12/12 全部被捕获，原始输出见 `evidence/05-mutation-check.log`。其中 M7～M12 是本轮复审 Finding 对应的变异。
+当前 15/15 全部被捕获，原始输出见 `evidence/05-mutation-check.log`。M7～M12 对应第二轮复审 Finding；M13～M15 对应第三轮授权（abandon 不推进 generation、故障报告忽略 WriterToken、确认忽略 WriterToken）。
 
 ## 目录
 
 ```
 include/spike/buffer_pool.hpp   模型接口（非 ABI）
 src/buffer_pool.cpp             实现
-tests/                          50 个测试，按断言分文件
+tests/                          67 个测试，按断言分文件
 tools/mutation_check.py         变异测试
 evidence/                       原始运行输出
 CMakeLists.txt                  独立构建，未被根 CMake 引用

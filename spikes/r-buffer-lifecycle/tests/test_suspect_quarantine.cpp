@@ -29,7 +29,7 @@ SPIKE_TEST(unresponsive_report_records_but_never_reclaims) {
     const BufferHandle handle = produce_frame(pool);
 
     for (int i = 0; i < 3; ++i) {
-        CHECK_EQ(pool.report_holder_unresponsive(handle), FaultReportStatus::Accepted);
+        CHECK_EQ(pool.report_holder_unresponsive(handle, pool.writer_token_of(handle.index)), FaultReportStatus::Accepted);
         CHECK_EQ(pool.generation_of(handle.index), handle.generation);
     }
     CHECK_EQ(pool.metrics().generation_advances, 0u);
@@ -40,7 +40,7 @@ SPIKE_TEST(unresponsive_moves_published_slot_to_suspect) {
     const BufferHandle handle = produce_frame(pool);
     CHECK_EQ(pool.state_of(handle.index), SlotState::Published);
 
-    (void)pool.report_holder_unresponsive(handle);
+    (void)pool.report_holder_unresponsive(handle, pool.writer_token_of(handle.index));
     CHECK_EQ(pool.state_of(handle.index), SlotState::Suspect);
     CHECK_EQ(pool.generation_of(handle.index), handle.generation);
 }
@@ -49,7 +49,7 @@ SPIKE_TEST(unresponsive_moves_published_slot_to_suspect) {
 SPIKE_TEST(suspect_slot_is_never_handed_out_again) {
     BufferPool pool(config_with(1, 4));
     const BufferHandle handle = produce_frame(pool);
-    (void)pool.report_holder_unresponsive(handle);
+    (void)pool.report_holder_unresponsive(handle, pool.writer_token_of(handle.index));
 
     AcquireResult acquired = pool.acquire_for_write();
     CHECK_EQ(acquired.status, AcquireStatus::NoFreeSlot);
@@ -64,7 +64,7 @@ SPIKE_TEST(suspect_slot_is_never_handed_out_again) {
 SPIKE_TEST(suspect_slot_refuses_new_map) {
     BufferPool pool(config_with(1, 4));
     const BufferHandle handle = produce_frame(pool);
-    CHECK_EQ(pool.report_holder_unresponsive(handle), FaultReportStatus::Accepted);
+    CHECK_EQ(pool.report_holder_unresponsive(handle, pool.writer_token_of(handle.index)), FaultReportStatus::Accepted);
     CHECK_EQ(pool.state_of(handle.index), SlotState::Suspect);
 
     MapResult mapped = pool.map(handle);
@@ -84,7 +84,7 @@ SPIKE_TEST(lease_taken_before_suspicion_survives_isolation) {
     CHECK_EQ(early.status, MapStatus::Ok);
     CHECK(matches_canary(early.lease.bytes(), handle.index, handle.generation));
 
-    CHECK_EQ(pool.report_holder_unresponsive(handle), FaultReportStatus::Accepted);
+    CHECK_EQ(pool.report_holder_unresponsive(handle, pool.writer_token_of(handle.index)), FaultReportStatus::Accepted);
     CHECK_EQ(pool.state_of(handle.index), SlotState::Suspect);
 
     // Still readable, still the right frame, still counted as an active reader.
@@ -93,7 +93,7 @@ SPIKE_TEST(lease_taken_before_suspicion_survives_isolation) {
     CHECK_EQ(pool.active_read_leases(handle.index), 1u);
 
     // And it still blocks reclamation, so isolation did not quietly free the slot.
-    CHECK_EQ(pool.confirm_holder_status(handle, HolderStatus{true, true}),
+    CHECK_EQ(pool.confirm_holder_status(handle, pool.writer_token_of(handle.index), HolderStatus{true, true}),
              ReclaimStatus::ActiveLeases);
 
     // A NEW map is refused for the whole time the old lease is alive.
@@ -105,10 +105,10 @@ SPIKE_TEST(escalation_to_quarantine_keeps_refusing_new_map) {
     BufferPool pool(config_with(1, 2));
     const BufferHandle handle = produce_frame(pool);
 
-    CHECK_EQ(pool.report_holder_unresponsive(handle), FaultReportStatus::Accepted);
+    CHECK_EQ(pool.report_holder_unresponsive(handle, pool.writer_token_of(handle.index)), FaultReportStatus::Accepted);
     CHECK_EQ(pool.map(handle).status, MapStatus::SlotSuspect);
 
-    CHECK_EQ(pool.report_holder_unresponsive(handle), FaultReportStatus::Accepted);
+    CHECK_EQ(pool.report_holder_unresponsive(handle, pool.writer_token_of(handle.index)), FaultReportStatus::Accepted);
     CHECK_EQ(pool.state_of(handle.index), SlotState::Quarantined);
     CHECK_EQ(pool.map(handle).status, MapStatus::SlotQuarantined);
 }
@@ -117,10 +117,10 @@ SPIKE_TEST(repeated_suspicion_escalates_to_quarantine) {
     BufferPool pool(config_with(2, 2));
     const BufferHandle handle = produce_frame(pool);
 
-    (void)pool.report_holder_unresponsive(handle);
+    (void)pool.report_holder_unresponsive(handle, pool.writer_token_of(handle.index));
     CHECK_EQ(pool.state_of(handle.index), SlotState::Suspect);
 
-    (void)pool.report_holder_unresponsive(handle);
+    (void)pool.report_holder_unresponsive(handle, pool.writer_token_of(handle.index));
     CHECK_EQ(pool.state_of(handle.index), SlotState::Quarantined);
     CHECK_EQ(pool.metrics().quarantine_events, 1u);
 }
@@ -128,7 +128,7 @@ SPIKE_TEST(repeated_suspicion_escalates_to_quarantine) {
 SPIKE_TEST(quarantined_slot_is_not_reusable_and_not_mappable) {
     BufferPool pool(config_with(1, 1));
     const BufferHandle handle = produce_frame(pool);
-    (void)pool.report_holder_unresponsive(handle);
+    (void)pool.report_holder_unresponsive(handle, pool.writer_token_of(handle.index));
     CHECK_EQ(pool.state_of(handle.index), SlotState::Quarantined);
 
     AcquireResult acquired = pool.acquire_for_write();
@@ -152,7 +152,7 @@ SPIKE_TEST(quarantine_is_bounded_by_the_pool) {
         handles.push_back(produce_frame(pool));
     }
     for (const BufferHandle& handle : handles) {
-        (void)pool.report_holder_unresponsive(handle);
+        (void)pool.report_holder_unresponsive(handle, pool.writer_token_of(handle.index));
     }
 
     const PoolMetrics metrics = pool.metrics();
@@ -162,12 +162,32 @@ SPIKE_TEST(quarantine_is_bounded_by_the_pool) {
     CHECK(metrics.capacity_loss_ratio == 1.0);
 }
 
+// Round-3 point 5 (round-2 P2): quarantine_events counts the transition into
+// quarantine, not every report that arrives while already quarantined.
+SPIKE_TEST(repeated_reports_on_quarantined_slot_do_not_inflate_metrics) {
+    BufferPool pool(config_with(1, 1));
+    const BufferHandle handle = produce_frame(pool);
+    const WriterToken token = pool.writer_token_of(handle.index);
+
+    (void)pool.report_holder_unresponsive(handle, token);
+    CHECK_EQ(pool.state_of(handle.index), SlotState::Quarantined);
+    CHECK_EQ(pool.metrics().quarantine_events, 1u);
+
+    for (int i = 0; i < 4; ++i) {
+        CHECK_EQ(pool.report_holder_unresponsive(handle, token),
+                 FaultReportStatus::Accepted);
+        CHECK_EQ(pool.state_of(handle.index), SlotState::Quarantined);
+    }
+    CHECK_EQ(pool.metrics().quarantine_events, 1u);  // still one transition
+    CHECK_EQ(pool.metrics().capacity_lost, 1u);
+}
+
 SPIKE_TEST(unresolved_suspicion_is_counted) {
     BufferPool pool(config_with(2, 8));
     const BufferHandle handle = produce_frame(pool);
 
     for (int i = 0; i < 5; ++i) {
-        (void)pool.report_holder_unresponsive(handle);
+        (void)pool.report_holder_unresponsive(handle, pool.writer_token_of(handle.index));
     }
     CHECK_EQ(pool.metrics().reclaim_denied_unconfirmed, 5u);
     CHECK_EQ(pool.metrics().generation_advances, 0u);
