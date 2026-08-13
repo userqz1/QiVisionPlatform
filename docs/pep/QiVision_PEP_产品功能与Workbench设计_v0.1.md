@@ -90,7 +90,7 @@ flowchart LR
 └─────────────────────────────────────────────────────────────────────┘
 ```
 
-编辑的**保存产物就是 Definition 文件本身**（Git 内），不存在 Workbench 私有格式。
+编辑的**保存产物就是 Definition 文件本身**（Git 内），不存在 Workbench 私有格式。打开时记录内容摘要，保存时把该摘要作为 `expected_digest` 交给 Forge Engine API；文件已被其他入口修改时显示差异并拒绝静默覆盖。
 
 ## 5. Build Pipeline 线框（第一版）
 
@@ -136,15 +136,23 @@ sequenceDiagram
 
 ## 7. UI / CLI / SDK 单一模型规则
 
-1. 三入口读写**同一份 Product Definition 文件**与同一 Forge Engine API；无任何入口私有状态或私有格式。
-2. 能力等价：Workbench 能做的派生/发布，`forge` CLI 与 PEP SDK 必能做；反之亦然。差异只允许存在于交互形态。
+1. 三入口经 Definition Repository Port 读写**同一份 Product Definition 文件**并使用同一 Forge Engine API；无任何入口私有业务状态或私有持久化格式。UI 的临时选择/布局不属于 Product Definition。
+2. 领域能力等价：所有会改变 Definition、派生状态或发布状态的操作，以及所有领域查询，Workbench、`forge` CLI 与 PEP SDK 必须有等价 API；页面导航、图形布局和可视化交互不要求在 CLI 中复刻。
 3. 错误一致：三入口呈现同一结构化错误（module/rule_id/location）；Workbench 只做可视化，不改写语义。
-4. 并发编辑以 Git 为准（Definition 在 Git 中）；Workbench 不建独立数据库存放定义。
-5. 判定方式：任何"仅某入口可完成"的功能提案，评审时按架构违规处理。
+4. Definition 在 Git 中，Git 负责历史；运行期并发由 `expected_digest` 条件保存先防覆盖。Workbench 不建独立数据库存放定义，也不自动替用户提交 Git。
+5. 判定方式：任何只有某个入口才能完成的**领域状态变化**属于架构违规；纯表现能力不适用本条。
+
+### 7.1 UI 响应与长任务
+
+- Workbench UI 线程只渲染快照、提交命令和消费进度，不执行校验、求解、哈希、目录扫描、构建或签名；
+- `derive/publish` 等长任务立即返回 `operation_id`，Pipeline 页面按游标读取事件，页面切换不取消任务；
+- 用户关闭 Workbench 时若存在运行任务，必须明确选择“请求取消并等待收口”或“保持后台运行”（后者仅在 Forge 服务化后可用），不得把关闭窗口当作构建成功；
+- 取消按钮进入 `cancel_requested`，只有执行器停止且失败/取消 Build Record 已定稿后才显示 `canceled`；
+- UI 不直接持有构建子进程、文件锁或仓库事务。
 
 ## 8. 第一版范围（必须）与非第一版
 
-**第一版必须支持**：打开定义、选择 Capability、显示冲突、执行 Forge、显示流水线、查看输出（含 Plan/Manifest/Record 查看与反查查询）。
+**第一版必须支持**：打开/条件保存定义、选择 Capability、显示冲突、执行 Forge、显示流水线与取消终态、查看输出（含 Plan/Manifest/Record 查看与反查查询）。
 
 **明确非第一版**：完整低代码 UI 设计器（**不得作为第一版前置**）、拖拽式流程编排、Extension 图形化打包向导、多用户实时协同编辑、Web 化远程 Workbench、权限体系完整实现（占位即可）。
 
@@ -159,4 +167,4 @@ sequenceDiagram
 
 | 版本 | 变更 |
 |---|---|
-| v0.1 | 首版：六角色；十一功能区；信息架构与导航图；Designer/Pipeline 线框；新建→发布旅程；单一模型五规则；第一版六项必须与非第一版清单 |
+| v0.1 | 首版并经独立语义收口：六角色；十一功能区；信息架构与导航图；Designer/Pipeline 线框；新建→发布旅程；条件保存、领域能力等价和 UI/长任务线程边界；第一版范围与非第一版清单 |

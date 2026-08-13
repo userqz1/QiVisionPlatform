@@ -1,0 +1,85 @@
+# WI-PEP-DOC-CLOSURE-001 — PEP 母产品候选语义收口
+
+| 项目 | 内容 |
+|---|---|
+| 状态 | In Review |
+| 基线 | `claude/pep-mother-product-v1-001@c21d8c2` |
+| Builder | Codex |
+| 目标 | 只关闭会阻碍第一阶段生产实现的产品层级、对象身份、失败终态、并发责任和 AI 依赖问题；不扩写格式治理 |
+
+## 4. 写入范围
+
+```yaml
+write_set:
+  - docs/pep/**
+  - docs/architecture/drafts/QiVision_PEP_文档迁移执行方案_v0.1.md
+  - docs/work-items/WI-PEP-DOC-CLOSURE-001.md
+read_only:
+  - docs/**
+  - contracts/**
+  - decisions/**
+protected:
+  - contracts/**
+  - decisions/**
+  - docs/architecture/*.md
+  - docs/architecture/decisions/**
+  - docs/architecture/templates/**
+  - docs/architecture/reviews/**
+  - docs/architecture/drafts/QiVision_现有设计文档整合盘点.md
+  - docs/gates/**
+  - docs/modules/**
+  - AGENTS.md
+  - README.md
+  - CMakeLists.txt
+  - CMakePresets.json
+  - QiVisionPlatform.sln
+  - Directory.Build.props
+  - global.json
+  - cmake/**
+  - ci/**
+  - tools/**
+  - tests/**
+```
+
+`contracts/**`、`decisions/**`、现行架构主干、根构建和产品代码均为只读。本工作项不能批准 PEP 候选，也不能改变现有权威顺序。
+
+## 6. 验收场景
+
+1. Product Definition 的列举、打开、条件保存没有 Repository Owner；
+2. `distribution_id` 未绑定实际产物，真实重建可能发生身份碰撞；
+3. 失败/取消派生的 Build Record 缺不可变终态；
+4. Conformance 的 NOT_APPLICABLE、SKIPPED、required 与 Waiver 未分开；
+5. Workbench/Forge 的 UI 线程、长任务、取消、子进程和仓库并发责任未定义；
+6. “11 模块均可同时独立交给 AI”忽略公共模型和依赖顺序；
+7. 第一阶段 Distribution 没有脱离 PEP 独立启动的可执行验收；
+8. PEP Workbench 与未来子产品 Studio 的层级需要显式分开；
+9. 十对象表误写为九对象；产品升级、扩展和共享能力晋升缺统一路径。
+
+## 7. 必须运行
+
+- JSON/YAML 示例解析；
+- Manifest payload、Build Record outputs 与输出树一致性；
+- Markdown 本地链接与围栏；
+- 旧身份/终态/AI 并行断言检索；
+- `git diff --check` 与治理写集检查。
+
+## 8. 完成证据
+
+- 上述命令的真实输出；
+- 本工作项相对 `c21d8c2` 的精确差异；
+- 最终候选 commit 与文件 SHA-256；
+- Architecture Owner 批准后另建不可变 Decision Record，本卡不预填批准。
+
+## 9. 停止条件
+
+- 修复要求改变已批准 Data/DM/Workflow/Project/Protocol 语义；
+- 需要把 Forge 或 PEP 部署进客户现场才能闭环；
+- 第一阶段必须开发正式 2D/相机/DNN/3D 子产品才能验收；
+- 母产品层级或第一阶段技术取值需要新的 Human Architecture Owner 裁定。
+
+## 10. Done Checklist
+
+- 上述九项在正文、示例和第一阶段验收中有同一语义；
+- JSON 示例可解析，Markdown 本地链接存在，Mermaid 围栏成对；
+- 不修改任何已批准契约/Decision Record，不执行权威迁移；
+- 交付 Architecture Owner 一次性审批；批准后由 Integrator 执行迁移、合并并进入 PEP-0 代码工作项。

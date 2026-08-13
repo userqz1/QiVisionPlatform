@@ -32,9 +32,10 @@ flowchart LR
 | 能力制品哈希 | `mock-sha256-cap-shell-1000` / `mock-sha256-cap-viewer2d-1000` / `mock-sha256-cap-devacq-1000` | catalog、plan、record、tree |
 | 扩展载荷哈希 | `mock-sha256-ext-devpanel-0100` | extension、plan、record、tree |
 | 模板/品牌哈希 | `mock-sha256-tpl-viewerws-1000` / `mock-sha256-brand-default-0001` | catalog（excerpt）、plan |
-| variant | `mock-variant-8f3a0001` = digest(规范化 Plan)（示意） | plan、manifest、record、tree（§4 与目录名后缀） |
+| variant | `mock-variant-8f3a0001` = digest(规范化 Plan)（示意） | plan、manifest、record、tree §4 |
 | Plan 摘要 | `mock-sha256-plan-8f3a0001` | plan、record |
-| Distribution | `dist.mock.camera-viewer-0.1.0-windows-x64-8f3a0001`（variant × `windows-x64`） | manifest、record、tree |
+| Distribution | `dist.mock.camera-viewer-0.1.0-windows-x64-a91c0001`；绑定 variant、target、`mock-sha256-dist-content-a91c0001` 与 `mock-directory-v1` | manifest、record、tree |
+| 可启动夹具 | `bin/mock-camera-viewer.exe` / `mock-sha256-launcher-0001` | record、tree；用于脱离 PEP 的启动验收 |
 | Build Record | `br-20260813-0001` | record、manifest（locator）、tree |
 | Record 定稿哈希 | `mock-sha256-record-final-0001` | record |
 | Record 定位符 | `pep://build-records/br-20260813-0001` | manifest、tree |
@@ -49,9 +50,10 @@ flowchart LR
 2. **ID 与哈希不互替**（DM-2 纪律）：每个对象同时携带稳定 ID 与内容哈希，各司其职。
 3. **封套五要素**：extension 文件的 `envelope` 段完整展示身份/兼容/完整性/签名/制品清单；载荷语义归 Studio Contribution API（候选）。
 4. **最小非敏感 Manifest**：manifest 不含定义原文、Plan、操作者、机器信息；Record 细节只能经内部定位符反查。
-5. **Record 生命周期**：草稿起建（02:00:00Z）→ 阶段事实累积 → 定稿（02:05:45Z）；`SKIPPED` 层必须带原因且不聚合为 PASS。
+5. **Record 生命周期**：草稿起建（02:00:00Z）→ 阶段事实累积 → 定稿（02:05:45Z）；无对应载荷的检查记 `NOT_APPLICABLE`，与适用但未执行的 `SKIPPED` 分开。
 6. **未选择能力不出厂**：catalog 中的 `cap.workflow.engine` / `cap.runtime.core` 仅演示求解，不出现在 plan/tree。
 7. **发布原子性**：manifest `created_utc`（02:05:30Z）与 record `finalized_utc`（02:05:45Z）都先于对外可见时刻；发布是显式动作。
+8. **子产品独立性**：生成目录含可启动 Mock 夹具；停止 PEP/Forge 并移走内部资产后仍能只凭包内 Manifest 完成自检。
 
 ## 4. 一致性核对方法
 

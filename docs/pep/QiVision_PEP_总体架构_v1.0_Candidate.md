@@ -31,6 +31,16 @@
 
 三条反命名（禁止事项的正面表述）：**Platform Core 不是母产品**（它是 PEP 管理的最重要资产）；**Forge 不是独立母产品**（它是 PEP 的引擎子系统）；**PEP 不是无界面的 CI 脚本集合**（Workbench 是母产品的界面本体）。
 
+### 1.1 PEP Workbench 与子产品 Studio 不是同一层
+
+| 对象 | 内部使用者 | 编辑/管理的对象 | 输出 |
+|---|---|---|---|
+| **PEP Workbench** | QiVision 产品、平台、构建与发布团队 | Product Definition、Capability、Extension、派生和发布 | 可独立安装运行的 Product Distribution |
+| **子产品 Studio** | SI、设备厂与客户工程师 | 视觉 Project、Workflow、Recipe 和部署参数 | 客户工程包/部署包 |
+| **子产品 Runtime** | 生产系统 | 已部署工程与实时数据 | 检测结果、记录与设备动作 |
+
+因此 PEP 可以派生出名为“QiVision 2D Studio”或“QiVision 3D Studio”的软件，但这些 Studio 只生产视觉工程；它们不包含 Forge、不能改变自身产品组成，也不能重新签名发布软件产品。
+
 ## 2. 为什么 PEP 是母产品
 
 **内部用户是谁**：Platform Engineer（维护 Platform Core 与 Release）、Capability Developer（开发能力包与扩展）、Product Engineer（定义与派生产品）、Build/Release Engineer（流水线与发布）、QA Engineer（Conformance 与产品测试）、Support Engineer（现场版本反查）。六类角色详见 [Workbench 文档](./QiVision_PEP_产品功能与Workbench设计_v0.1.md) §2。
@@ -96,18 +106,34 @@ flowchart TB
             API --> MODS
         end
         LIB["**资产库（Asset Library）**<br/>Platform Releases · Capability Catalog<br/>Extensions · Templates（内容寻址）"]
+        DEFREP["**Product Definition Repository**<br/>Git 工作区 + 内容摘要并发检查"]
         BN["**构建节点（Build Nodes）**<br/>执行构建/测试；第一阶段为 Mock 执行器"]
-        REL["**发布库（Release Repository）**<br/>Distributions + Build Records<br/>原子可见性发布"]
+        RECORDS["**Build Record Store**<br/>成功/失败/取消尝试的不可变事实"]
+        REL["**发布库（Release Repository）**<br/>Published Distributions + 成功 Record 绑定<br/>原子可见性发布"]
     end
     WB --> API
     CLI --> API
     SDK --> API
     MODS <--> LIB
+    API <--> DEFREP
     MODS --> BN
+    MODS --> RECORDS
     MODS --> REL
 ```
 
-关系规则：**Workbench、CLI、SDK 都只经同一个 Forge Engine API 操作同一份模型**——不存在三套模型（禁止事项五）；资产库是资产的唯一存放处；发布库是 Distribution 的唯一出口；构建节点无状态、可替换。
+关系规则：**Workbench、CLI、SDK 都只经同一个 Forge Engine API 操作同一份模型**——不存在三套模型（禁止事项五）。四类不可变构建资产由资产库保存；Product Definition 原文由受管 Git 工作区保存并经 Repository Port 访问；发布库是 Distribution 的唯一出口；构建节点无状态、可替换。
+
+### 4.1 自研与复用边界
+
+| 必须由 QiVision 自研 | 必须优先复用成熟工具 |
+|---|---|
+| Product/Capability/Extension 模型、规则与 Schema | Git 与现有代码托管/审查流程 |
+| Validator/Resolver、Resolved Plan 与 Variant 身份 | `.NET`/WPF 基础框架与成熟 UI 控件 |
+| Forge Pipeline 的领域状态、错误和可观察事实 | CMake/MSBuild/`dotnet`、编译器与测试运行器 |
+| Distribution Manifest、Build Record、发布键和追溯 | 安装包、代码签名和制品库的成熟实现（真实接入在后续决策） |
+| Workbench 的产品工程体验 | 现有算法/设备/DNN SDK 与独立 IDE；PEP 只经公开扩展边界消费 |
+
+第一阶段不把 pure::variants、Backstage、Theia 或通用低代码平台设为 PEP 核心依赖。它们解决相邻问题，可在以后通过 Resolver、Repository 或 Workbench Adapter 评估；QiVision 的 Product Definition 与 Resolved Plan 始终是自身权威，不能被第三方专有模型取代。Forge 编排成熟工具，不重写编译器、Git、CI、安装器或算法开发环境。
 
 ## 5. PEP 如何生成子产品
 
@@ -118,7 +144,7 @@ Product Definition ──F-VALIDATOR──► 合法定义
     ──F-PIPELINE + 构建节点──► 构建产物（第一阶段 Mock）
     ──F-CONFORMANCE──► 契约向量 + 载荷 Conformance + 产品冒烟
     ──F-PACKAGE──► Distribution + 签名 Distribution Manifest
-    ──F-PROVENANCE──► Build Record（草稿起建→签名后定稿）
+    ──F-PROVENANCE──► Build Record（草稿起建→成功/失败/取消均定稿）
     ──F-PUBLISH──► 发布库原子提交（Record 闭合后 Distribution 才可见）
 ```
 
@@ -132,7 +158,7 @@ flowchart LR
         WB2["Workbench / CLI / SDK"]
         FE2["Forge Engine + 构建节点"]
         LIB2["资产库：Releases · Capabilities · Extensions 源 · Templates · Definitions"]
-        REC["Build Records（全部）"]
+        REC["Build Record Store（成功/失败/取消全部）"]
         REL2["发布库"]
     end
     subgraph SITE["客户现场（只有子产品）"]
@@ -153,6 +179,8 @@ flowchart LR
 
 Manifest 携带 Build Record 的**内部定位符**供支持反查；子产品运行期对 PEP **零依赖、零感知**。
 
+子产品独立性的验收规则：PEP/Forge 进程全部停止且内部资产库不可访问时，已安装子产品仍必须能够启动、加载其随包配置并完成该产品声明的离线冒烟；客户现场升级只消费 PEP 生成的签名完整包或升级包，不连接 Forge Engine API。第一阶段 Mock Distribution 也必须包含一个可启动夹具并通过这条负向验收，不能只生成一组 DLL 和清单。
+
 ## 7. 三类对象，三个变化轴
 
 | 对象类 | 谁拥有 | 何时变化 | 例 |
@@ -167,9 +195,28 @@ Manifest 携带 Build Record 的**内部定位符**供支持反查；子产品�
 
 - **签名分层**：Platform Release（平台签名）→ Product Extension（发布者签名）→ Distribution + Manifest（产品签名）；插件载荷装载信任归 C-PLUGIN（候选）。配置不能豁免任何一层。
 - **可重复构建**：同一 Resolved Product Plan（绑定定义内容摘要、精确 Release、精确制品哈希、能力/贡献集、资源摘要、Constraint Model 版本）必然产生同一 `variant_id`；构建环境按 P-004 的 `registry_id`/`machine_id` 方式引用入 Build Record。
+- **身份分层**：`variant_id` 只标识解析后的产品语义；`distribution_id` 还必须绑定目标平台与 `payload_manifest_digest`。该摘要覆盖包内有效载荷清单但排除 Distribution Manifest 自身与其签名，避免自引用。真实工具链或产物字节变化时不得复用旧 `distribution_id`，即使 `variant_id` 相同。
 - **来源追溯**：给定现场产品 → Manifest → Build Record 定位符 → Plan → 全部输入哈希；反向：给定平台缺陷 → 受影响 Release → 受影响 Variant/Distribution 清单。
 - **原子可见性**：Build Record 持久化闭合后 Distribution 才对外可见；实现可用同库事务/提交屏障/发布指针，本文不锁存储。
 - **升级兼容**：产品升级 = 新 Definition × 新 Release 重新派生；客户 Project/Recipe 迁移完全走 C-PROJECT migration，PEP 域零私有迁移逻辑；Definition 声明 Release 兼容**范围**，派生解析为**精确** Release。
+- **发布不可覆写**：Definition 草稿可以修改；某个 `product_id + product_version + target + release_channel` 首次发布后即绑定精确 Distribution。任何输入或产物变化必须使用新产品版本或新的正式发布键，不得用同版本覆盖现场已经可见的内容。
+
+### 8.1 新功能、扩展与产品升级
+
+```mermaid
+flowchart LR
+    NEED["新功能需求"] --> EXIST{"已有 Capability?"}
+    EXIST -->|是| DEF["更新 Product Definition"]
+    EXIST -->|否，仅一个产品需要| EXT["在正常 IDE 中开发 Product Extension<br/>登记·测试·签名·入库"]
+    EXT --> DEF
+    EXT -->|多个产品验证后| PROMOTE["显式晋升为 Capability Package"]
+    PROMOTE --> RELEASE["新 Platform Release"]
+    RELEASE --> DEF
+    DEF --> RESOLVE["重新 Resolve/Build/Test/Package"]
+    RESOLVE --> NEWDIST["新的签名 Product Distribution"]
+```
+
+PEP 不要求扩展代码必须在 Workbench 内编写。工程师继续使用 Visual Studio、CMake、Python/DNN 工具和厂商 SDK；PEP 负责生成扩展骨架、登记公开依赖、执行 Conformance、绑定精确制品并统一发布。任何正式产品升级都产生新的 Plan、Build Record 和 Distribution，禁止人工修改旧 Distribution 目录充当新版本。
 
 ## 9. 分阶段（图 5：第一阶段范围）
 
@@ -179,7 +226,7 @@ flowchart LR
         A["最小 Workbench<br/>打开定义 · 选能力 · 显冲突<br/>执行 Forge · 看流水线 · 看输出"]
         B["Forge Engine 全 DAG<br/>（构建/测试为 Mock 执行器）"]
         C["文件系资产库 + 本地发布库"]
-        D["Mock Camera Viewer 示例闭环<br/>（测试夹具，非子产品）"]
+        D["Mock Camera Viewer 示例闭环<br/>含可独立启动夹具（测试数据，非正式子产品）"]
         A --> B --> C
         B --> D
     end
@@ -190,7 +237,7 @@ flowchart LR
 
 | 阶段 | 内容 | 完成判定 |
 |---|---|---|
-| **第一阶段** | 最小纵向闭环：Workbench→Definition→Forge→Plan→Mock Build/Test→Distribution→Manifest/Record；CLI/CI 并存 | Mock 示例可从 Workbench 与 CLI 各跑通一次，产物与 examples/ 预期一致；**不开发正式子产品** |
+| **第一阶段** | 最小纵向闭环：Workbench→Definition→Forge→Plan→Mock Build/Test→Distribution→Manifest/Record；CLI/CI 并存 | Mock 示例可从 Workbench 与 CLI 各跑通一次；关闭 PEP/Forge 后生成的 Mock 应用仍可独立启动并读取自身 Manifest；**不开发正式子产品** |
 | **第二阶段** | 接入真实 Platform Release（Platform Core 阶段性产出后）；真实构建节点替换 Mock 执行器；首个真实子产品（预期 P1 2D 平台）进入派生 | 首个真实 Distribution 发布并可反查 |
 | **长期阶段** | Capability 晋升流程运转、多产品并行派生、Release Center/支持矩阵完备、按需扩展 Workbench | 产品族多线运行 |
 
@@ -207,15 +254,28 @@ flowchart LR
 
 | ID | 开放项 | 阻塞什么 |
 |---|---|---|
-| OD-PEP-01 | Workbench 与 Forge Engine 的实现技术栈（候选：.NET 单栈；Workbench 桌面壳形态） | 第一阶段开工的第一个实现决定 |
+| OD-PEP-01 | Workbench 与 Forge Engine 的实现技术栈（推荐：第一阶段 `.NET` 单栈，Workbench=WPF；Forge Domain/Application 保持无 WPF 依赖；当前 `net10.0` 仅为仓库开发基线） | 第一阶段开工前由 Architecture Owner 确认；不构成子产品 Runtime 技术栈决定 |
 | OD-PEP-02 | 资产库/发布库的第一阶段物理形态（候选：仓库内目录 + 内容寻址文件库） | F-CATALOG/F-PUBLISH 实现 |
 | OD-PEP-03 | 产品/平台/扩展三层签名身份与证书体系（沿袭 OD-PP-04） | F-PACKAGE 真实签名（第一阶段可 Mock） |
 | OD-PEP-04 | License 执行机制（沿袭 OD-PP-01） | 授权映射停留声明层 |
 | OD-PEP-05 | C-PLUGIN 契约（沿袭 OD-PP-02）；Standalone Service Payload Profile（沿袭 OD-PP-10） | 真实插件/服务载荷装载与 Conformance |
 | OD-PEP-06 | Product Definition 机器 Schema 冻结时机（示例仅示意；沿袭 OD-PP-03） | F-MODEL 的 Schema 校验从约定转正式 |
 
+### 11.1 第一阶段推荐取值（随本候选一并审批）
+
+| 开放项 | 第一阶段取值 | 长期边界 |
+|---|---|---|
+| OD-PEP-01 | `.NET` 单栈；Domain/Application/Infrastructure 使用当前仓库 `net10.0` 开发基线，Workbench 使用 WPF `net10.0-windows`；Forge 第一阶段为同进程应用服务，外部构建工具仍是子进程 | 不批准子产品 Runtime 使用 .NET；不形成 Windows/.NET 长期支持承诺；以后可把同一 API 宿主为本地服务 |
+| OD-PEP-02 | 仓库内受管目录 + 内容寻址文件区；Definition 使用 Git 工作区；发布使用 staging + 原子 rename/发布指针 | Repository Port 隔离物理形态，后续可换服务/制品库 |
+| OD-PEP-03 | 只实现明确标记的 Mock Signer，不能产生 Production/Trusted 状态 | 真实密钥、证书、轮换和离线签名另立安全决策 |
+| OD-PEP-04 | 只保存/校验 License Feature 声明映射，不实现真实 License 服务 | 真实授权执行不阻塞 Mock 闭环，也不得被 Mock 宣称覆盖 |
+| OD-PEP-05 | 第一阶段夹具只使用 Mock Studio UI Contribution，不装载 Runtime Plugin 或 Standalone Service | C-PLUGIN 与 Service Payload Profile 批准后才能接真实对应载荷 |
+| OD-PEP-06 | PEP-0 冻结**内部 v0.1 Schema**与 Golden；作者格式允许 YAML Codec，摘要统一基于规范化 JSON；这是内部开发契约，不是长期客户格式 | Schema 消费者开工后变更必须带版本与迁移；YAML 库需在代码 Work Item 中显式批准 |
+
+这六个取值足以启动第一阶段，不关闭长期开放问题。若 Human Architecture Owner 不批准其中任一项，只阻塞其直接消费者，不回退已经明确的母产品层级。
+
 ## 变更记录
 
 | 版本 | 变更 |
 |---|---|
-| v1.0 Candidate | 首版：确立 PEP 母产品十条唯一产品关系；五图（母子关系/上下文/容器/部署边界/第一阶段范围）；三类对象三轴分离；安全与追溯纪律；三阶段与取代声明；六项开放项 |
+| v1.0 Candidate | 首版并经独立语义收口：确立 PEP 母产品十条唯一产品关系；区分 PEP Workbench、子产品 Studio 与 Runtime；补齐 Definition Repository、子产品离线独立性、Variant/Distribution 身份、新功能/扩展/升级和发布不可覆写规则；六项开放项 |

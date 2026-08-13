@@ -13,8 +13,8 @@
 | # | 文档 | 回答的问题 |
 |---|---|---|
 | 1 | [QiVision_PEP_总体架构_v1.0_Candidate.md](./QiVision_PEP_总体架构_v1.0_Candidate.md) | PEP 是什么、为什么是母产品、十条唯一产品关系、部署边界、三阶段范围、开放决策 OD-PEP-01~06 |
-| 2 | [QiVision_PEP_资产模型与产品派生_v0.1.md](./QiVision_PEP_资产模型与产品派生_v0.1.md) | 九对象八维权威表、对象不变量、六条边界澄清、派生数据流、契约不动声明 |
-| 3 | [QiVision_Forge_引擎模块与接口_v0.1.md](./QiVision_Forge_引擎模块与接口_v0.1.md) | 11 个 F-\* 模块（职责/依赖/错误语义/最小测试/AI 可实现性）、四张时序图、单一 Forge Engine API |
+| 2 | [QiVision_PEP_资产模型与产品派生_v0.1.md](./QiVision_PEP_资产模型与产品派生_v0.1.md) | 十对象权威表、对象不变量、六条边界澄清、产品演进与派生数据流、契约不动声明 |
+| 3 | [QiVision_Forge_引擎模块与接口_v0.1.md](./QiVision_Forge_引擎模块与接口_v0.1.md) | 11 个 F-\* 逻辑模块、第一阶段 API、并发/取消/子进程责任、AI 实现波次与 Mock 验收 |
 | 4 | [QiVision_PEP_产品功能与Workbench设计_v0.1.md](./QiVision_PEP_产品功能与Workbench设计_v0.1.md) | 六角色、十一功能区、信息架构/导航/线框、UI-CLI-SDK 单一模型规则、第一版六项必须 |
 | 5 | [examples/](./examples/README.md) | Mock Camera Viewer 七文件闭环（Definition→Catalog→Extension→Plan→Manifest→Record→输出树），交叉常量对照表 |
 | 6 | [迁移执行方案](../architecture/drafts/QiVision_PEP_文档迁移执行方案_v0.1.md) | 批准后旧文档逐份处置动作（本轮零执行） |

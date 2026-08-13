@@ -51,7 +51,7 @@
       "stage": "build",
       "outcome": "PASS",
       "finished_utc": "2026-08-13T02:03:00Z",
-      "facts": { "executor": "mock", "note": "第一阶段 Mock 构建节点：按 Plan 产出占位制品与确定哈希" }
+      "facts": { "executor": "mock", "note": "第一阶段 Mock 构建节点：按 Plan 产出可独立启动夹具、占位能力制品与确定哈希" }
     },
     {
       "stage": "conformance",
@@ -62,8 +62,8 @@
           { "layer": "contract-vectors", "outcome": "PASS", "mode": "mock" },
           { "layer": "extension-envelope", "outcome": "PASS", "checks": [ "integrity", "signature", "compat" ] },
           { "layer": "payload-conformance/studio-ui-contribution", "outcome": "PASS", "mode": "mock" },
-          { "layer": "payload-conformance/runtime-plugin", "outcome": "SKIPPED", "reason": "无 Runtime Plugin 载荷；C-PLUGIN 契约缺口沿袭 OD-PEP-05" },
-          { "layer": "product-smoke", "outcome": "PASS", "mode": "mock", "scoped_to": [ "cap.studio.shell@1.0.0", "cap.viewer.2d.basic@1.0.0", "cap.device.acquisition.core@1.0.0" ] }
+          { "layer": "payload-conformance/runtime-plugin", "outcome": "NOT_APPLICABLE", "reason": "本 Plan 未选择 Runtime Plugin 载荷" },
+          { "layer": "product-smoke", "outcome": "PASS", "mode": "mock", "scoped_to": [ "cap.studio.shell@1.0.0", "cap.viewer.2d.basic@1.0.0", "cap.device.acquisition.core@1.0.0" ], "offline_pep_dependency_check": "PASS" }
         ]
       }
     },
@@ -72,12 +72,16 @@
       "outcome": "PASS",
       "finished_utc": "2026-08-13T02:05:30Z",
       "facts": {
-        "distribution_id": "dist.mock.camera-viewer-0.1.0-windows-x64-8f3a0001",
+        "distribution_id": "dist.mock.camera-viewer-0.1.0-windows-x64-a91c0001",
+        "release_channel": "mock",
+        "payload_manifest_digest": "mock-sha256-dist-content-a91c0001",
+        "packaging_profile": "mock-directory-v1",
         "manifest_signature": "mock-signature-releng-0001"
       }
     }
   ],
   "outputs": [
+    { "path": "bin/mock-camera-viewer.exe", "hash": "mock-sha256-launcher-0001", "source": "Mock Build Executor" },
     { "path": "bin/studio-shell.dll", "hash": "mock-sha256-cap-shell-1000", "source": "cap.studio.shell@1.0.0" },
     { "path": "bin/viewer2d-basic.dll", "hash": "mock-sha256-cap-viewer2d-1000", "source": "cap.viewer.2d.basic@1.0.0" },
     { "path": "bin/device-acquisition-core.dll", "hash": "mock-sha256-cap-devacq-1000", "source": "cap.device.acquisition.core@1.0.0" },

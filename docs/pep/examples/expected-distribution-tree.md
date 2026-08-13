@@ -1,14 +1,15 @@
 # Mock Camera Viewer — 期望产出目录树
 
 > 声明：非正式 Schema、非商业子产品、Mock 测试夹具。
-> 本文件描述 `dist.mock.camera-viewer-0.1.0-windows-x64-8f3a0001` 发布后，客户现场安装包的期望结构。
+> 本文件描述 `dist.mock.camera-viewer-0.1.0-windows-x64-a91c0001` 发布后，客户现场安装包的期望结构。
 > 每一项哈希必须与 [build-record.example.json](./build-record.example.json) 的 `outputs` 逐条一致。
 
 ## 1. 目录树
 
 ```text
-dist.mock.camera-viewer-0.1.0-windows-x64-8f3a0001/
+dist.mock.camera-viewer-0.1.0-windows-x64-a91c0001/
 ├── bin/
+│   ├── mock-camera-viewer.exe            # mock-sha256-launcher-0001       ← Mock Build Executor
 │   ├── studio-shell.dll                 # mock-sha256-cap-shell-1000      ← cap.studio.shell@1.0.0
 │   ├── viewer2d-basic.dll               # mock-sha256-cap-viewer2d-1000   ← cap.viewer.2d.basic@1.0.0
 │   └── device-acquisition-core.dll      # mock-sha256-cap-devacq-1000     ← cap.device.acquisition.core@1.0.0
@@ -28,6 +29,7 @@ dist.mock.camera-viewer-0.1.0-windows-x64-8f3a0001/
 
 | 路径 | 哈希 | 来源 | Record.outputs 对应 |
 |---|---|---|---|
+| `bin/mock-camera-viewer.exe` | `mock-sha256-launcher-0001` | Mock Build Executor | ✔ |
 | `bin/studio-shell.dll` | `mock-sha256-cap-shell-1000` | `cap.studio.shell@1.0.0` | ✔ |
 | `bin/viewer2d-basic.dll` | `mock-sha256-cap-viewer2d-1000` | `cap.viewer.2d.basic@1.0.0` | ✔ |
 | `bin/device-acquisition-core.dll` | `mock-sha256-cap-devacq-1000` | `cap.device.acquisition.core@1.0.0` | ✔ |
@@ -58,3 +60,12 @@ dist.mock.camera-viewer-0.1.0-windows-x64-8f3a0001/
 1. 读取现场 `distribution-manifest.json` → 得 `variant_id = mock-variant-8f3a0001` 与 `build_record_locator = pep://build-records/br-20260813-0001`；
 2. 在 PEP（内部）按定位符打开 Build Record → 得 Plan（六项绑定）与全部输入哈希；
 3. 由 `definition_digest = mock-sha256-def-cameraviewer-0001` 与精确 `pep-mock-release-1.0.0+mock.1` 完整重建"这台现场装的是什么、由什么构成、如何构建"。
+
+## 5. 脱离 PEP 的启动验收
+
+1. 停止 Workbench、Forge Engine 与任何本地资产库服务；
+2. 把本目录复制到不含源码、Definition、Catalog 与 Build Record 的临时位置；
+3. 运行 `bin/mock-camera-viewer.exe --self-test --manifest distribution-manifest.json`；
+4. 进程必须只读取 Distribution 内文件，校验 Manifest 与所选能力列表并以 0 退出；任何访问 Forge API、Definition Repository 或内部资产库的尝试都使测试失败。
+
+该程序是第一阶段部署边界夹具，不是正式相机产品，也不要求实现真实图像采集或 Viewer。
