@@ -34,11 +34,11 @@ flowchart LR
 | Plan/Variant SHA-256 | `9ac24ffa5c66a60e007a8ab2fa415cfb83977ea6f3f0f9fedd333f59f3c365d0` |
 | Payload Manifest SHA-256 | `beeae586aff669f8aaa364adde3b2f3da7832414b1fcd6fbbdf26363f3889959` |
 | Distribution SHA-256 | `df9a4dcd113dc7d4731cba28e81f61cad3507f302cb9ef9b921b5c06236eff0a` |
-| Mock Manifest signature projection SHA-256 | `c2f06882772c499f4e07aca93cb574f132ac8d40ac4f965e01ffc6449bbca389` |
-| succeeded Record SHA-256 | `ace41f5e3905cab0bb2357f1ad6ede0d2c977c0f5bf5388bc33ad80709e78d6e` |
-| failed Record SHA-256 | `4abde04e06a3c1219b3ec57971f3c8cef5efe9f6c02e7712030f5f69fe17bc04` |
-| canceled Record SHA-256 | `c6f755e9608f98c2446a16febef786a60ec99e026eb0b36afdf932cbc6f05418` |
-| process_lost Record SHA-256 | `f6557ec2fe51f23fc8700337faf7573d520624fc04be765bb8ecb3722ccb15d7` |
+| Mock Manifest signature projection SHA-256 | `40f0ee45b7110c04d68031e47ba54da5687e8a5e2b42b1c81b1f1f9050a2949a` |
+| succeeded Record SHA-256 | `969921ac4097410a6c5a8c34ae881e284bc2d6e86e3f2ad274fbf725be9bb132` |
+| failed Record SHA-256 | `5411f59630cbe8ab1fc44b908c20147f2e74b21b2e7c96d194ac2e9ea0f86c1a` |
+| canceled Record SHA-256 | `5ca853841e8da65ba64e6b23ea9463dc58fc16e33ba8f4228c9a8b66ccb2e184` |
+| process_lost Record SHA-256 | `a3a81dc36930bcbdc4469aca0ab229587a3309dac4df9f7a6aad42c2696ac897` |
 
 这些值必须由测试重新计算，不得只做文本比对。Build Record 哈希删除其 `record_hash` 字段后按 JCS 计算；Manifest Mock 签名删除 `signature`、`signature_algorithm`、`signer_key_id` 后计算。
 

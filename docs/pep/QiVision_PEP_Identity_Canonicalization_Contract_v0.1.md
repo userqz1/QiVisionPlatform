@@ -16,7 +16,7 @@
 3. Unicode 字符串进入身份投影前统一为 NFC；标识符、枚举和 SemVer 只接受各自 Schema 允许的 ASCII 子集。SemVer 比较遵循语义版本优先级；构建元数据不改变优先级，但完整版本字符串参与对象身份。
 4. 规范相对路径使用 `/`、不得为空、不得以 `/` 或盘符开头、不得包含 `.`/`..` 段、反斜杠或 Unicode 非 NFC 形式。路径身份区分大小写；面向大小写不敏感目标时，若两个路径经目标文件系统大小写折叠后碰撞，校验必须失败。
 5. 有业务顺序的数组保持顺序；集合型数组必须由本契约为每一字段指定排序键。第一阶段固定排序：Capability/Extension/Template 按 `(id, version, digest)`；Artifact/Payload 按规范路径；Contribution 按完整规范字符串；错误/约束按 `rule_id` 或 `constraint_id`。排序键相同但内容不同属于输入冲突，不得依赖稳定排序掩盖。
-6. 任一 ID、摘要、时间戳或签名字段都不得进入生成它自身的投影。实现必须暴露投影版本，例如 `pep.identity/v1`；投影规则变化必须提升版本且不得复用旧摘要。
+6. 任一 ID、摘要、时间戳或签名字段都不得进入生成它自身的投影。每个摘要/ID 在 DTO 中必须携带对应 `*_projection`，不可变 Blob URI 也必须编码投影版本；第一阶段固定为 `pep.definition-semantic/v1`、`pep.definition-source/v1`、`pep.plan-core/v1`、`pep.payload-manifest/v1`、`pep.distribution/v1`、`pep.distribution-manifest/v1`、`pep.candidate/v1`、`pep.build-record/v1`。投影规则变化必须提升版本且不得复用旧摘要。
 
 ## 2. Product Definition：语义摘要与源修订分离
 
@@ -33,7 +33,7 @@ Resolved Product Plan 分为确定性的 `plan_core` 与非身份元数据：
 
 - `plan_core` 只含 Definition 身份与 `definition_semantic_digest`、精确 Platform Release、求解后的完整 Capability 闭包、精确 Extension/Template/Brand 制品身份与摘要、License 映射、Constraint Model 版本；
 - `plan_core` **不含** `variant_id`、`plan_digest`、`resolved_utc`、操作者、Operation/Build Record 身份和构建目标；
-- `plan_digest = sha256(jcs(plan_core))`；`variant_id = "variant-sha256-" + plan_digest`。两者来自同一投影但承担不同字段角色，任何实现不得把含自身 ID 的整个 Plan 再哈希；
+- `plan_digest = sha256(jcs(plan_core))`；`variant_id = "variant-sha256-" + plan_digest`，两者必须伴随 `plan_projection="pep.plan-core/v1"`；Plan Blob URI 采用 `pep://plan-blobs/pep.plan-core/v1/sha256/<digest>`。任何实现不得把含自身 ID 的整个 Plan 再哈希；
 - 构建目标是 Distribution 维度。第一阶段一次派生只允许一个 `target`，该值进入 Operation、Payload/Distribution 与 Build Record，不进入 `plan_core` 或 `variant_id`；
 - `resolved_utc` 只属于 Plan envelope 的审计元数据，不影响同输入解析的确定性身份。
 
@@ -41,15 +41,18 @@ Resolved Product Plan 分为确定性的 `plan_core` 与非身份元数据：
 
 1. Payload Manifest 是按规范路径排序的数组；每项至少含 `path`、`type`、`sha256`、`size_bytes`。`payload_manifest_digest = sha256(jcs(payload_items))`，不包含 Distribution Manifest 自身。
 2. Distribution 身份投影为：`{variant_id, target, payload_manifest_digest, packaging_profile_id, packaging_profile_version}`。`distribution_id = "distribution-sha256-" + sha256(jcs(distribution_identity_projection))`。
-3. Distribution Manifest 的签名投影为完整 Manifest 删除 `signature`、`signature_algorithm`、`signer_key_id` 后的 JCS 字节；`created_utc` 若存在则参与签名但不参与 `distribution_id`。
+3. Distribution Manifest 的签名投影为完整 Manifest **只删除 `signature`** 后的 JCS 字节；`signature_algorithm`、`signer_key_id`、`created_utc` 与 `identity_projection="pep.distribution-manifest/v1"` 均受签名保护，但不参与 `distribution_id`。
 4. 第一阶段允许 `signature_algorithm = "mock"`，但 Mock Signer 必须签署上述真实字节并记录输入摘要；不得把常量字符串冒充对任意 Manifest 均有效的签名。
+5. Distribution Manifest 中 `capabilities` 与 `extensions` 是 `id@version` 规范字符串集合，必须分别按完整规范字符串升序排列；它们不是 §1 中携带摘要的结构化资产集合，不使用 `(id, version, digest)` 三元排序。
+6. `distribution_id` 只标识目标平台上的 Payload。具体 sealed Candidate 另有 `candidate_id = "candidate-sha256-" + sha256(jcs({candidate_projection, distribution_id, unsigned_manifest_digest, manifest_signature}))`；其中 `unsigned_manifest_digest` 是上述签名投影摘要。CandidateStore 以 `candidate_id` 为不可变键，正式发布键绑定精确 Candidate，不能只用 `distribution_id` 选择候选。
 
 ## 5. Build Record
 
 1. Build Record 在 Resolver 已成功产生 Plan 时，必须包含完整 `plan_core`，或包含不可变 `plan_blob_ref + plan_digest`。第一阶段采用后者：Plan Blob 写入与把引用追加到 Record 草稿必须原子可判定，且在 Materialize/Build 前完成；校验/求解阶段已失败或取消的 Record 可以没有 Plan，但必须记录终止阶段与原因。
-2. `record_state` 只有 `draft | finalized`；`outcome` 在草稿中为空，在定稿中只能为 `succeeded | failed | canceled`。进程丢失以 `outcome=failed` 与 `failure.code=process_lost` 表达，不增加伪终态。
-3. Build Record 哈希投影为定稿 Record 删除 `record_hash` 后的完整内容；第一阶段 **不签名 Build Record**。未来若引入 Record 签名，签名 Owner、Key 与签名投影必须先扩展本契约。
-4. `record_hash = sha256(jcs(record_hash_projection))`。时间戳参与 Record 哈希，因为 Record 标识一次实际 Operation 的不可变事实，但不参与 Variant/Distribution 身份。
+2. `outcome=succeeded` 的 Build Record 必须包含已 sealed Candidate 的不可变 `candidate_id`、`candidate_ref`、`distribution_id`、`unsigned_manifest_digest` 与 `payload_manifest_digest`；Candidate 必须先封存，Record 后定稿。seal 后、成功定稿前发生崩溃时不得补写 succeeded，Candidate 必须隔离并由恢复流程以 `failed/process_lost` 收口。
+3. `record_state` 只有 `draft | finalized`；`outcome` 在草稿中为空，在定稿中只能为 `succeeded | failed | canceled`。进程丢失以 `outcome=failed` 与 `failure.code=process_lost` 表达，不增加伪终态。
+4. Build Record 哈希投影为定稿 Record 删除 `record_hash` 后的完整内容；第一阶段 **不签名 Build Record**。未来若引入 Record 签名，签名 Owner、Key 与签名投影必须先扩展本契约。
+5. `record_hash = sha256(jcs(record_hash_projection))`。时间戳参与 Record 哈希，因为 Record 标识一次实际 Operation 的不可变事实，但不参与 Variant/Distribution 身份。
 
 ## 6. 第一阶段 Golden Vector
 

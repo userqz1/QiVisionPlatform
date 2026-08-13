@@ -45,19 +45,19 @@ flowchart BT
 
 ### 1.1 直接依赖矩阵（权威）
 
-| 模块 | 允许的 Forge 直接依赖 |
-|---|---|
-| F-MODEL | 无 |
-| F-CATALOG | F-MODEL |
-| F-VALIDATOR | F-MODEL、F-CATALOG |
-| F-RESOLVER | F-MODEL、F-CATALOG |
-| F-MATERIALIZER | F-MODEL；资产字节由 Coordinator 经 AssetRepo 先读取后传入，不直连 Catalog |
-| F-CONFORMANCE | F-MODEL |
-| F-PACKAGE | F-MODEL |
-| F-PROVENANCE | F-MODEL |
-| F-PIPELINE | F-VALIDATOR、F-RESOLVER、F-MATERIALIZER、F-CONFORMANCE、F-PACKAGE、F-PROVENANCE，以及 §7.1 的 Ports |
-| F-PUBLISH | F-MODEL、F-PACKAGE/F-PROVENANCE 产物契约，以及 CandidateStore/ReleaseRepo/IdempotencyStore Ports |
-| F-CLI | Forge Engine API |
+| 模块 | 允许的 Forge 直接依赖 | 允许持有的 Ports |
+|---|---|---|
+| F-MODEL | 无 | 无 |
+| F-CATALOG | F-MODEL | DefinitionRepo、AssetRepo |
+| F-VALIDATOR | F-MODEL、F-CATALOG | 无 |
+| F-RESOLVER | F-MODEL、F-CATALOG | 无 |
+| F-MATERIALIZER | F-MODEL；资产字节由 Coordinator 读取后传入 | 无 |
+| F-CONFORMANCE | F-MODEL | 无；Provider 由 Coordinator 调用并把结果传入 |
+| F-PACKAGE | F-MODEL | Signer |
+| F-PROVENANCE | F-MODEL | RecordStore |
+| F-PIPELINE | F-VALIDATOR、F-RESOLVER、F-MATERIALIZER、F-CONFORMANCE、F-PACKAGE、F-PROVENANCE | OperationStore、PlanBlobStore、CandidateStore、AssetRepo、BuildExecutor、ConformanceProvider、Clock、Id、EventStore；Record 只经 F-PROVENANCE，不直持 RecordStore |
+| F-PUBLISH | F-MODEL、F-PACKAGE/F-PROVENANCE 产物契约 | CandidateStore、ReleaseRepo、IdempotencyStore |
+| F-CLI | Forge Engine API | 无 |
 
 DAG、此表与模块规格必须一致；实现只能以本表声明直接依赖，不得因类库方便新增跨模块引用。
 
@@ -86,7 +86,7 @@ DAG、此表与模块规格必须一致；实现只能以本表声明直接依�
 | 非职责 | 不解释 requires/excludes（归 F-RESOLVER）、不写 Distribution（归发布库） |
 | 输入 | 资产查询（ID、版本、范围）；入库请求（平台 CI/产品团队） |
 | 输出 | 类型化资产/Definition + 内容摘要；查询结果；保存后的 Definition Revision |
-| 允许依赖 | F-MODEL |
+| 允许依赖 | F-MODEL；持有 DefinitionRepo、AssetRepo Ports |
 | 禁止依赖 | F-RESOLVER 及以上；网络服务（第一阶段为文件系资产库，OD-PEP-02） |
 | 数据所有权 | 资产库物理布局与索引；Definition Repository Port 的并发写入规则（Definition 原文仍以 Git 工作区为唯一权威） |
 | 错误语义 | 未找到/哈希不符/损坏=显式错误码，绝不静默降级到"最近似资产"；保存 Definition 必须携带 `expected_source_revision`，原始字节已被他人修改时返回冲突而非覆盖 |
@@ -142,15 +142,15 @@ DAG、此表与模块规格必须一致；实现只能以本表声明直接依�
 
 | 要素 | 内容 |
 |---|---|
-| 职责 | 是**唯一 Transaction/Operation Coordinator**：获取 Operation 所有权租约并在执行前原子建立 Operation + Record 草稿；Resolver 成功后原子持久化 Plan Blob 并把引用追加到草稿，再进入组合/构建；按阶段机驱动模块/Ports；成功、失败、取消与进程丢失都由它命令 F-PROVENANCE 定稿 |
+| 职责 | 是**唯一 Transaction/Operation Coordinator**：获取 Operation 所有权租约并在执行前原子建立 Operation + Record 草稿；Resolver 成功后原子持久化 Plan Blob 并把引用追加到草稿，再进入组合/构建；按阶段机驱动模块/Ports；成功路径必须先封存 Candidate 并把不可变 Candidate 引用写入 Record，再命令 F-PROVENANCE 定稿；失败、取消与进程丢失同样由它唯一收口 |
 | 非职责 | 不实现各阶段业务；不拥有 Record Schema/存储（归 F-PROVENANCE）；不发布（发布是成功候选上的独立显式 Operation） |
 | 输入 | 派生请求（product_id@version + **单一**目标平台） |
 | 输出 | 流水线运行状态（可查询/可订阅）；各阶段产物引用 |
-| 允许依赖 | F-VALIDATOR、F-RESOLVER、F-MATERIALIZER、F-CONFORMANCE、F-PACKAGE、F-PROVENANCE 与 §7.1 的 AssetRepo/RecordStore/CandidateStore/BuildExecutor/ConformanceProvider/Clock/Id/Event Ports |
+| 允许依赖 | F-VALIDATOR、F-RESOLVER、F-MATERIALIZER、F-CONFORMANCE、F-PACKAGE、F-PROVENANCE；持有 OperationStore、PlanBlobStore、CandidateStore、AssetRepo、BuildExecutor、ConformanceProvider、Clock、Id、EventStore Ports；Record 只经 F-PROVENANCE，不直持 RecordStore |
 | 禁止依赖 | F-PUBLISH（发布由 API 层显式触发，避免"构建完自动可见"）；Workbench/CLI |
 | 数据所有权 | Operation 状态机与 Coordinator owner lease；不拥有 Record 内容 |
-| 错误语义 | 核心不变量：`Operation 终态 ⇔ 对应 Build Record 已以匹配 outcome 定稿`。任一阶段失败先定稿 failed Record 再置 Operation failed；取消同理。第一阶段不原地续跑；重试创建新 Operation/Record |
-| 最小测试 | 成功/失败/取消/process_lost 四条终态；阶段顺序与失败短路；终态前 Record 已定稿；进程丢失扫描不产生假成功；Mock 执行器全链路 |
+| 错误语义 | 核心不变量：`Operation 终态 ⇔ 对应 Build Record 已以匹配 outcome 定稿`；其中 `succeeded` 还要求 Record 引用一个已 sealed、身份匹配的 Candidate。任一阶段失败先定稿 failed Record 再置 Operation failed；取消同理。Candidate 已 sealed 但 Record 尚未成功定稿时发生崩溃，该 Candidate 必须进入 quarantine，恢复器以 `failed/process_lost` 收口，不得补写假成功。第一阶段不原地续跑；重试创建新 Operation/Record |
+| 最小测试 | 成功/失败/取消/process_lost 四条终态；阶段顺序与失败短路；成功终态前 Candidate 已 sealed 且 Record 已引用它并定稿；在 seal 后、Record 定稿前注入崩溃时 Candidate 被隔离且无假成功；Mock 执行器全链路 |
 | AI 可独立实现 | **是** |
 
 ### F-CONFORMANCE — 一致性检查
@@ -161,7 +161,7 @@ DAG、此表与模块规格必须一致；实现只能以本表声明直接依�
 | 非职责 | 不定义各载荷的 Conformance 判据（归各 Owner：C-PLUGIN/Studio/Template Schema/Service Profile） |
 | 输入 | 构建产物 + Plan（能力集决定检查裁剪） |
 | 输出 | 分层判定报告（逐项 PASS/FAIL/SKIPPED/NOT_APPLICABLE；后两者必须带机器可读原因） |
-| 允许依赖 | F-MODEL；被 F-PIPELINE 调用 |
+| 允许依赖 | F-MODEL；被 F-PIPELINE 调用；不直接持有 ConformanceProvider |
 | 禁止依赖 | F-PACKAGE 及以上 |
 | 数据所有权 | 检查调度矩阵（哪些能力触发哪些检查） |
 | 错误语义 | 不适用于当前载荷/目标的检查记 NOT_APPLICABLE，不属于缺证据。第一阶段所有适用检查均为 required；任一 FAIL 或 SKIPPED 都阻断，不提供 Waiver/PASS_WITH_WAIVER 路径。Waiver 对象、权限和审计契约完成后才可另行引入 |
@@ -176,7 +176,7 @@ DAG、此表与模块规格必须一致；实现只能以本表声明直接依�
 | 非职责 | 不决定签名身份体系（OD-PEP-03；第一阶段 Mock 签名并显式标注）；不发布 |
 | 输入 | 构建产物、组合物、Plan、Record 定位符 |
 | 输出 | Distribution（逐有效载荷哈希 + `payload_manifest_digest`）+ 签名 Manifest |
-| 允许依赖 | F-MODEL；被 F-PIPELINE 调用 |
+| 允许依赖 | F-MODEL；持有 Signer Port；被 F-PIPELINE 调用 |
 | 禁止依赖 | F-PUBLISH（打包≠发布） |
 | 数据所有权 | 包布局与 Manifest 内容规则 |
 | 错误语义 | Manifest 生成失败=打包失败；敏感字段进入 Manifest=打包失败（负向清单校验） |
@@ -187,15 +187,15 @@ DAG、此表与模块规格必须一致；实现只能以本表声明直接依�
 
 | 要素 | 内容 |
 |---|---|
-| 职责 | Record Schema 与 Store Port：创建草稿、追加阶段事实、按 Coordinator 的唯一终态命令定稿；`record_state=draft|finalized` 与 `outcome=succeeded|failed|canceled` 分离；成功记录在 Manifest/产物签名事实齐备后定稿，失败/取消在原因齐备后定稿 |
+| 职责 | Record Schema 与 Store Port：创建草稿、追加阶段事实、按 Coordinator 的唯一终态命令定稿；`record_state=draft|finalized` 与 `outcome=succeeded|failed|canceled` 分离；成功记录仅在 Manifest/产物签名事实齐备、Candidate 已 sealed 且其不可变引用已写入 Record 后定稿，失败/取消在原因齐备后定稿 |
 | 非职责 | 不发布（归 F-PUBLISH）；不产生 Plan（归 F-RESOLVER，Record 只存） |
 | 输入 | 各阶段事实追加；定稿指令 |
 | 输出 | 草稿句柄；不可变定稿 Record 引用 + 整体哈希 |
-| 允许依赖 | F-MODEL |
+| 允许依赖 | F-MODEL；持有 RecordStore Port |
 | 禁止依赖 | 其余业务模块（事实由调用方推入，Record 不反向拉取） |
 | 数据所有权 | Record 结构、生命周期状态与 Store Port；发布库只绑定成功 Record，不拥有失败事实 |
-| 错误语义 | 定稿后任何追加=错误；无草稿即 Operation 不启动；Resolver 已成功但 Plan Blob/Record 引用未原子闭合时不得进入下游。F-PROVENANCE 不自行猜测 outcome。Coordinator owner lease 过期后，恢复器须确认执行器不存在，再以 `failed/process_lost` 定稿并隔离 staging；不得把孤儿草稿只报告后永久悬挂 |
-| 最小测试 | 成功/失败/取消/process_lost 四个 Golden；定稿后追加拒绝；定稿哈希稳定；Plan Blob 原子引用；活跃 owner 不被误收口；孤儿 staging 被隔离并可清理 |
+| 错误语义 | 定稿后任何追加=错误；无草稿即 Operation 不启动；Resolver 已成功但 Plan Blob/Record 引用未原子闭合时不得进入下游；成功 Record 没有 sealed Candidate 引用或引用身份不匹配时必须拒绝定稿。F-PROVENANCE 不自行猜测 outcome。Coordinator owner lease 过期后，恢复器须确认执行器不存在，再以 `failed/process_lost` 定稿并隔离 staging/Candidate；不得把孤儿草稿只报告后永久悬挂 |
+| 最小测试 | 成功/失败/取消/process_lost 四个 Golden；定稿后追加拒绝；定稿哈希稳定；Plan Blob 原子引用；成功 Record 的 Candidate 引用校验；活跃 owner 不被误收口；孤儿 staging/Candidate 被隔离并可清理 |
 | AI 可独立实现 | **是** |
 
 ### F-PUBLISH — 原子发布
@@ -206,7 +206,7 @@ DAG、此表与模块规格必须一致；实现只能以本表声明直接依�
 | 非职责 | 不重算内容（只发布 F-PACKAGE/F-PROVENANCE 的定稿产物）；不做分发 CDN |
 | 输入 | 定稿 Record + Distribution |
 | 输出 | 发布凭据（发布时刻、指针版本）；可见性状态 |
-| 允许依赖 | F-MODEL、F-PACKAGE/F-PROVENANCE 的产物契约 |
+| 允许依赖 | F-MODEL、F-PACKAGE/F-PROVENANCE 的产物契约；持有 CandidateStore、ReleaseRepo、IdempotencyStore Ports |
 | 禁止依赖 | F-PIPELINE（发布是独立显式动作） |
 | 数据所有权 | 发布库可见性状态 |
 | 错误语义 | 第一阶段 ReleaseRepo 使用**跨进程单写者租约**；第二个 Forge Host 的写请求明确拒绝，查询不受影响。事务失败=整体不可见；失败/取消 Record 不可发布；正式发布键已绑定不同 Distribution 时拒绝；同 `idempotency_key` 配不同 request digest 返回 `IdempotencyConflict`；同 key+digest 重试返回原结果 |
@@ -245,10 +245,11 @@ sequenceDiagram
     PIPE->>PROV: 原子写 Plan Blob + 追加 Record 引用
     PIPE->>PIPE: F-MATERIALIZER → 构建节点(Mock) → F-CONFORMANCE → F-PACKAGE(签名 Manifest)
     PIPE->>PROV: 各阶段事实累积
-    PIPE->>PROV: FinalizeSucceeded(产物/签名事实)
     PIPE->>CAND: Seal candidate Distribution
-    PIPE-->>API: Operation=succeeded（Record 已匹配定稿）
-    UI->>API: publish(distribution_id)   %% 显式动作
+    CAND-->>PIPE: 不可变 candidate_id + candidate_ref + distribution_id
+    PIPE->>PROV: 追加 candidate identity 并 FinalizeSucceeded(产物/签名事实)
+    PIPE-->>API: Operation=succeeded（Candidate 已封存，Record 已引用并匹配定稿）
+    UI->>API: publish(candidate_id)   %% 显式动作
     API->>API: F-PUBLISH 从 CandidateStore 原子提交可见指针
     API-->>UI: 发布凭据(此刻起对外可见)
 ```
@@ -318,7 +319,7 @@ flowchart LR
 | Analysis | `ValidateDefinition`、`ResolveDefinition` | 完整错误清单；Plan 或稳定的 subset-minimal 冲突集 |
 | Derivation | `StartDerivation`、`GetOperation`、`CancelOperation` | 第一阶段只接受单一 target；立即返回 `operation_id/build_record_id`；长操作异步执行 |
 | Observation | `GetOperationEvents`、`GetArtifacts`、`GetBuildRecord` | 以游标查询进度；断线重连不丢终态 |
-| Release | `PreviewManifest`、`PublishDistribution`、`ListDistributions` | 发布显式触发；`idempotency_key`；返回发布键与凭据 |
+| Release | `PreviewManifest`、`PublishCandidate`、`ListDistributions` | 以精确 `candidate_id` 显式发布；`idempotency_key`；返回发布键与凭据 |
 
 所有改变状态的请求必须有 `request_id`；可重试操作还必须有 `idempotency_key`。API 返回的对象使用 F-MODEL 类型或只读 DTO，不返回文件句柄、数据库实体、WPF 类型或构建工具私有对象。
 
@@ -333,7 +334,7 @@ flowchart LR
 | `PlanBlobStore` | 规范 Plan Core 字节 | put-if-absent、按 digest 读取、不可覆写；Resolver 成功后与 Record 引用原子闭合，下游开始前必须存在 |
 | `OperationStore` | Coordinator 状态与 owner lease | compare-and-swap 状态、owner identity/lease/heartbeat、终态不可逆 |
 | `RecordStore` | Build Record 草稿与定稿 | append fact、finalize once、按 ID/hash 读；不决定 outcome |
-| `CandidateStore` | 未发布 sealed Distribution 与 staging quarantine | seal、read、quarantine、cleanup；Candidate 不等于 Published |
+| `CandidateStore` | 未发布 sealed Distribution 与 staging quarantine | 以 `candidate_id` 为不可变键执行 seal/read/quarantine/cleanup；同一 `distribution_id` 可有多个不同 Manifest 的 Candidate；Candidate 不等于 Published |
 | `ReleaseRepo` | 已发布对象与正式发布键 | 跨进程 single-writer lease、原子可见指针、不可覆写绑定、只读查询 |
 | `IdempotencyStore` | 可重试写请求结果 | key + request digest + final response；同 key 异 digest 冲突 |
 | `BuildExecutor` | 外部构建/测试进程 | start/cancel/confirm-exited、stdout/stderr/exit code、process identity |

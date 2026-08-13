@@ -1,5 +1,6 @@
 {
   "schema_hint": "pep.build-record/v0-mock",
+  "record_projection": "pep.build-record/v1",
   "build_record_id": "br-20260813-canceled-0001",
   "record_state": "finalized",
   "outcome": "canceled",
@@ -11,8 +12,10 @@
   },
   "cancellation": {
     "code": "user_requested",
+    "stage": "resolve",
+    "plan_created": false,
     "executor_exit_confirmed": true
   },
   "finalized_utc": "2026-08-13T04:00:15Z",
-  "record_hash": "sha256:c6f755e9608f98c2446a16febef786a60ec99e026eb0b36afdf932cbc6f05418"
+  "record_hash": "sha256:5ca853841e8da65ba64e6b23ea9463dc58fc16e33ba8f4228c9a8b66ccb2e184"
 }

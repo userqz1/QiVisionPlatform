@@ -1,6 +1,7 @@
 {
   "_mock_notice": "非正式业务 Schema；身份字段投影遵循 PEP Identity and Canonicalization Contract v0.1",
   "schema_hint": "pep.resolved-product-plan/v0-mock",
+  "plan_projection": "pep.plan-core/v1",
   "variant_id": "variant-sha256-9ac24ffa5c66a60e007a8ab2fa415cfb83977ea6f3f0f9fedd333f59f3c365d0",
   "plan_digest": "sha256:9ac24ffa5c66a60e007a8ab2fa415cfb83977ea6f3f0f9fedd333f59f3c365d0",
   "plan_core": {

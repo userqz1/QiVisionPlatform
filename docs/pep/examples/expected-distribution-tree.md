@@ -39,7 +39,7 @@ distribution-sha256-df9a4dcd113dc7d4731cba28e81f61cad3507f302cb9ef9b921b5c06236e
 | `composition/brand-index.json` | `mock-sha256-comp-brand-0001` | F-MATERIALIZER | ✔ |
 | `composition/install-descriptor.json` | `mock-sha256-comp-install-0001` | F-MATERIALIZER | ✔ |
 | `composition/default-workspace.json` | `mock-sha256-comp-workspace-0001` | F-MATERIALIZER | ✔ |
-| `distribution-manifest.json` | `sha256:f9f106b007c98ce602be04d9ba8a16aedb0e9a6b7b179b10ece6d6bf557fe235` | F-PACKAGE | ✔ |
+| `distribution-manifest.json` | `sha256:05a1b3eebfbe6d2c52a34148931c1dc402bedff4dc6b3132552c0707ed6c4a44` | F-PACKAGE | ✔ |
 
 ## 3. 永不出现在客户现场的内容（负向清单）
 

@@ -1,5 +1,6 @@
 {
   "schema_hint": "pep.build-record/v0-mock",
+  "record_projection": "pep.build-record/v1",
   "build_record_id": "br-20260813-process-lost-0001",
   "record_state": "finalized",
   "outcome": "failed",
@@ -8,6 +9,12 @@
     "product_version": "0.1.0",
     "target": "windows-x64",
     "started_utc": "2026-08-13T05:00:00Z"
+  },
+  "resolved_product_plan": {
+    "plan_projection": "pep.plan-core/v1",
+    "variant_id": "variant-sha256-9ac24ffa5c66a60e007a8ab2fa415cfb83977ea6f3f0f9fedd333f59f3c365d0",
+    "plan_digest": "sha256:9ac24ffa5c66a60e007a8ab2fa415cfb83977ea6f3f0f9fedd333f59f3c365d0",
+    "plan_blob_ref": "pep://plan-blobs/pep.plan-core/v1/sha256/9ac24ffa5c66a60e007a8ab2fa415cfb83977ea6f3f0f9fedd333f59f3c365d0"
   },
   "recovery": {
     "owner_lease_expired": true,
@@ -20,5 +27,5 @@
     "message": "Coordinator disappeared and executor absence was confirmed"
   },
   "finalized_utc": "2026-08-13T05:02:00Z",
-  "record_hash": "sha256:f6557ec2fe51f23fc8700337faf7573d520624fc04be765bb8ecb3722ccb15d7"
+  "record_hash": "sha256:a3a81dc36930bcbdc4469aca0ab229587a3309dac4df9f7a6aad42c2696ac897"
 }

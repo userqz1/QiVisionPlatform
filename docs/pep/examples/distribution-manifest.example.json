@@ -1,6 +1,9 @@
 {
   "_mock_notice": "非正式 Schema、非商业子产品、Mock 测试夹具（QiVision PEP 示例；最小非敏感集——不含 Definition 原文、Plan、内部路径、操作者与机器信息）",
   "schema_hint": "pep.distribution-manifest/v0-mock",
+  "identity_projection": "pep.distribution-manifest/v1",
+  "distribution_projection": "pep.distribution/v1",
+  "variant_projection": "pep.plan-core/v1",
   "distribution_id": "distribution-sha256-df9a4dcd113dc7d4731cba28e81f61cad3507f302cb9ef9b921b5c06236eff0a",
   "product_id": "mock.camera-viewer",
   "product_version": "0.1.0",
@@ -12,9 +15,9 @@
   "packaging_profile_id": "mock-directory",
   "packaging_profile_version": "1",
   "capabilities": [
+    "cap.device.acquisition.core@1.0.0",
     "cap.studio.shell@1.0.0",
-    "cap.viewer.2d.basic@1.0.0",
-    "cap.device.acquisition.core@1.0.0"
+    "cap.viewer.2d.basic@1.0.0"
   ],
   "extensions": [
     "ext.mock.devices-panel@0.1.0"
@@ -35,5 +38,5 @@
   "created_utc": "2026-08-13T02:05:30Z",
   "signature_algorithm": "mock",
   "signer_key_id": "mock-release-engineering",
-  "signature": "mock-sha256-c2f06882772c499f4e07aca93cb574f132ac8d40ac4f965e01ffc6449bbca389"
+  "signature": "mock-sha256-40f0ee45b7110c04d68031e47ba54da5687e8a5e2b42b1c81b1f1f9050a2949a"
 }

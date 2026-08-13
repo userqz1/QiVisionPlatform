@@ -33,7 +33,7 @@ Plan Core 绑定六项：Definition 身份与语义摘要、精确 `platform_rel
 - **Release 范围声明与精确解析分离**：范围只存在于 Definition；构建物中只存在精确 Release。
 - **Extension 封套五要素**（RV-PP-001 二轮结论）：`extension_id`+版本、目标产品/Release 兼容约束、内容摘要与完整性、发布者签名、Plan 中的精确制品绑定。封套统一这五件事，**不统一载荷语义**。
 - **载荷四类各归其 Owner**：Runtime Plugin→C-PLUGIN；Studio UI Contribution→Studio Contribution API；Template→Template Schema；Standalone Service→候选 Service Payload Profile + 其领域契约。
-- **Build Record 生命周期**（RV-PP-004 结论并补齐失败路径）：F-PIPELINE 是唯一 Operation Coordinator；它在任何阶段前原子建立 Record 草稿与不可变 Plan Blob，随后累积事实，并在成功、失败、取消或进程丢失时唯一负责定稿。`record_state=draft|finalized` 与 `outcome=succeeded|failed|canceled` 正交；Operation 只有在对应 Record 已以匹配 outcome 定稿后才可进入终态。成功 Record 是唯一可发布依据，其他终态只留内部审计。
+- **Build Record 生命周期**（RV-PP-004 结论并补齐失败路径）：F-PIPELINE 是唯一 Operation Coordinator；它在 Operation 开始前建立 Record 草稿；Resolver 成功后、任何下游阶段前，原子闭合不可变 Plan Blob 与 Record 引用，随后累积事实，并在成功、失败、取消或进程丢失时唯一负责定稿。`record_state=draft|finalized` 与 `outcome=succeeded|failed|canceled` 正交；Operation 只有在对应 Record 已以匹配 outcome 定稿后才可进入终态。成功路径必须先封存 Candidate，再把不可变 `candidate_id`、`candidate_ref` 与 `distribution_id` 写入 Record 后定稿；seal 后、成功定稿前崩溃产生的 Candidate 只能进入 quarantine，并以 `failed/process_lost` 收口。成功 Record 是唯一可发布依据，其他终态只留内部审计。
 - **Variant 与 Distribution 不同一**：同一 Plan Core 必得同一目标中立 `variant_id`；第一阶段一次 Operation 仅有一个 target，target 只进入 Distribution。真实构建环境或工具链可能产生不同产物，因此 Distribution 身份必须额外绑定 target、`payload_manifest_digest` 与 packaging profile。Payload Manifest 是路径/类型/SHA-256/长度的规范化清单并排除 Distribution Manifest 自身与签名。第一阶段 Mock 可以证明字节确定性，不能把它外推为真实工具链已经可重复。
 - **晋升唯一通道**：产品资产变平台资产只能经显式晋升（多产品验证后；准入标准沿袭 OD-PP-08）；共享不是默认。
 
