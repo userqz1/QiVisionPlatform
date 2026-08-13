@@ -27,7 +27,9 @@ Algorithm SDK 现有 C ABI继续保留，并与Platform SDK严格区分
 | [Workflow Contract Gate A快照](./QiVision_Workflow_Contract_Minimal_Candidate_v0.1.md) | C-WORKFLOW A-102最小范围由[DR-WORKFLOW-GATEA-001](./decisions/DR-WORKFLOW-GATEA-001.md)批准；不是完整v1.0 |
 | [Project / Recipe Contract Gate A快照](./QiVision_Project_Recipe_Contract_Minimal_Candidate_v0.1.md) | C-PROJECT A-103最小范围由[DR-PROJECT-GATEA-001](./decisions/DR-PROJECT-GATEA-001.md)批准；不是完整v1.0 |
 | [Platform Protocol Gate A快照](./QiVision_Platform_Protocol_Minimal_Candidate_v0.1.md) | C-PROTOCOL A-104最小范围由[DR-PROTOCOL-GATEA-001](./decisions/DR-PROTOCOL-GATEA-001.md)批准；未选Transport/Codec且不是完整v1.0 |
+| [Plugin Contract最小候选](./QiVision_Plugin_Contract_Minimal_Candidate_v0.1.md) | C-PLUGIN评审靶子；已进入统一基线但仍未批准，不构成Plugin ABI/SDK承诺 |
 | **[数据模型与数据管理架构 v0.1](./QiVision_数据模型与数据管理架构_v0.1.md)** | **DM-1～DM-16全部批准**：DR-DM-L-001、DR-DM-E-001、DR-DM-S-001；GC算法OD-1开放 |
+| **[产品平台与产品派生架构 v0.1](./QiVision_产品平台与产品派生架构_v0.1.md)** | 内部Product Factory、Platform Capability、Product Extension Package及产品派生/发布边界候选；不是近期代码主线 |
 | [WPF Studio 与 C++ Runtime 技术方案](./QiVisionStudio_WPF与CPlusPlusRuntime技术方案_v0.1.md) | Studio 模块划分、MVVM 规则、通信协议、Viewer 分阶段、组件选型与许可证清单、原型验收 |
 | **[3D Viewer 架构与验证方案](./QiVision_3D_Viewer架构与验证方案_v0.1.md)** | **D8-A责任边界已批准，D8-B待实测**：WPF Host、Native Core、Transport、本机/远程路径、静态/动态点云与宿主对照测试 |
 | [第三方插件体系设计](./QiVision第三方插件体系设计_v0.1.md) | 五类插件、信任分级、隔离模型、插件 ABI、版本兼容、认证测试、开放阶段 |
@@ -35,6 +37,7 @@ Algorithm SDK 现有 C ABI继续保留，并与Platform SDK严格区分
 | [Device & Industrial I/O Plugin Profile最小候选](./QiVision_Device_Industrial_IO_Plugin_Profile_Minimal_Candidate_v0.1.md) | C-PLUGIN下的硬件Profile评审靶子；HW条款、20项Conformance和6项开放项，未批准且不定义ABI |
 | **[模块边界与依赖规则](./QiVision_模块边界与依赖规则_v0.1.md)** | 长期工程模块、允许/禁止依赖、Agent 写入所有权与架构适应性检查 |
 | **[平台实现架构与接口总览](./QiVision_平台实现架构与接口总览_v0.1.md)** | 将总体架构映射为六层模块、内部端口、跨进程接口、运行链路与当前设计缺口 |
+| **[Runtime模块索引](../modules/README.md)** | R-BASE、R-BUFFER、R-DEVICE、R-WORKFLOW的状态、依赖和实现入口 |
 | **[AI 协作开发与审查规范](./QiVision_AI协作开发与审查规范_v0.1.md)** | Orchestrator/Builder/Reviewer、Duo Agent、Evidence Pack、Sol High/XHigh 审查门与 Review Eval |
 | **[Gate A 实施准备与任务依赖](./QiVision_Gate_A_实施准备与任务依赖_v0.1.md)** | 已允许按工作项准入生产实现；维护入口/退出、任务DAG与直接依赖，G-03在Gate A退出前关闭 |
 | [MODULE 模板](./templates/QiVision_MODULE_TEMPLATE.md) · [WORK ITEM 模板](./templates/QiVision_WORK_ITEM_TEMPLATE.md) · [REVIEW REPORT 模板](./templates/QiVision_REVIEW_REPORT_TEMPLATE.md) · [DECISION RECORD 模板](./templates/QiVision_DECISION_RECORD_TEMPLATE.md) | 模块、任务、独立审查和人类契约批准的标准格式 |
@@ -47,12 +50,16 @@ Algorithm SDK 现有 C ABI继续保留，并与Platform SDK严格区分
 ├── Workflow Contract Gate A快照（A-102 · 限范围批准）
 ├── Project / Recipe Contract Gate A快照（A-103 · 限范围批准）
 ├── Platform Protocol Gate A快照（A-104 · 限范围批准）
+├── Plugin Contract最小候选（待批准，不冻结ABI）
+├── 产品平台与产品派生架构（内部产品工厂候选）
 ├── WPF Studio + C++ Runtime 技术方案
 │   └── 3D Viewer 架构与验证方案（D8）
 ├── 第三方插件体系设计
 │   └── 硬件集成层架构
 │       └── Device & Industrial I/O Plugin Profile最小候选
 ├── 模块边界与依赖规则
+│   ├── 平台实现架构与接口总览
+│   └── Runtime模块索引
 │   └── AI 协作开发与审查规范
 │       ├── MODULE / WORK ITEM / REVIEW REPORT / DECISION RECORD 模板
 │       └── Gate A 实施准备与任务依赖

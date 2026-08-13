@@ -2,9 +2,16 @@
 
 QiVision Platform is the cross-platform industrial vision application platform described in [`docs/architecture`](./docs/architecture/README.md).
 
-This repository is currently at **P-002 Bootstrap**. It contains long-term directories, independent empty build targets, build/test entry points, governance rules, and work-item templates. It does not yet contain Runtime, Studio, SDK, plugin, or data-service product behavior.
+Repository Bootstrap and the approved Gate A contract snapshots are complete. The repository now contains the architecture baseline, machine-readable contract projections, reviewed module candidates, integration tooling, and isolated technical spikes. Product implementation starts per Work Item; the spikes under `spikes/` are evidence and are not linked into product targets.
 
-## Bootstrap commands
+Start here:
+
+- [Architecture and document index](./docs/architecture/README.md)
+- [Implementation architecture and interface overview](./docs/architecture/QiVision_平台实现架构与接口总览_v0.1.md)
+- [Runtime module index](./docs/modules/README.md)
+- [Gate A entry status](./docs/gates/preparation/GATE_A_ENTRY_STATUS.md)
+
+## Baseline build commands
 
 Windows:
 
@@ -34,5 +41,5 @@ Work Item branches are checked with `ci/governance-check.ps1`. The check enforce
 
 - The Integrator is the only writer for root CMake, solution/workspace, CI entry points, and shared build/version manifests.
 - A module Builder owns only the paths listed in its Work Item.
-- Module-to-module dependencies are intentionally absent during P-002 and may be added only after the governing contract snapshot is approved.
+- Module-to-module dependencies are added only by an authorized implementation Work Item after its governing contract snapshot and direct dependencies are ready.
 - The existing QiVision algorithm repository remains separate and will be consumed only through the Runtime Algorithm Adapter.
