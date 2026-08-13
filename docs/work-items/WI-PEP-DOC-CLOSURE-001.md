@@ -14,6 +14,7 @@ write_set:
   - docs/pep/**
   - docs/architecture/drafts/QiVision_PEP_文档迁移执行方案_v0.1.md
   - docs/work-items/WI-PEP-DOC-CLOSURE-001.md
+  - docs/work-items/WI-PEP-MOTHER-PRODUCT-V1-001.md
 read_only:
   - docs/**
   - contracts/**
@@ -97,5 +98,12 @@ protected:
 5. 第二轮有限复审发现成功收口仍有一步顺序窗口：现已固定为 `Seal Candidate → 把 candidate_ref 写入并 FinalizeSucceeded Record → Operation=succeeded`；seal 后定稿前崩溃时隔离 Candidate 并以 `failed/process_lost` 收口，禁止生成假成功。
 6. 第三轮有限复审关闭 R2-03/04/05，并把 R2-01/02 收窄为两项：嵌套摘要投影版本与正式发布键绑定。候选现以规范性“外层投影→内层投影”组合版本表唯一固定嵌套摘要版本；正式发布键统一绑定精确 `candidate_id` 并记录 `distribution_id`，同 Distribution 的不同 Candidate 也冲突；示例签名说明同步为只删除 `signature`。
 7. 为避免多个 AI 在 PEP-0 自行发明接口，新增 PEP Application Contract 最小候选：只冻结逻辑命令/查询、过程状态、事件、错误、Port、跨存储可恢复提交和 Conformance，不冻结 C# 签名、网络协议或存储产品。PEP-0 单写者先产出机器 Schema/DTO/Golden，之后才解锁 PEP-1 并行。
+
+最终语义输入固定为 commit `9987503473553976175a058e436a2b2b71c9d1d0`，并由两个互不继承答案的 ChatGPT Pro 会话分范围复核：
+
+- 实现核心复审：`https://chatgpt.com/c/6a7e299e-67a8-83ea-886f-4df4903dccbc`，覆盖 Application/Forge/Identity/资产模型；Verdict=`PASS`，`P0=None`、`P1=None`；
+- 产品层复审：`https://chatgpt.com/c/6a7e2c95-25b4-83ea-ad63-a47808cb9967`，覆盖总体架构/Workbench/README/迁移/示例边界；Verdict=`PASS`，`P0=None`、`P1=None`。
+
+两份结论共同确认：文档可以提交 Human Architecture Owner 审批；批准后只解锁权威迁移与 **PEP-0 单写者**，不解锁 PEP-1、正式子产品、真实签名、C-PLUGIN 或 Service Payload。Reviewer PASS 不等于 Human Approval。
 
 有限复审只允许检查上述 Finding 是否按根因关闭，以及是否新增 P0/P1；不得因排版、标题或证据封装开启新循环。

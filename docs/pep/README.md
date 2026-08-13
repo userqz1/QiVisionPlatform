@@ -4,7 +4,7 @@
 
 | 项目 | 内容 |
 |---|---|
-| 状态 | **候选**（WI-PEP-MOTHER-PRODUCT-V1-001；待 Codex 架构语义审核，未合并、未取得权威地位） |
+| 状态 | **候选**（Codex 语义收口与 ChatGPT Pro 两项独立 P0/P1 复审均 PASS；待 Human Architecture Owner 批准，未合并、未取得权威地位） |
 | 基线 | `main@097c53b`；输入资料 `claude/docs-product-platform-001@fd9dbb6`（冻结，只读，不合并） |
 | 批准后 | 本目录成为最高架构文档层；迁移动作见执行方案（下表），本轮零执行 |
 
