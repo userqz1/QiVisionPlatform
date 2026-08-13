@@ -140,7 +140,7 @@ python tools/mutation_check.py
 
 存活的变异 = 套件有洞。**锚点失效也算失败** —— 代码移动导致变异没被应用时，静默计入"已捕获"正是这个工具该防的假保证。
 
-当前 15/15 全部被捕获，原始输出见 `evidence/05-mutation-check.log`。M7～M12 对应第二轮复审 Finding；M13～M15 对应第三轮授权（abandon 不推进 generation、故障报告忽略 WriterToken、确认忽略 WriterToken）。
+当前 16/16 全部被捕获，原始输出见 `evidence/05-mutation-check.log`。M7～M12 对应第二轮复审 Finding；M13～M16 对应第三轮授权（abandon 不推进 generation、故障报告忽略 WriterToken、确认忽略 WriterToken、quarantine 计数器膨胀）。
 
 ## 目录
 
