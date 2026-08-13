@@ -180,6 +180,8 @@ occurred_utc, stage?, state?, progress?, message?, artifact_refs[], error?
 5. 日志大文本存 Artifact，事件只携带引用与摘要；
 6. Workbench 断线后以 `after_sequence` 续读；没有新事件不是 Operation 成功。
 
+状态与 EventStore 不要求处于同一物理数据库，但不得做不受保护的双写。每次需要对外发布的状态/阶段变化，必须在对应 OperationStore 的同一次 CAS 中写入确定的 `event_id + sequence + event payload` 到 durable outbox；事件分发器随后向 EventStore `append-if-absent(event_id)`，成功后再确认 outbox。崩溃恢复必须重放未确认 outbox；重复重放不得产生第二个事件。状态查询可以短暂领先于事件流，但终态 outbox 未确认时 Operation 不得被物理清理。
+
 ## 7. Port 责任与最小操作
 
 此表补充 Forge 文档 §7.1。方法名为逻辑操作名，不冻结语言签名。
@@ -188,7 +190,7 @@ occurred_utc, stage?, state?, progress?, message?, artifact_refs[], error?
 |---|---|---|---|
 | DefinitionRepo | F-CATALOG | list/open/create/conditional-save | 以 semantic digest 代替 source revision 做并发控制 |
 | AssetRepo | F-CATALOG；Pipeline 只读字节 | enumerate/get/put-immutable/verify | 返回摘要不匹配字节；覆盖既有 identity+version |
-| OperationStore | F-PIPELINE | create-if-absent/get/CAS-state/acquire-renew-release-owner | 终态回退；仅凭 lease 超时确认进程死亡 |
+| OperationStore | F-PIPELINE | create-if-absent/get/CAS-state-with-outbox/acquire-renew-release-owner/read-ack-outbox | 终态回退；仅凭 lease 超时确认进程死亡；状态与事件无保护双写 |
 | PlanBlobStore | F-PIPELINE | put-if-absent/get/verify | 覆盖同 digest；Blob 缺失仍进入下游 |
 | RecordStore | F-PROVENANCE | create-draft/append-fact/finalize-once/get | Pipeline 直写；finalized 后追加 |
 | CandidateStore | F-PIPELINE/F-PUBLISH | seal/get/quarantine | 以 distribution_id 当唯一键；发布 staging/quarantined；通过修改 Candidate 载荷表达“已发布” |
@@ -196,9 +198,9 @@ occurred_utc, stage?, state?, progress?, message?, artifact_refs[], error?
 | ConformanceProvider | F-PIPELINE | enumerate-checks/execute | 把 SKIPPED 当 PASS；自行批准 Waiver |
 | Signer | F-PACKAGE | sign/verify/describe-identity | Mock Signer 宣称 trusted/production |
 | ReleaseRepo | F-PUBLISH | acquire-writer/read-binding/commit-binding/list | 发布键覆盖；查询依赖写锁；把 Receipt 决定性字段留在 binding 之外 |
-| PublishOperationStore | F-PUBLISH | create-if-absent/get/CAS-state | binding 已可见后写 failed；终态回退 |
+| PublishOperationStore | F-PUBLISH | create-if-absent/get/CAS-state-with-outbox/read-ack-outbox | binding 已可见后写 failed；终态回退；状态与事件无保护双写 |
 | IdempotencyStore | F-PIPELINE/F-PUBLISH | begin/get/complete | 同 key 异 digest 返回旧成功；忽略 `operation_kind` 造成跨命令域碰撞 |
-| EventStore | F-PIPELINE/F-PUBLISH | append/read-after | 丢失终态；按时间而非 sequence 排序；模块写入不属于自己的 operation_kind |
+| EventStore | F-PIPELINE/F-PUBLISH | append-if-absent(event_id)/read-after | 丢失终态；按时间而非 sequence 排序；同 event_id 生成第二条事件；模块写入不属于自己的 operation_kind |
 
 ## 8. 跨存储提交与崩溃恢复
 
@@ -272,6 +274,8 @@ PEP-0 完成定义是以下制品同时存在且互相引用，而不是“写�
 | PAPP-CF-10 | Event 客户端断线重连 | after_sequence 续读，终态可重读且 event_id 可去重 |
 | PAPP-CF-11 | cancel_requested 但执行器仍存活 | 不得显示 canceled，不得复用 staging |
 | PAPP-CF-12 | Workbench 与 CLI 操作同一 Definition/Operation | 看到同状态、同错误、同终态；无入口私有事实 |
+| PAPP-CF-13 | Operation 状态 CAS 后、EventStore 追加前崩溃 | 恢复器重放 outbox；终态事件最终可读且只有一条 |
+| PAPP-CF-14 | EventStore 追加成功、outbox 确认前崩溃 | 重放按 event_id 幂等；sequence 不增加、不重复显示 |
 
 ## 12. AI 分工边界
 

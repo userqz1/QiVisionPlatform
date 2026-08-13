@@ -142,7 +142,7 @@ DAG、此表与模块规格必须一致；实现只能以本表声明直接依�
 
 | 要素 | 内容 |
 |---|---|
-| 职责 | 是**唯一 Transaction/Operation Coordinator**：获取 Operation 所有权租约并在执行前原子建立 Operation + Record 草稿；Resolver 成功后原子持久化 Plan Blob 并把引用追加到草稿，再进入组合/构建；按阶段机驱动模块/Ports；成功路径必须先封存 Candidate 并把不可变 Candidate 引用写入 Record，再命令 F-PROVENANCE 定稿；失败、取消与进程丢失同样由它唯一收口 |
+| 职责 | 是**唯一 Transaction/Operation Coordinator**：获取 Operation 所有权租约，并按 Application Contract 的可恢复顺序建立 Operation + Record 草稿，在双对象可读前不返回 accepted；Resolver 成功后先持久化 Plan Blob、校验摘要、再追加草稿引用，引用可读后才进入组合/构建；按阶段机驱动模块/Ports；成功路径必须先封存 Candidate 并把不可变 Candidate 引用写入 Record，再命令 F-PROVENANCE 定稿；失败、取消与进程丢失同样由它唯一收口 |
 | 非职责 | 不实现各阶段业务；不拥有 Record Schema/存储（归 F-PROVENANCE）；不发布（发布是成功候选上的独立显式 Operation） |
 | 输入 | 派生请求（product_id@version + **单一**目标平台） |
 | 输出 | 流水线运行状态（可查询/可订阅）；各阶段产物引用 |
@@ -194,8 +194,8 @@ DAG、此表与模块规格必须一致；实现只能以本表声明直接依�
 | 允许依赖 | F-MODEL；持有 RecordStore Port |
 | 禁止依赖 | 其余业务模块（事实由调用方推入，Record 不反向拉取） |
 | 数据所有权 | Record 结构、生命周期状态与 Store Port；发布库只绑定成功 Record，不拥有失败事实 |
-| 错误语义 | 定稿后任何追加=错误；无草稿即 Operation 不启动；Resolver 已成功但 Plan Blob/Record 引用未原子闭合时不得进入下游；成功 Record 没有 sealed Candidate 引用或引用身份不匹配时必须拒绝定稿。F-PROVENANCE 不自行猜测 outcome。Coordinator owner lease 过期后，恢复器须确认执行器不存在，再以 `failed/process_lost` 定稿并隔离 staging/Candidate；不得把孤儿草稿只报告后永久悬挂 |
-| 最小测试 | 成功/失败/取消/process_lost 四个 Golden；定稿后追加拒绝；定稿哈希稳定；Plan Blob 原子引用；成功 Record 的 Candidate 引用校验；活跃 owner 不被误收口；孤儿 staging/Candidate 被隔离并可清理 |
+| 错误语义 | 定稿后任何追加=错误；无草稿即 Operation 不启动；Resolver 已成功但 Plan Blob/Record 引用未按可恢复协议闭合时不得进入下游；成功 Record 没有 sealed Candidate 引用或引用身份不匹配时必须拒绝定稿。F-PROVENANCE 不自行猜测 outcome。Coordinator owner lease 过期后，恢复器须确认执行器不存在，再以 `failed/process_lost` 定稿并隔离 staging/Candidate；不得把孤儿草稿只报告后永久悬挂 |
+| 最小测试 | 成功/失败/取消/process_lost 四个 Golden；定稿后追加拒绝；定稿哈希稳定；Plan Blob/Record 引用各断点可恢复；成功 Record 的 Candidate 引用校验；活跃 owner 不被误收口；孤儿 staging/Candidate 被隔离并可清理 |
 | AI 可独立实现 | **是** |
 
 ### F-PUBLISH — 原子发布
@@ -240,9 +240,9 @@ sequenceDiagram
     participant CAND as CandidateStore
     UI->>API: derive(product_id@version, target)
     API->>PIPE: 启动 Operation（单一 target）
-    PIPE->>PROV: 原子建立 Operation + Record 草稿
+    PIPE->>PROV: 可恢复建立 Record 草稿与 Operation，双对象可读后 accepted
     PIPE->>PIPE: F-VALIDATOR → F-RESOLVER(Plan+variant_id)
-    PIPE->>PROV: 原子写 Plan Blob + 追加 Record 引用
+    PIPE->>PROV: 先写并校验 Plan Blob，再追加 Record 引用；引用可读后推进
     PIPE->>PIPE: F-MATERIALIZER → 构建节点(Mock) → F-CONFORMANCE → F-PACKAGE(签名 Manifest)
     PIPE->>PROV: 各阶段事实累积
     PIPE->>CAND: Seal candidate Distribution
@@ -331,9 +331,9 @@ flowchart LR
 |---|---|---|
 | `DefinitionRepo` | Definition 原文 | list/open/create/conditional-save；返回 semantic digest 与 source revision |
 | `AssetRepo` | Release/Capability/Extension/Template 不可变对象 | 精确身份读取、范围枚举、内容摘要校验、确定性排序 |
-| `PlanBlobStore` | 规范 Plan Core 字节 | put-if-absent、按 digest 读取、不可覆写；Resolver 成功后与 Record 引用原子闭合，下游开始前必须存在 |
-| `OperationStore` | Coordinator 状态与 owner lease | compare-and-swap 状态、owner identity/lease/heartbeat、终态不可逆 |
-| `PublishOperationStore` | 发布 Operation 状态 | create-if-absent、compare-and-swap 状态、终态不可逆；binding 可见后只可收口为 succeeded |
+| `PlanBlobStore` | 规范 Plan Core 字节 | put-if-absent、按 digest 读取、不可覆写；Resolver 成功后按 Application Contract `Attach Plan` 可恢复顺序与 Record 引用闭合，下游开始前必须存在 |
+| `OperationStore` | Coordinator 状态、owner lease 与事件 outbox | compare-and-swap 状态时原子写确定 event_id/sequence/payload 到 durable outbox；owner identity/lease/heartbeat；终态不可逆；outbox 可读取/确认 |
+| `PublishOperationStore` | 发布 Operation 状态与事件 outbox | create-if-absent；compare-and-swap 状态时原子写 outbox；终态不可逆；binding 可见后只可收口为 succeeded；outbox 可读取/确认 |
 | `RecordStore` | Build Record 草稿与定稿 | append fact、finalize once、按 ID/hash 读；不决定 outcome |
 | `CandidateStore` | 未发布 sealed Distribution 与 staging quarantine | 以 `candidate_id` 为不可变键执行 seal/read/quarantine/cleanup；同一 `distribution_id` 可有多个不同 Manifest 的 Candidate；Candidate 不等于 Published |
 | `ReleaseRepo` | 已发布对象与正式发布键 | 跨进程 single-writer lease、原子可见指针；正式发布键不可覆写地绑定精确 `candidate_id`，并在同一 binding 中记录 `distribution_id`、`publication_id`、`published_utc`、`binding_version`；Publication Receipt 只能由这些不可变字段投影；只读查询 |
@@ -341,7 +341,7 @@ flowchart LR
 | `BuildExecutor` | 外部构建/测试进程 | start/cancel/confirm-exited、stdout/stderr/exit code、process identity |
 | `Signer` | Distribution Manifest 签名 | 输入精确签名投影字节；返回算法、key ID、signature；第一阶段 Mock |
 | `ConformanceProvider` | 专用检查执行 | 检查 ID/版本、输入摘要、PASS/FAIL/SKIPPED/NOT_APPLICABLE 与理由 |
-| `Clock/Id/EventStore` | 时间、唯一身份、Derivation/Publish Operation 事件 | UTC+单调时序；不可碰撞 ID；事件游标断线续读且终态不丢；写入按 operation_kind 分区并由对应模块负责 |
+| `Clock/Id/EventStore` | 时间、唯一身份、Derivation/Publish Operation 事件 | UTC+单调时序；不可碰撞 ID；EventStore 按 event_id append-if-absent，游标断线续读且终态不丢；Operation outbox 恢复重放；写入按 operation_kind 分区并由对应模块负责 |
 
 ## 8. 并发、取消与进程责任
 

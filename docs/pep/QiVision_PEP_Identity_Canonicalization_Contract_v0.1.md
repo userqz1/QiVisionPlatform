@@ -60,7 +60,7 @@ Resolved Product Plan 分为确定性的 `plan_core` 与非身份元数据：
 
 ## 5. Build Record
 
-1. Build Record 在 Resolver 已成功产生 Plan 时，必须包含完整 `plan_core`，或包含不可变 `plan_blob_ref + plan_digest`。第一阶段采用后者：Plan Blob 写入与把引用追加到 Record 草稿必须原子可判定，且在 Materialize/Build 前完成；校验/求解阶段已失败或取消的 Record 可以没有 Plan，但必须记录终止阶段与原因。
+1. Build Record 在 Resolver 已成功产生 Plan 时，必须包含完整 `plan_core`，或包含不可变 `plan_blob_ref + plan_digest`。第一阶段采用后者：Plan Blob 写入与把引用追加到 Record 草稿按 [PEP Application Contract](./QiVision_PEP_Application_Contract_Minimal_Candidate_v0.1.md) `Attach Plan` 的可恢复顺序执行，使观察者只能判定为“尚未闭合”或“引用完整可读”，且在 Materialize/Build 前完成；不要求跨 Store 分布式事务。校验/求解阶段已失败或取消的 Record 可以没有 Plan，但必须记录终止阶段与原因。
 2. `outcome=succeeded` 的 Build Record 必须包含已 sealed Candidate 的不可变 `candidate_id`、`candidate_ref`、`distribution_id`、`unsigned_manifest_digest` 与 `payload_manifest_digest`；Candidate 必须先封存，Record 后定稿。seal 后、成功定稿前发生崩溃时不得补写 succeeded，Candidate 必须隔离并由恢复流程以 `failed/process_lost` 收口。
 3. `record_state` 只有 `draft | finalized`；`outcome` 在草稿中为空，在定稿中只能为 `succeeded | failed | canceled`。进程丢失以 `outcome=failed` 与 `failure.code=process_lost` 表达，不增加伪终态。
 4. Build Record 哈希投影为定稿 Record 删除 `record_hash` 后的完整内容；第一阶段 **不签名 Build Record**。未来若引入 Record 签名，签名 Owner、Key 与签名投影必须先扩展本契约。

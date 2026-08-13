@@ -18,7 +18,7 @@
 | **Product Extension** | `extension_id`（产品命名空间） | 独立 semver | 封套内容摘要 + 载荷哈希 | 产品团队 | Product Definition 引用；载荷由各 Owner 装载 | 设计期开发→构建期封套检查+载荷 Conformance→安装期分发→运行期各 Owner 裁决 | **载荷进入**（签名） | 资产库 Extension 区 |
 | **Template** | `template_id` | semver | 内容摘要 | 平台/方案团队 | Definition 按 ID 引用 | 设计期资产→随产品内置；`template_kind=brand` 表达品牌资源 | 进入（作为起始内容/品牌物化内容） | 资产库 Template 区 |
 | **Product Definition** | `product_id` | `product_version`（semver） | `definition_semantic_digest`；另有原文字节 `definition_source_revision` | 产品团队 | Forge Engine | 草稿可编辑→按源修订形成 Revision→构建期消费；入 Git | **否**（原文永不出厂） | Git 中该产品目录 |
-| **Resolved Product Plan** | `plan_digest` | 每次解析制品唯一 | `sha256(jcs(plan_core))` | F-RESOLVER | F-MATERIALIZER/F-PIPELINE/F-PROVENANCE | 构建期制品；确定性 Core 存入不可变 Plan Blob，Envelope 可含解析时间 | 否 | Plan Blob Store；Build Record 原子引用 |
+| **Resolved Product Plan** | `plan_digest` | 每次解析制品唯一 | `sha256(jcs(plan_core))` | F-RESOLVER | F-MATERIALIZER/F-PIPELINE/F-PROVENANCE | 构建期制品；确定性 Core 存入不可变 Plan Blob，Envelope 可含解析时间 | 否 | Plan Blob Store；Build Record 按可恢复协议引用 |
 | **Product Variant** | `variant_id` = digest(`plan_core`) | 隐含 | 同一 Plan Core 摘要 | F-RESOLVER | F-PACKAGE/支持矩阵 | 构建期、目标中立身份 | 以 Manifest 字段形式出现 | 由 Plan Core 派生，无独立存储 |
 | **Product Distribution** | `distribution_id` = digest(`variant_id` + target + `payload_manifest_digest` + packaging profile) | 随产品版本 | 逐有效载荷哈希 + `payload_manifest_digest` | F-PACKAGE | 客户 | 构建期产出→安装期交付 | **是**（即交付物本体） | 发布库 |
 | **Distribution Manifest** | 随 `distribution_id` | 随 Distribution | 自身签名覆盖 | F-PACKAGE | 现场诊断/部署检查/支持反查 | 构建期生成签名→安装期随产品→运行期只读 | **是**（最小非敏感集） | Distribution 内嵌 |
@@ -33,7 +33,7 @@ Plan Core 绑定六项：Definition 身份与语义摘要、精确 `platform_rel
 - **Release 范围声明与精确解析分离**：范围只存在于 Definition；构建物中只存在精确 Release。
 - **Extension 封套五要素**（RV-PP-001 二轮结论）：`extension_id`+版本、目标产品/Release 兼容约束、内容摘要与完整性、发布者签名、Plan 中的精确制品绑定。封套统一这五件事，**不统一载荷语义**。
 - **载荷四类各归其 Owner**：Runtime Plugin→C-PLUGIN；Studio UI Contribution→Studio Contribution API；Template→Template Schema；Standalone Service→候选 Service Payload Profile + 其领域契约。
-- **Build Record 生命周期**（RV-PP-004 结论并补齐失败路径）：F-PIPELINE 是唯一 Operation Coordinator；它在 Operation 开始前建立 Record 草稿；Resolver 成功后、任何下游阶段前，原子闭合不可变 Plan Blob 与 Record 引用，随后累积事实，并在成功、失败、取消或进程丢失时唯一负责定稿。`record_state=draft|finalized` 与 `outcome=succeeded|failed|canceled` 正交；Operation 只有在对应 Record 已以匹配 outcome 定稿后才可进入终态。成功路径必须先封存 Candidate，再把不可变 `candidate_id`、`candidate_ref` 与 `distribution_id` 写入 Record 后定稿；seal 后、成功定稿前崩溃产生的 Candidate 只能进入 quarantine，并以 `failed/process_lost` 收口。成功 Record 是唯一可发布依据，其他终态只留内部审计。
+- **Build Record 生命周期**（RV-PP-004 结论并补齐失败路径）：F-PIPELINE 是唯一 Operation Coordinator；它在 Operation 开始前按可恢复顺序建立 Record 草稿；Resolver 成功后、任何下游阶段前，先持久化并校验不可变 Plan Blob，再追加 Record 引用，引用完整可读后才推进，具体断点恢复见 Application Contract；随后累积事实，并在成功、失败、取消或进程丢失时唯一负责定稿。`record_state=draft|finalized` 与 `outcome=succeeded|failed|canceled` 正交；Operation 只有在对应 Record 已以匹配 outcome 定稿后才可进入终态。成功路径必须先封存 Candidate，再把不可变 `candidate_id`、`candidate_ref` 与 `distribution_id` 写入 Record 后定稿；seal 后、成功定稿前崩溃产生的 Candidate 只能进入 quarantine，并以 `failed/process_lost` 收口。成功 Record 是唯一可发布依据，其他终态只留内部审计。
 - **Variant 与 Distribution 不同一**：同一 Plan Core 必得同一目标中立 `variant_id`；第一阶段一次 Operation 仅有一个 target，target 只进入 Distribution。真实构建环境或工具链可能产生不同产物，因此 Distribution 身份必须额外绑定 target、`payload_manifest_digest` 与 packaging profile。Payload Manifest 是路径/类型/SHA-256/长度的规范化清单并排除 Distribution Manifest 自身与签名。第一阶段 Mock 可以证明字节确定性，不能把它外推为真实工具链已经可重复。
 - **晋升唯一通道**：产品资产变平台资产只能经显式晋升（多产品验证后；准入标准沿袭 OD-PP-08）；共享不是默认。
 
