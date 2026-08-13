@@ -201,7 +201,7 @@ Manifest 携带 Build Record 的**内部定位符**供支持反查；子产品�
 - **来源追溯**：给定现场产品 → Manifest → Build Record 定位符 → Plan → 全部输入哈希；反向：给定平台缺陷 → 受影响 Release → 受影响 Variant/Distribution 清单。
 - **终态与原子可见性**：F-PIPELINE 是 Operation 唯一 Coordinator；Operation 终态当且仅当匹配 outcome 的 Build Record 已定稿。成功路径先把 Distribution 封存进 CandidateStore，再把不可变 Candidate 引用写入并定稿 succeeded Record，最后才允许 Operation 进入 succeeded；两步之间崩溃只会留下不可见、可隔离的 Candidate，不会留下假成功。只有该 succeeded Record 闭合后 F-PUBLISH 才使 Distribution 对外可见。第一阶段文件库使用跨进程单写者租约与发布指针，查询不被写锁阻塞。
 - **升级兼容**：产品升级 = 新 Definition × 新 Release 重新派生；客户 Project/Recipe 迁移完全走 C-PROJECT migration，PEP 域零私有迁移逻辑；Definition 声明 Release 兼容**范围**，派生解析为**精确** Release。
-- **发布不可覆写**：Definition 草稿可以修改；某个 `product_id + product_version + target + release_channel` 首次发布后即绑定精确 Distribution。任何输入或产物变化必须使用新产品版本或新的正式发布键，不得用同版本覆盖现场已经可见的内容。
+- **发布不可覆写**：Definition 草稿可以修改；某个 `product_id + product_version + target + release_channel` 首次发布后即绑定精确 `candidate_id`，并同时记录该 Candidate 的 `distribution_id`。同一发布键不得改绑另一个 Candidate，即使两者的 `distribution_id` 相同。任何输入、Manifest、Build Record 或产物变化必须使用新产品版本或新的正式发布键，不得用同版本覆盖现场已经可见的内容。
 
 ### 8.1 新功能、扩展与产品升级
 

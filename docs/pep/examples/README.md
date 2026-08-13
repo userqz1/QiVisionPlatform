@@ -40,7 +40,7 @@ flowchart LR
 | canceled Record SHA-256 | `5ca853841e8da65ba64e6b23ea9463dc58fc16e33ba8f4228c9a8b66ccb2e184` |
 | process_lost Record SHA-256 | `a3a81dc36930bcbdc4469aca0ab229587a3309dac4df9f7a6aad42c2696ac897` |
 
-这些值必须由测试重新计算，不得只做文本比对。Build Record 哈希删除其 `record_hash` 字段后按 JCS 计算；Manifest Mock 签名删除 `signature`、`signature_algorithm`、`signer_key_id` 后计算。
+这些值必须由测试重新计算，不得只做文本比对。Build Record 哈希删除其 `record_hash` 字段后按 JCS 计算；Manifest Mock 签名只删除 `signature` 后按 JCS 计算，`signature_algorithm` 与 `signer_key_id` 受签名保护。
 
 ## 3. 必须验证的架构断言
 

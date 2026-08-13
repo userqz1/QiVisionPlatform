@@ -16,7 +16,19 @@
 3. Unicode 字符串进入身份投影前统一为 NFC；标识符、枚举和 SemVer 只接受各自 Schema 允许的 ASCII 子集。SemVer 比较遵循语义版本优先级；构建元数据不改变优先级，但完整版本字符串参与对象身份。
 4. 规范相对路径使用 `/`、不得为空、不得以 `/` 或盘符开头、不得包含 `.`/`..` 段、反斜杠或 Unicode 非 NFC 形式。路径身份区分大小写；面向大小写不敏感目标时，若两个路径经目标文件系统大小写折叠后碰撞，校验必须失败。
 5. 有业务顺序的数组保持顺序；集合型数组必须由本契约为每一字段指定排序键。第一阶段固定排序：Capability/Extension/Template 按 `(id, version, digest)`；Artifact/Payload 按规范路径；Contribution 按完整规范字符串；错误/约束按 `rule_id` 或 `constraint_id`。排序键相同但内容不同属于输入冲突，不得依赖稳定排序掩盖。
-6. 任一 ID、摘要、时间戳或签名字段都不得进入生成它自身的投影。每个摘要/ID 在 DTO 中必须携带对应 `*_projection`，不可变 Blob URI 也必须编码投影版本；第一阶段固定为 `pep.definition-semantic/v1`、`pep.definition-source/v1`、`pep.plan-core/v1`、`pep.payload-manifest/v1`、`pep.distribution/v1`、`pep.distribution-manifest/v1`、`pep.candidate/v1`、`pep.build-record/v1`。投影规则变化必须提升版本且不得复用旧摘要。
+6. 任一 ID、摘要、时间戳或签名字段都不得进入生成它自身的投影。独立传输或独立存储的顶层 DTO 必须携带自身 `*_projection`，不可变 Blob URI 也必须编码投影版本；嵌套摘要不重复携带投影字段，而由下表中外层投影的规范性组合版本唯一固定。实现不得脱离该映射自行推断。投影规则或任一被固定的内层投影变化时，必须提升受影响的外层投影版本且不得复用旧摘要。
+
+| 外层 DTO / 投影 | 固定的内层投影 |
+|---|---|
+| Product Definition 打开结果 | `definition_semantic_projection=pep.definition-semantic/v1`；`definition_source_projection=pep.definition-source/v1` |
+| `pep.plan-core/v1` | `pep.definition-semantic/v1` |
+| `pep.payload-manifest/v1` | 每个 payload 的规范路径、类型、SHA-256 与字节长度；不再嵌套其他 PEP 投影 |
+| `pep.distribution/v1` | `pep.plan-core/v1` + `pep.payload-manifest/v1` |
+| `pep.distribution-manifest/v1` | `pep.distribution/v1` + `pep.plan-core/v1` + `pep.payload-manifest/v1` |
+| `pep.candidate/v1` | `pep.distribution/v1` + `pep.distribution-manifest/v1` + Manifest signature bytes |
+| `pep.build-record/v1` | `pep.definition-semantic/v1` + `pep.definition-source/v1` + `pep.plan-core/v1`；成功记录再固定 `pep.payload-manifest/v1`、`pep.distribution/v1`、`pep.distribution-manifest/v1` 与 `pep.candidate/v1` |
+
+第一阶段固定的全部投影版本为 `pep.definition-semantic/v1`、`pep.definition-source/v1`、`pep.plan-core/v1`、`pep.payload-manifest/v1`、`pep.distribution/v1`、`pep.distribution-manifest/v1`、`pep.candidate/v1`、`pep.build-record/v1`。
 
 ## 2. Product Definition：语义摘要与源修订分离
 

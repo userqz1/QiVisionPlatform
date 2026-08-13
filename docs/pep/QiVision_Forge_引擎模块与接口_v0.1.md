@@ -204,13 +204,13 @@ DAG、此表与模块规格必须一致；实现只能以本表声明直接依�
 |---|---|
 | 职责 | **原子可见性**：只从 CandidateStore 读取 sealed Distribution；成功 Record 持久化闭合后才写 ReleaseRepo 可见指针；维护正式发布键不可覆写与持久化幂等台账 |
 | 非职责 | 不重算内容（只发布 F-PACKAGE/F-PROVENANCE 的定稿产物）；不做分发 CDN |
-| 输入 | 定稿 Record + Distribution |
+| 输入 | 精确 `candidate_id`；由 CandidateStore 读取 sealed Candidate，并校验其 succeeded Record 引用、`distribution_id` 与 Manifest 摘要一致 |
 | 输出 | 发布凭据（发布时刻、指针版本）；可见性状态 |
 | 允许依赖 | F-MODEL、F-PACKAGE/F-PROVENANCE 的产物契约；持有 CandidateStore、ReleaseRepo、IdempotencyStore Ports |
 | 禁止依赖 | F-PIPELINE（发布是独立显式动作） |
 | 数据所有权 | 发布库可见性状态 |
-| 错误语义 | 第一阶段 ReleaseRepo 使用**跨进程单写者租约**；第二个 Forge Host 的写请求明确拒绝，查询不受影响。事务失败=整体不可见；失败/取消 Record 不可发布；正式发布键已绑定不同 Distribution 时拒绝；同 `idempotency_key` 配不同 request digest 返回 `IdempotencyConflict`；同 key+digest 重试返回原结果 |
-| 最小测试 | 双进程竞争只有一个写者；断点注入无半发布；失败 Record 拒绝；同版本覆盖拒绝；相同 key+digest 幂等、相同 key+不同 digest 冲突 |
+| 错误语义 | 第一阶段 ReleaseRepo 使用**跨进程单写者租约**；第二个 Forge Host 的写请求明确拒绝，查询不受影响。事务失败=整体不可见；失败/取消 Record 不可发布；正式发布键已绑定不同 `candidate_id` 时拒绝，即使两者 `distribution_id` 相同；同 `idempotency_key` 配不同 request digest 返回 `IdempotencyConflict`；同 key+digest 重试返回原结果 |
+| 最小测试 | 双进程竞争只有一个写者；断点注入无半发布；失败 Record 拒绝；同一发布键绑定不同 Candidate 时拒绝（包括同 Distribution、不同 Candidate）；相同 key+digest 幂等、相同 key+不同 digest 冲突 |
 | AI 可独立实现 | **是** |
 
 ### F-CLI — 命令行前端
@@ -335,7 +335,7 @@ flowchart LR
 | `OperationStore` | Coordinator 状态与 owner lease | compare-and-swap 状态、owner identity/lease/heartbeat、终态不可逆 |
 | `RecordStore` | Build Record 草稿与定稿 | append fact、finalize once、按 ID/hash 读；不决定 outcome |
 | `CandidateStore` | 未发布 sealed Distribution 与 staging quarantine | 以 `candidate_id` 为不可变键执行 seal/read/quarantine/cleanup；同一 `distribution_id` 可有多个不同 Manifest 的 Candidate；Candidate 不等于 Published |
-| `ReleaseRepo` | 已发布对象与正式发布键 | 跨进程 single-writer lease、原子可见指针、不可覆写绑定、只读查询 |
+| `ReleaseRepo` | 已发布对象与正式发布键 | 跨进程 single-writer lease、原子可见指针；正式发布键不可覆写地绑定精确 `candidate_id` 并同时记录其 `distribution_id`；只读查询 |
 | `IdempotencyStore` | 可重试写请求结果 | key + request digest + final response；同 key 异 digest 冲突 |
 | `BuildExecutor` | 外部构建/测试进程 | start/cancel/confirm-exited、stdout/stderr/exit code、process identity |
 | `Signer` | Distribution Manifest 签名 | 输入精确签名投影字节；返回算法、key ID、signature；第一阶段 Mock |

@@ -95,5 +95,6 @@ protected:
 3. P1：统一模块依赖矩阵和 Ports；明确 Resolver 根集合/依赖闭包/tie-break；Plan Blob 进入 Record；文件库跨进程单写者与持久化幂等；第一阶段取消 Waiver、限制单目标；Brand 成为 Template subtype；Workbench 收窄为四个第一阶段工作面；
 4. 示例同步：Payload type/size、真实 Plan/Payload/Distribution/Mock 签名摘要、四种 Record Golden、Capability requires 不再误画为冲突。
 5. 第二轮有限复审发现成功收口仍有一步顺序窗口：现已固定为 `Seal Candidate → 把 candidate_ref 写入并 FinalizeSucceeded Record → Operation=succeeded`；seal 后定稿前崩溃时隔离 Candidate 并以 `failed/process_lost` 收口，禁止生成假成功。
+6. 第三轮有限复审关闭 R2-03/04/05，并把 R2-01/02 收窄为两项：嵌套摘要投影版本与正式发布键绑定。候选现以规范性“外层投影→内层投影”组合版本表唯一固定嵌套摘要版本；正式发布键统一绑定精确 `candidate_id` 并记录 `distribution_id`，同 Distribution 的不同 Candidate 也冲突；示例签名说明同步为只删除 `signature`。
 
 有限复审只允许检查上述 Finding 是否按根因关闭，以及是否新增 P0/P1；不得因排版、标题或证据封装开启新循环。

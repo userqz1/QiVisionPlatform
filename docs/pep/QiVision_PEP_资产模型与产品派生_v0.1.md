@@ -29,7 +29,7 @@ Plan Core 绑定六项：Definition 身份与语义摘要、精确 `platform_rel
 ## 2. 关键不变量（对象级）
 
 - **Definition** 只引用（capability/extension/template/feature ID + Release 兼容**范围**），不内嵌内容；禁止字段（设备地址、工艺阈值、密钥、客户数据、绝对路径、平台仓库 commit）在 F-VALIDATOR 阶段拒绝。
-- **Definition 草稿与正式发布分离**：保存草稿必须使用前一 `definition_source_revision` 做条件写入；语义摘要只供求解与产品身份，不能充当并发令牌。正式发布键 `product_id + product_version + target + release_channel` 一旦绑定 Distribution 就不可覆写。同一版本修改内容可以继续作为未发布草稿存在，但再次正式发布必须提升产品版本或使用新的合法发布键。
+- **Definition 草稿与正式发布分离**：保存草稿必须使用前一 `definition_source_revision` 做条件写入；语义摘要只供求解与产品身份，不能充当并发令牌。正式发布键 `product_id + product_version + target + release_channel` 一旦绑定精确 `candidate_id` 就不可覆写，并同时记录其 `distribution_id`；同一发布键不得改绑另一个 Candidate，即使两者的 `distribution_id` 相同。同一版本修改内容可以继续作为未发布草稿存在，但再次正式发布必须提升产品版本或使用新的合法发布键。
 - **Release 范围声明与精确解析分离**：范围只存在于 Definition；构建物中只存在精确 Release。
 - **Extension 封套五要素**（RV-PP-001 二轮结论）：`extension_id`+版本、目标产品/Release 兼容约束、内容摘要与完整性、发布者签名、Plan 中的精确制品绑定。封套统一这五件事，**不统一载荷语义**。
 - **载荷四类各归其 Owner**：Runtime Plugin→C-PLUGIN；Studio UI Contribution→Studio Contribution API；Template→Template Schema；Standalone Service→候选 Service Payload Profile + 其领域契约。
