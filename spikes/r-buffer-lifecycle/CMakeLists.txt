@@ -20,8 +20,13 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 # on a zh-CN host is 936 and produces C4819 on every file containing a non-ASCII
 # character. Telling the compiler the actual encoding is the fix; stripping the
 # characters would only hide it until someone adds one back.
+# /EHsc is set explicitly rather than relied upon. CMake happens to put it in the
+# default CMAKE_CXX_FLAGS on some hosts, so a build that inherits it silently is not
+# evidence that the target is configured correctly: the test harness throws, and on a
+# host without that default MSVC emits C4530. Stating it makes the guarantee a property
+# of this file instead of a property of the machine. (RV finding 4)
 if(MSVC)
-    set(SPIKE_WARNINGS /W4 /permissive- /utf-8)
+    set(SPIKE_WARNINGS /W4 /permissive- /utf-8 /EHsc)
 else()
     set(SPIKE_WARNINGS -Wall -Wextra -Wpedantic)
 endif()

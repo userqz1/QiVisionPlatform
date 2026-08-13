@@ -43,12 +43,15 @@ inline void stamp(std::span<std::byte> bytes, SlotIndex index, GenerationValue g
 }
 
 // Acquire, stamp and publish one frame. Returns the handle a consumer would hold.
+// Publishing is checked: a helper that ignored the status would hide finding 3.
 inline BufferHandle produce_frame(BufferPool& pool) {
     AcquireResult acquired = pool.acquire_for_write();
     CHECK_EQ(acquired.status, AcquireStatus::Ok);
     const BufferHandle handle = acquired.lease.handle();
     stamp(acquired.lease.bytes(), handle.index, handle.generation);
-    return acquired.lease.publish();
+    const PublishResult published = acquired.lease.publish();
+    CHECK_EQ(published.status, PublishStatus::Ok);
+    return published.handle;
 }
 
 // Acquire, stamp and publish into one specific slot, skipping others.
@@ -61,7 +64,9 @@ inline BufferHandle produce_frame_in_slot(BufferPool& pool, SlotIndex wanted) {
         if (acquired.lease.handle().index == wanted) {
             const BufferHandle handle = acquired.lease.handle();
             stamp(acquired.lease.bytes(), handle.index, handle.generation);
-            result = acquired.lease.publish();
+            const PublishResult published = acquired.lease.publish();
+            CHECK_EQ(published.status, PublishStatus::Ok);
+            result = published.handle;
             break;
         }
         parked.push_back(std::move(acquired.lease));
@@ -86,6 +91,12 @@ inline std::ostream& operator<<(std::ostream& os, AcquireStatus value) {
     return os << to_string(value);
 }
 inline std::ostream& operator<<(std::ostream& os, ReclaimStatus value) {
+    return os << to_string(value);
+}
+inline std::ostream& operator<<(std::ostream& os, PublishStatus value) {
+    return os << to_string(value);
+}
+inline std::ostream& operator<<(std::ostream& os, FaultReportStatus value) {
     return os << to_string(value);
 }
 inline std::ostream& operator<<(std::ostream& os, const BufferHandle& value) {

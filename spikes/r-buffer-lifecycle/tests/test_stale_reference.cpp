@@ -21,7 +21,7 @@ SPIKE_TEST(recycle_advances_generation) {
     const BufferHandle first = produce_frame(pool);
     CHECK_EQ(pool.generation_of(first.index), first.generation);
 
-    CHECK_EQ(pool.recycle_published(first.index), ReclaimStatus::Ok);
+    CHECK_EQ(pool.recycle_published(first), ReclaimStatus::Ok);
     CHECK(pool.generation_of(first.index) > first.generation);
     CHECK_EQ(pool.state_of(first.index), SlotState::Empty);
 }
@@ -29,7 +29,7 @@ SPIKE_TEST(recycle_advances_generation) {
 SPIKE_TEST(old_handle_maps_to_stale_reference) {
     BufferPool pool(single_slot());
     const BufferHandle first = produce_frame(pool);
-    CHECK_EQ(pool.recycle_published(first.index), ReclaimStatus::Ok);
+    CHECK_EQ(pool.recycle_published(first), ReclaimStatus::Ok);
 
     MapResult mapped = pool.map(first);
     CHECK_EQ(mapped.status, MapStatus::StaleReference);
@@ -41,7 +41,7 @@ SPIKE_TEST(stale_handle_never_observes_the_next_frame) {
     BufferPool pool(single_slot());
 
     const BufferHandle first = produce_frame(pool);
-    CHECK_EQ(pool.recycle_published(first.index), ReclaimStatus::Ok);
+    CHECK_EQ(pool.recycle_published(first), ReclaimStatus::Ok);
 
     const BufferHandle second = produce_frame(pool);
     CHECK_EQ(second.index, first.index);          // same slot reused
@@ -63,7 +63,7 @@ SPIKE_TEST(stale_handle_never_observes_the_next_frame) {
 SPIKE_TEST(stale_rejection_is_counted) {
     BufferPool pool(single_slot());
     const BufferHandle first = produce_frame(pool);
-    CHECK_EQ(pool.recycle_published(first.index), ReclaimStatus::Ok);
+    CHECK_EQ(pool.recycle_published(first), ReclaimStatus::Ok);
 
     CHECK_EQ(pool.metrics().stale_map_rejections, 0u);
     (void)pool.map(first);
@@ -109,7 +109,7 @@ SPIKE_TEST(every_superseded_handle_stays_stale) {
     for (int i = 0; i < 8; ++i) {
         const BufferHandle handle = produce_frame(pool);
         history.push_back(handle);
-        CHECK_EQ(pool.recycle_published(handle.index), ReclaimStatus::Ok);
+        CHECK_EQ(pool.recycle_published(handle), ReclaimStatus::Ok);
     }
     const BufferHandle current = produce_frame(pool);
 

@@ -31,6 +31,11 @@ namespace spike {
 using SlotIndex = std::uint32_t;
 using GenerationValue = std::uint64_t;
 
+// Identifies one write occupancy of a slot. Distinct from the generation: abandoning a
+// write lease returns the slot without advancing the generation, so generation alone
+// cannot tell two successive writers apart. (RV finding 3)
+using WriterToken = std::uint64_t;
+
 // ---------------------------------------------------------------------------
 // Handle
 // ---------------------------------------------------------------------------
@@ -70,12 +75,48 @@ enum class MapStatus {
     Ok,
     StaleReference,   // generation mismatch: the slot was recycled under this handle
     NotPublished,     // slot exists at this generation but holds no readable frame
+    SlotSuspect,      // isolation has begun: no NEW capability is issued (RV finding 1)
     SlotQuarantined,
     SlotRetired,
     IndexOutOfRange,
 };
 
 std::string_view to_string(MapStatus status) noexcept;
+
+// Publishing can fail. The slot may have been isolated or reclaimed while the producer
+// was still writing, and a handle that looks successful in that case would describe a
+// frame no reader can ever map. (RV finding 3)
+// Two of these are defensive guards that the current API cannot reach, and they are
+// documented as such rather than covered by tests that only appear to exercise them:
+//
+//   GenerationChanged  - reclamation refuses a slot with a live write lease, so the
+//                        generation cannot move under a live writer
+//                        (see a_slot_with_a_live_write_lease_is_never_reclaimed)
+//   WriterSuperseded   - acquire_for_write only takes Empty slots, so two live leases
+//                        for one tenancy cannot coexist
+//
+// Both become reachable the moment a lease can be rebuilt from a serialized form, which
+// is exactly what a cross-process implementation does. That is why the checks stay.
+enum class PublishStatus {
+    Ok,
+    NoLease,             // the lease was already published or abandoned
+    GenerationChanged,   // guard: the slot was reclaimed under this writer
+    WriterSuperseded,    // guard: another writer occupies the slot now
+    SlotNotFilling,      // isolation changed the state mid-write (reachable)
+};
+
+std::string_view to_string(PublishStatus status) noexcept;
+
+// A liveness event names a tenant, not just a slot. An event that arrives after its
+// tenant is gone must not touch whoever holds the slot now. (RV finding 2)
+enum class FaultReportStatus {
+    Accepted,            // recorded against the named tenant
+    StaleGeneration,     // the event belongs to a previous tenant: ignored
+    NotApplicableState,  // Empty / Filling / Retired: nothing to suspect
+    IndexOutOfRange,
+};
+
+std::string_view to_string(FaultReportStatus status) noexcept;
 
 enum class AcquireStatus {
     Ok,
@@ -91,6 +132,7 @@ enum class ReclaimStatus {
     NotConfirmedDead,    // holder death and mapping closure were not BOTH confirmed
     NotReclaimable,      // wrong state for reclamation
     GenerationExhausted, // slot retired instead of being recycled
+    StaleGeneration,     // the request names a tenant that no longer holds the slot
     IndexOutOfRange,
 };
 
@@ -150,12 +192,15 @@ struct PoolMetrics {
     bool circuit_open{false};
 
     std::uint64_t stale_map_rejections{0};
+    std::uint64_t suspect_map_rejections{0};      // new grants refused after isolation
     std::uint64_t reclaim_denied_active_leases{0};
     std::uint64_t reclaim_denied_unconfirmed{0};
     std::uint64_t acquire_denied_circuit_open{0};
     std::uint64_t acquire_denied_no_free_slot{0};
     std::uint64_t quarantine_events{0};
     std::uint64_t generation_advances{0};
+    std::uint64_t stale_fault_reports_ignored{0};  // late events about departed tenants
+    std::uint64_t publish_rejections{0};           // frames discarded instead of faked
 };
 
 // ---------------------------------------------------------------------------
@@ -184,9 +229,13 @@ struct PoolConfig {
 // ---------------------------------------------------------------------------
 
 class BufferPool;
+struct PublishResult;
 
 // RAII proof that someone is reading. While one exists the slot cannot be recycled,
 // quarantined into reuse, or written.
+//
+// A lease taken BEFORE isolation stays fully readable for its whole life: isolation
+// stops new grants, it does not revoke memory a reader is legitimately holding.
 //
 // Move-only: copying a lease would make the active-reader count meaningless.
 class ReadLease {
@@ -224,20 +273,25 @@ public:
     WriteLease& operator=(WriteLease&& other) noexcept;
     ~WriteLease();
 
-    // Makes the frame visible and returns the handle readers will present.
-    BufferHandle publish() noexcept;
+    // Attempts to make the frame visible. Succeeds only when the generation, the
+    // writer token and the Filling state all still match; otherwise the frame is
+    // discarded and the caller is told why. (RV finding 3)
+    PublishResult publish() noexcept;
     void abandon() noexcept;
 
     [[nodiscard]] bool valid() const noexcept { return pool_ != nullptr; }
     [[nodiscard]] BufferHandle handle() const noexcept { return handle_; }
+    [[nodiscard]] WriterToken token() const noexcept { return token_; }
     [[nodiscard]] std::span<std::byte> bytes() const noexcept { return bytes_; }
 
 private:
     friend class BufferPool;
-    WriteLease(BufferPool* pool, BufferHandle handle, std::span<std::byte> bytes) noexcept;
+    WriteLease(BufferPool* pool, BufferHandle handle, WriterToken token,
+               std::span<std::byte> bytes) noexcept;
 
     BufferPool* pool_{nullptr};
     BufferHandle handle_{};
+    WriterToken token_{0};
     std::span<std::byte> bytes_{};
 };
 
@@ -253,6 +307,14 @@ struct AcquireResult {
 struct MapResult {
     MapStatus status{MapStatus::IndexOutOfRange};
     ReadLease lease{};
+};
+
+struct PublishResult {
+    PublishStatus status{PublishStatus::NoLease};
+    // Meaningful only when status == Ok. Deliberately left default otherwise so a
+    // caller that ignores the status cannot accidentally hand out a usable-looking
+    // handle for a frame that was never published.
+    BufferHandle handle{};
 };
 
 class BufferPool {
@@ -271,16 +333,19 @@ public:
     [[nodiscard]] MapResult map(BufferHandle handle);
 
     // --- lifetime signals (the caller owns the policy; the pool owns the rules) ---
+    //
+    // Every signal names a tenant by BufferHandle, not merely a slot. A late event
+    // about a departed tenant must not touch whoever holds the slot now. (RV finding 2)
 
     // A holder stopped answering. This alone NEVER permits reuse.
-    ReclaimStatus report_holder_unresponsive(SlotIndex index);
+    FaultReportStatus report_holder_unresponsive(BufferHandle handle);
 
     // Both facts confirmed => the slot may be recycled and the generation advanced.
     // Either fact missing => refused.
-    ReclaimStatus confirm_holder_status(SlotIndex index, HolderStatus status);
+    ReclaimStatus confirm_holder_status(BufferHandle handle, HolderStatus status);
 
     // Normal path: producer-side recycle of a published frame nobody is reading.
-    ReclaimStatus recycle_published(SlotIndex index);
+    ReclaimStatus recycle_published(BufferHandle handle);
 
     // --- observation ---
     [[nodiscard]] PoolMetrics metrics() const;
@@ -296,6 +361,7 @@ private:
     struct Slot {
         SlotState state{SlotState::Empty};
         GenerationValue generation{1};
+        WriterToken writer_token{0};
         std::size_t active_read_leases{0};
         bool write_lease_active{false};
         std::uint32_t unresolved_suspicions{0};
@@ -303,8 +369,8 @@ private:
     };
 
     void release_read_lease(SlotIndex index) noexcept;
-    BufferHandle publish_write_lease(SlotIndex index) noexcept;
-    void abandon_write_lease(SlotIndex index) noexcept;
+    PublishResult publish_write_lease(BufferHandle handle, WriterToken token) noexcept;
+    void abandon_write_lease(BufferHandle handle, WriterToken token) noexcept;
 
     // Requires lock_ held.
     [[nodiscard]] std::size_t capacity_lost_locked() const noexcept;
@@ -314,6 +380,7 @@ private:
     PoolConfig config_;
     mutable std::mutex lock_;
     std::vector<Slot> slots_;
+    WriterToken next_writer_token_{1};
     PoolMetrics counters_{};
 };
 

@@ -37,7 +37,7 @@ Empty ──acquire_for_write──► Filling ──publish──► Published
   │                             │ (generation 不变)   │ (generation++)
   └─────────────────────────────┴────────────────────┘
 
-Published/Filling ──report_holder_unresponsive──► Suspect ──(重复)──► Quarantined
+Filling/Published ──report_holder_unresponsive──► Suspect ──(重复)──► Quarantined
                                                      │                    │
                           confirm(process_dead && mapping_closed)         │
                                                      └────────┬───────────┘
@@ -47,18 +47,38 @@ Published/Filling ──report_holder_unresponsive──► Suspect ──(重�
 任意状态 ──generation 耗尽──► Retired（永久离池，计入容量损失）
 ```
 
-`Suspect` 与 `Quarantined` **都不可复用**。二者的区别只是容量是否已被计损。
+`Suspect` 与 `Quarantined` **都不可复用，也都不再发放新能力**。二者的区别只是容量是否已被计损。
+
+### 隔离 ≠ 撤销
+
+进入 `Suspect` 后：
+
+- **新的 `map()` 被拒绝**（`MapStatus::SlotSuspect`）—— DM-4 要求先隔离，隔离的含义就是停止发放新能力；
+- **隔离前已取得的 `ReadLease` 完整有效** —— 槽位存储在构造时一次性分配、永不重分配，因此已发出的 span 在整个租约期内保持有效；
+- 该租约仍然阻止回收，所以隔离没有偷偷释放槽位。
+
+生产者也是持有者：写入途中被隔离的槽位，其 `WriteLease` 无法再发布（`PublishStatus::SlotNotFilling`），半写的帧被丢弃而不是变成可见帧。
+
+### 每个生命周期信号都指名租户
+
+`report_holder_unresponsive` / `confirm_holder_status` / `recycle_published` 全部接受 `BufferHandle` 而非裸 `SlotIndex`。迟到的事件指名的是已经离开的租户，会被 `StaleGeneration` 拒绝，不会波及当前租户。`Empty`/`Retired` 无租户可指控，返回 `NotApplicableState`。
 
 ## 验证的五条断言
 
 | # | 断言 | 主要测试 |
 |---|---|---|
 | 1 | 槽位复用后 generation 增加；旧 Handle 映射返回 `StaleReference`，**绝不读到下一帧** | `stale_handle_never_observes_the_next_frame` |
-| 2 | 存在活跃 ReadLease/写租约时不得回收或复用 | `recycle_denied_while_a_reader_holds_the_slot`、`confirmed_death_still_denied_while_local_reader_active` |
-| 3 | 心跳超时只进入 suspect/quarantine，**不能单凭超时复用** | `unresponsive_report_never_reports_ok`、`suspect_slot_is_never_handed_out_again` |
+| 2 | 存在活跃 ReadLease/写租约时不得回收或复用 | `recycle_denied_while_a_reader_holds_the_slot`、`a_slot_with_a_live_write_lease_is_never_reclaimed` |
+| 3 | 心跳超时只进入 suspect/quarantine，**不能单凭超时复用**；隔离后停止发放新能力 | `unresponsive_report_records_but_never_reclaims`、`suspect_slot_refuses_new_map`、`lease_taken_before_suspicion_survives_isolation` |
 | 4 | 只有 `process_dead && mapping_closed` 同时成立才允许回收并推进 generation | `process_dead_alone_is_refused`、`mapping_closed_alone_is_refused` |
 | 5 | 重复未确认故障形成有界 quarantine、容量损失指标和熔断，**不得借用掩盖损失** | `open_circuit_refuses_instead_of_borrowing`、`total_slot_count_never_grows` |
 | 6 | 并发与负向覆盖，含 generation 回绕策略入口 | `concurrent_readers_never_observe_a_foreign_generation`、`slot_retires_instead_of_wrapping` |
+| 7 | 迟到的生命周期事件不得污染新租户 | `late_fault_report_does_not_touch_the_new_tenant`、`concurrent_late_reports_never_disturb_the_current_tenant` |
+| 8 | 状态改变后 publish 必须显式失败，不得返回"看似成功"的句柄 | `producer_isolated_mid_write_cannot_publish` |
+
+### 三个刻意不覆盖的分支
+
+`PublishStatus` 里 `GenerationChanged` 和 `WriterSuperseded` 通过当前 API **不可达**，原因分别是"回收拒绝带活跃写租约的槽位"和"两个活跃写租约不可能共存于同一租期"。它们被保留为防御性检查（跨进程实现从序列化形式重建租约时就会可达），但**不写假装覆盖它们的测试**。不可达的原因本身由 `a_slot_with_a_live_write_lease_is_never_reclaimed` 断言。
 
 ### 为什么断言在字节上，不在状态码上
 
@@ -97,7 +117,9 @@ Linux/GCC/Clang 应当同样可构建（仅用标准库与 `Threads::Threads`）
 python tools/mutation_check.py
 ```
 
-存活的变异 = 套件有洞。当前 6/6 全部被捕获，原始输出见 `evidence/mutation-check.log`。
+存活的变异 = 套件有洞。**锚点失效也算失败** —— 代码移动导致变异没被应用时，静默计入"已捕获"正是这个工具该防的假保证。
+
+当前 12/12 全部被捕获，原始输出见 `evidence/05-mutation-check.log`。其中 M7～M12 是本轮复审 Finding 对应的变异。
 
 ## 目录
 

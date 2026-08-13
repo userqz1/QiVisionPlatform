@@ -33,13 +33,13 @@ SPIKE_TEST(slot_retires_instead_of_wrapping) {
     CHECK_EQ(pool.generation_of(0), 1u);
 
     const BufferHandle g1 = produce_frame(pool);
-    CHECK_EQ(pool.recycle_published(g1.index), ReclaimStatus::Ok);   // -> generation 2
+    CHECK_EQ(pool.recycle_published(g1), ReclaimStatus::Ok);   // -> generation 2
     const BufferHandle g2 = produce_frame(pool);
-    CHECK_EQ(pool.recycle_published(g2.index), ReclaimStatus::Ok);   // -> generation 3
+    CHECK_EQ(pool.recycle_published(g2), ReclaimStatus::Ok);   // -> generation 3
     CHECK_EQ(pool.generation_of(0), 3u);
 
     const BufferHandle g3 = produce_frame(pool);
-    CHECK_EQ(pool.recycle_published(g3.index), ReclaimStatus::GenerationExhausted);
+    CHECK_EQ(pool.recycle_published(g3), ReclaimStatus::GenerationExhausted);
 
     CHECK_EQ(pool.state_of(0), SlotState::Retired);
     CHECK_EQ(pool.generation_of(0), 3u);  // did NOT wrap back to 1
@@ -48,7 +48,7 @@ SPIKE_TEST(slot_retires_instead_of_wrapping) {
 SPIKE_TEST(retired_slot_is_never_handed_out_again) {
     BufferPool pool(exhausting_pool(1));
     const BufferHandle first = produce_frame(pool);
-    CHECK_EQ(pool.recycle_published(first.index), ReclaimStatus::GenerationExhausted);
+    CHECK_EQ(pool.recycle_published(first), ReclaimStatus::GenerationExhausted);
     CHECK_EQ(pool.state_of(0), SlotState::Retired);
 
     for (int attempt = 0; attempt < 4; ++attempt) {
@@ -64,9 +64,9 @@ SPIKE_TEST(first_epoch_handle_never_matches_a_retired_slot) {
     const BufferHandle epoch_one = produce_frame(pool);
     CHECK_EQ(epoch_one.generation, 1u);
 
-    CHECK_EQ(pool.recycle_published(epoch_one.index), ReclaimStatus::Ok);
+    CHECK_EQ(pool.recycle_published(epoch_one), ReclaimStatus::Ok);
     const BufferHandle epoch_two = produce_frame(pool);
-    CHECK_EQ(pool.recycle_published(epoch_two.index), ReclaimStatus::GenerationExhausted);
+    CHECK_EQ(pool.recycle_published(epoch_two), ReclaimStatus::GenerationExhausted);
 
     MapResult mapped = pool.map(epoch_one);
     CHECK(mapped.status != MapStatus::Ok);
@@ -77,7 +77,7 @@ SPIKE_TEST(first_epoch_handle_never_matches_a_retired_slot) {
 SPIKE_TEST(retired_slot_rejects_its_own_last_handle) {
     BufferPool pool(exhausting_pool(1));
     const BufferHandle last = produce_frame(pool);
-    CHECK_EQ(pool.recycle_published(last.index), ReclaimStatus::GenerationExhausted);
+    CHECK_EQ(pool.recycle_published(last), ReclaimStatus::GenerationExhausted);
 
     // Same generation, but the slot is gone: the reason must say retired, not stale.
     MapResult mapped = pool.map(last);
@@ -87,7 +87,7 @@ SPIKE_TEST(retired_slot_rejects_its_own_last_handle) {
 SPIKE_TEST(retirement_is_charged_to_capacity) {
     BufferPool pool(exhausting_pool(1, 2));
     const BufferHandle handle = produce_frame_in_slot(pool, 0);
-    CHECK_EQ(pool.recycle_published(handle.index), ReclaimStatus::GenerationExhausted);
+    CHECK_EQ(pool.recycle_published(handle), ReclaimStatus::GenerationExhausted);
 
     const PoolMetrics metrics = pool.metrics();
     CHECK_EQ(metrics.retired_slots, 1u);
@@ -103,10 +103,10 @@ SPIKE_TEST(confirmed_reclaim_at_the_boundary_also_retires) {
     BufferPool pool(config);
 
     const BufferHandle handle = produce_frame(pool);
-    (void)pool.report_holder_unresponsive(handle.index);
+    (void)pool.report_holder_unresponsive(handle);
     CHECK_EQ(pool.state_of(handle.index), SlotState::Suspect);
 
-    CHECK_EQ(pool.confirm_holder_status(handle.index, HolderStatus{true, true}),
+    CHECK_EQ(pool.confirm_holder_status(handle, HolderStatus{true, true}),
              ReclaimStatus::GenerationExhausted);
     CHECK_EQ(pool.state_of(handle.index), SlotState::Retired);
     CHECK_EQ(pool.generation_of(handle.index), 1u);
@@ -115,7 +115,7 @@ SPIKE_TEST(confirmed_reclaim_at_the_boundary_also_retires) {
 SPIKE_TEST(retirement_does_not_count_as_a_generation_advance) {
     BufferPool pool(exhausting_pool(1));
     const BufferHandle handle = produce_frame(pool);
-    CHECK_EQ(pool.recycle_published(handle.index), ReclaimStatus::GenerationExhausted);
+    CHECK_EQ(pool.recycle_published(handle), ReclaimStatus::GenerationExhausted);
     CHECK_EQ(pool.metrics().generation_advances, 0u);
 }
 

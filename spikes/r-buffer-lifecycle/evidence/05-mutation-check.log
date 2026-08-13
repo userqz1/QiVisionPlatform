@@ -4,10 +4,16 @@ baseline: all tests pass
 
 M1-stale-check-removed           CAUGHT by 7 test(s)
 M2-active-lease-check-removed    CAUGHT by 5 test(s)
-M3-timeout-reclaims              CAUGHT by 22 test(s)
+M3-timeout-reclaims              CAUGHT by 28 test(s)
 M4-confirmation-uses-or          CAUGHT by 2 test(s)
 M5-circuit-breaker-ignored       CAUGHT by 2 test(s)
 M6-generation-wraps              CAUGHT by 7 test(s)
+M7-suspect-still-grants-leases   CAUGHT by 4 test(s)
+M8-fault-report-ignores-generation CAUGHT
+M9-fault-report-accepts-any-state CAUGHT by 1 test(s)
+M10-publish-always-succeeds      CAUGHT by 3 test(s)
+M11-recycle-ignores-generation   CAUGHT by 1 test(s)
+M12-confirmation-ignores-generation CAUGHT by 1 test(s)
 
 === summary ===
 
@@ -32,12 +38,12 @@ M2-active-lease-check-removed  [CAUGHT]
 M3-timeout-reclaims  [CAUGHT]
   claim 3: unresponsiveness alone must never reclaim
     - confirmed_death_still_denied_while_local_reader_active
-    - unresponsive_report_never_reports_ok
+    - unresponsive_report_records_but_never_reclaims
     - unresponsive_moves_published_slot_to_suspect
     - suspect_slot_is_never_handed_out_again
-    - suspect_slot_remains_readable_at_its_own_generation
-    - repeated_suspicion_escalates_to_quarantine
-    ... and 16 more
+    - suspect_slot_refuses_new_map
+    - lease_taken_before_suspicion_survives_isolation
+    ... and 22 more
 
 M4-confirmation-uses-or  [CAUGHT]
   claim 4: BOTH process_dead and mapping_closed are required
@@ -59,6 +65,34 @@ M6-generation-wraps  [CAUGHT]
     - confirmed_reclaim_at_the_boundary_also_retires
     ... and 1 more
 
-6/6 mutations caught
+M7-suspect-still-grants-leases  [CAUGHT]
+  RV finding 1: isolation must stop NEW capability (the original defect)
+    - suspect_slot_refuses_new_map
+    - lease_taken_before_suspicion_survives_isolation
+    - escalation_to_quarantine_keeps_refusing_new_map
+    - producer_isolated_mid_write_cannot_publish
+
+M8-fault-report-ignores-generation  [CAUGHT]
+  RV finding 2: a late event must not accuse the current tenant
+
+M9-fault-report-accepts-any-state  [CAUGHT]
+  RV finding 2: Empty and Retired have no holder to suspect
+    - fault_report_on_an_empty_slot_is_refused
+
+M10-publish-always-succeeds  [CAUGHT]
+  RV finding 3: publishing must fail when the slot changed mid-write
+    - producer_isolated_mid_write_cannot_publish
+    - producer_isolated_into_quarantine_cannot_publish
+    - a_slot_with_a_live_write_lease_is_never_reclaimed
+
+M11-recycle-ignores-generation  [CAUGHT]
+  RV finding 2: a late recycle must not retire the current tenant
+    - late_recycle_request_does_not_retire_the_new_tenant
+
+M12-confirmation-ignores-generation  [CAUGHT]
+  RV finding 2: confirming a departed tenant must not reclaim the current one
+    - late_confirmation_does_not_reclaim_the_new_tenant
+
+12/12 mutations caught
 MUTATION CHECK: OK
 exit_code=0

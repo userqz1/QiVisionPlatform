@@ -29,11 +29,33 @@ std::string_view to_string(MapStatus status) noexcept {
         case MapStatus::Ok:              return "Ok";
         case MapStatus::StaleReference:  return "StaleReference";
         case MapStatus::NotPublished:    return "NotPublished";
+        case MapStatus::SlotSuspect:     return "SlotSuspect";
         case MapStatus::SlotQuarantined: return "SlotQuarantined";
         case MapStatus::SlotRetired:     return "SlotRetired";
         case MapStatus::IndexOutOfRange: return "IndexOutOfRange";
     }
     return "<unknown MapStatus>";
+}
+
+std::string_view to_string(PublishStatus status) noexcept {
+    switch (status) {
+        case PublishStatus::Ok:                return "Ok";
+        case PublishStatus::NoLease:           return "NoLease";
+        case PublishStatus::GenerationChanged: return "GenerationChanged";
+        case PublishStatus::WriterSuperseded:  return "WriterSuperseded";
+        case PublishStatus::SlotNotFilling:    return "SlotNotFilling";
+    }
+    return "<unknown PublishStatus>";
+}
+
+std::string_view to_string(FaultReportStatus status) noexcept {
+    switch (status) {
+        case FaultReportStatus::Accepted:           return "Accepted";
+        case FaultReportStatus::StaleGeneration:    return "StaleGeneration";
+        case FaultReportStatus::NotApplicableState: return "NotApplicableState";
+        case FaultReportStatus::IndexOutOfRange:    return "IndexOutOfRange";
+    }
+    return "<unknown FaultReportStatus>";
 }
 
 std::string_view to_string(AcquireStatus status) noexcept {
@@ -52,6 +74,7 @@ std::string_view to_string(ReclaimStatus status) noexcept {
         case ReclaimStatus::NotConfirmedDead:    return "NotConfirmedDead";
         case ReclaimStatus::NotReclaimable:      return "NotReclaimable";
         case ReclaimStatus::GenerationExhausted: return "GenerationExhausted";
+        case ReclaimStatus::StaleGeneration:     return "StaleGeneration";
         case ReclaimStatus::IndexOutOfRange:     return "IndexOutOfRange";
     }
     return "<unknown ReclaimStatus>";
@@ -94,13 +117,14 @@ void ReadLease::release() noexcept {
 // WriteLease
 // ---------------------------------------------------------------------------
 
-WriteLease::WriteLease(BufferPool* pool, BufferHandle handle,
+WriteLease::WriteLease(BufferPool* pool, BufferHandle handle, WriterToken token,
                        std::span<std::byte> bytes) noexcept
-    : pool_(pool), handle_(handle), bytes_(bytes) {}
+    : pool_(pool), handle_(handle), token_(token), bytes_(bytes) {}
 
 WriteLease::WriteLease(WriteLease&& other) noexcept
     : pool_(std::exchange(other.pool_, nullptr)),
       handle_(other.handle_),
+      token_(other.token_),
       bytes_(std::exchange(other.bytes_, {})) {}
 
 WriteLease& WriteLease::operator=(WriteLease&& other) noexcept {
@@ -108,6 +132,7 @@ WriteLease& WriteLease::operator=(WriteLease&& other) noexcept {
         abandon();
         pool_ = std::exchange(other.pool_, nullptr);
         handle_ = other.handle_;
+        token_ = other.token_;
         bytes_ = std::exchange(other.bytes_, {});
     }
     return *this;
@@ -117,19 +142,19 @@ WriteLease& WriteLease::operator=(WriteLease&& other) noexcept {
 // advancing the generation: no reader ever saw this frame, so no handle can be stale.
 WriteLease::~WriteLease() { abandon(); }
 
-BufferHandle WriteLease::publish() noexcept {
+PublishResult WriteLease::publish() noexcept {
     if (pool_ == nullptr) {
-        return {};
+        return {PublishStatus::NoLease, {}};
     }
-    const BufferHandle published = pool_->publish_write_lease(handle_.index);
+    const PublishResult result = pool_->publish_write_lease(handle_, token_);
     pool_ = nullptr;
     bytes_ = {};
-    return published;
+    return result;
 }
 
 void WriteLease::abandon() noexcept {
     if (pool_ != nullptr) {
-        pool_->abandon_write_lease(handle_.index);
+        pool_->abandon_write_lease(handle_, token_);
         pool_ = nullptr;
         bytes_ = {};
     }
@@ -175,9 +200,11 @@ AcquireResult BufferPool::acquire_for_write() {
         }
         slot.state = SlotState::Filling;
         slot.write_lease_active = true;
+        slot.writer_token = next_writer_token_++;
         const BufferHandle handle{index, slot.generation};
         return {AcquireStatus::Ok,
-                WriteLease{this, handle, std::span<std::byte>{slot.storage}}};
+                WriteLease{this, handle, slot.writer_token,
+                           std::span<std::byte>{slot.storage}}};
     }
 
     ++counters_.acquire_denied_no_free_slot;
@@ -200,6 +227,14 @@ MapResult BufferPool::map(BufferHandle handle) {
     }
 
     switch (slot.state) {
+        case SlotState::Suspect:
+            // Isolation has begun. DM-4 requires isolating first and reclaiming only
+            // after confirmation, so the slot must stop issuing NEW capability here.
+            // Leases taken before this point keep working — see the storage lifetime
+            // note in release_read_lease — because isolation is not revocation.
+            // (RV finding 1: this used to fall through and grant new leases.)
+            ++counters_.suspect_map_rejections;
+            return {MapStatus::SlotSuspect, ReadLease{}};
         case SlotState::Quarantined:
             return {MapStatus::SlotQuarantined, ReadLease{}};
         case SlotState::Retired:
@@ -208,10 +243,6 @@ MapResult BufferPool::map(BufferHandle handle) {
         case SlotState::Filling:
             return {MapStatus::NotPublished, ReadLease{}};
         case SlotState::Published:
-        case SlotState::Suspect:
-            // Suspect stays readable on purpose: suspicion is about the *holder*, not
-            // about the bytes. Downgrading a live reader would be the mirror image of
-            // the bug this models.
             break;
     }
 
@@ -220,6 +251,8 @@ MapResult BufferPool::map(BufferHandle handle) {
             ReadLease{this, handle, std::span<const std::byte>{slot.storage}}};
 }
 
+// Slot storage is sized once at construction and never reallocated, so a span handed
+// to a reader stays valid for the whole lease even after the slot is isolated.
 void BufferPool::release_read_lease(SlotIndex index) noexcept {
     std::lock_guard guard(lock_);
     if (index >= slots_.size()) {
@@ -231,25 +264,51 @@ void BufferPool::release_read_lease(SlotIndex index) noexcept {
     }
 }
 
-BufferHandle BufferPool::publish_write_lease(SlotIndex index) noexcept {
+// Publishing is not unconditional. The slot can be isolated or reclaimed while the
+// producer is still writing, and returning a handle in that case would describe a frame
+// no reader can ever map. (RV finding 3)
+PublishResult BufferPool::publish_write_lease(BufferHandle handle,
+                                              WriterToken token) noexcept {
     std::lock_guard guard(lock_);
-    if (index >= slots_.size()) {
-        return {};
+    if (handle.index >= slots_.size()) {
+        ++counters_.publish_rejections;
+        return {PublishStatus::NoLease, {}};
     }
-    Slot& slot = slots_[index];
+    Slot& slot = slots_[handle.index];
+
+    if (slot.generation != handle.generation) {
+        // The slot was reclaimed under this writer; the bytes belong to nobody.
+        ++counters_.publish_rejections;
+        return {PublishStatus::GenerationChanged, {}};
+    }
+    if (slot.writer_token != token) {
+        ++counters_.publish_rejections;
+        return {PublishStatus::WriterSuperseded, {}};
+    }
+    if (slot.state != SlotState::Filling) {
+        // Isolation or reclamation happened mid-write. The write lease is given up,
+        // but the frame is discarded rather than published.
+        slot.write_lease_active = false;
+        ++counters_.publish_rejections;
+        return {PublishStatus::SlotNotFilling, {}};
+    }
+
     slot.write_lease_active = false;
-    if (slot.state == SlotState::Filling) {
-        slot.state = SlotState::Published;
-    }
-    return BufferHandle{index, slot.generation};
+    slot.state = SlotState::Published;
+    return {PublishStatus::Ok, BufferHandle{handle.index, slot.generation}};
 }
 
-void BufferPool::abandon_write_lease(SlotIndex index) noexcept {
+void BufferPool::abandon_write_lease(BufferHandle handle, WriterToken token) noexcept {
     std::lock_guard guard(lock_);
-    if (index >= slots_.size()) {
+    if (handle.index >= slots_.size()) {
         return;
     }
-    Slot& slot = slots_[index];
+    Slot& slot = slots_[handle.index];
+
+    // Only the current writer of the current tenancy may release the slot.
+    if (slot.generation != handle.generation || slot.writer_token != token) {
+        return;
+    }
     slot.write_lease_active = false;
     if (slot.state == SlotState::Filling) {
         // No reader could have seen this frame, so the generation does not move.
@@ -274,13 +333,18 @@ ReclaimStatus BufferPool::advance_generation_locked(Slot& slot) noexcept {
     return ReclaimStatus::Ok;
 }
 
-ReclaimStatus BufferPool::recycle_published(SlotIndex index) {
+ReclaimStatus BufferPool::recycle_published(BufferHandle handle) {
     std::lock_guard guard(lock_);
-    if (index >= slots_.size()) {
+    if (handle.index >= slots_.size()) {
         return ReclaimStatus::IndexOutOfRange;
     }
-    Slot& slot = slots_[index];
+    Slot& slot = slots_[handle.index];
 
+    // A recycle request names the tenant it means to retire. A late request must not
+    // recycle whoever holds the slot now. (RV finding 2, same hazard class)
+    if (slot.generation != handle.generation) {
+        return ReclaimStatus::StaleGeneration;
+    }
     if (slot.state != SlotState::Published) {
         return ReclaimStatus::NotReclaimable;
     }
@@ -293,44 +357,58 @@ ReclaimStatus BufferPool::recycle_published(SlotIndex index) {
     return advance_generation_locked(slot);
 }
 
-ReclaimStatus BufferPool::report_holder_unresponsive(SlotIndex index) {
+FaultReportStatus BufferPool::report_holder_unresponsive(BufferHandle handle) {
     std::lock_guard guard(lock_);
-    if (index >= slots_.size()) {
-        return ReclaimStatus::IndexOutOfRange;
+    if (handle.index >= slots_.size()) {
+        return FaultReportStatus::IndexOutOfRange;
     }
-    Slot& slot = slots_[index];
+    Slot& slot = slots_[handle.index];
 
-    if (slot.state == SlotState::Retired) {
-        return ReclaimStatus::NotReclaimable;
+    // A liveness event is about one tenant. Arriving late, it must not accuse whoever
+    // holds the slot now, and it must not accumulate against an empty slot.
+    // (RV finding 2: this used to key on SlotIndex alone.)
+    if (slot.generation != handle.generation) {
+        ++counters_.stale_fault_reports_ignored;
+        return FaultReportStatus::StaleGeneration;
+    }
+    // A slot must have a tenant for the report to be about someone. Empty has none and
+    // Retired is gone. Filling DOES have one - the producer - and a producer that dies
+    // mid-write is precisely the cross-process case DM-4 is concerned with, so it is
+    // isolated like any other unresponsive holder. Its write lease can then no longer
+    // publish; see publish_write_lease.
+    if (slot.state == SlotState::Empty || slot.state == SlotState::Retired) {
+        ++counters_.stale_fault_reports_ignored;
+        return FaultReportStatus::NotApplicableState;
     }
 
     ++slot.unresolved_suspicions;
-
-    if (slot.state == SlotState::Published || slot.state == SlotState::Filling) {
-        slot.state = SlotState::Suspect;
-    }
+    slot.state = SlotState::Suspect;
 
     // Repeated unresolved suspicion escalates to a bounded quarantine. The slot is
     // still not reusable — quarantine is where capacity loss becomes visible, not a
     // back door to reuse.
-    if (slot.state == SlotState::Suspect &&
-        slot.unresolved_suspicions >= config_.suspicion_limit_before_quarantine) {
+    if (slot.unresolved_suspicions >= config_.suspicion_limit_before_quarantine) {
         slot.state = SlotState::Quarantined;
         ++counters_.quarantine_events;
     }
 
-    // Never Ok: unresponsiveness alone is not evidence that reuse is safe.
+    // Never a reclamation: unresponsiveness alone is not evidence that reuse is safe.
     ++counters_.reclaim_denied_unconfirmed;
-    return ReclaimStatus::NotConfirmedDead;
+    return FaultReportStatus::Accepted;
 }
 
-ReclaimStatus BufferPool::confirm_holder_status(SlotIndex index, HolderStatus status) {
+ReclaimStatus BufferPool::confirm_holder_status(BufferHandle handle, HolderStatus status) {
     std::lock_guard guard(lock_);
-    if (index >= slots_.size()) {
+    if (handle.index >= slots_.size()) {
         return ReclaimStatus::IndexOutOfRange;
     }
-    Slot& slot = slots_[index];
+    Slot& slot = slots_[handle.index];
 
+    // Confirming the death of a departed tenant must not reclaim the current one.
+    if (slot.generation != handle.generation) {
+        ++counters_.stale_fault_reports_ignored;
+        return ReclaimStatus::StaleGeneration;
+    }
     if (slot.state != SlotState::Suspect && slot.state != SlotState::Quarantined) {
         return ReclaimStatus::NotReclaimable;
     }

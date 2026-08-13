@@ -26,7 +26,7 @@ SPIKE_TEST(recycle_denied_while_a_reader_holds_the_slot) {
     CHECK_EQ(reader.status, MapStatus::Ok);
     CHECK_EQ(pool.active_read_leases(handle.index), 1u);
 
-    CHECK_EQ(pool.recycle_published(handle.index), ReclaimStatus::ActiveLeases);
+    CHECK_EQ(pool.recycle_published(handle), ReclaimStatus::ActiveLeases);
     CHECK_EQ(pool.generation_of(handle.index), handle.generation);
     CHECK_EQ(pool.state_of(handle.index), SlotState::Published);
 }
@@ -38,11 +38,11 @@ SPIKE_TEST(recycle_allowed_once_the_last_reader_releases) {
     {
         MapResult reader = pool.map(handle);
         CHECK_EQ(reader.status, MapStatus::Ok);
-        CHECK_EQ(pool.recycle_published(handle.index), ReclaimStatus::ActiveLeases);
+        CHECK_EQ(pool.recycle_published(handle), ReclaimStatus::ActiveLeases);
     }  // lease released here
 
     CHECK_EQ(pool.active_read_leases(handle.index), 0u);
-    CHECK_EQ(pool.recycle_published(handle.index), ReclaimStatus::Ok);
+    CHECK_EQ(pool.recycle_published(handle), ReclaimStatus::Ok);
 }
 
 SPIKE_TEST(every_reader_must_release_before_reuse) {
@@ -59,10 +59,10 @@ SPIKE_TEST(every_reader_must_release_before_reuse) {
 
     while (readers.size() > 1) {
         readers.pop_back();
-        CHECK_EQ(pool.recycle_published(handle.index), ReclaimStatus::ActiveLeases);
+        CHECK_EQ(pool.recycle_published(handle), ReclaimStatus::ActiveLeases);
     }
     readers.clear();
-    CHECK_EQ(pool.recycle_published(handle.index), ReclaimStatus::Ok);
+    CHECK_EQ(pool.recycle_published(handle), ReclaimStatus::Ok);
 }
 
 // The bytes a reader already holds must stay its own frame for the whole lease, even
@@ -75,7 +75,7 @@ SPIKE_TEST(readers_bytes_stay_stable_under_recycle_pressure) {
     CHECK_EQ(reader.status, MapStatus::Ok);
 
     for (int attempt = 0; attempt < 16; ++attempt) {
-        CHECK_EQ(pool.recycle_published(handle.index), ReclaimStatus::ActiveLeases);
+        CHECK_EQ(pool.recycle_published(handle), ReclaimStatus::ActiveLeases);
         CHECK(matches_canary(reader.lease.bytes(), handle.index, handle.generation));
     }
 }
@@ -89,8 +89,8 @@ SPIKE_TEST(confirmed_death_still_denied_while_local_reader_active) {
     MapResult reader = pool.map(handle);
     CHECK_EQ(reader.status, MapStatus::Ok);
 
-    CHECK_EQ(pool.report_holder_unresponsive(handle.index), ReclaimStatus::NotConfirmedDead);
-    CHECK_EQ(pool.confirm_holder_status(handle.index, HolderStatus{true, true}),
+    CHECK_EQ(pool.report_holder_unresponsive(handle), FaultReportStatus::Accepted);
+    CHECK_EQ(pool.confirm_holder_status(handle, HolderStatus{true, true}),
              ReclaimStatus::ActiveLeases);
     CHECK_EQ(pool.generation_of(handle.index), handle.generation);
 
@@ -103,7 +103,7 @@ SPIKE_TEST(write_lease_blocks_reclaim) {
     CHECK_EQ(acquired.status, AcquireStatus::Ok);
 
     // Filling is not a reclaimable state to begin with.
-    CHECK_EQ(pool.recycle_published(acquired.lease.handle().index),
+    CHECK_EQ(pool.recycle_published(acquired.lease.handle()),
              ReclaimStatus::NotReclaimable);
     CHECK_EQ(pool.state_of(0), SlotState::Filling);
 }
@@ -137,7 +137,7 @@ SPIKE_TEST(explicit_release_is_idempotent) {
     mapped.lease.release();
 
     CHECK_EQ(pool.active_read_leases(handle.index), 0u);
-    CHECK_EQ(pool.recycle_published(handle.index), ReclaimStatus::Ok);
+    CHECK_EQ(pool.recycle_published(handle), ReclaimStatus::Ok);
 }
 
 }  // namespace

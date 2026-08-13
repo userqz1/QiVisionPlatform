@@ -24,7 +24,7 @@ PoolConfig pool_of(std::size_t slots, std::size_t circuit_threshold) {
 // Drive one slot into quarantine and return the handle that was lost with it.
 BufferHandle quarantine_one_slot(BufferPool& pool) {
     const BufferHandle handle = produce_frame(pool);
-    (void)pool.report_holder_unresponsive(handle.index);
+    (void)pool.report_holder_unresponsive(handle);
     CHECK_EQ(pool.state_of(handle.index), SlotState::Quarantined);
     return handle;
 }
@@ -79,10 +79,17 @@ SPIKE_TEST(total_slot_count_never_grows) {
     BufferPool pool(pool_of(declared, 2));
     CHECK_EQ(pool.total_slots(), declared);
 
+    // Whichever slot each round happens to get, degrading it must not cause the pool
+    // to grow. A slot lost in an earlier round stays lost, so later rounds legitimately
+    // find fewer slots available - that is the loss being reported rather than hidden.
     for (int round = 0; round < 3; ++round) {
-        (void)pool.acquire_for_write();
-        (void)pool.report_holder_unresponsive(0);
-        (void)pool.confirm_holder_status(0, HolderStatus{true, false});
+        AcquireResult acquired = pool.acquire_for_write();
+        if (acquired.status == AcquireStatus::Ok) {
+            const PublishResult published = acquired.lease.publish();
+            CHECK_EQ(published.status, PublishStatus::Ok);
+            (void)pool.report_holder_unresponsive(published.handle);
+            (void)pool.confirm_holder_status(published.handle, HolderStatus{true, false});
+        }
         CHECK_EQ(pool.metrics().total_slots, declared);
         CHECK_EQ(pool.total_slots(), declared);
     }
@@ -101,7 +108,7 @@ SPIKE_TEST(capacity_returns_and_circuit_closes_after_confirmation) {
     CHECK(pool.metrics().circuit_open);
     CHECK_EQ(pool.acquire_for_write().status, AcquireStatus::CircuitOpen);
 
-    CHECK_EQ(pool.confirm_holder_status(first.index, HolderStatus{true, true}),
+    CHECK_EQ(pool.confirm_holder_status(first, HolderStatus{true, true}),
              ReclaimStatus::Ok);
     CHECK(!pool.metrics().circuit_open);
     CHECK_EQ(pool.metrics().capacity_lost, 1u);
@@ -110,7 +117,7 @@ SPIKE_TEST(capacity_returns_and_circuit_closes_after_confirmation) {
     CHECK_EQ(acquired.status, AcquireStatus::Ok);
     acquired.lease.abandon();
 
-    CHECK_EQ(pool.confirm_holder_status(second.index, HolderStatus{true, true}),
+    CHECK_EQ(pool.confirm_holder_status(second, HolderStatus{true, true}),
              ReclaimStatus::Ok);
     CHECK_EQ(pool.metrics().capacity_lost, 0u);
 }
@@ -150,7 +157,7 @@ SPIKE_TEST(metrics_account_for_every_slot_at_all_times) {
     CHECK_EQ(filling.status, AcquireStatus::Ok);
 
     const BufferHandle suspect = produce_frame(pool);
-    (void)pool.report_holder_unresponsive(suspect.index);
+    (void)pool.report_holder_unresponsive(suspect);
 
     const PoolMetrics metrics = pool.metrics();
     const std::size_t accounted = metrics.empty_slots + metrics.filling_slots +

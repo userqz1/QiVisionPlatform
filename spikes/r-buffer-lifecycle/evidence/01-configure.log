@@ -13,7 +13,7 @@ $ cmake -S . -B build -G Visual Studio 17 2022 -A x64
 -- Looking for pthread_create in pthread
 -- Looking for pthread_create in pthread - not found
 -- Found Threads: TRUE
--- Configuring done (3.5s)
+-- Configuring done (4.7s)
 -- Generating done (0.1s)
 -- Build files have been written to: C:/Users/zqfly/dev/QiVisionPlatform-worktrees/spike-rbuffer-lifecycle-001/spikes/r-buffer-lifecycle/build
 exit_code=0

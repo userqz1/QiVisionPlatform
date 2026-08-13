@@ -48,7 +48,7 @@ MUTATIONS = [
         "    return advance_generation_locked(slot);\n"
         "}\n"
         "\n"
-        "ReclaimStatus BufferPool::report_holder_unresponsive(SlotIndex index) {",
+        "FaultReportStatus BufferPool::report_holder_unresponsive(BufferHandle handle) {",
         "    if (false) {\n"
         "        ++counters_.reclaim_denied_active_leases;\n"
         "        return ReclaimStatus::ActiveLeases;\n"
@@ -56,16 +56,17 @@ MUTATIONS = [
         "    return advance_generation_locked(slot);\n"
         "}\n"
         "\n"
-        "ReclaimStatus BufferPool::report_holder_unresponsive(SlotIndex index) {",
+        "FaultReportStatus BufferPool::report_holder_unresponsive(BufferHandle handle) {",
     ),
     (
         "M3-timeout-reclaims",
         "claim 3: unresponsiveness alone must never reclaim",
         SRC,
-        "    // Never Ok: unresponsiveness alone is not evidence that reuse is safe.\n"
+        "    // Never a reclamation: unresponsiveness alone is not evidence that reuse is safe.\n"
         "    ++counters_.reclaim_denied_unconfirmed;\n"
-        "    return ReclaimStatus::NotConfirmedDead;",
-        "    return advance_generation_locked(slot);",
+        "    return FaultReportStatus::Accepted;",
+        "    (void)advance_generation_locked(slot);\n"
+        "    return FaultReportStatus::Accepted;",
     ),
     (
         "M4-confirmation-uses-or",
@@ -96,6 +97,85 @@ MUTATIONS = [
         "        slot.unresolved_suspicions = 0;\n"
         "        slot.write_lease_active = false;\n"
         "        return ReclaimStatus::Ok;",
+    ),
+    # --- mutations added for the review findings -----------------------------------
+    (
+        "M7-suspect-still-grants-leases",
+        "RV finding 1: isolation must stop NEW capability (the original defect)",
+        SRC,
+        "            ++counters_.suspect_map_rejections;\n"
+        "            return {MapStatus::SlotSuspect, ReadLease{}};",
+        "            ++counters_.suspect_map_rejections;\n"
+        "            break;",
+    ),
+    (
+        "M8-fault-report-ignores-generation",
+        "RV finding 2: a late event must not accuse the current tenant",
+        SRC,
+        "    if (slot.generation != handle.generation) {\n"
+        "        ++counters_.stale_fault_reports_ignored;\n"
+        "        return FaultReportStatus::StaleGeneration;\n"
+        "    }",
+        "    if (false) {\n"
+        "        ++counters_.stale_fault_reports_ignored;\n"
+        "        return FaultReportStatus::StaleGeneration;\n"
+        "    }",
+    ),
+    (
+        "M9-fault-report-accepts-any-state",
+        "RV finding 2: Empty and Retired have no holder to suspect",
+        SRC,
+        "    if (slot.state == SlotState::Empty || slot.state == SlotState::Retired) {\n"
+        "        ++counters_.stale_fault_reports_ignored;\n"
+        "        return FaultReportStatus::NotApplicableState;\n"
+        "    }",
+        "    if (false) {\n"
+        "        ++counters_.stale_fault_reports_ignored;\n"
+        "        return FaultReportStatus::NotApplicableState;\n"
+        "    }",
+    ),
+    (
+        "M10-publish-always-succeeds",
+        "RV finding 3: publishing must fail when the slot changed mid-write",
+        SRC,
+        "    if (slot.state != SlotState::Filling) {\n"
+        "        // Isolation or reclamation happened mid-write. The write lease is given up,\n"
+        "        // but the frame is discarded rather than published.\n"
+        "        slot.write_lease_active = false;\n"
+        "        ++counters_.publish_rejections;\n"
+        "        return {PublishStatus::SlotNotFilling, {}};\n"
+        "    }",
+        "    if (false) {\n"
+        "        slot.write_lease_active = false;\n"
+        "        ++counters_.publish_rejections;\n"
+        "        return {PublishStatus::SlotNotFilling, {}};\n"
+        "    }",
+    ),
+    (
+        "M11-recycle-ignores-generation",
+        "RV finding 2: a late recycle must not retire the current tenant",
+        SRC,
+        "    if (slot.generation != handle.generation) {\n"
+        "        return ReclaimStatus::StaleGeneration;\n"
+        "    }\n"
+        "    if (slot.state != SlotState::Published) {",
+        "    if (false) {\n"
+        "        return ReclaimStatus::StaleGeneration;\n"
+        "    }\n"
+        "    if (slot.state != SlotState::Published) {",
+    ),
+    (
+        "M12-confirmation-ignores-generation",
+        "RV finding 2: confirming a departed tenant must not reclaim the current one",
+        SRC,
+        "    if (slot.generation != handle.generation) {\n"
+        "        ++counters_.stale_fault_reports_ignored;\n"
+        "        return ReclaimStatus::StaleGeneration;\n"
+        "    }",
+        "    if (false) {\n"
+        "        ++counters_.stale_fault_reports_ignored;\n"
+        "        return ReclaimStatus::StaleGeneration;\n"
+        "    }",
     ),
 ]
 
@@ -160,7 +240,6 @@ def main() -> int:
         build()
 
     print("\n=== summary ===")
-    survived = [r for r in results if r[2] == "SURVIVED"]
     for mut_id, claim, verdict, failing in results:
         print(f"\n{mut_id}  [{verdict}]")
         print(f"  {claim}")
@@ -171,11 +250,23 @@ def main() -> int:
             if len(failing) > len(shown):
                 print(f"    ... and {len(failing) - len(shown)} more")
 
-    print(f"\n{len(results) - len(survived)}/{len(results)} mutations caught")
+    survived = [r for r in results if r[2] == "SURVIVED"]
+    # A stale anchor is not a pass. It silently applies no mutation, so counting it as
+    # "caught" would inflate the score exactly when the code moved out from under the
+    # mutation - the false assurance this tool exists to prevent.
+    broken = [r for r in results if r[2] in ("ANCHOR-ERROR", "BUILD-FAILED")]
+    caught = [r for r in results if r[2] == "CAUGHT"]
+
+    print(f"\n{len(caught)}/{len(results)} mutations caught")
+    if broken:
+        print(f"{len(broken)} mutation(s) did not run", file=sys.stderr)
+        for mut_id, claim, verdict, _ in broken:
+            print(f"  - {mut_id} [{verdict}]: {claim}", file=sys.stderr)
     if survived:
         print("SURVIVING MUTATIONS (the suite has a hole here):", file=sys.stderr)
         for mut_id, claim, _, _ in survived:
             print(f"  - {mut_id}: {claim}", file=sys.stderr)
+    if survived or broken:
         return 1
     print("MUTATION CHECK: OK")
     return 0
