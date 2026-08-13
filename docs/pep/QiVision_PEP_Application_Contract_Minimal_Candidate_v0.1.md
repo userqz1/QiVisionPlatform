@@ -39,7 +39,7 @@ flowchart LR
 | `DerivationOperation` | `operation_id` | F-PIPELINE | 开始后必须可恢复；终态不可逆 |
 | `OperationEvent` | `(operation_kind, operation_id, sequence)` | F-PIPELINE/F-PUBLISH / EventStore | `operation_kind=derivation|publish`；每个 Operation 内序号严格递增；终态事件不得丢失 |
 | `Candidate` | `candidate_id` | CandidateStore；身份规则归 Identity Contract | sealed 后不可变；发布前不可见；可 quarantine |
-| `PublishOperation` | `publish_operation_id` | F-PUBLISH | 绑定 request digest、正式发布键与精确 Candidate |
+| `PublishOperation` | `publish_operation_id` | F-PUBLISH | 绑定 request digest、`publication_id`、正式发布键与精确 Candidate |
 | `IdempotencyEntry` | `(operation_kind, idempotency_key)` | IdempotencyStore | pending/completed；同 key 异 request digest 冲突 |
 
 `Build Record` 仍是资产模型中的审计对象，不等同于 `DerivationOperation`。Operation 表达执行控制，Record 表达不可变事实；二者通过 `operation_id` 与 `build_record_id` 双向引用。
@@ -121,7 +121,7 @@ Analysis 输出包含输入摘要；保存 Definition 后旧 Analysis 结果不�
 | `PreviewManifest` | candidate_id | 只读 Manifest + signature status | 不发布、不重新签名 |
 | `PublishCandidate` | candidate_id、release key、idempotency key | publish_operation_id 或既有 Publication Receipt | 正式发布键绑定精确 Candidate；同 Distribution 的另一 Candidate 也冲突 |
 | `GetPublishOperation` | publish_operation_id | Publish snapshot | 终态不可逆 |
-| `ListDistributions` | filter + cursor | Published Binding 列表 | 返回 release key、candidate_id、distribution_id 与 receipt |
+| `ListDistributions` | filter + cursor | Published Binding 列表 | 返回 release key、candidate_id、distribution_id、publication_id 与 receipt |
 
 ## 5. Operation 状态与阶段
 
@@ -195,10 +195,10 @@ occurred_utc, stage?, state?, progress?, message?, artifact_refs[], error?
 | BuildExecutor | F-PIPELINE | start/request-cancel/confirm-exited/get-result | 只杀父进程不管进程树；吞掉 stdout/stderr/exit code |
 | ConformanceProvider | F-PIPELINE | enumerate-checks/execute | 把 SKIPPED 当 PASS；自行批准 Waiver |
 | Signer | F-PACKAGE | sign/verify/describe-identity | Mock Signer 宣称 trusted/production |
-| ReleaseRepo | F-PUBLISH | acquire-writer/read-binding/commit-binding/list | 发布键覆盖；查询依赖写锁 |
+| ReleaseRepo | F-PUBLISH | acquire-writer/read-binding/commit-binding/list | 发布键覆盖；查询依赖写锁；把 Receipt 决定性字段留在 binding 之外 |
 | PublishOperationStore | F-PUBLISH | create-if-absent/get/CAS-state | binding 已可见后写 failed；终态回退 |
-| IdempotencyStore | F-PIPELINE/F-PUBLISH | begin/get/complete | 同 key 异 digest 返回旧成功 |
-| EventStore | F-PIPELINE/F-PUBLISH | append/read-after | 丢失终态；按时间而非 sequence 排序 |
+| IdempotencyStore | F-PIPELINE/F-PUBLISH | begin/get/complete | 同 key 异 digest 返回旧成功；忽略 `operation_kind` 造成跨命令域碰撞 |
+| EventStore | F-PIPELINE/F-PUBLISH | append/read-after | 丢失终态；按时间而非 sequence 排序；模块写入不属于自己的 operation_kind |
 
 ## 8. 跨存储提交与崩溃恢复
 
@@ -226,11 +226,11 @@ occurred_utc, stage?, state?, progress?, message?, artifact_refs[], error?
 
 ### 8.4 Publish
 
-1. 以 idempotency key + request digest 预分配 `publish_operation_id` 并建立 pending entry；
+1. 以 idempotency key + request digest 预分配 `publish_operation_id` 与 `publication_id`，并建立 pending entry；
 2. create-if-absent 建立 `initializing` PublishOperation，转入 `validating` 后校验 Candidate sealed、对应 Record succeeded 且所有摘要一致；
 3. 校验通过后进入 `committing`，在 ReleaseRepo 单写者租约内写不可变对象与待提交 binding；
-4. 以原子替换/CAS 使 `release_key → candidate_id + distribution_id` 一次可见；
-5. 生成可恢复的 Publication Receipt，推进 PublishOperation `succeeded` 并完成 idempotency entry；终态事件引用 Receipt。若第 4 步后第 5 步前崩溃，恢复器以 Release binding 为事实补齐同一 Receipt 与同一 Operation 终态，不得重复发布或改绑；
+4. 以原子替换/CAS 使 `release_key → candidate_id + distribution_id + publication_id + published_utc + binding_version` 一次可见；`published_utc` 与 `binding_version` 在提交 binding 时确定且不可改写；
+5. Publication Receipt 是上述 binding 的确定性只读投影；推进 PublishOperation `succeeded` 并完成 idempotency entry，终态事件引用该 Receipt。若第 4 步后第 5 步前崩溃，恢复器必须从 Release binding 重建逐字段相同的 Receipt 与同一 Operation 终态，不得重新取时、重新编号、重复发布或改绑；
 6. binding 可见前的失败必须持久化 `failed` Operation 与结构化错误；一旦 binding 可见，不得以任何后续记账失败对外报告发布失败。
 
 ## 9. 幂等、取消与租约

@@ -205,7 +205,7 @@ DAG、此表与模块规格必须一致；实现只能以本表声明直接依�
 | 职责 | **原子可见性**：只从 CandidateStore 读取 sealed Distribution；成功 Record 持久化闭合后才写 ReleaseRepo 可见指针；维护可恢复 PublishOperation、正式发布键不可覆写与持久化幂等台账 |
 | 非职责 | 不重算内容（只发布 F-PACKAGE/F-PROVENANCE 的定稿产物）；不做分发 CDN |
 | 输入 | 精确 `candidate_id`；由 CandidateStore 读取 sealed Candidate，并校验其 succeeded Record 引用、`distribution_id` 与 Manifest 摘要一致 |
-| 输出 | `publish_operation_id`；终态 Publication Receipt（发布时刻、指针版本）；可见性状态 |
+| 输出 | `publish_operation_id`；终态 Publication Receipt（publication_id、发布时刻、binding version）；可见性状态 |
 | 允许依赖 | F-MODEL、F-PACKAGE/F-PROVENANCE 的产物契约；持有 CandidateStore、ReleaseRepo、PublishOperationStore、IdempotencyStore、Clock、Id、EventStore Ports |
 | 禁止依赖 | F-PIPELINE（发布是独立显式动作） |
 | 数据所有权 | PublishOperation 状态机与发布库可见性状态 |
@@ -336,12 +336,12 @@ flowchart LR
 | `PublishOperationStore` | 发布 Operation 状态 | create-if-absent、compare-and-swap 状态、终态不可逆；binding 可见后只可收口为 succeeded |
 | `RecordStore` | Build Record 草稿与定稿 | append fact、finalize once、按 ID/hash 读；不决定 outcome |
 | `CandidateStore` | 未发布 sealed Distribution 与 staging quarantine | 以 `candidate_id` 为不可变键执行 seal/read/quarantine/cleanup；同一 `distribution_id` 可有多个不同 Manifest 的 Candidate；Candidate 不等于 Published |
-| `ReleaseRepo` | 已发布对象与正式发布键 | 跨进程 single-writer lease、原子可见指针；正式发布键不可覆写地绑定精确 `candidate_id` 并同时记录其 `distribution_id`；只读查询 |
-| `IdempotencyStore` | 可重试写请求结果 | key + request digest + final response；同 key 异 digest 冲突 |
+| `ReleaseRepo` | 已发布对象与正式发布键 | 跨进程 single-writer lease、原子可见指针；正式发布键不可覆写地绑定精确 `candidate_id`，并在同一 binding 中记录 `distribution_id`、`publication_id`、`published_utc`、`binding_version`；Publication Receipt 只能由这些不可变字段投影；只读查询 |
+| `IdempotencyStore` | 可重试写请求结果 | `(operation_kind, key)` + request digest + final response；同命令域同 key 异 digest 冲突；F-PIPELINE/F-PUBLISH 只能写各自命令域 |
 | `BuildExecutor` | 外部构建/测试进程 | start/cancel/confirm-exited、stdout/stderr/exit code、process identity |
 | `Signer` | Distribution Manifest 签名 | 输入精确签名投影字节；返回算法、key ID、signature；第一阶段 Mock |
 | `ConformanceProvider` | 专用检查执行 | 检查 ID/版本、输入摘要、PASS/FAIL/SKIPPED/NOT_APPLICABLE 与理由 |
-| `Clock/Id/EventStore` | 时间、唯一身份、Derivation/Publish Operation 事件 | UTC+单调时序；不可碰撞 ID；事件游标断线续读且终态不丢 |
+| `Clock/Id/EventStore` | 时间、唯一身份、Derivation/Publish Operation 事件 | UTC+单调时序；不可碰撞 ID；事件游标断线续读且终态不丢；写入按 operation_kind 分区并由对应模块负责 |
 
 ## 8. 并发、取消与进程责任
 
