@@ -1,0 +1,69 @@
+# =============================================================================
+# Capability Catalog 示例（随精确 Platform Release 携带）
+# 声明：非正式 Schema、非商业子产品、Mock 测试夹具。
+# 目录属于精确 Release：能力版本随 Release 一起冻结（范围声明只存在于 Definition）。
+# =============================================================================
+schema_hint: pep.capability-catalog/v0-mock
+
+platform_release_id: pep-mock-release-1.0.0+mock.1
+constraint_model_version: 1
+
+capabilities:
+  - capability_id: cap.studio.shell
+    version: 1.0.0
+    summary: Studio 桌面壳与窗口框架（Mock）
+    artifacts:
+      - path: bin/studio-shell.dll
+        hash: mock-sha256-cap-shell-1000
+    requires: []
+    excludes: []
+
+  - capability_id: cap.viewer.2d.basic
+    version: 1.0.0
+    summary: 基础 2D 图像查看（Mock）
+    artifacts:
+      - path: bin/viewer2d-basic.dll
+        hash: mock-sha256-cap-viewer2d-1000
+    requires: [cap.studio.shell]
+    excludes: []
+
+  - capability_id: cap.device.acquisition.core
+    version: 1.0.0
+    summary: 采集设备接入核心（Mock）
+    artifacts:
+      - path: bin/device-acquisition-core.dll
+        hash: mock-sha256-cap-devacq-1000
+    requires: [cap.studio.shell]
+    excludes: []
+
+  # 以下两项不被 mock.camera-viewer 选择，仅用于演示 requires 求解与最小冲突集
+  # （Workbench 设计文档 §4 冲突面板示例即来源于此）。
+  - capability_id: cap.workflow.engine
+    version: 1.0.0
+    summary: 工作流引擎（Mock，演示用）
+    artifacts:
+      - path: bin/workflow-engine.dll
+        hash: mock-sha256-cap-workflow-1000
+    requires: [cap.runtime.core]
+    excludes: []
+
+  - capability_id: cap.runtime.core
+    version: 1.0.0
+    summary: 实时运行时核心（Mock，演示用）
+    artifacts:
+      - path: bin/runtime-core.dll
+        hash: mock-sha256-cap-runtime-1000
+    requires: []
+    excludes: []
+
+# Template/品牌属资产库独立区域，不属于 Release Catalog；
+# 并入本文件仅为把示例集控制在七个文件内（语义见资产模型 §1）。
+asset_library_excerpt:
+  templates:
+    - template_id: tpl.mock.viewer-workspace
+      version: 1.0.0
+      hash: mock-sha256-tpl-viewerws-1000
+  brands:
+    - brand_id: brand.mock.default
+      version: 1.0.0
+      hash: mock-sha256-brand-default-0001

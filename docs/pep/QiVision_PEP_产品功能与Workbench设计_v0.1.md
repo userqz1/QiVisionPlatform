@@ -1,0 +1,162 @@
+# QiVision PEP 产品功能与 Workbench 设计
+
+| 项目 | 内容 |
+|---|---|
+| 文档 | `QiVision_PEP_产品功能与Workbench设计_v0.1` |
+| 状态 | Proposed；信息架构与第一版范围候选，不冻结控件与视觉规范 |
+| 定位 | **QiVision PEP Workbench 是母产品的图形界面本体**——不是可选配置器，不是低代码设计器，不是 CI 面板。它与 CLI/SDK 经同一 Forge Engine API 操作同一份 Product Definition |
+| 上游 | [PEP 总体架构](./QiVision_PEP_总体架构_v1.0_Candidate.md)；[Forge 引擎](./QiVision_Forge_引擎模块与接口_v0.1.md)（API 与错误语义） |
+
+---
+
+## 1. 用户角色
+
+| 角色 | 用 Workbench 做什么 | 主要功能区 |
+|---|---|---|
+| Platform Engineer | 登记/巡检 Platform Release 与 Capability Catalog；处理晋升提请 | Capability Browser、Release Center |
+| Capability Developer | 提交能力包/扩展；查看其被哪些产品消费、Conformance 结果 | Capability Browser、Extension 管理 |
+| Product Engineer | 建立/编辑 Product Definition；解决冲突；发起派生 | Product Designer、Dependency Viewer |
+| Build/Release Engineer | 监控流水线；签名与发布；管理发布库 | Build/Test Pipeline、Packaging/Signing/Publishing、Release Center |
+| QA Engineer | 查看 Conformance 分层报告；按能力集核对测试裁剪 | Build/Test Pipeline、Build Record |
+| Support Engineer | 由现场 Manifest 反查 Build Record 与全部输入 | Build Record 与现场版本反查 |
+
+## 2. 信息架构
+
+```mermaid
+flowchart TB
+    HOME["Home / Dashboard"]
+    HOME --> CAT["Product Family 与 Product Catalog"]
+    CAT --> PD["Product Designer<br/>(编辑一份 Product Definition)"]
+    HOME --> CB["Capability Browser"]
+    HOME --> EXT["Product Extension 管理"]
+    PD --> DEP["Dependency / Conflict Viewer"]
+    PD --> PIPE["Build / Test Pipeline"]
+    PIPE --> PKG["Packaging / Signing / Publishing"]
+    PKG --> RC["Release Center"]
+    RC --> BR["Build Record 与现场版本反查"]
+    HOME --> SET["Settings / Security"]
+```
+
+### 2.1 十一个功能区域
+
+| 区域 | 内容 | 阶段 |
+|---|---|---|
+| Home/Dashboard | 最近产品、进行中流水线、失败告警、资产库健康 | 一（最小） |
+| Product Family 与 Product Catalog | 产品线（P1~P4 未来位）与产品定义清单；OEM 派生以"基产品 + 差异"视图呈现 | 一（列表级） |
+| Product Designer | 打开/编辑 Definition：身份、Release 兼容范围、能力选择、扩展引用、模板/品牌、授权映射 | 一（核心） |
+| Capability Browser | 按精确 Release 浏览 Capability Catalog；能力详情（映射、requires/excludes、消费产品） | 一（只读） |
+| Product Extension 管理 | 扩展封套登记、载荷类型、签名状态、被引用处；晋升提请入口 | 二（一期只读列表） |
+| Dependency/Conflict Viewer | 求解结果可视化；无解时呈现**最小冲突集**与逐条解释 | 一（核心） |
+| Build/Test Pipeline | 流水线阶段视图（校验→求解→组合→构建→Conformance→打包→定稿）；逐阶段日志与产物 | 一（核心） |
+| Packaging/Signing/Publishing | Manifest 预览、签名状态（一期 Mock 签名显式标注）、显式发布动作 | 一（最小） |
+| Release Center | 已发布 Distribution 列表、版本、目标平台、支持状态 | 一（列表级） |
+| Build Record 与现场版本反查 | 输入 Manifest 定位符 → Record → Plan → 全部输入哈希 | 一（查询级） |
+| Settings/Security | 资产库/发布库路径、身份与权限占位（体系待 OD-PEP-03） | 一（占位） |
+
+## 3. 页面导航
+
+```mermaid
+flowchart LR
+    A["Dashboard"] -->|选产品| B["Product Catalog"]
+    B -->|打开定义| C["Product Designer"]
+    C -->|求解| D["Dependency/Conflict Viewer"]
+    D -->|无冲突 → 派生| E["Build/Test Pipeline"]
+    D -->|有冲突| C
+    E -->|全绿| F["Packaging/Signing/Publishing"]
+    F -->|显式发布| G["Release Center"]
+    G -->|任一版本| H["Build Record 反查"]
+    A -->|浏览能力| I["Capability Browser"]
+    I -->|从能力加入定义| C
+```
+
+## 4. Product Designer 线框（第一版）
+
+```text
+┌─────────────────────────────────────────────────────────────────────┐
+│ mock.camera-viewer @ 0.1.0            [校验] [求解] [派生] [保存]    │
+├──────────────┬──────────────────────────────────────────────────────┤
+│ 定义结构      │  能力选择                                            │
+│  ▸ 身份       │  Release 兼容范围: >=1.0 <2.0   解析: (求解后显示)   │
+│  ▾ 能力选择   │  ┌────────────────────────────────────────────────┐ │
+│  ▸ 扩展引用   │  │ ☑ cap.studio.shell            1.0.0            │ │
+│  ▸ 模板/品牌  │  │ ☑ cap.viewer.2d.basic         1.0.0            │ │
+│  ▸ 授权映射   │  │ ☑ cap.device.acquisition.core 1.0.0            │ │
+│              │  │ ☐ cap.workflow.engine   (与当前选择互斥/缺依赖…) │ │
+│              │  └────────────────────────────────────────────────┘ │
+│              │  冲突面板（来自 F-RESOLVER 最小冲突集）:             │
+│              │  ⚠ cap.workflow.engine requires cap.runtime.core    │
+├──────────────┴──────────────────────────────────────────────────────┤
+│ 校验输出: 0 错误 0 警告        定义文件: products/mock.camera-viewer │
+└─────────────────────────────────────────────────────────────────────┘
+```
+
+编辑的**保存产物就是 Definition 文件本身**（Git 内），不存在 Workbench 私有格式。
+
+## 5. Build Pipeline 线框（第一版）
+
+```text
+┌─────────────────────────────────────────────────────────────────────┐
+│ 派生 mock.camera-viewer@0.1.0 → windows-x64        Record: br-…0001 │
+├─────────────────────────────────────────────────────────────────────┤
+│ [✓] 1 校验          0 错误                                          │
+│ [✓] 2 求解          variant: plan-0001   (查看 Plan)                │
+│ [✓] 3 组合物生成     5 件 (逐件可 diff)                              │
+│ [▶] 4 构建(Mock)    进行中…                                         │
+│ [ ] 5 Conformance                                                   │
+│ [ ] 6 打包+Manifest                                                 │
+│ [ ] 7 Record 定稿                                                   │
+├─────────────────────────────────────────────────────────────────────┤
+│ 阶段日志(选中阶段) │ 产物列表+哈希 │ [取消派生]     发布=另行显式动作 │
+└─────────────────────────────────────────────────────────────────────┘
+```
+
+## 6. 用户旅程：新建产品 → 发布
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor PE as Product Engineer
+    participant WB as Workbench
+    participant API as Forge Engine API
+    actor BE as Build/Release Engineer
+    PE->>WB: Catalog 中新建产品（从 Template 起步）
+    WB->>API: 生成初始 Definition（文件入 Git）
+    PE->>WB: Designer 中选能力/扩展/品牌/授权映射
+    WB->>API: validate → 错误清单实时回显
+    PE->>WB: 求解
+    WB->>API: resolve → Plan 或最小冲突集
+    PE->>WB: 处理冲突后再求解 → 通过
+    PE->>WB: 发起派生
+    WB->>API: derive(流水线, Record 草稿起建)
+    BE->>WB: Pipeline 页监控至全绿（Mock 构建+Conformance）
+    BE->>WB: Packaging 页核对 Manifest → 显式发布
+    WB->>API: publish → 原子可见
+    BE->>WB: Release Center 确认可见；QA/Support 可反查 Record
+```
+
+## 7. UI / CLI / SDK 单一模型规则
+
+1. 三入口读写**同一份 Product Definition 文件**与同一 Forge Engine API；无任何入口私有状态或私有格式。
+2. 能力等价：Workbench 能做的派生/发布，`forge` CLI 与 PEP SDK 必能做；反之亦然。差异只允许存在于交互形态。
+3. 错误一致：三入口呈现同一结构化错误（module/rule_id/location）；Workbench 只做可视化，不改写语义。
+4. 并发编辑以 Git 为准（Definition 在 Git 中）；Workbench 不建独立数据库存放定义。
+5. 判定方式：任何"仅某入口可完成"的功能提案，评审时按架构违规处理。
+
+## 8. 第一版范围（必须）与非第一版
+
+**第一版必须支持**：打开定义、选择 Capability、显示冲突、执行 Forge、显示流水线、查看输出（含 Plan/Manifest/Record 查看与反查查询）。
+
+**明确非第一版**：完整低代码 UI 设计器（**不得作为第一版前置**）、拖拽式流程编排、Extension 图形化打包向导、多用户实时协同编辑、Web 化远程 Workbench、权限体系完整实现（占位即可）。
+
+## 9. 开放项
+
+| ID | 开放项 |
+|---|---|
+| OD-PEP-01 | Workbench 技术栈与桌面壳形态（候选 .NET 单栈；与 Forge Engine 同栈优先） |
+| （沿袭） | 签名/权限（OD-PEP-03）、资产库形态（OD-PEP-02）落地影响 Settings/Security 与 Packaging 页 |
+
+## 变更记录
+
+| 版本 | 变更 |
+|---|---|
+| v0.1 | 首版：六角色；十一功能区；信息架构与导航图；Designer/Pipeline 线框；新建→发布旅程；单一模型五规则；第一版六项必须与非第一版清单 |

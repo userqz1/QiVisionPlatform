@@ -1,0 +1,22 @@
+{
+  "_mock_notice": "非正式 Schema、非商业子产品、Mock 测试夹具（QiVision PEP 示例；最小非敏感集——不含 Definition 原文、Plan、内部路径、操作者与机器信息）",
+  "schema_hint": "pep.distribution-manifest/v0-mock",
+  "distribution_id": "dist.mock.camera-viewer-0.1.0-windows-x64-8f3a0001",
+  "product_id": "mock.camera-viewer",
+  "product_version": "0.1.0",
+  "variant_id": "mock-variant-8f3a0001",
+  "platform_release_id": "pep-mock-release-1.0.0+mock.1",
+  "target": "windows-x64",
+  "capabilities": [
+    "cap.studio.shell@1.0.0",
+    "cap.viewer.2d.basic@1.0.0",
+    "cap.device.acquisition.core@1.0.0"
+  ],
+  "extensions": [
+    "ext.mock.devices-panel@0.1.0"
+  ],
+  "build_record_locator": "pep://build-records/br-20260813-0001",
+  "created_utc": "2026-08-13T02:05:30Z",
+  "signer": "mock-release-engineering",
+  "signature": "mock-signature-releng-0001"
+}
