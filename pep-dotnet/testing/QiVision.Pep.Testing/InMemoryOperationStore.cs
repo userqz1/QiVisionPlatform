@@ -5,7 +5,9 @@ using QiVision.Pep.Domain.Operations;
 
 namespace QiVision.Pep.Testing;
 
-public sealed class InMemoryOperationStore : IOperationStore
+public sealed class InMemoryOperationStore(
+    Func<DateTimeOffset>? utcNow = null,
+    TimeSpan? ownerLeaseDuration = null) : IOperationStore
 {
     private sealed class Entry(DerivationOperationSnapshot snapshot)
     {
@@ -17,6 +19,9 @@ public sealed class InMemoryOperationStore : IOperationStore
 
     private readonly Lock _gate = new();
     private readonly Dictionary<OperationId, Entry> _entries = [];
+    private readonly Func<DateTimeOffset> _utcNow = utcNow ?? (() => DateTimeOffset.UtcNow);
+    private readonly TimeSpan _ownerLeaseDuration = ownerLeaseDuration ?? TimeSpan.FromMinutes(1);
+    private readonly Dictionary<OperationId, long> _lastOwnerEpochs = [];
 
     public ValueTask<bool> CreateIfAbsentAsync(DerivationOperationSnapshot operation, CancellationToken cancellationToken)
     {
@@ -44,6 +49,7 @@ public sealed class InMemoryOperationStore : IOperationStore
         long expectedVersion,
         DerivationOperationSnapshot replacement,
         OutboxEvent outboxEvent,
+        OwnerFence? ownerFence,
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -54,12 +60,26 @@ public sealed class InMemoryOperationStore : IOperationStore
                 return ValueTask.FromResult(false);
             }
 
+            var ownerlessBootstrap = entry.Snapshot.State == DerivationState.Initializing &&
+                                     replacement.State == DerivationState.Queued &&
+                                     replacement.Stage == DerivationStage.Initialize &&
+                                     entry.Lease is null &&
+                                     _lastOwnerEpochs.GetValueOrDefault(operationId) == 0;
+            if (!ownerlessBootstrap && !HasCurrentUnexpiredFence(entry, ownerFence))
+            {
+                return ValueTask.FromResult(false);
+            }
+
             if (!OperationStateMachine.CanTransition(entry.Snapshot.State, replacement.State))
             {
                 return ValueTask.FromResult(false);
             }
 
             if (replacement.OperationId != operationId ||
+                replacement.BuildRecordId != entry.Snapshot.BuildRecordId ||
+                !string.Equals(replacement.RequestDigest, entry.Snapshot.RequestDigest, StringComparison.Ordinal) ||
+                replacement.Stage < entry.Snapshot.Stage ||
+                replacement.NextEventSequence != checked(entry.Snapshot.NextEventSequence + 1) ||
                 outboxEvent.OperationKind != OperationKind.Derivation ||
                 !string.Equals(outboxEvent.OperationId, operationId.ToString(), StringComparison.Ordinal) ||
                 outboxEvent.Sequence != entry.Snapshot.NextEventSequence)
@@ -74,6 +94,23 @@ public sealed class InMemoryOperationStore : IOperationStore
         }
     }
 
+    public ValueTask<OwnerLeaseObservation?> GetOwnerAsync(OperationId operationId, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        lock (_gate)
+        {
+            if (!_entries.TryGetValue(operationId, out var entry) || entry.Lease is null)
+            {
+                return ValueTask.FromResult<OwnerLeaseObservation?>(null);
+            }
+
+            return ValueTask.FromResult<OwnerLeaseObservation?>(new OwnerLeaseObservation(
+                entry.Lease.OwnerIdentity,
+                entry.Lease.ExpiresUtc,
+                entry.Lease.Epoch));
+        }
+    }
+
     public ValueTask<OwnerLease?> TryAcquireOwnerAsync(OperationId operationId, string ownerIdentity, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -84,38 +121,79 @@ public sealed class InMemoryOperationStore : IOperationStore
                 return ValueTask.FromResult<OwnerLease?>(null);
             }
 
-            entry.Lease = new OwnerLease(ownerIdentity, Guid.NewGuid().ToString("N"), DateTimeOffset.UtcNow.AddMinutes(1), 1);
+            var epoch = _lastOwnerEpochs.GetValueOrDefault(operationId) + 1;
+            _lastOwnerEpochs[operationId] = epoch;
+            entry.Lease = NewLease(ownerIdentity, epoch);
             return ValueTask.FromResult<OwnerLease?>(entry.Lease);
         }
     }
 
-    public ValueTask<bool> RenewOwnerAsync(OperationId operationId, OwnerLease lease, CancellationToken cancellationToken)
+    public ValueTask<OwnerLease?> TryTakeoverExpiredOwnerAsync(
+        OperationId operationId,
+        long expectedOwnerEpoch,
+        string newOwnerIdentity,
+        RecoveryAttestation attestation,
+        CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
+        ArgumentException.ThrowIfNullOrWhiteSpace(newOwnerIdentity);
+        ArgumentNullException.ThrowIfNull(attestation);
         lock (_gate)
         {
-            if (!_entries.TryGetValue(operationId, out var entry) || entry.Lease?.LeaseToken != lease.LeaseToken)
+            if (!_entries.TryGetValue(operationId, out var entry) ||
+                entry.Lease is null ||
+                entry.Lease.Epoch != expectedOwnerEpoch ||
+                entry.Lease.ExpiresUtc > _utcNow() ||
+                entry.Version != attestation.ObservedOperationVersion ||
+                entry.Snapshot.State.IsTerminal() ||
+                !AttestationMatchesStage(entry.Snapshot.Stage, attestation))
             {
-                return ValueTask.FromResult(false);
+                return ValueTask.FromResult<OwnerLease?>(null);
             }
 
-            entry.Lease = lease with { ExpiresUtc = DateTimeOffset.UtcNow.AddMinutes(1) };
-            return ValueTask.FromResult(true);
+            var epoch = checked(entry.Lease.Epoch + 1);
+            _lastOwnerEpochs[operationId] = epoch;
+            entry.Lease = NewLease(newOwnerIdentity, epoch);
+            return ValueTask.FromResult<OwnerLease?>(entry.Lease);
         }
     }
 
-    public ValueTask ReleaseOwnerAsync(OperationId operationId, OwnerLease lease, CancellationToken cancellationToken)
+    public ValueTask<OwnerLeaseChangeResult> RenewOwnerAsync(
+        OperationId operationId,
+        OwnerFence ownerFence,
+        CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         lock (_gate)
         {
-            if (_entries.TryGetValue(operationId, out var entry) && entry.Lease?.LeaseToken == lease.LeaseToken)
+            var status = InspectFence(operationId, ownerFence, out var entry);
+            if (status != OwnerLeaseChangeOutcome.Succeeded)
             {
-                entry.Lease = null;
+                return ValueTask.FromResult(new OwnerLeaseChangeResult(status));
             }
-        }
 
-        return ValueTask.CompletedTask;
+            entry!.Lease = entry.Lease! with { ExpiresUtc = _utcNow().Add(_ownerLeaseDuration) };
+            return ValueTask.FromResult(new OwnerLeaseChangeResult(OwnerLeaseChangeOutcome.Succeeded, entry.Lease));
+        }
+    }
+
+    public ValueTask<OwnerLeaseChangeResult> ReleaseOwnerAsync(
+        OperationId operationId,
+        OwnerFence ownerFence,
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        lock (_gate)
+        {
+            var status = InspectFence(operationId, ownerFence, out var entry);
+            if (status != OwnerLeaseChangeOutcome.Succeeded)
+            {
+                return ValueTask.FromResult(new OwnerLeaseChangeResult(status));
+            }
+
+            entry!.Lease = null;
+            return ValueTask.FromResult(new OwnerLeaseChangeResult(OwnerLeaseChangeOutcome.Succeeded));
+        }
     }
 
     public ValueTask<IReadOnlyList<OutboxEvent>> ReadPendingOutboxAsync(OperationId operationId, CancellationToken cancellationToken)
@@ -139,4 +217,39 @@ public sealed class InMemoryOperationStore : IOperationStore
                 _entries.TryGetValue(operationId, out var entry) && entry.PendingOutbox.Remove(eventId));
         }
     }
+
+    private OwnerLease NewLease(string ownerIdentity, long epoch) =>
+        new(ownerIdentity, Guid.NewGuid().ToString("N"), _utcNow().Add(_ownerLeaseDuration), epoch);
+
+    private bool HasCurrentUnexpiredFence(Entry entry, OwnerFence? ownerFence) =>
+        ownerFence is not null &&
+        entry.Lease is not null &&
+        entry.Lease.ExpiresUtc > _utcNow() &&
+        string.Equals(entry.Lease.LeaseToken, ownerFence.LeaseToken, StringComparison.Ordinal) &&
+        entry.Lease.Epoch == ownerFence.Epoch;
+
+    private OwnerLeaseChangeOutcome InspectFence(OperationId operationId, OwnerFence ownerFence, out Entry? entry)
+    {
+        if (!_entries.TryGetValue(operationId, out entry))
+        {
+            return OwnerLeaseChangeOutcome.OperationNotFound;
+        }
+        if (entry.Lease is null)
+        {
+            return OwnerLeaseChangeOutcome.NoOwner;
+        }
+        if (!string.Equals(entry.Lease.LeaseToken, ownerFence.LeaseToken, StringComparison.Ordinal) ||
+            entry.Lease.Epoch != ownerFence.Epoch)
+        {
+            return OwnerLeaseChangeOutcome.FenceMismatch;
+        }
+        return entry.Lease.ExpiresUtc > _utcNow()
+            ? OwnerLeaseChangeOutcome.Succeeded
+            : OwnerLeaseChangeOutcome.LeaseExpired;
+    }
+
+    private static bool AttestationMatchesStage(DerivationStage stage, RecoveryAttestation attestation) =>
+        stage < DerivationStage.Build
+            ? attestation is PreBuildNoExecutorAttestation or ExecutorConfirmedExitedAttestation
+            : attestation is ExecutorConfirmedExitedAttestation;
 }

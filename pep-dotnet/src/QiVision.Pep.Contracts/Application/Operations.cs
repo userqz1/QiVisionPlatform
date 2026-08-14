@@ -101,6 +101,76 @@ public sealed record OwnerLease(
     DateTimeOffset ExpiresUtc,
     long Epoch);
 
+public sealed record OwnerFence(string LeaseToken, long Epoch)
+{
+    public static OwnerFence FromLease(OwnerLease lease) => new(lease.LeaseToken, lease.Epoch);
+}
+
+public sealed record OwnerLeaseObservation(
+    string OwnerIdentity,
+    DateTimeOffset ExpiresUtc,
+    long Epoch);
+
+public enum OwnerLeaseChangeOutcome
+{
+    Succeeded,
+    OperationNotFound,
+    NoOwner,
+    FenceMismatch,
+    LeaseExpired
+}
+
+public sealed record OwnerLeaseChangeResult(
+    OwnerLeaseChangeOutcome Outcome,
+    OwnerLease? Lease = null);
+
+public abstract record RecoveryAttestation
+{
+    protected RecoveryAttestation(long observedOperationVersion)
+    {
+        if (observedOperationVersion < 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(observedOperationVersion));
+        }
+
+        ObservedOperationVersion = observedOperationVersion;
+    }
+
+    public long ObservedOperationVersion { get; }
+}
+
+public sealed record PreBuildNoExecutorAttestation : RecoveryAttestation
+{
+    public PreBuildNoExecutorAttestation(long observedOperationVersion)
+        : base(observedOperationVersion)
+    {
+    }
+}
+
+public sealed record ExecutorConfirmedExitedAttestation : RecoveryAttestation
+{
+    public ExecutorConfirmedExitedAttestation(
+        long observedOperationVersion,
+        BuildExecutionHandle execution,
+        DateTimeOffset confirmedUtc,
+        string evidenceRef)
+        : base(observedOperationVersion)
+    {
+        ArgumentNullException.ThrowIfNull(execution);
+        ArgumentException.ThrowIfNullOrWhiteSpace(execution.ExecutionId);
+        ArgumentException.ThrowIfNullOrWhiteSpace(execution.ProcessIdentity);
+        ArgumentException.ThrowIfNullOrWhiteSpace(evidenceRef);
+
+        Execution = execution;
+        ConfirmedUtc = confirmedUtc;
+        EvidenceRef = evidenceRef;
+    }
+
+    public BuildExecutionHandle Execution { get; }
+    public DateTimeOffset ConfirmedUtc { get; }
+    public string EvidenceRef { get; }
+}
+
 public sealed record BuildExecutionHandle(string ExecutionId, string ProcessIdentity);
 
 public sealed record BuildExecutionResult(

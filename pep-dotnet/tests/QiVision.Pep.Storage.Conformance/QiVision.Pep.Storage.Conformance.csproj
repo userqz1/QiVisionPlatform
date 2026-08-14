@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>$(QiVisionDevelopmentTargetFramework)</TargetFramework>
+    <RootNamespace>QiVision.Pep.Storage.Conformance</RootNamespace>
+    <AssemblyName>QiVision.Pep.Storage.Conformance</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/QiVision.Pep.Storage/QiVision.Pep.Storage.csproj" />
+    <ProjectReference Include="../../src/QiVision.Pep.Contracts/QiVision.Pep.Contracts.csproj" />
+    <ProjectReference Include="../../src/QiVision.Pep.Domain/QiVision.Pep.Domain.csproj" />
+  </ItemGroup>
+</Project>

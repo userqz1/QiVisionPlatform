@@ -51,7 +51,12 @@ var tests = new (string Name, Func<Task> Run)[]
     ("crash_injection_exposes_five_commit_boundaries", CrashInjectionExposesFiveCommitBoundaries),
     ("reusable_port_contracts_pass_in_memory_adapters", ReusablePortContractsPassInMemoryAdapters),
     ("outbox_replays_after_state_cas_before_event_append", OutboxReplaysAfterStateCas),
-    ("outbox_replay_after_event_append_is_idempotent", OutboxReplayAfterEventAppendIsIdempotent)
+    ("outbox_replay_after_event_append_is_idempotent", OutboxReplayAfterEventAppendIsIdempotent),
+    ("expired_owner_requires_explicit_attested_takeover", ExpiredOwnerRequiresExplicitAttestedTakeover),
+    ("owner_takeover_fences_out_old_host", OwnerTakeoverFencesOutOldHost),
+    ("build_stage_takeover_requires_executor_exit_attestation", BuildStageTakeoverRequiresExecutorExitAttestation),
+    ("owner_renew_and_release_results_are_distinguishable", OwnerRenewAndReleaseResultsAreDistinguishable),
+    ("ownerless_cas_is_only_initializing_to_queued", OwnerlessCasIsOnlyInitializingToQueued)
 };
 
 var failures = new List<string>();
@@ -479,6 +484,8 @@ static async Task SealedCandidateBeforeRecordFinalizeIsQuarantined()
     var recordId = new BuildRecordId("br-seal-window");
     var operation = new DerivationOperationSnapshot(operationId, recordId, DerivationState.Running, DerivationStage.FinalizeRecord, "request", false, 1, DateTimeOffset.UtcNow);
     await operationStore.CreateIfAbsentAsync(operation, default);
+    var lease = await operationStore.TryAcquireOwnerAsync(operationId, "recovery-host", default)
+        ?? throw new InvalidOperationException("Recovery owner lease not acquired.");
     await recordStore.CreateDraftIfAbsentAsync(recordId, operationId, "request", default);
     var candidate = CreateCandidate("candidate-seal-window", "distribution-seal-window", recordId);
     await candidateStore.SealAsync(candidate, "distribution"u8.ToArray(), default);
@@ -487,7 +494,7 @@ static async Task SealedCandidateBeforeRecordFinalizeIsQuarantined()
     Assert(await candidateStore.QuarantineAsync(candidate.CandidateId, "process_lost", default), "Orphan Candidate was not quarantined.");
     Assert(await recordStore.FinalizeOnceAsync(recordId, "failed", "{\"outcome\":\"failed\",\"code\":\"process_lost\"}", default), "Failed Record finalization failed.");
     var failed = operation with { State = DerivationState.Failed, NextEventSequence = 2 };
-    Assert(await operationStore.CompareExchangeWithOutboxAsync(operationId, 0, failed, CreateOutbox(operationId, 1, "operation.failed"), default), "Operation did not close as failed.");
+    Assert(await operationStore.CompareExchangeWithOutboxAsync(operationId, 0, failed, CreateOutbox(operationId, 1, "operation.failed"), OwnerFence.FromLease(lease), default), "Operation did not close as failed.");
     var stored = await candidateStore.GetAsync(candidate.CandidateId, default);
     Assert(stored?.StorageState == CandidateStorageState.Quarantined, "Recovery exposed a false successful Candidate.");
 }
@@ -500,11 +507,13 @@ static async Task FinalizedRecordRecoveryOnlyAdvancesOperation()
     var recordId = new BuildRecordId("br-finalized-window");
     var running = new DerivationOperationSnapshot(operationId, recordId, DerivationState.Running, DerivationStage.FinalizeRecord, "request", false, 1, DateTimeOffset.UtcNow);
     await operationStore.CreateIfAbsentAsync(running, default);
+    var lease = await operationStore.TryAcquireOwnerAsync(operationId, "recovery-host", default)
+        ?? throw new InvalidOperationException("Recovery owner lease not acquired.");
     await recordStore.CreateDraftIfAbsentAsync(recordId, operationId, "request", default);
     Assert(await recordStore.FinalizeOnceAsync(recordId, "succeeded", "{\"outcome\":\"succeeded\"}", default), "Record finalization failed.");
 
     var succeeded = running with { State = DerivationState.Succeeded, NextEventSequence = 2 };
-    Assert(await operationStore.CompareExchangeWithOutboxAsync(operationId, 0, succeeded, CreateOutbox(operationId, 1, "operation.succeeded"), default), "Recovery did not advance Operation.");
+    Assert(await operationStore.CompareExchangeWithOutboxAsync(operationId, 0, succeeded, CreateOutbox(operationId, 1, "operation.succeeded"), OwnerFence.FromLease(lease), default), "Recovery did not advance Operation.");
     Assert(await recordStore.FinalizeOnceAsync(recordId, "succeeded", "{\"outcome\":\"succeeded\"}", default), "Idempotent Record readback failed.");
     Assert(!await recordStore.FinalizeOnceAsync(recordId, "failed", "{\"outcome\":\"failed\"}", default), "Recovery rewrote a finalized Record.");
 }
@@ -590,7 +599,9 @@ static async Task OutboxReplaysAfterStateCas()
     var eventStore = new InMemoryEventStore();
     var (initial, running, outbox, operationEvent) = CreateOperationTransition();
     Assert(await operationStore.CreateIfAbsentAsync(initial, default), "Operation create failed.");
-    Assert(await operationStore.CompareExchangeWithOutboxAsync(initial.OperationId, 0, running, outbox, default), "CAS with outbox failed.");
+    var lease = await operationStore.TryAcquireOwnerAsync(initial.OperationId, "test-host", default)
+        ?? throw new InvalidOperationException("Owner lease not acquired.");
+    Assert(await operationStore.CompareExchangeWithOutboxAsync(initial.OperationId, 0, running, outbox, OwnerFence.FromLease(lease), default), "CAS with outbox failed.");
 
     // Crash window: state CAS is durable, EventStore append has not happened.
     var pending = await operationStore.ReadPendingOutboxAsync(initial.OperationId, default);
@@ -608,7 +619,9 @@ static async Task OutboxReplayAfterEventAppendIsIdempotent()
     var eventStore = new InMemoryEventStore();
     var (initial, running, outbox, operationEvent) = CreateOperationTransition();
     Assert(await operationStore.CreateIfAbsentAsync(initial, default), "Operation create failed.");
-    Assert(await operationStore.CompareExchangeWithOutboxAsync(initial.OperationId, 0, running, outbox, default), "CAS with outbox failed.");
+    var lease = await operationStore.TryAcquireOwnerAsync(initial.OperationId, "test-host", default)
+        ?? throw new InvalidOperationException("Owner lease not acquired.");
+    Assert(await operationStore.CompareExchangeWithOutboxAsync(initial.OperationId, 0, running, outbox, OwnerFence.FromLease(lease), default), "CAS with outbox failed.");
     Assert(await eventStore.AppendIfAbsentAsync(outbox.Payload, default), "First append failed.");
 
     // Crash window: append succeeded, outbox ack did not.
@@ -616,6 +629,142 @@ static async Task OutboxReplayAfterEventAppendIsIdempotent()
     Assert(await operationStore.AcknowledgeOutboxAsync(initial.OperationId, outbox.EventId, default), "Outbox ack failed.");
     var page = await eventStore.ReadAfterAsync(OperationKind.Derivation, initial.OperationId.ToString(), 0, 10, default);
     Assert(page.Items.Count == 1 && page.Items[0].Sequence == 1, "Replay changed sequence or event count.");
+}
+
+static async Task ExpiredOwnerRequiresExplicitAttestedTakeover()
+{
+    var now = new DateTimeOffset(2026, 8, 14, 8, 0, 0, TimeSpan.Zero);
+    var store = new InMemoryOperationStore(() => now, TimeSpan.FromSeconds(30));
+    var operation = CreateOperation(DerivationState.Queued, DerivationStage.Resolve);
+    Assert(await store.CreateIfAbsentAsync(operation, default), "Operation create failed.");
+    var original = await store.TryAcquireOwnerAsync(operation.OperationId, "host-a", default)
+        ?? throw new InvalidOperationException("Initial owner lease not acquired.");
+    now = now.AddMinutes(1);
+
+    Assert(await store.TryAcquireOwnerAsync(operation.OperationId, "host-b", default) is null, "Ordinary acquire stole an expired owner slot.");
+    var observed = await store.GetOwnerAsync(operation.OperationId, default);
+    Assert(observed is not null && observed.Epoch == original.Epoch && observed.OwnerIdentity == "host-a", "Read-only owner observation changed or hid the expired owner.");
+    Assert(await store.TryTakeoverExpiredOwnerAsync(
+        operation.OperationId,
+        original.Epoch,
+        "host-b",
+        new PreBuildNoExecutorAttestation(99),
+        default) is null, "Takeover accepted a stale Operation version.");
+}
+
+static async Task OwnerTakeoverFencesOutOldHost()
+{
+    var now = new DateTimeOffset(2026, 8, 14, 8, 0, 0, TimeSpan.Zero);
+    var store = new InMemoryOperationStore(() => now, TimeSpan.FromSeconds(30));
+    var operation = CreateOperation(DerivationState.Queued, DerivationStage.Resolve);
+    Assert(await store.CreateIfAbsentAsync(operation, default), "Operation create failed.");
+    var oldLease = await store.TryAcquireOwnerAsync(operation.OperationId, "host-a", default)
+        ?? throw new InvalidOperationException("Initial owner lease not acquired.");
+    now = now.AddMinutes(1);
+
+    var attestation = new PreBuildNoExecutorAttestation(0);
+    var attempts = await Task.WhenAll(
+        store.TryTakeoverExpiredOwnerAsync(operation.OperationId, oldLease.Epoch, "host-b", attestation, default).AsTask(),
+        store.TryTakeoverExpiredOwnerAsync(operation.OperationId, oldLease.Epoch, "host-c", attestation, default).AsTask());
+    var newLease = attempts.Single(item => item is not null)!;
+    Assert(attempts.Count(item => item is not null) == 1 && newLease.Epoch == oldLease.Epoch + 1, "Concurrent takeover did not elect exactly one monotonically newer owner.");
+
+    var oldFence = OwnerFence.FromLease(oldLease);
+    Assert((await store.RenewOwnerAsync(operation.OperationId, oldFence, default)).Outcome == OwnerLeaseChangeOutcome.FenceMismatch, "Old owner renewed after takeover.");
+    Assert((await store.ReleaseOwnerAsync(operation.OperationId, oldFence, default)).Outcome == OwnerLeaseChangeOutcome.FenceMismatch, "Old owner released the new owner.");
+    var failed = operation with { State = DerivationState.Failed, NextEventSequence = 2 };
+    var outbox = CreateOutbox(operation.OperationId, 1, "operation.failed");
+    Assert(!await store.CompareExchangeWithOutboxAsync(operation.OperationId, 0, failed, outbox, oldFence, default), "Old owner changed state after takeover.");
+    Assert((await store.ReadPendingOutboxAsync(operation.OperationId, default)).Count == 0, "Fenced-out write leaked an outbox event.");
+    Assert(await store.CompareExchangeWithOutboxAsync(operation.OperationId, 0, failed, outbox, OwnerFence.FromLease(newLease), default), "New owner could not close process_lost state.");
+}
+
+static async Task BuildStageTakeoverRequiresExecutorExitAttestation()
+{
+    var now = new DateTimeOffset(2026, 8, 14, 8, 0, 0, TimeSpan.Zero);
+    var store = new InMemoryOperationStore(() => now, TimeSpan.FromSeconds(30));
+    var operation = CreateOperation(DerivationState.Running, DerivationStage.Build);
+    Assert(await store.CreateIfAbsentAsync(operation, default), "Operation create failed.");
+    var oldLease = await store.TryAcquireOwnerAsync(operation.OperationId, "host-a", default)
+        ?? throw new InvalidOperationException("Initial owner lease not acquired.");
+    now = now.AddMinutes(1);
+
+    Assert(await store.TryTakeoverExpiredOwnerAsync(
+        operation.OperationId,
+        oldLease.Epoch,
+        "host-b",
+        new PreBuildNoExecutorAttestation(0),
+        default) is null, "Build-stage takeover guessed that no executor existed.");
+    var attestation = new ExecutorConfirmedExitedAttestation(
+        0,
+        new BuildExecutionHandle("execution-1", "pid:42;start:2026-08-14T08:00:00Z"),
+        now,
+        "evidence://executor-exit/execution-1");
+    Assert(await store.TryTakeoverExpiredOwnerAsync(operation.OperationId, oldLease.Epoch, "host-b", attestation, default) is not null, "Confirmed executor exit did not permit Build-stage takeover.");
+}
+
+static async Task OwnerRenewAndReleaseResultsAreDistinguishable()
+{
+    var now = new DateTimeOffset(2026, 8, 14, 8, 0, 0, TimeSpan.Zero);
+    var store = new InMemoryOperationStore(() => now, TimeSpan.FromSeconds(30));
+    var missing = await store.RenewOwnerAsync(OperationId.New(), new OwnerFence("missing", 1), default);
+    Assert(missing.Outcome == OwnerLeaseChangeOutcome.OperationNotFound, "Missing operation result was not distinguishable.");
+
+    var operation = CreateOperation(DerivationState.Queued, DerivationStage.Resolve);
+    await store.CreateIfAbsentAsync(operation, default);
+    var noOwner = await store.ReleaseOwnerAsync(operation.OperationId, new OwnerFence("none", 1), default);
+    Assert(noOwner.Outcome == OwnerLeaseChangeOutcome.NoOwner, "No-owner result was not distinguishable.");
+    var lease = await store.TryAcquireOwnerAsync(operation.OperationId, "host-a", default)
+        ?? throw new InvalidOperationException("Owner lease not acquired.");
+    now = now.AddMinutes(1);
+    var expired = await store.RenewOwnerAsync(operation.OperationId, OwnerFence.FromLease(lease), default);
+    Assert(expired.Outcome == OwnerLeaseChangeOutcome.LeaseExpired, "Expired lease result was not distinguishable.");
+}
+
+static async Task OwnerlessCasIsOnlyInitializingToQueued()
+{
+    var store = new InMemoryOperationStore();
+    var initializing = CreateOperation(DerivationState.Initializing, DerivationStage.Initialize);
+    await store.CreateIfAbsentAsync(initializing, default);
+    var skippedToBuild = initializing with { State = DerivationState.Queued, Stage = DerivationStage.Build, NextEventSequence = 2 };
+    Assert(!await store.CompareExchangeWithOutboxAsync(
+        initializing.OperationId,
+        0,
+        skippedToBuild,
+        CreateOutbox(initializing.OperationId, 1, "operation.queued"),
+        null,
+        default), "Ownerless bootstrap skipped directly into a build stage.");
+    var queued = initializing with { State = DerivationState.Queued, NextEventSequence = 2 };
+    Assert(await store.CompareExchangeWithOutboxAsync(
+        initializing.OperationId,
+        0,
+        queued,
+        CreateOutbox(initializing.OperationId, 1, "operation.queued"),
+        null,
+        default), "Ownerless initializing-to-queued bootstrap was rejected.");
+    var running = queued with { State = DerivationState.Running, Stage = DerivationStage.Validate, NextEventSequence = 3 };
+    Assert(!await store.CompareExchangeWithOutboxAsync(
+        initializing.OperationId,
+        1,
+        running,
+        CreateOutbox(initializing.OperationId, 2, "operation.running"),
+        null,
+        default), "Ownerless CAS escaped the single bootstrap exception.");
+    Assert((await store.ReadPendingOutboxAsync(initializing.OperationId, default)).Count == 1, "Rejected ownerless CAS changed outbox state.");
+}
+
+static DerivationOperationSnapshot CreateOperation(DerivationState state, DerivationStage stage)
+{
+    var operationId = OperationId.New();
+    return new DerivationOperationSnapshot(
+        operationId,
+        new BuildRecordId($"br-{operationId}"),
+        state,
+        stage,
+        "request-digest",
+        false,
+        1,
+        DateTimeOffset.UtcNow);
 }
 
 static (DerivationOperationSnapshot Initial, DerivationOperationSnapshot Running, OutboxEvent Outbox, OperationEvent Event) CreateOperationTransition()
