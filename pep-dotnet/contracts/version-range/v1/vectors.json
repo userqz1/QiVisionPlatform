@@ -1,0 +1,50 @@
+{
+  "contract": "pep.version-range/v1",
+  "accepted": [
+    {
+      "range": "1.2.3",
+      "cases": [
+        { "version": "1.2.3", "matches": true },
+        { "version": "1.2.3+build.7", "matches": true },
+        { "version": "1.2.4", "matches": false }
+      ]
+    },
+    {
+      "range": "=1.2.3",
+      "cases": [
+        { "version": "1.2.3+other", "matches": true },
+        { "version": "1.2.3-alpha", "matches": false }
+      ]
+    },
+    {
+      "range": ">=1.0.0 <2.0.0",
+      "cases": [
+        { "version": "1.0.0", "matches": true },
+        { "version": "1.9.9+build.2", "matches": true },
+        { "version": "2.0.0", "matches": false },
+        { "version": "1.0.0-alpha", "matches": false }
+      ]
+    },
+    {
+      "range": ">=1.0.0-alpha <=1.0.0",
+      "cases": [
+        { "version": "1.0.0-alpha.1", "matches": true },
+        { "version": "1.0.0", "matches": true },
+        { "version": "0.9.9", "matches": false }
+      ]
+    }
+  ],
+  "rejected": [
+    "*",
+    "x",
+    "X",
+    ">=1.0.0 || <2.0.0",
+    ">=1.0.0,<2.0.0",
+    "1.2",
+    "=>1.0.0",
+    "01.2.3",
+    "1.2.3-01",
+    "1.2.3-alpha..1",
+    "1.2.3+build..1"
+  ]
+}

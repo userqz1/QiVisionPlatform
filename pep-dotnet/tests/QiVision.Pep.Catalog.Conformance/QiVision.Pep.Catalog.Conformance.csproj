@@ -10,4 +10,9 @@
     <ProjectReference Include="..\..\src\QiVision.Pep.Contracts\QiVision.Pep.Contracts.csproj" />
     <ProjectReference Include="..\..\src\QiVision.Pep.Domain\QiVision.Pep.Domain.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <None Include="..\..\contracts\version-range\v1\vectors.json"
+          Link="version-range-v1-vectors.json"
+          CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>

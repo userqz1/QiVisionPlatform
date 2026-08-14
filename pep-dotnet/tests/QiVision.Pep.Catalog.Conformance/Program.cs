@@ -12,6 +12,7 @@ var scenarios = new (string Name, Func<Task> Run)[]
     ("asset_put_get_verify_and_immutable_conflict", AssetLifecycleAsync),
     ("asset_concurrent_immutable_put_has_one_winner", AssetConcurrencyAsync),
     ("asset_enumeration_is_stable_paged_and_range_filtered", AssetEnumerationAsync),
+    ("shared_version_range_contract_is_enforced", SharedVersionRangeContractAsync),
     ("asset_tampering_is_never_returned", AssetTamperingAsync),
     ("repository_paths_are_contained", PathContainmentAsync),
     ("recovery_temporary_files_are_not_visible", RecoveryTemporaryFilesAsync)
@@ -34,6 +35,43 @@ foreach (var scenario in scenarios)
 
 Console.WriteLine($"Catalog conformance: {scenarios.Length - failures}/{scenarios.Length} PASS");
 return failures == 0 ? 0 : 1;
+
+static Task SharedVersionRangeContractAsync()
+{
+    using var vectors = JsonDocument.Parse(File.ReadAllBytes(
+        Path.Combine(AppContext.BaseDirectory, "version-range-v1-vectors.json")));
+    foreach (var accepted in vectors.RootElement.GetProperty("accepted").EnumerateArray())
+    {
+        var rangeText = accepted.GetProperty("range").GetString()
+            ?? throw new InvalidDataException("Version range vector is missing a range.");
+        var range = SemanticVersionRange.Parse(rangeText);
+        foreach (var item in accepted.GetProperty("cases").EnumerateArray())
+        {
+            var version = item.GetProperty("version").GetString()
+                ?? throw new InvalidDataException("Version range vector is missing a version.");
+            Check(
+                range.Includes(version) == item.GetProperty("matches").GetBoolean(),
+                $"Range '{rangeText}' produced the wrong result for '{version}'.");
+        }
+    }
+
+    foreach (var rejected in vectors.RootElement.GetProperty("rejected").EnumerateArray())
+    {
+        var rangeText = rejected.GetString() ?? "";
+        try
+        {
+            _ = SemanticVersionRange.Parse(rangeText);
+        }
+        catch (CatalogException exception) when (exception.Code == CatalogErrorCodes.InvalidVersionRange)
+        {
+            continue;
+        }
+
+        throw new InvalidOperationException($"Catalog accepted forbidden version range '{rangeText}'.");
+    }
+
+    return Task.CompletedTask;
+}
 
 static async Task DefinitionLifecycleAsync()
 {

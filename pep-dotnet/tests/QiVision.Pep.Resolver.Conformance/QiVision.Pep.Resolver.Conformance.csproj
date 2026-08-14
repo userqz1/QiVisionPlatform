@@ -8,4 +8,9 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\QiVision.Pep.Resolver\QiVision.Pep.Resolver.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <None Include="..\..\contracts\version-range\v1\vectors.json"
+          Link="version-range-v1-vectors.json"
+          CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>

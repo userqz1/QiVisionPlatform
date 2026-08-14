@@ -13,6 +13,7 @@ var tests = new (string Name, Func<Task> Run)[]
     ("approved_fixture_reproduces_frozen_plan_digest", ApprovedFixtureReproducesFrozenPlanDigest),
     ("requires_transitive_closure_is_resolved", RequiresTransitiveClosureIsResolved),
     ("semver_and_full_version_tie_break_are_deterministic", VersionTieBreakIsDeterministic),
+    ("shared_version_range_contract_is_enforced", SharedVersionRangeContractIsEnforced),
     ("extension_compatibility_and_tie_break_are_enforced", ExtensionCompatibilityAndTieBreakAreEnforced),
     ("subset_minimal_conflict_is_stable", SubsetMinimalConflictIsStable),
     ("asset_integrity_failure_is_not_downgraded", AssetIntegrityFailureIsNotDowngraded)
@@ -35,6 +36,36 @@ foreach (var test in tests)
 
 Console.WriteLine($"RESULT {tests.Length - failures}/{tests.Length} PASS");
 return failures == 0 ? 0 : 1;
+
+static Task SharedVersionRangeContractIsEnforced()
+{
+    using var vectors = JsonDocument.Parse(File.ReadAllBytes(
+        Path.Combine(AppContext.BaseDirectory, "version-range-v1-vectors.json")));
+    foreach (var accepted in vectors.RootElement.GetProperty("accepted").EnumerateArray())
+    {
+        var rangeText = accepted.GetProperty("range").GetString()
+            ?? throw new InvalidDataException("Version range vector is missing a range.");
+        var range = SemanticVersionRange.Parse(rangeText);
+        foreach (var item in accepted.GetProperty("cases").EnumerateArray())
+        {
+            var version = item.GetProperty("version").GetString()
+                ?? throw new InvalidDataException("Version range vector is missing a version.");
+            Assert(
+                range.Contains(SemanticVersion.Parse(version)) == item.GetProperty("matches").GetBoolean(),
+                $"Range '{rangeText}' produced the wrong result for '{version}'.");
+        }
+    }
+
+    foreach (var rejected in vectors.RootElement.GetProperty("rejected").EnumerateArray())
+    {
+        var rangeText = rejected.GetString() ?? "";
+        AssertThrows<Exception>(
+            () => _ = SemanticVersionRange.Parse(rangeText),
+            $"Resolver accepted forbidden version range '{rangeText}'.");
+    }
+
+    return Task.CompletedTask;
+}
 
 static Task PlanCoreSchemaVectorsAreEnforced()
 {
