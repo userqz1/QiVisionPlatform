@@ -2,7 +2,7 @@
 
 | 项目 | 内容 |
 |---|---|
-| 状态 | Builder 完成，待 Codex 架构语义审核；候选本身待 Human Architecture Owner 经 [DR-PEP-003](../../decisions/DR-PEP-003.md)（DRAFT）批准 |
+| 状态 | Builder 完成，待 Codex 架构语义审核；CM-3 候选已由 Human Architecture Owner 经 [DR-PEP-003](../../decisions/DR-PEP-003.md) 批准（批准输入 `aaa22cd`，含两条实施附加条件） |
 | Builder | Claude（本卡唯一写者） |
 | 基线 | `main@53ccbb7`（PEP-1 已于 `2a7f611` 收口） |
 | 性质 | 仅状态索引修正 + 契约修订候选 + DR 草稿；**不含任何 PEP-2 生产实现，不修改 PEP-0/PEP-1 公共 DTO、Port、Schema、Golden、Registry** |
