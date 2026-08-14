@@ -3,12 +3,12 @@
 | 项目 | 内容 |
 |---|---|
 | Decision Record ID | `DR-PEP-005` |
-| Status | **DRAFT · NOT APPROVED** |
+| Status | **APPROVED** |
 | Decision scope | PEP-3 必需公共契约修订 + Mock Build Executor、F-CONFORMANCE、F-PACKAGE、F-PUBLISH、F-PIPELINE 与单一 Forge Application 纵向闭环 |
-| Human Approver |  |
-| Approver role |  |
-| Decided at |  |
-| Approval input | 待独立审查完成后填写精确 commit |
+| Human Approver | `zqfly` |
+| Approver role | `QiVision Architecture Owner` |
+| Decided at | `2026-08-14T11:54:59Z`（批准声明由 Human Architecture Owner 在本会话明确发出） |
+| Approval input | Git commit `564f228b0c051b2d2c0263de990bcf94e83fe966` |
 | Effective baseline | `main@6a5dd76c3511190a73fb4ad7fab72f30fe5c4476` |
 | Supersedes / superseded by | 仅在批准后解除 DR-PEP-003/004 对 PEP-3 的阻塞；不改变 PEP-0～2 已批准结论 |
 
@@ -19,7 +19,7 @@
 - Workbench UI 分支以 Spike 证据身份合入，不构成 PEP-3/4 实现、视觉冻结或技术栈决定；
 - PEP-3 当前公共缺口与精确候选见 [WI-PEP3-START-CLOSURE-001](../docs/work-items/WI-PEP3-START-CLOSURE-001.md)。
 
-## 2. 批准候选（待 Human 决定）
+## 2. 批准范围
 
 | ID | 候选范围 | 约束 |
 |---|---|---|
@@ -56,9 +56,18 @@
 
 任一波次只能消费已经合入主干的上游；Reviewer PASS 不是 Human Approval；同一模块 Reviewer 不得顺手修实现。
 
-## 5. Human Approval
+## 5. Human Approval（原文转录）
 
-尚未发生。独立 Reviewer PASS 后，由 Human Architecture Owner 对精确 commit 明确批准；Builder 只能逐字转录真实批准声明，不得预填 `APPROVED`、批准人或时间。
+```text
+我批准 QiVision PEP-3 开工边界，批准输入为 commit
+564f228b0c051b2d2c0263de990bcf94e83fe966；批准范围、实施波次、附加条件与不批准项均以
+WI-PEP3-START-CLOSURE-001 和 DR-PEP-005 候选为准。批准人 zqfly，角色
+QiVision Architecture Owner。
+
+UTC timestamp (recorded): 2026-08-14T11:54:59Z
+Approval reference/signature method: 本仓库会话中由 Human Architecture Owner 发出的明确批准消息，
+由 Builder 逐字转录；批准对象是父提交 564f228 的候选语义，后续仅同步批准元数据。
+```
 
 ## 6. 后续替代
 
