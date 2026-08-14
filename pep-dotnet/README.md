@@ -12,3 +12,14 @@ PEP-0 contains only the shared contract and F-MODEL foundation:
 - `fixtures/`: executable vectors.
 
 F-CATALOG, F-VALIDATOR, F-RESOLVER, F-PIPELINE, Workbench and CLI business implementations are intentionally absent until PEP-0 passes.
+
+## Build and verify
+
+```powershell
+dotnet build .\QiVisionPlatform.sln --configuration Release
+dotnet run --project .\pep-dotnet\tests\QiVision.Pep.Conformance\QiVision.Pep.Conformance.csproj --configuration Release --no-build
+```
+
+The Conformance executable recomputes identity values from the approved Mock Camera Viewer files. It also exercises conditional Definition saves, idempotency, immutable Plan/Record/Candidate/Release behavior, publication visibility, the two durable-outbox crash windows, and the five explicit recovery injection boundaries.
+
+`QiVision.Pep.Testing` is not a production storage implementation. Its stores and reusable Port checks are the executable contract that later directory-backed adapters must pass.

@@ -57,11 +57,12 @@ public static class OperationStateMachine
         _ => false
     };
 
-    public static bool CanTransition(PublishState from, PublishState to) => (from, to) switch
+    public static bool CanTransition(PublishState from, PublishState to, bool bindingVisible) => (from, to, bindingVisible) switch
     {
-        (PublishState.Initializing, PublishState.Validating or PublishState.Failed) => true,
-        (PublishState.Validating, PublishState.Committing or PublishState.Failed) => true,
-        (PublishState.Committing, PublishState.Succeeded) => true,
+        (PublishState.Initializing, PublishState.Validating or PublishState.Failed, false) => true,
+        (PublishState.Validating, PublishState.Committing or PublishState.Failed, false) => true,
+        (PublishState.Committing, PublishState.Failed, false) => true,
+        (PublishState.Committing, PublishState.Succeeded, true) => true,
         _ => false
     };
 

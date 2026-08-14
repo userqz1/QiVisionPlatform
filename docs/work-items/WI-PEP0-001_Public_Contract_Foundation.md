@@ -2,7 +2,7 @@
 
 | 项目 | 内容 |
 |---|---|
-| 状态 | IN PROGRESS |
+| 状态 | READY FOR INDEPENDENT REVIEW |
 | 授权 | [DR-PEP-001](../../decisions/DR-PEP-001.md) |
 | 单一写者 | Codex（PEP-0 public contract owner） |
 | 目标 | 把已批准的 PEP 逻辑契约变为唯一可编译、可执行的机器契约，然后才解锁 PEP-1 |
@@ -48,3 +48,12 @@ protected:
 - DTO/Port/Error/State 仅存在一份公共定义；
 - outbox 两个崩溃窗口和终态不可逆由可执行测试证明；
 - `dotnet build` 与 Conformance 入口通过后才能创建 PEP-1 Work Item。
+
+## 实现结果
+
+- 已建立 `QiVision.Pep.Domain`、`QiVision.Pep.Contracts`、`QiVision.Pep.Testing` 与 `QiVision.Pep.Conformance`，并接入根解决方案；
+- Product Definition v0.1 Schema、Application DTO Schema、Projection/Error Registry 与旧 `schema_hint` 负向向量已经形成机器制品；
+- `product-definition.example.yaml` 已迁移到 v0.1，Plan/Distribution/Candidate/四类 Build Record 的下游 Golden 已从真实字节重新计算；
+- durable outbox 直接持有唯一 `OperationEvent`，不再维护第二份可漂移的事件 JSON；
+- Publish `committing` 的终态由 Release binding 可见性决定：可见后只能成功，不可见时才允许失败；
+- Release 构建为 0 warning / 0 error，Conformance 通过后本工作项才可合并；合并前 PEP-1 仍保持阻塞。

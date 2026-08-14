@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 using QiVision.Pep.Domain.Canonicalization;
+using QiVision.Pep.Domain.Errors;
 using QiVision.Pep.Domain.Identity;
 
 namespace QiVision.Pep.Domain.Definitions;
@@ -27,11 +28,11 @@ public static partial class ProductDefinitionParser
         try
         {
             definition = JsonSerializer.Deserialize<ProductDefinition>(utf8Json, SerializerOptions)
-                ?? throw new PepCanonicalizationException("PEP.SCHEMA.EMPTY", "Product Definition is empty.");
+                ?? throw new PepCanonicalizationException(PepDomainErrorCodes.SchemaEmpty, "Product Definition is empty.");
         }
         catch (JsonException exception)
         {
-            throw new PepCanonicalizationException("PEP.SCHEMA.INVALID", exception.Message);
+            throw new PepCanonicalizationException(PepDomainErrorCodes.SchemaInvalid, exception.Message);
         }
 
         Validate(definition);
@@ -71,7 +72,7 @@ public static partial class ProductDefinitionParser
     {
         if (!string.Equals(definition.Schema, SchemaVersion, StringComparison.Ordinal))
         {
-            throw new PepCanonicalizationException("PEP.SCHEMA.VERSION", $"Expected schema {SchemaVersion}.");
+            throw new PepCanonicalizationException(PepDomainErrorCodes.SchemaVersion, $"Expected schema {SchemaVersion}.");
         }
 
         ValidateId(definition.Identity.ProductId, nameof(definition.Identity.ProductId));
@@ -84,12 +85,12 @@ public static partial class ProductDefinitionParser
         if (string.IsNullOrWhiteSpace(definition.Identity.DisplayName) ||
             string.IsNullOrWhiteSpace(definition.PlatformRelease.CompatibilityRange))
         {
-            throw new PepCanonicalizationException("PEP.SCHEMA.REQUIRED", "Display name and release compatibility range are required.");
+            throw new PepCanonicalizationException(PepDomainErrorCodes.SchemaRequired, "Display name and release compatibility range are required.");
         }
 
         if (definition.Capabilities.Count == 0 || definition.Capabilities.Distinct(StringComparer.Ordinal).Count() != definition.Capabilities.Count)
         {
-            throw new PepCanonicalizationException("PEP.SCHEMA.CAPABILITIES", "Capabilities must be non-empty and unique.");
+            throw new PepCanonicalizationException(PepDomainErrorCodes.SchemaCapabilities, "Capabilities must be non-empty and unique.");
         }
 
         foreach (var capability in definition.Capabilities)
@@ -102,7 +103,7 @@ public static partial class ProductDefinitionParser
             ValidateId(extension.ExtensionId, nameof(extension.ExtensionId));
             if (string.IsNullOrWhiteSpace(extension.VersionRange))
             {
-                throw new PepCanonicalizationException("PEP.SCHEMA.EXTENSION_RANGE", "Extension version range is required.");
+                throw new PepCanonicalizationException(PepDomainErrorCodes.SchemaExtensionRange, "Extension version range is required.");
             }
         }
 
@@ -117,7 +118,7 @@ public static partial class ProductDefinitionParser
     {
         if (!DottedIdPattern().IsMatch(value))
         {
-            throw new PepCanonicalizationException("PEP.SCHEMA.ID", $"Invalid {field}: {value}");
+            throw new PepCanonicalizationException(PepDomainErrorCodes.SchemaId, $"Invalid {field}: {value}");
         }
     }
 
@@ -125,7 +126,7 @@ public static partial class ProductDefinitionParser
     {
         if (!SemVerPattern().IsMatch(value))
         {
-            throw new PepCanonicalizationException("PEP.SCHEMA.SEMVER", $"Invalid semantic version: {value}");
+            throw new PepCanonicalizationException(PepDomainErrorCodes.SchemaSemVer, $"Invalid semantic version: {value}");
         }
     }
 

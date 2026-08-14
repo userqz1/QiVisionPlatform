@@ -13,5 +13,14 @@
   <ItemGroup>
     <Content Include="..\..\contracts\**\*" Link="contracts\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\..\fixtures\**\*" Link="fixtures\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\..\docs\pep\examples\resolved-product-plan.example.json" Link="fixtures\approved-examples\resolved-product-plan.example.json" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\..\docs\pep\examples\product-definition.example.yaml" Link="fixtures\approved-examples\product-definition.example.yaml" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\..\docs\pep\examples\distribution-manifest.example.json" Link="fixtures\approved-examples\distribution-manifest.example.json" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\..\docs\pep\examples\build-record.example.json" Link="fixtures\approved-examples\build-record.example.json" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\..\docs\pep\examples\build-record.failed.example.json" Link="fixtures\approved-examples\build-record.failed.example.json" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\..\docs\pep\examples\build-record.canceled.example.json" Link="fixtures\approved-examples\build-record.canceled.example.json" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\..\docs\pep\examples\build-record.process-lost.example.json" Link="fixtures\approved-examples\build-record.process-lost.example.json" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\..\docs\pep\examples\canonicalization\plan-core.canonical.json" Link="fixtures\approved-examples\plan-core.canonical.json" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\..\docs\pep\examples\canonicalization\definition-semantic.canonical.json" Link="fixtures\approved-examples\definition-semantic.canonical.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

@@ -1,11 +1,11 @@
 # =============================================================================
 # Mock Camera Viewer — Product Definition 示例
-# 声明：非正式 Schema、非商业子产品、Mock 测试夹具。
-# 本文件只演示对象语义（QiVision_PEP_资产模型与产品派生_v0.1.md §1/§2），
-# 字段编码不构成正式 Schema（OD-PEP-06）。
+# 声明：Product Definition v0.1 Schema 的 YAML 表现示例、非商业子产品、Mock 测试夹具。
+# 规范机器 Schema 位于 pep-dotnet/contracts/product-definition/v0.1/schema.json；
+# 本文件与同目录 JSON 向量表达同一类型化对象。
 # 本文件的语义摘要与源修订由 canonicalization 测试从实际字节计算。
 # =============================================================================
-schema_hint: pep.product-definition/v0-mock
+schema: pep.product-definition/v0.1
 
 identity:
   product_id: mock.camera-viewer

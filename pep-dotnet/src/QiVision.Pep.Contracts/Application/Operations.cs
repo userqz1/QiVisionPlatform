@@ -11,15 +11,6 @@ public enum OperationKind
     Publish
 }
 
-public sealed record OutboxEvent(
-    EventId EventId,
-    OperationKind OperationKind,
-    string OperationId,
-    long Sequence,
-    string EventType,
-    DateTimeOffset OccurredUtc,
-    string PayloadJson);
-
 public sealed record OperationEvent(
     EventId EventId,
     OperationKind OperationKind,
@@ -33,6 +24,14 @@ public sealed record OperationEvent(
     string? Message,
     IReadOnlyList<ArtifactRef> ArtifactRefs,
     PepError? Error);
+
+public sealed record OutboxEvent(OperationEvent Payload)
+{
+    public EventId EventId => Payload.EventId;
+    public OperationKind OperationKind => Payload.OperationKind;
+    public string OperationId => Payload.OperationId;
+    public long Sequence => Payload.Sequence;
+}
 
 public sealed record DerivationOperationSnapshot(
     OperationId OperationId,
@@ -52,7 +51,8 @@ public sealed record PublishOperationSnapshot(
     string ReleaseKey,
     string RequestDigest,
     long NextEventSequence,
-    DateTimeOffset UpdatedUtc);
+    DateTimeOffset UpdatedUtc,
+    PublicationBinding? CommittedBinding = null);
 
 public sealed record CandidateSnapshot(
     CandidateId CandidateId,
@@ -70,6 +70,12 @@ public sealed record PublicationBinding(
     PublicationId PublicationId,
     DateTimeOffset PublishedUtc,
     long BindingVersion);
+
+public sealed record PublicationBindingRequest(
+    string ReleaseKey,
+    CandidateId CandidateId,
+    DistributionId DistributionId,
+    PublicationId PublicationId);
 
 public sealed record PublicationReceipt(
     string ReleaseKey,

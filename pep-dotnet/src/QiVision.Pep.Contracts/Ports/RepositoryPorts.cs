@@ -51,6 +51,6 @@ public interface IReleaseRepository
 {
     ValueTask<OwnerLease?> TryAcquireWriterAsync(string ownerIdentity, CancellationToken cancellationToken);
     ValueTask<PublicationBinding?> ReadBindingAsync(string releaseKey, CancellationToken cancellationToken);
-    ValueTask<PublicationBinding> CommitBindingAsync(OwnerLease lease, PublicationBinding binding, CancellationToken cancellationToken);
+    ValueTask<PublicationBinding> CommitBindingAsync(OwnerLease lease, PublicationBindingRequest request, CancellationToken cancellationToken);
     ValueTask<Page<PublicationBinding>> ListAsync(string? filter, string? cursor, CancellationToken cancellationToken);
 }

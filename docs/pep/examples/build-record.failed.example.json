@@ -12,9 +12,9 @@
   },
   "resolved_product_plan": {
     "plan_projection": "pep.plan-core/v1",
-    "variant_id": "variant-sha256-9ac24ffa5c66a60e007a8ab2fa415cfb83977ea6f3f0f9fedd333f59f3c365d0",
-    "plan_digest": "sha256:9ac24ffa5c66a60e007a8ab2fa415cfb83977ea6f3f0f9fedd333f59f3c365d0",
-    "plan_blob_ref": "pep://plan-blobs/pep.plan-core/v1/sha256/9ac24ffa5c66a60e007a8ab2fa415cfb83977ea6f3f0f9fedd333f59f3c365d0"
+    "variant_id": "variant-sha256-070ca9b4f1698cee72424076891ef652cf60858704f36b75b7c416e7490a749e",
+    "plan_digest": "sha256:070ca9b4f1698cee72424076891ef652cf60858704f36b75b7c416e7490a749e",
+    "plan_blob_ref": "pep://plan-blobs/pep.plan-core/v1/sha256/070ca9b4f1698cee72424076891ef652cf60858704f36b75b7c416e7490a749e"
   },
   "failure": {
     "code": "build_failed",
@@ -22,5 +22,5 @@
     "message": "Mock executor returned exit code 7"
   },
   "finalized_utc": "2026-08-13T03:00:30Z",
-  "record_hash": "sha256:5411f59630cbe8ab1fc44b908c20147f2e74b21b2e7c96d194ac2e9ea0f86c1a"
+  "record_hash": "sha256:7d25be5ad04280e324bc6f1d0c0f3daf1b002f97a54f43dd256bb2703742b195"
 }

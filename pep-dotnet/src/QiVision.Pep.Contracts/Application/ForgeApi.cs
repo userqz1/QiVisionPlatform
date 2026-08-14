@@ -1,5 +1,6 @@
 using QiVision.Pep.Domain.Canonicalization;
 using QiVision.Pep.Domain.Identity;
+using QiVision.Pep.Domain.Operations;
 
 namespace QiVision.Pep.Contracts.Application;
 
@@ -18,6 +19,7 @@ public sealed record CancelDerivationCommand(OperationId OperationId);
 public sealed record GetOperationQuery(OperationId OperationId);
 public sealed record GetOperationEventsQuery(OperationKind OperationKind, string OperationId, long AfterSequence, int PageSize);
 public sealed record GetBuildRecordQuery(BuildRecordId BuildRecordId);
+public sealed record ListOperationArtifactsQuery(OperationId OperationId, DerivationStage? Stage, string? Cursor);
 public sealed record GetCandidateQuery(CandidateId CandidateId);
 public sealed record PreviewManifestQuery(CandidateId CandidateId);
 public sealed record PublishCandidateCommand(CandidateId CandidateId, string ReleaseKey);
@@ -45,6 +47,7 @@ public interface IForgeApplication
     ValueTask<ResponseEnvelope<DerivationOperationSnapshot>> GetOperationAsync(GetOperationQuery query, CancellationToken cancellationToken);
     ValueTask<ResponseEnvelope<Page<OperationEvent>>> GetOperationEventsAsync(GetOperationEventsQuery query, CancellationToken cancellationToken);
     ValueTask<ResponseEnvelope<string>> GetBuildRecordAsync(GetBuildRecordQuery query, CancellationToken cancellationToken);
+    ValueTask<ResponseEnvelope<Page<ArtifactRef>>> ListOperationArtifactsAsync(ListOperationArtifactsQuery query, CancellationToken cancellationToken);
     ValueTask<ResponseEnvelope<CandidateSnapshot>> GetCandidateAsync(GetCandidateQuery query, CancellationToken cancellationToken);
     ValueTask<ResponseEnvelope<string>> PreviewManifestAsync(PreviewManifestQuery query, CancellationToken cancellationToken);
     ValueTask<ResponseEnvelope<PublishAccepted>> PublishCandidateAsync(CommandEnvelope<PublishCandidateCommand> command, CancellationToken cancellationToken);

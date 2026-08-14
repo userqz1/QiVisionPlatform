@@ -1,6 +1,7 @@
 using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
+using QiVision.Pep.Domain.Errors;
 
 namespace QiVision.Pep.Domain.Canonicalization;
 
@@ -68,7 +69,7 @@ public static class CanonicalJson
                 break;
             default:
                 throw new PepCanonicalizationException(
-                    "PEP.CANONICAL.UNSUPPORTED_JSON_KIND",
+                    PepDomainErrorCodes.CanonicalUnsupportedJsonKind,
                     $"JSON kind {element.ValueKind} is not allowed in an identity projection.");
         }
     }
@@ -82,7 +83,7 @@ public static class CanonicalJson
             if (!properties.TryAdd(normalizedName, property.Value))
             {
                 throw new PepCanonicalizationException(
-                    "PEP.CANONICAL.DUPLICATE_KEY",
+                    PepDomainErrorCodes.CanonicalDuplicateKey,
                     $"Duplicate object key after NFC normalization: {normalizedName}");
             }
         }
@@ -111,7 +112,7 @@ public static class CanonicalJson
         }
 
         throw new PepCanonicalizationException(
-            "PEP.CANONICAL.NON_INTEGER_NUMBER",
+            PepDomainErrorCodes.CanonicalNonIntegerNumber,
             "PEP identity projections use integer minimum units or canonical strings; floating JSON numbers are rejected.");
     }
 

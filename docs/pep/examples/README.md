@@ -29,16 +29,17 @@ flowchart LR
 
 | 对象 | 值 |
 |---|---|
-| Definition semantic SHA-256 | `90384dcbb8f8e5188bf27a4321da53bfbbe4ce8d643548d7fa040e652a5eb5fe` |
-| Definition source revision SHA-256 | `4d4b9fda52bf5087fcec12f7debffca7b82d5367909ff02f09fc549f91ac7bed` |
-| Plan/Variant SHA-256 | `9ac24ffa5c66a60e007a8ab2fa415cfb83977ea6f3f0f9fedd333f59f3c365d0` |
+| Definition semantic SHA-256 | `db7efd712325f379f31788938feb3ab161eb80dab27a1b0029660cc0a53fd595` |
+| Definition source revision SHA-256 | `40576c68543c67effdc928832969c7439eb5d74ca0e6d0167bc3524be46968aa` |
+| Plan/Variant SHA-256 | `070ca9b4f1698cee72424076891ef652cf60858704f36b75b7c416e7490a749e` |
 | Payload Manifest SHA-256 | `beeae586aff669f8aaa364adde3b2f3da7832414b1fcd6fbbdf26363f3889959` |
-| Distribution SHA-256 | `df9a4dcd113dc7d4731cba28e81f61cad3507f302cb9ef9b921b5c06236eff0a` |
-| Mock Manifest signature projection SHA-256 | `40f0ee45b7110c04d68031e47ba54da5687e8a5e2b42b1c81b1f1f9050a2949a` |
-| succeeded Record SHA-256 | `969921ac4097410a6c5a8c34ae881e284bc2d6e86e3f2ad274fbf725be9bb132` |
-| failed Record SHA-256 | `5411f59630cbe8ab1fc44b908c20147f2e74b21b2e7c96d194ac2e9ea0f86c1a` |
+| Distribution SHA-256 | `cdfdad8045a8401c421d1ff98cbdd7c3f3faecf67d23480008f9c574dcf7431c` |
+| Mock Manifest signature projection SHA-256 | `f21c6d7c71155fea712ce3e7cdb682dadb082c25304982db8e9d5a6351cb681d` |
+| Candidate SHA-256 | `75531d37a5b34987195b6c49476a6565ff7ba33ad93adbe5b6c93e8b4c42f153` |
+| succeeded Record SHA-256 | `6972cb99f97a93bae54302081fec91fb1004ce7563c42aad23abd1a8f363b709` |
+| failed Record SHA-256 | `7d25be5ad04280e324bc6f1d0c0f3daf1b002f97a54f43dd256bb2703742b195` |
 | canceled Record SHA-256 | `5ca853841e8da65ba64e6b23ea9463dc58fc16e33ba8f4228c9a8b66ccb2e184` |
-| process_lost Record SHA-256 | `a3a81dc36930bcbdc4469aca0ab229587a3309dac4df9f7a6aad42c2696ac897` |
+| process_lost Record SHA-256 | `fdb0fb0459c5be2e84284160ddb31253c90f480637828b5b7b4760ab0272b01e` |
 
 这些值必须由测试重新计算，不得只做文本比对。Build Record 哈希删除其 `record_hash` 字段后按 JCS 计算；Manifest Mock 签名只删除 `signature` 后按 JCS 计算，`signature_algorithm` 与 `signer_key_id` 受签名保护。
 

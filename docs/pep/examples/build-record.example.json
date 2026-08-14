@@ -8,8 +8,8 @@
   "derivation": {
     "product_id": "mock.camera-viewer",
     "product_version": "0.1.0",
-    "definition_semantic_digest": "sha256:90384dcbb8f8e5188bf27a4321da53bfbbe4ce8d643548d7fa040e652a5eb5fe",
-    "definition_source_revision": "sha256:4d4b9fda52bf5087fcec12f7debffca7b82d5367909ff02f09fc549f91ac7bed",
+    "definition_semantic_digest": "sha256:db7efd712325f379f31788938feb3ab161eb80dab27a1b0029660cc0a53fd595",
+    "definition_source_revision": "sha256:40576c68543c67effdc928832969c7439eb5d74ca0e6d0167bc3524be46968aa",
     "target": "windows-x64",
     "operator": "mock-build-engineer",
     "started_utc": "2026-08-13T02:00:00Z"
@@ -19,10 +19,10 @@
     "machine_id": "machine-mock-01"
   },
   "resolved_product_plan": {
-    "variant_id": "variant-sha256-9ac24ffa5c66a60e007a8ab2fa415cfb83977ea6f3f0f9fedd333f59f3c365d0",
-    "plan_digest": "sha256:9ac24ffa5c66a60e007a8ab2fa415cfb83977ea6f3f0f9fedd333f59f3c365d0",
+    "variant_id": "variant-sha256-070ca9b4f1698cee72424076891ef652cf60858704f36b75b7c416e7490a749e",
+    "plan_digest": "sha256:070ca9b4f1698cee72424076891ef652cf60858704f36b75b7c416e7490a749e",
     "plan_projection": "pep.plan-core/v1",
-    "plan_blob_ref": "pep://plan-blobs/pep.plan-core/v1/sha256/9ac24ffa5c66a60e007a8ab2fa415cfb83977ea6f3f0f9fedd333f59f3c365d0"
+    "plan_blob_ref": "pep://plan-blobs/pep.plan-core/v1/sha256/070ca9b4f1698cee72424076891ef652cf60858704f36b75b7c416e7490a749e"
   },
   "stages": [
     {
@@ -35,7 +35,7 @@
       "stage": "resolve",
       "outcome": "PASS",
       "finished_utc": "2026-08-13T02:01:00Z",
-      "facts": { "variant_id": "variant-sha256-9ac24ffa5c66a60e007a8ab2fa415cfb83977ea6f3f0f9fedd333f59f3c365d0", "platform_release_id": "pep-mock-release-1.0.0+mock.1" }
+      "facts": { "variant_id": "variant-sha256-070ca9b4f1698cee72424076891ef652cf60858704f36b75b7c416e7490a749e", "platform_release_id": "pep-mock-release-1.0.0+mock.1" }
     },
     {
       "stage": "materialize",
@@ -76,12 +76,12 @@
       "outcome": "PASS",
       "finished_utc": "2026-08-13T02:05:30Z",
       "facts": {
-        "distribution_id": "distribution-sha256-df9a4dcd113dc7d4731cba28e81f61cad3507f302cb9ef9b921b5c06236eff0a",
+        "distribution_id": "distribution-sha256-cdfdad8045a8401c421d1ff98cbdd7c3f3faecf67d23480008f9c574dcf7431c",
         "release_channel": "mock",
         "payload_manifest_digest": "sha256:beeae586aff669f8aaa364adde3b2f3da7832414b1fcd6fbbdf26363f3889959",
         "packaging_profile_id": "mock-directory",
         "packaging_profile_version": "1",
-        "manifest_signature": "mock-sha256-40f0ee45b7110c04d68031e47ba54da5687e8a5e2b42b1c81b1f1f9050a2949a"
+        "manifest_signature": "mock-sha256-f21c6d7c71155fea712ce3e7cdb682dadb082c25304982db8e9d5a6351cb681d"
       }
     }
   ],
@@ -95,18 +95,18 @@
     { "path": "composition/default-workspace.json", "hash": "mock-sha256-comp-workspace-0001", "source": "F-MATERIALIZER" },
     { "path": "composition/install-descriptor.json", "hash": "mock-sha256-comp-install-0001", "source": "F-MATERIALIZER" },
     { "path": "composition/module-registrations.json", "hash": "mock-sha256-comp-registry-0001", "source": "F-MATERIALIZER" },
-    { "path": "distribution-manifest.json", "hash": "sha256:05a1b3eebfbe6d2c52a34148931c1dc402bedff4dc6b3132552c0707ed6c4a44", "source": "F-PACKAGE" },
+    { "path": "distribution-manifest.json", "hash": "sha256:77de3faa185b7276f3f363d90323ff620f65527621a7ef010dc41a5fc1426a55", "source": "F-PACKAGE" },
     { "path": "extensions/devices-panel/devices-panel.contribution.zip", "hash": "mock-sha256-ext-devpanel-0100", "source": "ext.mock.devices-panel@0.1.0" }
   ],
   "candidate_distribution": {
     "candidate_projection": "pep.candidate/v1",
-    "candidate_id": "candidate-sha256-0c2f059e216013a686575a8adc75b148177088ca0648526319e8717c4aec47ae",
-    "candidate_ref": "pep://candidate-distributions/pep.candidate/v1/sha256/0c2f059e216013a686575a8adc75b148177088ca0648526319e8717c4aec47ae",
-    "distribution_id": "distribution-sha256-df9a4dcd113dc7d4731cba28e81f61cad3507f302cb9ef9b921b5c06236eff0a",
-    "unsigned_manifest_digest": "sha256:40f0ee45b7110c04d68031e47ba54da5687e8a5e2b42b1c81b1f1f9050a2949a",
+    "candidate_id": "candidate-sha256-75531d37a5b34987195b6c49476a6565ff7ba33ad93adbe5b6c93e8b4c42f153",
+    "candidate_ref": "pep://candidate-distributions/pep.candidate/v1/sha256/75531d37a5b34987195b6c49476a6565ff7ba33ad93adbe5b6c93e8b4c42f153",
+    "distribution_id": "distribution-sha256-cdfdad8045a8401c421d1ff98cbdd7c3f3faecf67d23480008f9c574dcf7431c",
+    "unsigned_manifest_digest": "sha256:f21c6d7c71155fea712ce3e7cdb682dadb082c25304982db8e9d5a6351cb681d",
     "payload_manifest_digest": "sha256:beeae586aff669f8aaa364adde3b2f3da7832414b1fcd6fbbdf26363f3889959",
     "sealed_utc": "2026-08-13T02:05:40Z"
   },
   "finalized_utc": "2026-08-13T02:05:45Z",
-  "record_hash": "sha256:969921ac4097410a6c5a8c34ae881e284bc2d6e86e3f2ad274fbf725be9bb132"
+  "record_hash": "sha256:6972cb99f97a93bae54302081fec91fb1004ce7563c42aad23abd1a8f363b709"
 }
