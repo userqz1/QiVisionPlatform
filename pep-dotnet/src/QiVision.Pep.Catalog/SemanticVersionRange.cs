@@ -2,10 +2,10 @@ namespace QiVision.Pep.Catalog;
 
 internal sealed class SemanticVersionRange
 {
-    private readonly string? _exact;
+    private readonly SemanticVersion? _exact;
     private readonly IReadOnlyList<(string Operator, SemanticVersion Version)> _comparators;
 
-    private SemanticVersionRange(string? exact, IReadOnlyList<(string Operator, SemanticVersion Version)> comparators)
+    private SemanticVersionRange(SemanticVersion? exact, IReadOnlyList<(string Operator, SemanticVersion Version)> comparators)
     {
         _exact = exact;
         _comparators = comparators;
@@ -21,8 +21,7 @@ internal sealed class SemanticVersionRange
         var trimmed = range.Trim();
         if (!trimmed.Contains(' ') && trimmed[0] is not '<' and not '>' and not '=')
         {
-            _ = SemanticVersion.Parse(trimmed);
-            return new SemanticVersionRange(trimmed, []);
+            return new SemanticVersionRange(SemanticVersion.Parse(trimmed), []);
         }
 
         var comparators = new List<(string Operator, SemanticVersion Version)>();
@@ -54,7 +53,7 @@ internal sealed class SemanticVersionRange
     {
         if (_exact is not null)
         {
-            return string.Equals(versionText, _exact, StringComparison.Ordinal);
+            return ParseStoredVersion(versionText).CompareTo(_exact) == 0;
         }
 
         if (_comparators.Count == 0)
@@ -62,18 +61,7 @@ internal sealed class SemanticVersionRange
             return true;
         }
 
-        SemanticVersion version;
-        try
-        {
-            version = SemanticVersion.Parse(versionText);
-        }
-        catch (CatalogException exception)
-        {
-            throw new CatalogException(
-                CatalogErrorCodes.StorageCorrupt,
-                $"Stored asset version is not semantic versioning: {versionText}",
-                exception);
-        }
+        var version = ParseStoredVersion(versionText);
 
         return _comparators.All(comparator => comparator.Operator switch
         {
@@ -88,6 +76,21 @@ internal sealed class SemanticVersionRange
 
     private static CatalogException InvalidRange(string? range) =>
         new(CatalogErrorCodes.InvalidVersionRange, $"Unsupported semantic version range: {range}");
+
+    private static SemanticVersion ParseStoredVersion(string versionText)
+    {
+        try
+        {
+            return SemanticVersion.Parse(versionText);
+        }
+        catch (CatalogException exception)
+        {
+            throw new CatalogException(
+                CatalogErrorCodes.StorageCorrupt,
+                $"Stored asset version is not semantic versioning: {versionText}",
+                exception);
+        }
+    }
 
     private sealed record SemanticVersion(string Major, string Minor, string Patch, IReadOnlyList<string> Prerelease) : IComparable<SemanticVersion>
     {

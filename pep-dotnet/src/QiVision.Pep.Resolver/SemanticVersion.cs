@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Text.RegularExpressions;
 
 namespace QiVision.Pep.Resolver;
@@ -9,7 +8,7 @@ internal sealed class SemanticVersion : IComparable<SemanticVersion>
         "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(?:-([0-9A-Za-z.-]+))?(?:\\+([0-9A-Za-z.-]+))?$",
         RegexOptions.CultureInvariant);
 
-    private SemanticVersion(long major, long minor, long patch, string? prerelease, string text)
+    private SemanticVersion(string major, string minor, string patch, string? prerelease, string text)
     {
         Major = major;
         Minor = minor;
@@ -18,9 +17,9 @@ internal sealed class SemanticVersion : IComparable<SemanticVersion>
         Text = text;
     }
 
-    public long Major { get; }
-    public long Minor { get; }
-    public long Patch { get; }
+    public string Major { get; }
+    public string Minor { get; }
+    public string Patch { get; }
     public string? Prerelease { get; }
     public string Text { get; }
 
@@ -28,14 +27,18 @@ internal sealed class SemanticVersion : IComparable<SemanticVersion>
     {
         var match = Pattern.Match(value);
         if (!match.Success ||
-            !long.TryParse(match.Groups[1].Value, NumberStyles.None, CultureInfo.InvariantCulture, out var major) ||
-            !long.TryParse(match.Groups[2].Value, NumberStyles.None, CultureInfo.InvariantCulture, out var minor) ||
-            !long.TryParse(match.Groups[3].Value, NumberStyles.None, CultureInfo.InvariantCulture, out var patch))
+            !ValidIdentifiers(match.Groups[4].Value, allowLeadingZero: false) ||
+            !ValidIdentifiers(match.Groups[5].Value, allowLeadingZero: true))
         {
             throw new FormatException($"Invalid semantic version '{value}'.");
         }
 
-        return new SemanticVersion(major, minor, patch, match.Groups[4].Success ? match.Groups[4].Value : null, value);
+        return new SemanticVersion(
+            match.Groups[1].Value,
+            match.Groups[2].Value,
+            match.Groups[3].Value,
+            match.Groups[4].Success ? match.Groups[4].Value : null,
+            value);
     }
 
     public int CompareTo(SemanticVersion? other)
@@ -45,11 +48,11 @@ internal sealed class SemanticVersion : IComparable<SemanticVersion>
             return 1;
         }
 
-        var result = Major.CompareTo(other.Major);
+        var result = CompareNumeric(Major, other.Major);
         if (result != 0) return result;
-        result = Minor.CompareTo(other.Minor);
+        result = CompareNumeric(Minor, other.Minor);
         if (result != 0) return result;
-        result = Patch.CompareTo(other.Patch);
+        result = CompareNumeric(Patch, other.Patch);
         if (result != 0) return result;
 
         if (Prerelease is null) return other.Prerelease is null ? 0 : 1;
@@ -68,44 +71,63 @@ internal sealed class SemanticVersion : IComparable<SemanticVersion>
 
     private static int ComparePrereleaseIdentifier(string left, string right)
     {
-        var leftNumeric = long.TryParse(left, NumberStyles.None, CultureInfo.InvariantCulture, out var leftNumber);
-        var rightNumeric = long.TryParse(right, NumberStyles.None, CultureInfo.InvariantCulture, out var rightNumber);
-        if (leftNumeric && rightNumeric) return leftNumber.CompareTo(rightNumber);
+        var leftNumeric = left.All(char.IsAsciiDigit);
+        var rightNumeric = right.All(char.IsAsciiDigit);
+        if (leftNumeric && rightNumeric) return CompareNumeric(left, right);
         if (leftNumeric) return -1;
         if (rightNumeric) return 1;
         return string.Compare(left, right, StringComparison.Ordinal);
     }
+
+    private static bool ValidIdentifiers(string value, bool allowLeadingZero)
+    {
+        if (value.Length == 0)
+        {
+            return true;
+        }
+
+        var identifiers = value.Split('.');
+        return identifiers.All(identifier =>
+            identifier.Length > 0 &&
+            identifier.All(character => char.IsAsciiLetterOrDigit(character) || character == '-') &&
+            (allowLeadingZero || !identifier.All(char.IsAsciiDigit) || identifier.Length == 1 || identifier[0] != '0'));
+    }
+
+    private static int CompareNumeric(string left, string right) =>
+        left.Length != right.Length
+            ? left.Length.CompareTo(right.Length)
+            : string.Compare(left, right, StringComparison.Ordinal);
 }
 
 internal sealed class SemanticVersionRange
 {
-    private readonly IReadOnlyList<IReadOnlyList<Func<SemanticVersion, bool>>> _alternatives;
+    private readonly IReadOnlyList<Func<SemanticVersion, bool>> _comparators;
 
-    private SemanticVersionRange(IReadOnlyList<IReadOnlyList<Func<SemanticVersion, bool>>> alternatives) =>
-        _alternatives = alternatives;
+    private SemanticVersionRange(IReadOnlyList<Func<SemanticVersion, bool>> comparators) =>
+        _comparators = comparators;
 
     public static SemanticVersionRange Parse(string text)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(text);
-        var alternatives = text.Split("||", StringSplitOptions.TrimEntries)
-            .Select(ParseConjunction)
-            .ToArray();
-        return new SemanticVersionRange(alternatives);
+        var trimmed = text.Trim();
+        if (trimmed.Contains("||", StringComparison.Ordinal) ||
+            trimmed.Contains(',') ||
+            trimmed is "*" or "x" or "X")
+        {
+            throw new FormatException($"Unsupported semantic version range '{text}'.");
+        }
+
+        var tokens = trimmed.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        if (tokens.Length == 0)
+        {
+            throw new FormatException($"Unsupported semantic version range '{text}'.");
+        }
+
+        return new SemanticVersionRange(tokens.Select(ParseComparator).ToArray());
     }
 
     public bool Contains(SemanticVersion version) =>
-        _alternatives.Any(alternative => alternative.All(predicate => predicate(version)));
-
-    private static IReadOnlyList<Func<SemanticVersion, bool>> ParseConjunction(string text)
-    {
-        var tokens = text.Split([' ', ','], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        if (tokens.Length == 0 || (tokens.Length == 1 && tokens[0] is "*" or "x" or "X"))
-        {
-            return [static _ => true];
-        }
-
-        return tokens.Select(ParseComparator).ToArray();
-    }
+        _comparators.All(predicate => predicate(version));
 
     private static Func<SemanticVersion, bool> ParseComparator(string token)
     {

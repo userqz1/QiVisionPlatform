@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>$(QiVisionDevelopmentTargetFramework)</TargetFramework>
+    <RootNamespace>QiVision.Pep.Pep1.Integration</RootNamespace>
+    <AssemblyName>QiVision.Pep.Pep1.Integration</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\QiVision.Pep.Catalog\QiVision.Pep.Catalog.csproj" />
+    <ProjectReference Include="..\..\src\QiVision.Pep.Contracts\QiVision.Pep.Contracts.csproj" />
+    <ProjectReference Include="..\..\src\QiVision.Pep.Domain\QiVision.Pep.Domain.csproj" />
+    <ProjectReference Include="..\..\src\QiVision.Pep.Resolver\QiVision.Pep.Resolver.csproj" />
+    <ProjectReference Include="..\..\src\QiVision.Pep.Validator\QiVision.Pep.Validator.csproj" />
+  </ItemGroup>
+</Project>
