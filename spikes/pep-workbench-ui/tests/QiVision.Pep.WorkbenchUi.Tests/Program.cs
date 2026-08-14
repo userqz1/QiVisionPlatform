@@ -1,0 +1,798 @@
+using System.Text;
+using System.Text.Json;
+using QiVision.Pep.WorkbenchUi.Core.Contracts;
+using QiVision.Pep.WorkbenchUi.Core.Gateway;
+using QiVision.Pep.WorkbenchUi.Core.Mvvm;
+using QiVision.Pep.WorkbenchUi.Core.Presentation;
+using QiVision.Pep.WorkbenchUi.Core.UiModels;
+using QiVision.Pep.WorkbenchUi.Core.ViewModels;
+using QiVision.Pep.WorkbenchUi.Tests;
+
+Console.OutputEncoding = Encoding.UTF8;
+
+var scenarios = new (string Name, Func<Task> Run)[]
+{
+    // --- state model ---------------------------------------------------------------------
+    ("pipeline_stage_map_is_total_and_non_overlapping", StageMapAsync),
+    ("eight_states_are_mutually_exclusive_and_modifiers_are_orthogonal", StateModelAsync),
+
+    // --- error projection ----------------------------------------------------------------
+    ("every_registered_error_code_maps_without_guessing", ErrorRegistryAsync),
+    ("unknown_error_code_degrades_and_offers_no_retry", UnknownErrorAsync),
+    ("retry_affordance_is_projected_from_retryability", RetryProjectionAsync),
+    ("validation_findings_do_not_short_circuit", ValidationAsync),
+
+    // --- designer ------------------------------------------------------------------------
+    ("designer_opens_definition_and_marks_selection", DesignerOpenAsync),
+    ("requires_closure_member_is_not_reported_as_conflict", ClosureAsync),
+    ("editing_after_resolve_marks_plan_stale_and_blocks_derive", StaleAsync),
+    ("resolve_conflict_yields_minimal_conflict_set", ConflictAsync),
+    ("conditional_save_uses_source_revision_and_conflict_is_stale", SaveConflictAsync),
+
+    // --- pipeline ------------------------------------------------------------------------
+    ("accepted_is_not_success_terminal_comes_from_events", AcceptedNotSuccessAsync),
+    ("event_stream_is_deduplicated_and_cursor_is_monotonic", EventDedupAsync),
+    ("cancel_requires_confirmation_before_showing_canceled", CancelAsync),
+    ("derivation_failure_surfaces_stable_code_and_new_operation", FailureAsync),
+    ("idempotent_start_returns_the_original_operation", IdempotencyAsync),
+
+    // --- threading / commands ------------------------------------------------------------
+    ("all_status_writes_are_marshalled_to_the_dispatcher", MarshallingAsync),
+    ("async_command_is_single_flight_and_cancellation_is_not_a_fault", CommandAsync),
+
+    // --- determinism ---------------------------------------------------------------------
+    ("demonstration_data_is_reproducible_across_instances", DeterminismAsync),
+    ("capability_catalogue_is_large_enough_to_exercise_virtualization", CatalogueSizeAsync),
+
+    // --- design tokens -------------------------------------------------------------------
+    ("light_and_dark_token_dictionaries_declare_the_same_keys", TokenParityAsync),
+    ("no_colour_literal_escapes_the_token_dictionaries", TokenHygieneAsync)
+};
+
+var failures = 0;
+foreach (var scenario in scenarios)
+{
+    try
+    {
+        await scenario.Run();
+        Console.WriteLine($"PASS {scenario.Name}");
+    }
+    catch (Exception exception)
+    {
+        failures++;
+        Console.Error.WriteLine($"FAIL {scenario.Name}: {exception.Message}");
+    }
+}
+
+Console.WriteLine($"Workbench UI spike: {scenarios.Length - failures}/{scenarios.Length} PASS");
+return failures == 0 ? 0 : 1;
+
+// =================================================================================================
+// State model
+// =================================================================================================
+
+static Task StageMapAsync()
+{
+    // Proves the seven display rows cover all nine contract stages exactly once. If a contract
+    // stage were added and not mapped, the timeline would silently stop reporting it.
+    PipelineStageMap.Verify();
+
+    Check.Equal(7, PipelineStageMap.DisplayRows.Count, "Wireframe specifies seven display rows.");
+    Check.Equal(9, Enum.GetValues<DerivationStage>().Length, "Contract specifies nine stages.");
+
+    var covered = PipelineStageMap.DisplayRows.SelectMany(row => row.ContractStages).ToArray();
+    Check.Equal(9, covered.Length, "Every contract stage must be covered exactly once.");
+
+    foreach (var stage in Enum.GetValues<DerivationStage>())
+    {
+        var rowIndex = PipelineStageMap.RowIndexOf(stage);
+        Check.True(rowIndex is >= 0 and < 7, $"Stage {stage} maps to a valid row.");
+    }
+
+    return Task.CompletedTask;
+}
+
+static Task StateModelAsync()
+{
+    Check.Equal(8, Enum.GetValues<UiSurfaceState>().Length, "Exactly eight presentation states.");
+
+    // Read-only and disabled compose with any state; they are not states themselves.
+    var conflict = new SurfaceStatus(UiSurfaceState.Conflict);
+    var readOnlyConflict = conflict.With(isReadOnly: true);
+    Check.Equal(UiSurfaceState.Conflict, readOnlyConflict.State, "Read-only must not change the state.");
+    Check.True(readOnlyConflict.IsReadOnly, "Read-only modifier applied.");
+
+    // Only Ready and Warning may permit a domain write. Stale and Failed must not.
+    Check.True(new SurfaceStatus(UiSurfaceState.Ready).AllowsDomainWrite, "Ready allows writes.");
+    Check.True(new SurfaceStatus(UiSurfaceState.Warning).AllowsDomainWrite, "Warning allows writes.");
+    Check.True(!new SurfaceStatus(UiSurfaceState.Stale).AllowsDomainWrite, "Stale must block writes.");
+    Check.True(!new SurfaceStatus(UiSurfaceState.Failed).AllowsDomainWrite, "Failed must block writes.");
+    Check.True(!new SurfaceStatus(UiSurfaceState.Conflict).AllowsDomainWrite, "Conflict must block writes.");
+    Check.True(!readOnlyConflict.AllowsDomainWrite, "Read-only must block writes.");
+    Check.True(
+        !new SurfaceStatus(UiSurfaceState.Ready, isDisabled: true).AllowsDomainWrite,
+        "Disabled must block writes even when Ready.");
+
+    // Content visibility: Failed hides content, the other four "problem" states keep it.
+    Check.True(!new SurfaceStatus(UiSurfaceState.Failed).HasUsableContent, "Failed content is untrustworthy.");
+    Check.True(new SurfaceStatus(UiSurfaceState.Conflict).HasUsableContent, "Conflict keeps content visible.");
+    Check.True(new SurfaceStatus(UiSurfaceState.Stale).HasUsableContent, "Stale keeps content visible.");
+
+    return Task.CompletedTask;
+}
+
+// =================================================================================================
+// Error projection
+// =================================================================================================
+
+/// <summary>
+/// Cross-checks the UI mapping against the REAL Error Registry in
+/// pep-dotnet/contracts/registries/error-registry.json (read-only).
+///
+/// This is what keeps the Workbench honest as the registry grows: every registered code must
+/// produce a state and a retry affordance, and no code may crash the presenter.
+/// </summary>
+static Task ErrorRegistryAsync()
+{
+    var registryPath = LocateRepositoryFile("pep-dotnet/contracts/registries/error-registry.json");
+    if (registryPath is null)
+    {
+        // Honest: a missing source is NOT_VERIFIED, not a silent pass.
+        throw new FileNotFoundException(
+            "NOT_VERIFIED: error-registry.json was not found, so registry parity could not be checked.");
+    }
+
+    using var document = JsonDocument.Parse(File.ReadAllBytes(registryPath));
+    var entries = document.RootElement.GetProperty("errors").EnumerateArray().ToArray();
+    Check.True(entries.Length > 0, "Registry must not be empty.");
+
+    foreach (var entry in entries)
+    {
+        var code = entry.GetProperty("code").GetString()!;
+        var category = ParseCategory(entry.GetProperty("category").GetString()!);
+        var retryability = ParseRetryability(entry.GetProperty("retryability").GetString()!);
+        var owner = entry.GetProperty("owner_module").GetString()!;
+
+        var error = new ForgeError(code, category, owner, code, "message", retryability, []);
+
+        var state = UiErrorPresenter.MapState(error);
+        Check.True(Enum.IsDefined(state), $"{code} must map to a defined state.");
+
+        var retry = UiErrorPresenter.MapRetry(error);
+        Check.True(Enum.IsDefined(retry), $"{code} must map to a defined retry affordance.");
+
+        // "never" must never become a retry button.
+        if (retryability == ForgeRetryability.Never)
+        {
+            Check.Equal(UiRetryAffordance.None, retry, $"{code} is retryability=never; no retry may be offered.");
+        }
+
+        // The code is shown verbatim so an operator can quote it into the registry.
+        var line = UiErrorPresenter.ToLine(error);
+        Check.Equal(code, line.Code, $"{code} must be displayed verbatim.");
+    }
+
+    // Spot-check the four overrides that carry real operational meaning.
+    Check.Equal(
+        UiSurfaceState.Stale,
+        UiErrorPresenter.MapState(MakeError("PEP.DEFINITION.REVISION_CONFLICT", ForgeErrorCategory.Concurrency, ForgeRetryability.AfterExternalChange)),
+        "A concurrent writer makes content stale, not failed.");
+
+    Check.Equal(
+        UiSurfaceState.Conflict,
+        UiErrorPresenter.MapState(MakeError("PEP.RESOLVER.UNSATISFIABLE", ForgeErrorCategory.Conflict, ForgeRetryability.AfterExternalChange)),
+        "An unsatisfiable resolve is a user-resolvable conflict.");
+
+    Check.Equal(
+        UiSurfaceState.Conflict,
+        UiErrorPresenter.MapState(MakeError("PEP.PUBLICATION.RELEASE_KEY_CONFLICT", ForgeErrorCategory.Publication, ForgeRetryability.Never)),
+        "A release-key clash is a conflict.");
+
+    Check.Equal(
+        UiSurfaceState.Failed,
+        UiErrorPresenter.MapState(MakeError("PEP.OPERATION.PROCESS_LOST", ForgeErrorCategory.Execution, ForgeRetryability.NewOperation)),
+        "process_lost is a failure, not a fourth terminal state.");
+
+    return Task.CompletedTask;
+}
+
+static Task UnknownErrorAsync()
+{
+    // A code the registry does not contain, with out-of-range enum values, as would happen when an
+    // older Workbench meets a newer engine.
+    var future = new ForgeError(
+        "PEP.FUTURE.UNSEEN_CODE",
+        (ForgeErrorCategory)9999,
+        "F-UNKNOWN",
+        "future.rule",
+        "Some message that must NOT be parsed for a business branch.",
+        (ForgeRetryability)9999,
+        []);
+
+    Check.Equal(UiSurfaceState.Failed, UiErrorPresenter.MapState(future), "Unknown category degrades to Failed.");
+    Check.Equal(UiRetryAffordance.None, UiErrorPresenter.MapRetry(future), "Unknown retryability offers no retry.");
+
+    var status = UiErrorPresenter.ToStatus(future);
+    Check.Equal(1, status.Errors.Count, "The unknown error is still surfaced.");
+    Check.Equal("PEP.FUTURE.UNSEEN_CODE", status.Errors[0].Code, "Raw code stays visible.");
+
+    // The message must be passed through untouched — the Workbench visualises, it does not rewrite.
+    Check.Equal(future.Message, status.Errors[0].Message, "Message is not rewritten.");
+
+    return Task.CompletedTask;
+}
+
+static Task RetryProjectionAsync()
+{
+    Check.Equal(UiRetryAffordance.None,
+        UiErrorPresenter.MapRetry(MakeError("X", ForgeErrorCategory.Integrity, ForgeRetryability.Never)), "never -> None");
+    Check.Equal(UiRetryAffordance.RetrySameRequest,
+        UiErrorPresenter.MapRetry(MakeError("X", ForgeErrorCategory.Internal, ForgeRetryability.SameRequest)), "same_request -> Retry");
+    Check.Equal(UiRetryAffordance.StartNewOperation,
+        UiErrorPresenter.MapRetry(MakeError("X", ForgeErrorCategory.Execution, ForgeRetryability.NewOperation)), "new_operation -> new op");
+    Check.Equal(UiRetryAffordance.ReloadThenRetry,
+        UiErrorPresenter.MapRetry(MakeError("X", ForgeErrorCategory.Concurrency, ForgeRetryability.AfterExternalChange)), "after_external_change -> reload");
+
+    return Task.CompletedTask;
+}
+
+static async Task ValidationAsync()
+{
+    var gateway = new MockForgeGateway(MockScenario.ValidationErrors);
+    var findings = await gateway.ValidateAsync(MockFixtures.Definition, CancellationToken.None);
+
+    Check.True(!findings.IsRejected, "Validation returns findings as a completed result, not a rejection.");
+    Check.True(findings.Value!.Count > 1, "Validation must not short-circuit on the first error.");
+
+    var status = UiErrorPresenter.ToValidationStatus(findings.Value!);
+    Check.Equal(UiSurfaceState.Invalid, status.State, "Non-empty findings put the surface in Invalid.");
+    Check.Equal(findings.Value!.Count, status.Errors.Count, "Every finding is surfaced.");
+
+    var empty = UiErrorPresenter.ToValidationStatus([]);
+    Check.Equal(UiSurfaceState.Ready, empty.State, "No findings means Ready.");
+}
+
+// =================================================================================================
+// Designer
+// =================================================================================================
+
+static async Task DesignerOpenAsync()
+{
+    var (designer, _) = NewDesigner(MockScenario.Success);
+    await designer.LoadAsync();
+
+    Check.Equal(UiSurfaceState.Ready, designer.Status.State, "A successful open is Ready.");
+    Check.True(designer.Definition is not null, "Definition is projected.");
+    Check.Equal(MockFixtures.ProductId, designer.Identity!.ProductId, "Identity comes from the fixture.");
+    Check.Equal(3, designer.SelectedCapabilityCount, "The three fixture capabilities are pre-selected.");
+    Check.Equal(MockFixtures.SourceRevision, designer.OpenedSourceRevision, "Source revision captured at open.");
+}
+
+static async Task ClosureAsync()
+{
+    var (designer, _) = NewDesigner(MockScenario.Success);
+    await designer.LoadAsync();
+
+    // Select cap.workflow.engine, which requires cap.runtime.core. The approved documents state
+    // explicitly that the auto-added member is a closure member and NOT a conflict.
+    var engine = designer.Capabilities.Single(item => item.CapabilityId == "cap.workflow.engine");
+    engine.IsSelected = true;
+
+    await designer.ResolveCommand.ExecuteAsync();
+
+    Check.Equal(UiSurfaceState.Ready, designer.Status.State, "A requires closure is not a conflict.");
+    Check.Equal(0, designer.Conflicts.Count, "No conflict entries.");
+
+    var core = designer.Plan!.Closure.Single(node => node.CapabilityId == "cap.runtime.core");
+    Check.Equal(CapabilityOrigin.RequiredClosure, core.Origin, "runtime.core is a closure member.");
+
+    var coreItem = designer.Capabilities.Single(item => item.CapabilityId == "cap.runtime.core");
+    Check.True(coreItem.IsSelected, "Closure member shows as selected.");
+    Check.True(coreItem.IsClosureMember, "Closure member is marked so the checkbox can be locked.");
+
+    var engineNode = designer.Plan!.Closure.Single(node => node.CapabilityId == "cap.workflow.engine");
+    Check.Equal(CapabilityOrigin.RootSelected, engineNode.Origin, "The explicit pick stays a root selection.");
+}
+
+static async Task StaleAsync()
+{
+    var (designer, _) = NewDesigner(MockScenario.Success);
+    await designer.LoadAsync();
+    await designer.ResolveCommand.ExecuteAsync();
+
+    Check.Equal(UiSurfaceState.Ready, designer.Status.State, "Resolve succeeded.");
+    Check.True(designer.IsPlanCurrent(), "The plan matches the on-screen selection.");
+
+    // Any edit after a resolve invalidates the plan.
+    var candidate = designer.Capabilities.First(item => !item.IsSelected && item.Row.Requires.Count == 0);
+    candidate.IsSelected = true;
+
+    Check.Equal(UiSurfaceState.Stale, designer.Status.State, "Editing after resolve marks the surface Stale.");
+    Check.True(!designer.IsPlanCurrent(), "The displayed plan no longer matches the selection.");
+    Check.True(designer.Plan is not null, "Stale keeps the old plan visible rather than dropping it.");
+    Check.True(!designer.Status.AllowsDomainWrite, "A stale surface must not permit a derive.");
+}
+
+static async Task ConflictAsync()
+{
+    var (designer, _) = NewDesigner(MockScenario.ResolveConflict);
+    await designer.LoadAsync();
+    await designer.ResolveCommand.ExecuteAsync();
+
+    Check.Equal(UiSurfaceState.Conflict, designer.Status.State, "An unsatisfiable resolve is a Conflict.");
+    Check.True(designer.Conflicts.Count > 0, "The minimal conflict set is surfaced.");
+    Check.True(designer.Plan is null, "No plan is shown for an unsatisfiable input.");
+
+    foreach (var entry in designer.Conflicts)
+    {
+        Check.True(!string.IsNullOrWhiteSpace(entry.Explanation), "Every conflict entry explains itself.");
+        Check.True(!string.IsNullOrWhiteSpace(entry.Subject), "Every conflict entry names its subject.");
+    }
+
+    // Determinism: resolving the same input twice yields the same conflict set.
+    var first = designer.Conflicts.Select(entry => entry.Subject).ToArray();
+    await designer.ResolveCommand.ExecuteAsync();
+    var second = designer.Conflicts.Select(entry => entry.Subject).ToArray();
+    Check.True(first.SequenceEqual(second, StringComparer.Ordinal), "The conflict set must be stable.");
+}
+
+static async Task SaveConflictAsync()
+{
+    var (designer, gateway) = NewDesigner(MockScenario.Success);
+    await designer.LoadAsync();
+
+    await designer.SaveCommand.ExecuteAsync();
+    Check.Equal(UiSurfaceState.Ready, designer.Status.State, "A conditional save on the current revision succeeds.");
+
+    // Another writer moved the source revision — including a comment-only edit.
+    gateway.Scenario = MockScenario.RevisionConflict;
+    await designer.SaveCommand.ExecuteAsync();
+
+    Check.Equal(UiSurfaceState.Stale, designer.Status.State, "A revision conflict presents as Stale.");
+    Check.Equal(UiRetryAffordance.ReloadThenRetry, designer.Status.Retry, "The user must reload before retrying.");
+    Check.Equal("PEP.DEFINITION.REVISION_CONFLICT", designer.Status.Errors[0].Code, "The stable code is shown.");
+}
+
+// =================================================================================================
+// Pipeline
+// =================================================================================================
+
+static async Task AcceptedNotSuccessAsync()
+{
+    var (pipeline, gateway) = NewPipeline(MockScenario.Success);
+    await pipeline.LoadAsync();
+
+    Check.Equal(UiSurfaceState.Empty, pipeline.Status.State, "No operation yet is Empty, not Ready.");
+
+    await pipeline.StartCommand.ExecuteAsync();
+
+    // accepted only means the Operation and Record draft are durable.
+    Check.True(pipeline.OperationId is not null, "An operation id is returned.");
+    Check.True(pipeline.BuildRecordId is not null, "A build record id is returned.");
+    Check.True(!pipeline.IsTerminal, "accepted is not a terminal state.");
+    Check.NotEqual(DerivationState.Succeeded, pipeline.State, "accepted must not be shown as succeeded.");
+
+    // Drive the event stream to completion the way the poller does.
+    await DrainAsync(pipeline, gateway);
+
+    Check.Equal(DerivationState.Succeeded, pipeline.State, "The terminal state comes from the event stream.");
+    Check.Equal(UiSurfaceState.Ready, pipeline.Status.State, "A successful derivation is Ready.");
+    Check.Equal(PipelineStageOutcome.Passed, pipeline.Stages[^1].Outcome, "The last display row settles.");
+}
+
+static async Task EventDedupAsync()
+{
+    var (pipeline, gateway) = NewPipeline(MockScenario.Success);
+    await pipeline.StartCommand.ExecuteAsync();
+    await DrainAsync(pipeline, gateway);
+
+    var appliedBefore = pipeline.AppliedEventCount;
+    var sequenceBefore = pipeline.LastSequence;
+    var logBefore = pipeline.Log.Count;
+
+    // At-least-once delivery: re-read the whole stream from the beginning. Nothing may be
+    // double-counted, and the cursor must not move backwards.
+    var replay = await gateway.GetOperationEventsAsync(pipeline.OperationId!, 0, 128, CancellationToken.None);
+    foreach (var evt in replay.Value!.Items)
+    {
+        pipeline.ApplyEvent(evt);
+    }
+
+    Check.Equal(appliedBefore, pipeline.AppliedEventCount, "Re-read events are de-duplicated on event_id.");
+    Check.Equal(sequenceBefore, pipeline.LastSequence, "The cursor is monotonic.");
+    Check.Equal(logBefore, pipeline.Log.Count, "A replay must not duplicate log lines.");
+
+    // Sequence starts at 1 and increases strictly.
+    var all = await gateway.GetOperationEventsAsync(pipeline.OperationId!, 0, 128, CancellationToken.None);
+    var sequences = all.Value!.Items.Select(evt => evt.Sequence).ToArray();
+    Check.Equal(1L, sequences[0], "Sequence starts at 1.");
+    for (var index = 1; index < sequences.Length; index++)
+    {
+        Check.True(sequences[index] > sequences[index - 1], "Sequence increases strictly.");
+    }
+}
+
+static async Task CancelAsync()
+{
+    var (pipeline, gateway) = NewPipeline(MockScenario.Success);
+    await pipeline.StartCommand.ExecuteAsync();
+
+    // Advance a little so the operation is genuinely mid-flight.
+    var page = await gateway.GetOperationEventsAsync(pipeline.OperationId!, pipeline.LastSequence, 8, CancellationToken.None);
+    foreach (var evt in page.Value!.Items)
+    {
+        pipeline.ApplyEvent(evt);
+    }
+
+    Check.Equal(DerivationState.Running, pipeline.State, "The operation is running before cancel.");
+
+    await pipeline.CancelCommand.ExecuteAsync();
+
+    // The engine has only accepted the REQUEST. Showing canceled here would be a false terminal.
+    Check.NotEqual(DerivationState.Canceled, pipeline.State, "canceled must not appear on request alone.");
+
+    await DrainAsync(pipeline, gateway);
+
+    Check.Equal(DerivationState.Canceled, pipeline.State, "canceled appears once the engine confirms.");
+    Check.Equal(UiSurfaceState.Warning, pipeline.Status.State, "A cancelled derivation is a Warning, not a Failure.");
+    Check.Equal(UiRetryAffordance.StartNewOperation, pipeline.Status.Retry, "Retry requires a NEW operation.");
+}
+
+static async Task FailureAsync()
+{
+    var (pipeline, gateway) = NewPipeline(MockScenario.DerivationFailure);
+    await pipeline.StartCommand.ExecuteAsync();
+    await DrainAsync(pipeline, gateway);
+
+    Check.Equal(DerivationState.Failed, pipeline.State, "The failure scenario reaches failed.");
+    Check.Equal(UiSurfaceState.Failed, pipeline.Status.State, "A failed derivation is Failed.");
+    Check.Equal(UiRetryAffordance.StartNewOperation, pipeline.Status.Retry, "Terminal states are irreversible.");
+
+    var buildRow = pipeline.Stages[PipelineStageMap.RowIndexOf(DerivationStage.Build)];
+    Check.Equal(PipelineStageOutcome.Failed, buildRow.Outcome, "The build row shows the failure.");
+
+    var errorLine = pipeline.Log.FirstOrDefault(line => line.Level == UiLogLevel.Error);
+    Check.True(errorLine is not null, "The stable error code reaches the log.");
+    Check.True(errorLine!.Message.Contains("PEP.OPERATION.PROCESS_LOST", StringComparison.Ordinal),
+        "The log carries the stable code verbatim.");
+}
+
+static async Task IdempotencyAsync()
+{
+    var gateway = new MockForgeGateway(MockScenario.Success);
+    const string key = "idem-key-fixed";
+
+    var first = await gateway.StartDerivationAsync(
+        MockFixtures.ProductId, MockFixtures.ProductVersion, MockFixtures.SourceRevision,
+        MockFixtures.Target, key, CancellationToken.None);
+
+    var repeat = await gateway.StartDerivationAsync(
+        MockFixtures.ProductId, MockFixtures.ProductVersion, MockFixtures.SourceRevision,
+        MockFixtures.Target, key, CancellationToken.None);
+
+    Check.Equal(first.Value!.OperationId, repeat.Value!.OperationId, "Same key + same digest returns the original operation.");
+    Check.Equal(first.Value!.BuildRecordId, repeat.Value!.BuildRecordId, "And the original build record.");
+
+    // Same key, different content must be rejected rather than silently reusing the old result.
+    var divergent = await gateway.StartDerivationAsync(
+        MockFixtures.ProductId, MockFixtures.ProductVersion, MockFixtures.SourceRevision,
+        "linux-x64", key, CancellationToken.None);
+
+    Check.True(divergent.IsRejected, "Same key + different digest must be rejected.");
+    Check.Equal("PEP.IDEMPOTENCY.CONFLICT", divergent.Error!.Code, "And with the registered code.");
+    Check.Equal(UiSurfaceState.Conflict, UiErrorPresenter.MapState(divergent.Error!), "Presented as a Conflict.");
+}
+
+// =================================================================================================
+// Threading / commands
+// =================================================================================================
+
+static async Task MarshallingAsync()
+{
+    // A dispatcher that always claims to be off the UI thread: every state write must be posted.
+    var dispatcher = new AlwaysOffThreadDispatcher();
+    var gateway = new MockForgeGateway(MockScenario.Success);
+    var designer = new ProductDesignerViewModel(gateway, dispatcher);
+
+    await designer.LoadAsync();
+    await designer.ResolveCommand.ExecuteAsync();
+
+    Check.True(dispatcher.PostedCount > 0, "State changes were marshalled rather than written directly.");
+    Check.Equal(UiSurfaceState.Ready, designer.Status.State, "Marshalled writes still land.");
+
+    // And the fast path: when already on the UI thread, nothing needs posting for the inline call.
+    var onThread = new RecordingDispatcher(pretendCallerIsUiThread: true);
+    Check.True(onThread.IsOnUiThread, "The recording dispatcher reports the caller thread as UI.");
+
+    var executed = false;
+    onThread.OnUi(() => executed = true);
+    Check.True(executed, "The inline path executes.");
+    Check.Equal(0, onThread.PostedCount, "On the UI thread, no post is required.");
+}
+
+static async Task CommandAsync()
+{
+    var dispatcher = new RecordingDispatcher();
+    var started = 0;
+    var gate = new TaskCompletionSource();
+
+    var command = new AsyncRelayCommand(dispatcher, async token =>
+    {
+        Interlocked.Increment(ref started);
+        await gate.Task.WaitAsync(token);
+    });
+
+    Check.True(command.CanExecute(null), "The command is initially executable.");
+
+    var running = command.ExecuteAsync();
+
+    // Single-flight: a second click while running must not start a second operation.
+    Check.True(!command.CanExecute(null), "A running command is not executable.");
+    await command.ExecuteAsync();
+    Check.Equal(1, started, "A double invocation must not start two operations.");
+
+    // Cancellation is a normal outcome and must not surface as a fault.
+    var faulted = false;
+    command.ExecutionFaulted += (_, _) => faulted = true;
+    command.Cancel();
+    await running;
+
+    Check.True(!faulted, "A requested cancellation is not a fault.");
+    Check.True(command.CanExecute(null), "The command is executable again after unwinding.");
+
+    // A genuine fault must be surfaced, never swallowed.
+    Exception? observed = null;
+    var faulting = new AsyncRelayCommand(dispatcher, _ => throw new InvalidOperationException("boom"));
+    faulting.ExecutionFaulted += (_, exception) => observed = exception;
+    await faulting.ExecuteAsync();
+
+    Check.True(observed is InvalidOperationException, "A real fault is reported, not swallowed.");
+}
+
+// =================================================================================================
+// Determinism
+// =================================================================================================
+
+static async Task DeterminismAsync()
+{
+    // Two independently constructed gateways must produce identical projections. If any fixture
+    // used Random, DateTime.Now or Guid.NewGuid, this fails.
+    var first = new MockForgeGateway(MockScenario.Success);
+    var second = new MockForgeGateway(MockScenario.Success);
+
+    var a = await first.ResolveAsync(MockFixtures.Definition, CancellationToken.None);
+    var b = await second.ResolveAsync(MockFixtures.Definition, CancellationToken.None);
+
+    Check.Equal(a.Value!.Plan!.VariantId, b.Value!.Plan!.VariantId, "Variant id is reproducible.");
+    Check.Equal(a.Value!.InputSemanticDigest, b.Value!.InputSemanticDigest, "Input digest is reproducible.");
+
+    var capsA = await first.ListCapabilitiesAsync(MockFixtures.PlatformReleaseId, CancellationToken.None);
+    var capsB = await second.ListCapabilitiesAsync(MockFixtures.PlatformReleaseId, CancellationToken.None);
+
+    Check.Equal(capsA.Value!.Count, capsB.Value!.Count, "Catalogue size is reproducible.");
+    for (var index = 0; index < capsA.Value!.Count; index++)
+    {
+        Check.Equal(capsA.Value[index].CapabilityId, capsB.Value[index].CapabilityId, $"Row {index} id is reproducible.");
+        Check.Equal(capsA.Value[index].Version, capsB.Value[index].Version, $"Row {index} version is reproducible.");
+    }
+
+    // Ordering is ordinal and stable, which is what a cursor-paged list contract requires.
+    var ids = capsA.Value!.Select(row => row.CapabilityId).ToArray();
+    var sorted = ids.OrderBy(id => id, StringComparer.Ordinal).ToArray();
+    Check.True(ids.SequenceEqual(sorted, StringComparer.Ordinal), "Catalogue order is ordinal and stable.");
+
+    // Event streams are reproducible too.
+    var opA = await first.StartDerivationAsync(MockFixtures.ProductId, MockFixtures.ProductVersion,
+        MockFixtures.SourceRevision, MockFixtures.Target, "k", CancellationToken.None);
+    var opB = await second.StartDerivationAsync(MockFixtures.ProductId, MockFixtures.ProductVersion,
+        MockFixtures.SourceRevision, MockFixtures.Target, "k", CancellationToken.None);
+
+    Check.Equal(opA.Value!.RequestDigest, opB.Value!.RequestDigest, "Request digest is reproducible.");
+}
+
+static async Task CatalogueSizeAsync()
+{
+    var gateway = new MockForgeGateway(MockScenario.Success);
+    var caps = await gateway.ListCapabilitiesAsync(MockFixtures.PlatformReleaseId, CancellationToken.None);
+
+    Check.Equal(1000, caps.Value!.Count, "The virtualization sample must be 1000 rows.");
+    Check.True(
+        caps.Value!.Any(row => row.CapabilityId == "cap.studio.shell"),
+        "The real fixture capabilities are still present alongside the synthetic ones.");
+    Check.True(
+        caps.Value!.Any(row => row.Excludes.Count > 0),
+        "At least one excludes edge exists so a real conflict is reachable.");
+}
+
+// =================================================================================================
+// Design tokens
+// =================================================================================================
+
+static Task TokenParityAsync()
+{
+    var themesRoot = LocateSpikeDirectory("src/QiVision.Pep.WorkbenchUi.Gallery/Themes");
+    if (themesRoot is null)
+    {
+        throw new DirectoryNotFoundException("NOT_VERIFIED: theme directory not found; token parity unchecked.");
+    }
+
+    var dark = ExtractKeys(Path.Combine(themesRoot, "Tokens.Dark.xaml"));
+    var light = ExtractKeys(Path.Combine(themesRoot, "Tokens.Light.xaml"));
+
+    Check.True(dark.Count > 30, "The dark theme declares a substantial token set.");
+
+    var missingInLight = dark.Except(light, StringComparer.Ordinal).ToArray();
+    var missingInDark = light.Except(dark, StringComparer.Ordinal).ToArray();
+
+    // A key present in one theme only would throw the moment a user toggles the theme.
+    Check.True(missingInLight.Length == 0, $"Light theme is missing: {string.Join(", ", missingInLight)}");
+    Check.True(missingInDark.Length == 0, $"Dark theme is missing: {string.Join(", ", missingInDark)}");
+
+    return Task.CompletedTask;
+}
+
+static Task TokenHygieneAsync()
+{
+    var galleryRoot = LocateSpikeDirectory("src/QiVision.Pep.WorkbenchUi.Gallery");
+    if (galleryRoot is null)
+    {
+        throw new DirectoryNotFoundException("NOT_VERIFIED: gallery directory not found; token hygiene unchecked.");
+    }
+
+    // Only the two token dictionaries may contain a colour literal. Everything else must reference
+    // a token. This is the enforceable half of "所有设计值必须集中管理" — see the component-system
+    // document for exactly what this check does and does not cover.
+    var exempt = new[] { "Tokens.Dark.xaml", "Tokens.Light.xaml" };
+    var hexColour = new System.Text.RegularExpressions.Regex(
+        "\"#[0-9A-Fa-f]{3,8}\"",
+        System.Text.RegularExpressions.RegexOptions.Compiled);
+
+    var violations = new List<string>();
+
+    foreach (var file in Directory.EnumerateFiles(galleryRoot, "*.xaml", SearchOption.AllDirectories))
+    {
+        var name = Path.GetFileName(file);
+        if (exempt.Contains(name, StringComparer.Ordinal) ||
+            file.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
+        {
+            continue;
+        }
+
+        var lines = File.ReadAllLines(file);
+        for (var index = 0; index < lines.Length; index++)
+        {
+            if (hexColour.IsMatch(lines[index]))
+            {
+                violations.Add($"{name}:{index + 1}: {lines[index].Trim()}");
+            }
+        }
+    }
+
+    Check.True(violations.Count == 0,
+        $"Colour literals must live only in the token dictionaries. Found:{Environment.NewLine}{string.Join(Environment.NewLine, violations)}");
+
+    return Task.CompletedTask;
+}
+
+// =================================================================================================
+// Helpers
+// =================================================================================================
+
+static ForgeError MakeError(string code, ForgeErrorCategory category, ForgeRetryability retryability) =>
+    new(code, category, "F-TEST", code, "message", retryability, []);
+
+static ForgeErrorCategory ParseCategory(string value) => value switch
+{
+    "validation" => ForgeErrorCategory.Validation,
+    "conflict" => ForgeErrorCategory.Conflict,
+    "concurrency" => ForgeErrorCategory.Concurrency,
+    "not_found" => ForgeErrorCategory.NotFound,
+    "integrity" => ForgeErrorCategory.Integrity,
+    "execution" => ForgeErrorCategory.Execution,
+    "canceled" => ForgeErrorCategory.Canceled,
+    "publication" => ForgeErrorCategory.Publication,
+    "internal" => ForgeErrorCategory.Internal,
+    _ => throw new InvalidOperationException($"Registry declares an unmapped category '{value}'.")
+};
+
+static ForgeRetryability ParseRetryability(string value) => value switch
+{
+    "never" => ForgeRetryability.Never,
+    "same_request" => ForgeRetryability.SameRequest,
+    "new_operation" => ForgeRetryability.NewOperation,
+    "after_external_change" => ForgeRetryability.AfterExternalChange,
+    _ => throw new InvalidOperationException($"Registry declares an unmapped retryability '{value}'.")
+};
+
+static (ProductDesignerViewModel Designer, MockForgeGateway Gateway) NewDesigner(MockScenario scenario)
+{
+    var gateway = new MockForgeGateway(scenario);
+    return (new ProductDesignerViewModel(gateway, new RecordingDispatcher()), gateway);
+}
+
+static (PipelineViewModel Pipeline, MockForgeGateway Gateway) NewPipeline(MockScenario scenario)
+{
+    var gateway = new MockForgeGateway(scenario);
+    return (new PipelineViewModel(gateway, new RecordingDispatcher()), gateway);
+}
+
+/// <summary>Drives the event stream to a terminal state the way the page's poll loop does.</summary>
+static async Task DrainAsync(PipelineViewModel pipeline, MockForgeGateway gateway)
+{
+    for (var attempt = 0; attempt < 200 && !pipeline.IsTerminal; attempt++)
+    {
+        var page = await gateway.GetOperationEventsAsync(
+            pipeline.OperationId!, pipeline.LastSequence, 32, CancellationToken.None);
+
+        foreach (var evt in page.Value!.Items)
+        {
+            pipeline.ApplyEvent(evt);
+        }
+    }
+
+    Check.True(pipeline.IsTerminal, "The event stream must reach a terminal state.");
+
+    // Re-run LoadAsync so Status reflects the terminal state, matching what the poll loop does.
+    await pipeline.LoadAsync();
+}
+
+/// <summary>
+/// Walks up from the test binary to the spike root, identified by the .spike-root sentinel.
+///
+/// A sentinel walk is used instead of embedding an absolute path via AssemblyMetadata so the build
+/// stays deterministic and machine-independent. Returning null (rather than guessing) is what lets
+/// the caller report NOT_VERIFIED instead of a false pass.
+/// </summary>
+static string? LocateSpikeDirectory(string relativePath)
+{
+    var directory = new DirectoryInfo(AppContext.BaseDirectory);
+
+    while (directory is not null)
+    {
+        if (File.Exists(Path.Combine(directory.FullName, ".spike-root")))
+        {
+            var candidate = Path.Combine(directory.FullName, relativePath.Replace('/', Path.DirectorySeparatorChar));
+            return Directory.Exists(candidate) ? candidate : null;
+        }
+
+        directory = directory.Parent;
+    }
+
+    return null;
+}
+
+/// <summary>Locates a file relative to the repository root (the parent of spikes/).</summary>
+static string? LocateRepositoryFile(string relativePath)
+{
+    var directory = new DirectoryInfo(AppContext.BaseDirectory);
+
+    while (directory is not null)
+    {
+        var candidate = Path.Combine(directory.FullName, relativePath.Replace('/', Path.DirectorySeparatorChar));
+        if (File.Exists(candidate))
+        {
+            return candidate;
+        }
+
+        directory = directory.Parent;
+    }
+
+    return null;
+}
+
+static HashSet<string> ExtractKeys(string path)
+{
+    var keys = new HashSet<string>(StringComparer.Ordinal);
+    var pattern = new System.Text.RegularExpressions.Regex("x:Key=\"([^\"]+)\"");
+
+    foreach (var line in File.ReadAllLines(path))
+    {
+        var match = pattern.Match(line);
+        if (match.Success)
+        {
+            keys.Add(match.Groups[1].Value);
+        }
+    }
+
+    return keys;
+}

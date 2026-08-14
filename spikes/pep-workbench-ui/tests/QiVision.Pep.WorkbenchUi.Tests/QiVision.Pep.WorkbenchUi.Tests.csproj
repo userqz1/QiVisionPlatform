@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Console test runner, matching the convention already used by pep-dotnet/tests/*: a Program.cs
+    that prints PASS/FAIL per scenario and returns a non-zero exit code on failure.
+
+    No xUnit, no NUnit, no PackageReference. That is deliberate — the spike must not add a package
+    dependency (scope rule 8), and the repository's existing conformance suites work the same way.
+
+    It targets plain net10.0, not net10.0-windows: every scenario here runs without WPF. If a test
+    needed a Dispatcher, that would mean presentation logic had leaked into a place the ViewModel
+    layer cannot own.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>$(QiVisionDevelopmentTargetFramework)</TargetFramework>
+    <RootNamespace>QiVision.Pep.WorkbenchUi.Tests</RootNamespace>
+    <AssemblyName>QiVision.Pep.WorkbenchUi.Tests</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\QiVision.Pep.WorkbenchUi.Core\QiVision.Pep.WorkbenchUi.Core.csproj" />
+  </ItemGroup>
+
+</Project>
