@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>$(QiVisionDevelopmentTargetFramework)</TargetFramework>
+    <RootNamespace>QiVision.Pep.Pep2.Integration</RootNamespace>
+    <AssemblyName>QiVision.Pep.Pep2.Integration</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\QiVision.Pep.Contracts\QiVision.Pep.Contracts.csproj" />
+    <ProjectReference Include="..\..\src\QiVision.Pep.Domain\QiVision.Pep.Domain.csproj" />
+    <ProjectReference Include="..\..\src\QiVision.Pep.Materializer\QiVision.Pep.Materializer.csproj" />
+    <ProjectReference Include="..\..\src\QiVision.Pep.Provenance\QiVision.Pep.Provenance.csproj" />
+    <ProjectReference Include="..\..\src\QiVision.Pep.Storage\QiVision.Pep.Storage.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <Content Include="..\..\..\docs\pep\examples\canonicalization\plan-core.canonical.json" Link="fixtures\plan-core.canonical.json" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\..\docs\pep\examples\build-record.example.json" Link="fixtures\build-record.example.json" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\..\docs\pep\examples\build-record.process-lost.example.json" Link="fixtures\build-record.process-lost.example.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>
