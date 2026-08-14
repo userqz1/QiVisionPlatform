@@ -43,6 +43,13 @@ Only the designated Contract Editor may modify an active contract write set. Bui
 - If the same root-cause Finding remains BLOCK after one repair and a second review, stop before a third automatic attempt and escalate to the Orchestrator.
 - Root integration follows the dependency DAG only for tasks connected by a dependency path. Independent siblings with disjoint write sets may merge in completion order.
 
+## Git management and publishing
+
+- Use the locally installed `git` command for repository status, branches, worktrees, commits, merges, tags, fetches, and pushes.
+- GitHub CLI (`gh`), browser automation, and GitHub plugins are not prerequisites for ordinary repository management or a direct push to an already configured remote.
+- A push to any remote still requires explicit user authorization for the exact repository and scope. After a push, verify that the remote ref equals the approved local commit.
+- Use pull-request or other GitHub-platform tooling only when the user explicitly requests that platform workflow.
+
 ## Review priority: architecture semantics first
 
 - Human and AI review must focus first on observable correctness, architecture/module boundaries, approved contract semantics, memory/concurrency safety, data integrity, compatibility, cross-platform behavior, security, and measured performance where a budget exists.
