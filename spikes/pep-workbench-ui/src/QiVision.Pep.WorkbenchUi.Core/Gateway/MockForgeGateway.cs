@@ -16,6 +16,12 @@ public enum MockScenario
     /// <summary>Resolve returns a subset-minimal conflict set.</summary>
     ResolveConflict,
 
+    /// <summary>
+    /// Resolve returns a plan whose closure contains a requires-closure member the definition did
+    /// not select explicitly. Exercises the UI's root-vs-closure distinction.
+    /// </summary>
+    ResolveRequiredClosure,
+
     /// <summary>Validation returns findings.</summary>
     ValidationErrors,
 
@@ -32,11 +38,14 @@ public enum MockScenario
 /// <summary>
 /// In-memory <see cref="IForgeGateway"/> over the frozen fixtures.
 ///
-/// It does NOT reimplement Validator, Resolver, Materializer or Pipeline rules. The closure walk in
-/// <see cref="ResolveAsync"/> is a display fixture that reproduces the one worked example the
-/// approved documents already state (selecting cap.workflow.engine pulls cap.runtime.core in as a
-/// requires-closure member, which is NOT a conflict). It is not a solver and must never be promoted
-/// into one — that logic belongs to F-RESOLVER.
+/// It does NOT reimplement Validator, Resolver, Materializer or Pipeline rules. Every domain answer
+/// it returns — validation findings, resolution plans, conflict sets, operation events — is a
+/// precomputed fixture selected by <see cref="Scenario"/> and returned verbatim. Nothing here walks
+/// a requires closure, evaluates an excludes constraint, or projects a plan; those belong to
+/// F-RESOLVER, and computing them behind the UI would defeat the boundary this spike tests.
+///
+/// The consequence is deliberate: the ViewModels are exercised against opaque engine output, which
+/// is exactly what they will face in production.
 ///
 /// Thread-safety: operation state is guarded by a lock because the pipeline ViewModel polls from a
 /// thread-pool thread while a cancel arrives from the UI thread.
@@ -232,134 +241,27 @@ public sealed class MockForgeGateway : IForgeGateway
         ArgumentNullException.ThrowIfNull(definition);
         await DelayAsync(cancellationToken).ConfigureAwait(false);
 
-        var byId = MockFixtures.AllCapabilities.ToDictionary(row => row.CapabilityId, StringComparer.Ordinal);
+        // The ONLY thing derived here is an echo of the INPUT: the digest of the snapshot that was
+        // resolved. The engine returns it so the UI can tell whether a displayed plan still matches
+        // the definition on screen (GAP-UI-06). It is not a resolution output.
         var inputDigest = DeterministicDigest("sem", definition.SelectedCapabilityIds);
 
-        // --- requires closure -----------------------------------------------------------------
-        var closure = new Dictionary<string, CapabilityOrigin>(StringComparer.Ordinal);
-        var pending = new Queue<string>();
-
-        foreach (var rootId in definition.SelectedCapabilityIds.OrderBy(id => id, StringComparer.Ordinal))
+        // Resolution OUTPUTS are precomputed fixtures selected by scenario. No closure walk, no
+        // excludes evaluation, no plan projection happens here — those are F-RESOLVER's rules and
+        // re-implementing them behind the UI would be the boundary violation this spike exists to
+        // avoid (WI §3 rule 3).
+        var outcome = Scenario switch
         {
-            closure[rootId] = CapabilityOrigin.RootSelected;
-            pending.Enqueue(rootId);
-        }
+            MockScenario.ResolveConflict =>
+                new ResolutionOutcome(null, MockFixtures.PrecomputedConflicts, inputDigest),
 
-        while (pending.Count > 0)
-        {
-            var current = pending.Dequeue();
-            if (!byId.TryGetValue(current, out var row))
-            {
-                return ForgeResponse<ResolutionOutcome>.Rejected(new ForgeError(
-                    "PEP.RESOLVER.INVALID_CONSTRAINT",
-                    ForgeErrorCategory.Validation,
-                    "F-RESOLVER",
-                    "resolver.unknown-capability",
-                    $"所选能力 '{current}' 不在该精确 Release 的目录中。",
-                    ForgeRetryability.Never,
-                    Array.Empty<string>(),
-                    Location: "$.capabilities"));
-            }
+            MockScenario.ResolveRequiredClosure =>
+                new ResolutionOutcome(MockFixtures.PrecomputedPlanWithRequiredClosure, [], inputDigest),
 
-            foreach (var required in row.Requires)
-            {
-                if (closure.ContainsKey(required))
-                {
-                    continue;
-                }
+            _ => new ResolutionOutcome(MockFixtures.PrecomputedPlan, [], inputDigest)
+        };
 
-                closure[required] = CapabilityOrigin.RequiredClosure;
-                pending.Enqueue(required);
-            }
-        }
-
-        // --- excludes check -------------------------------------------------------------------
-        var conflicts = new List<ConflictEntry>();
-        foreach (var (id, _) in closure.OrderBy(pair => pair.Key, StringComparer.Ordinal))
-        {
-            foreach (var excluded in byId[id].Excludes)
-            {
-                if (!closure.ContainsKey(excluded))
-                {
-                    continue;
-                }
-
-                conflicts.Add(new ConflictEntry(
-                    $"{id} ⇄ {excluded}",
-                    "excludes",
-                    $"'{id}' 声明与 '{excluded}' 互斥，但两者都出现在当前闭包中。移除其一，或改为不引入该依赖的能力。",
-                    "$.capabilities"));
-            }
-        }
-
-        if (Scenario == MockScenario.ResolveConflict && conflicts.Count == 0)
-        {
-            // Deterministic demonstration conflict for the gallery's Conflict state.
-            conflicts.Add(new ConflictEntry(
-                "cap.viewer.2d.basic ⇄ cap.mock.bulk.0036",
-                "excludes",
-                "'cap.mock.bulk.0036' 声明与 'cap.mock.bulk.0035' 互斥；当前选择同时要求两者。这是最小冲突集，移除任一项即可求解。",
-                "$.capabilities"));
-            conflicts.Add(new ConflictEntry(
-                "compat_range",
-                "range",
-                "所选能力集在 '>=1.0.0 <2.0.0' 范围内没有同时满足全部约束的精确 Release。",
-                "$.platform_release.compat_range"));
-        }
-
-        if (conflicts.Count > 0)
-        {
-            return ForgeResponse<ResolutionOutcome>.Completed(
-                new ResolutionOutcome(null, conflicts, inputDigest));
-        }
-
-        // --- plan projection ------------------------------------------------------------------
-        var nodes = closure
-            .OrderBy(pair => pair.Key, StringComparer.Ordinal)
-            .Select(pair => new CapabilityTreeNode(
-                pair.Key,
-                byId[pair.Key].Version,
-                pair.Value,
-                pair.Value == CapabilityOrigin.RequiredClosure
-                    ? $"由 requires 闭包自动引入（不是冲突）：{DescribeRequirers(pair.Key, closure.Keys, byId)}"
-                    : "定义中显式选择",
-                byId[pair.Key].Requires
-                    .Where(closure.ContainsKey)
-                    .OrderBy(id => id, StringComparer.Ordinal)
-                    .Select(id => new CapabilityTreeNode(
-                        id,
-                        byId[id].Version,
-                        closure[id],
-                        "requires",
-                        Array.Empty<CapabilityTreeNode>()))
-                    .ToArray()))
-            .ToArray();
-
-        var plan = new ResolvedPlanView(
-            MockFixtures.VariantId,
-            MockFixtures.PlanDigest,
-            MockFixtures.PlatformReleaseId,
-            definition.Identity.PlatformReleaseCompatRange,
-            nodes,
-            nodes.Length,
-            definition.Extensions.Count,
-            TemplateCount: 2);
-
-        return ForgeResponse<ResolutionOutcome>.Completed(
-            new ResolutionOutcome(plan, Array.Empty<ConflictEntry>(), inputDigest));
-    }
-
-    private static string DescribeRequirers(
-        string capabilityId,
-        IEnumerable<string> closure,
-        IReadOnlyDictionary<string, CapabilityRow> byId)
-    {
-        var requirers = closure
-            .Where(id => byId[id].Requires.Contains(capabilityId, StringComparer.Ordinal))
-            .OrderBy(id => id, StringComparer.Ordinal)
-            .ToArray();
-
-        return requirers.Length == 0 ? "(未知来源)" : string.Join(", ", requirers);
+        return ForgeResponse<ResolutionOutcome>.Completed(outcome);
     }
 
     // ------------------------------------------------------------------------------------------

@@ -1,6 +1,36 @@
+using QiVision.Pep.WorkbenchUi.Core.Gateway;
 using QiVision.Pep.WorkbenchUi.Core.Mvvm;
+using QiVision.Pep.WorkbenchUi.Core.Presentation;
+using QiVision.Pep.WorkbenchUi.Core.ViewModels;
 
 namespace QiVision.Pep.WorkbenchUi.Tests;
+
+/// <summary>
+/// A page whose load body the test supplies, so overlapping loads can be completed in a chosen
+/// order instead of racing the scheduler. The body receives a 1-based call index.
+/// </summary>
+public sealed class ProbePageViewModel : PageViewModel
+{
+    private readonly Func<int, CancellationToken, Task<SurfaceStatus>> _body;
+    private int _callCount;
+
+    public ProbePageViewModel(
+        IForgeGateway gateway,
+        IUiDispatcher dispatcher,
+        Func<int, CancellationToken, Task<SurfaceStatus>> body)
+        : base(gateway, dispatcher) =>
+        _body = body ?? throw new ArgumentNullException(nameof(body));
+
+    public override string Title => "probe";
+
+    public override string NavigationGlyph => "?";
+
+    /// <summary>How many times <see cref="LoadCoreAsync"/> has been entered.</summary>
+    public int CallCount => Volatile.Read(ref _callCount);
+
+    protected override Task<SurfaceStatus> LoadCoreAsync(CancellationToken cancellationToken) =>
+        _body(Interlocked.Increment(ref _callCount), cancellationToken);
+}
 
 /// <summary>Assertion helpers. Failures throw; the runner turns them into FAIL lines.</summary>
 public static class Check

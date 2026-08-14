@@ -37,6 +37,8 @@ var scenarios = new (string Name, Func<Task> Run)[]
     ("idempotent_start_returns_the_original_operation", IdempotencyAsync),
 
     // --- threading / commands ------------------------------------------------------------
+    ("three_overlapping_loads_only_the_newest_publishes_status", OverlappingLoadsAsync),
+    ("superseded_load_cannot_publish_even_when_it_faults", SupersededFaultAsync),
     ("all_status_writes_are_marshalled_to_the_dispatcher", MarshallingAsync),
     ("async_command_is_single_flight_and_cancellation_is_not_a_fault", CommandAsync),
 
@@ -268,30 +270,44 @@ static async Task DesignerOpenAsync()
     Check.Equal(MockFixtures.SourceRevision, designer.OpenedSourceRevision, "Source revision captured at open.");
 }
 
+/// <summary>
+/// Asserts the UI RENDERS the engine's origin distinction. The plan is a precomputed engine output;
+/// nothing in this test (or in the gateway) walks a closure or evaluates an excludes constraint —
+/// that is F-RESOLVER's job. What is under test is that a required-closure member arrives at the
+/// selector marked as such, and is not mistaken for a conflict.
+/// </summary>
 static async Task ClosureAsync()
 {
-    var (designer, _) = NewDesigner(MockScenario.Success);
+    var (designer, _) = NewDesigner(MockScenario.ResolveRequiredClosure);
     await designer.LoadAsync();
-
-    // Select cap.workflow.engine, which requires cap.runtime.core. The approved documents state
-    // explicitly that the auto-added member is a closure member and NOT a conflict.
-    var engine = designer.Capabilities.Single(item => item.CapabilityId == "cap.workflow.engine");
-    engine.IsSelected = true;
-
     await designer.ResolveCommand.ExecuteAsync();
 
     Check.Equal(UiSurfaceState.Ready, designer.Status.State, "A requires closure is not a conflict.");
     Check.Equal(0, designer.Conflicts.Count, "No conflict entries.");
 
     var core = designer.Plan!.Closure.Single(node => node.CapabilityId == "cap.runtime.core");
-    Check.Equal(CapabilityOrigin.RequiredClosure, core.Origin, "runtime.core is a closure member.");
+    Check.Equal(CapabilityOrigin.RequiredClosure, core.Origin, "The engine reported runtime.core as a closure member.");
+    Check.True(core.Explanation.Contains("不是冲突", StringComparison.Ordinal),
+        "The engine's explanation reaches the UI verbatim.");
 
+    // The UI projection: a closure member must show as selected AND be marked so the checkbox can
+    // be locked, because clearing it directly would contradict the requires edge that added it.
     var coreItem = designer.Capabilities.Single(item => item.CapabilityId == "cap.runtime.core");
     Check.True(coreItem.IsSelected, "Closure member shows as selected.");
     Check.True(coreItem.IsClosureMember, "Closure member is marked so the checkbox can be locked.");
 
+    // An explicit pick must NOT be relabelled as a closure member.
+    var engineItem = designer.Capabilities.Single(item => item.CapabilityId == "cap.workflow.engine");
+    Check.True(engineItem.IsSelected, "The explicit pick shows as selected.");
+    Check.True(!engineItem.IsClosureMember, "The explicit pick stays user-clearable.");
+
     var engineNode = designer.Plan!.Closure.Single(node => node.CapabilityId == "cap.workflow.engine");
     Check.Equal(CapabilityOrigin.RootSelected, engineNode.Origin, "The explicit pick stays a root selection.");
+
+    // A capability outside the plan must not be marked at all.
+    var unrelated = designer.Capabilities.First(item =>
+        designer.Plan!.Closure.All(node => node.CapabilityId != item.CapabilityId));
+    Check.True(!unrelated.IsClosureMember, "Capabilities outside the plan carry no closure marking.");
 }
 
 static async Task StaleAsync()
@@ -486,6 +502,125 @@ static async Task IdempotencyAsync()
 // =================================================================================================
 // Threading / commands
 // =================================================================================================
+
+/// <summary>
+/// Three overlapping loads where an OLDER load is still inside the install window when a NEWER one
+/// starts, and the loads then complete out of order.
+///
+/// This is the exact interleaving the ownership race needed. The previous implementation cleared
+/// _loadCts, awaited the old cancellation, and only then installed its own source. The test parks
+/// load 2 inside that window by registering a blocking callback on load 1's token, so load 2 is
+/// suspended in `await previous.CancelAsync()` when load 3 arrives. Load 3 then swaps out a null
+/// (load 2 already took it), so load 3 cancels nothing; when load 2 resumes it installs its source
+/// over load 3's. Neither is cancelled, and whichever finishes last wins — a stale request
+/// repainting the page.
+///
+/// Determinism comes from explicit signalling, not from timing: every step waits for the previous
+/// one to be observably complete.
+/// </summary>
+static async Task OverlappingLoadsAsync()
+{
+    using var enteredWindow = new ManualResetEventSlim(false);
+    using var releaseWindow = new ManualResetEventSlim(false);
+
+    var gates = new[]
+    {
+        new TaskCompletionSource<SurfaceStatus>(TaskCreationOptions.RunContinuationsAsynchronously),
+        new TaskCompletionSource<SurfaceStatus>(TaskCreationOptions.RunContinuationsAsynchronously),
+        new TaskCompletionSource<SurfaceStatus>(TaskCreationOptions.RunContinuationsAsynchronously)
+    };
+
+    var page = new ProbePageViewModel(
+        new MockForgeGateway(MockScenario.Success),
+        new RecordingDispatcher(),
+        (call, token) =>
+        {
+            if (call == 1)
+            {
+                // Runs when a later load cancels load 1's source. Holding here holds that later
+                // load inside the install window.
+                token.Register(() =>
+                {
+                    enteredWindow.Set();
+                    releaseWindow.Wait(TimeSpan.FromSeconds(5));
+                });
+            }
+
+            return gates[call - 1].Task;
+        });
+
+    // Load 1 parks on its gate, with a cancellation callback armed.
+    var load1 = page.LoadAsync();
+    Check.Equal(1, page.CallCount, "Load 1 reached LoadCoreAsync.");
+
+    // Load 2 runs on another thread because cancelling load 1 executes that callback synchronously
+    // on whichever thread starts load 2; holding the test thread there would stop the test.
+    var load2 = Task.Run(() => page.LoadAsync());
+    Check.True(enteredWindow.Wait(TimeSpan.FromSeconds(5)), "Load 2 must reach the install window.");
+    Check.Equal(1, page.CallCount, "Load 2 is still in the window and has not reached LoadCoreAsync.");
+
+    // Load 3 starts while load 2 is parked in the window. This is call 2.
+    var load3 = page.LoadAsync();
+    Check.Equal(2, page.CallCount, "Load 3 reached LoadCoreAsync while load 2 was still parked.");
+
+    // Let load 2 out; it now installs its own source (call 3).
+    releaseWindow.Set();
+    Check.True(SpinUntil(() => page.CallCount == 3), "Load 2 must resume and reach LoadCoreAsync.");
+
+    Check.Equal(3L, page.CurrentLoadGeneration, "Three loads claimed three monotonic generations.");
+
+    // Out-of-order completion: the newest request (load 3) settles first, the older ones after.
+    gates[1].SetResult(new SurfaceStatus(UiSurfaceState.Ready, "load-3"));
+    await load3;
+
+    gates[2].SetResult(new SurfaceStatus(UiSurfaceState.Warning, "load-2"));
+    await load2;
+
+    gates[0].SetResult(new SurfaceStatus(UiSurfaceState.Conflict, "load-1"));
+    await load1;
+
+    Check.Equal("load-3", page.Status.Headline, "Only the newest load may publish the final status.");
+    Check.Equal(UiSurfaceState.Ready, page.Status.State, "A stale result must not repaint the page.");
+
+    // Cancelling a superseded load must not dispose a source another load is still awaiting.
+    Check.True(load1.IsCompletedSuccessfully, "Superseded load 1 unwound cleanly.");
+    Check.True(load2.IsCompletedSuccessfully, "Superseded load 2 unwound cleanly.");
+    Check.True(load3.IsCompletedSuccessfully, "The winning load unwound cleanly.");
+}
+
+/// <summary>Waits for a condition without depending on a fixed sleep.</summary>
+static bool SpinUntil(Func<bool> condition) =>
+    System.Threading.SpinWait.SpinUntil(condition, TimeSpan.FromSeconds(5));
+
+/// <summary>
+/// The exception branch is subject to the same ownership rule: a superseded load that faults must
+/// not paint the page Failed. Previously that write was unconditional.
+/// </summary>
+static async Task SupersededFaultAsync()
+{
+    var older = new TaskCompletionSource<SurfaceStatus>(TaskCreationOptions.RunContinuationsAsynchronously);
+    var newer = new TaskCompletionSource<SurfaceStatus>(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    var page = new ProbePageViewModel(
+        new MockForgeGateway(MockScenario.Success),
+        new RecordingDispatcher(),
+        (call, _) => call == 1 ? older.Task : newer.Task);
+
+    var load1 = page.LoadAsync();
+    var load2 = page.LoadAsync();
+
+    // The newest load settles first.
+    newer.SetResult(new SurfaceStatus(UiSurfaceState.Ready, "winner"));
+    await load2;
+
+    // The superseded load then fails. Its Failed status must be discarded, not published.
+    older.SetException(new InvalidOperationException("stale load blew up"));
+    await load1;
+
+    Check.Equal("winner", page.Status.Headline, "A superseded fault must not repaint the page.");
+    Check.Equal(UiSurfaceState.Ready, page.Status.State, "The page keeps the winning status.");
+    Check.True(load1.IsCompletedSuccessfully, "The fault is absorbed, not rethrown to the caller.");
+}
 
 static async Task MarshallingAsync()
 {

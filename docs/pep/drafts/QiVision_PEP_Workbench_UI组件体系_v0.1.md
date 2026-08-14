@@ -451,7 +451,9 @@ Core 刻意目标 `net10.0` 而非 `net10.0-windows`：ViewModel 层必须能在
 
 全部来自 `docs/pep/examples`（Mock Camera Viewer），逐字转录到 `MockFixtures`：Definition、Capability Catalog、Resolved Plan、Build Record、Distribution Manifest。
 
-**确定性**由 `demonstration_data_is_reproducible_across_instances` 断言：无 `Random`、无 `DateTime.Now`、无 `Guid.NewGuid`；所有时间戳派生自 `build-record.example.json` 的 `started_utc`；所有生成 ID 是索引的纯函数；集合按 Ordinal 稳定排序。1000 项目录 = 5 项真实目录条目 + 995 条合成条目（每 37 条含一个 `excludes` 边，使真实冲突可复现地到达）。
+**确定性**由 `demonstration_data_is_reproducible_across_instances` 断言：无 `Random`、无 `DateTime.Now`、无 `Guid.NewGuid`；所有时间戳派生自 `build-record.example.json` 的 `started_utc`；所有生成 ID 是索引的纯函数；集合按 Ordinal 稳定排序。1000 项目录 = 5 项真实目录条目 + 995 条合成条目（含 `requires` / `excludes` 字段，作为目录展示数据）。
+
+**求解输出全部为预计算夹具。** Mock 网关按场景返回固定的 `ResolutionOutcome`（计划、闭包来源、最小冲突集），不做闭包遍历、不评估 `excludes`、不投影 Plan——这些是 F-RESOLVER 的规则，在 UI 之后重新实现它们正是本 Spike 要防止的越界。因此 ViewModel 是针对**不透明的引擎输出**受测的，与生产环境一致。
 
 Gallery **不连接真实 Forge、不读写真实仓库、不实现产品生成业务**，界面底栏常驻声明这一点。
 
@@ -470,7 +472,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\spikes\pep-workbench-u
 | .NET SDK | 10.0.302 |
 | 基线 | `main@df30c5c`，分支 `claude/pep-workbench-ui-foundation-001` |
 | Release 构建 | **0 警告 0 错误**（`TreatWarningsAsErrors` 由仓库 `Directory.Build.props` 强制） |
-| ViewModel / 状态转换测试 | **22 / 22 PASS**，退出码 0 |
+| ViewModel / 状态转换测试 | **24 / 24 PASS**，退出码 0 |
 | 离屏渲染自检 | **22 / 22 页 PASS**（11 页 × 明暗两套主题），退出码 0 |
 
 原始日志：`out/pep-workbench-ui-spike/evidence.log`；渲染 PNG：`out/pep-workbench-ui-spike/render/`。`out/` 在 `.gitignore` 中，属可重生成产物，用上述命令即可复现。

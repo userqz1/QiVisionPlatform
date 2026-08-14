@@ -15,6 +15,13 @@ namespace QiVision.Pep.WorkbenchUi.Core.ViewModels;
 public abstract class PageViewModel : ObservableObject
 {
     private SurfaceStatus _status = SurfaceStatus.Loading;
+
+    /// <summary>Guards <see cref="_loadGeneration"/> and <see cref="_loadCts"/> as one unit.</summary>
+    private readonly object _loadGate = new();
+
+    /// <summary>Monotonic load ticket. Only the newest generation may publish a status.</summary>
+    private long _loadGeneration;
+
     private CancellationTokenSource? _loadCts;
 
     protected PageViewModel(IForgeGateway gateway, IUiDispatcher dispatcher)
@@ -62,53 +69,111 @@ public abstract class PageViewModel : ObservableObject
     public bool HasContent => Status.HasUsableContent;
 
     /// <summary>
-    /// Loads or reloads the page. A second call cancels the first: navigating away and back must not
-    /// leave two loads racing to write the same Status.
+    /// Loads or reloads the page.
+    ///
+    /// OWNERSHIP RULE: each call takes a monotonically increasing generation under
+    /// <see cref="_loadGate"/>, and only the call whose generation is still the newest may write
+    /// <see cref="Status"/>. That covers the Loading write, the success write AND the exception
+    /// write — a superseded load must not repaint the page for any reason.
+    ///
+    /// The generation is claimed and the new source installed in ONE critical section. Doing it in
+    /// two steps (clear, await the old cancellation, then install) opens a window in which a third
+    /// overlapping call can install its source first and then be overwritten by an older one; with
+    /// out-of-order completion the page would settle on a stale result.
+    ///
+    /// Cancellation of the superseded source is requested, but its disposal is left to the call that
+    /// created it: that call is the only one awaiting on its token, and disposing another call's
+    /// source out from under it makes <c>CancellationTokenSource.Token</c> throw
+    /// <see cref="ObjectDisposedException"/> mid-flight.
     /// </summary>
     public async Task LoadAsync(CancellationToken cancellationToken = default)
     {
-        var previous = Interlocked.Exchange(ref _loadCts, null);
-        if (previous is not null)
+        CancellationTokenSource cts;
+        CancellationTokenSource? previous;
+        long generation;
+
+        lock (_loadGate)
         {
-            await previous.CancelAsync().ConfigureAwait(false);
-            previous.Dispose();
+            generation = ++_loadGeneration;
+
+            previous = _loadCts;
+            cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            _loadCts = cts;
         }
 
-        var cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        _loadCts = cts;
+        // Outside the lock on purpose: Cancel runs registered callbacks synchronously on this
+        // thread, and running arbitrary callbacks while holding _loadGate would let a slow callback
+        // block every other load at its very first statement. Ownership is already established —
+        // the generation and the install happened atomically above.
+        //
+        // Request only, never Dispose: the call that created this source is the one awaiting its
+        // token, and disposing it here would make CancellationTokenSource.Token throw
+        // ObjectDisposedException in that call mid-flight.
+        previous?.Cancel();
 
-        Status = SurfaceStatus.Loading;
+        PublishIfCurrent(generation, SurfaceStatus.Loading);
 
         try
         {
             var status = await LoadCoreAsync(cts.Token).ConfigureAwait(false);
-            if (!cts.Token.IsCancellationRequested)
-            {
-                Status = status;
-            }
+            PublishIfCurrent(generation, status);
         }
-        catch (OperationCanceledException) when (cts.Token.IsCancellationRequested)
+        catch (OperationCanceledException) when (cts.IsCancellationRequested)
         {
             // Superseded by a newer load. Leave Status to the winner.
         }
         catch (Exception exception)
         {
             // An unexpected exception is a spike-level defect, not a domain outcome. It is reported
-            // as Failed with the type name, never as a fabricated business error.
-            Status = new SurfaceStatus(
+            // as Failed with the type name, never as a fabricated business error — and only if this
+            // request still owns the page.
+            PublishIfCurrent(generation, new SurfaceStatus(
                 UiSurfaceState.Failed,
                 headline: "页面加载出现未预期异常",
                 detail: $"{exception.GetType().Name}: {exception.Message}",
-                retry: UiRetryAffordance.RetrySameRequest);
+                retry: UiRetryAffordance.RetrySameRequest));
         }
         finally
         {
-            if (ReferenceEquals(_loadCts, cts))
+            lock (_loadGate)
             {
-                _loadCts = null;
+                if (ReferenceEquals(_loadCts, cts))
+                {
+                    _loadCts = null;
+                }
             }
 
             cts.Dispose();
+        }
+    }
+
+    /// <summary>
+    /// Writes <paramref name="status"/> only while <paramref name="generation"/> is still the newest
+    /// load. The check and the decision happen under the same lock that hands out generations, so a
+    /// superseded load cannot pass the check and then publish.
+    /// </summary>
+    private void PublishIfCurrent(long generation, SurfaceStatus status)
+    {
+        lock (_loadGate)
+        {
+            if (generation != _loadGeneration)
+            {
+                return;
+            }
+        }
+
+        Status = status;
+    }
+
+    /// <summary>Test seam: the generation the next load would claim minus one.</summary>
+    internal long CurrentLoadGeneration
+    {
+        get
+        {
+            lock (_loadGate)
+            {
+                return _loadGeneration;
+            }
         }
     }
 

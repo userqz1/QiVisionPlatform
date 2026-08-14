@@ -112,7 +112,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\spikes\pep-workbench-u
 | 验收项 | 标准 | 结果 |
 |---|---|---|
 | Release 构建 | 零警告零错误 | **PASS**：0 警告 0 错误（`TreatWarningsAsErrors` 生效） |
-| ViewModel / 状态转换测试 | 全通过，退出码 0 | **PASS**：22 / 22 |
+| ViewModel / 状态转换测试 | 全通过，退出码 0 | **PASS**：24 / 24 |
 | 离屏渲染自检 | 全部页面在两套主题下成功栅格化 | **PASS**：22 / 22 页（11 页 × 2 主题） |
 | Gallery 九项演示要求 | 逐项可见 | **PASS**（第 9 项键盘导航见下方 NOT_VERIFIED） |
 | MVVM 边界 | View 不持有业务规则；ViewModel 可无 WPF 构造 | **PASS**：Core 目标 `net10.0`，全部测试无 WPF 运行 |
@@ -167,7 +167,8 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\spikes\pep-workbench-u
 | 八类状态 + 两正交修饰是否自洽 | `src/QiVision.Pep.WorkbenchUi.Core/Presentation/UiSurfaceState.cs` |
 | Dispatcher 编组是否有旁路 | `src/QiVision.Pep.WorkbenchUi.Core/ViewModels/PageViewModel.cs` |
 | 九 stage → 七行映射的溯源 | `src/QiVision.Pep.WorkbenchUi.Core/UiModels/PipelineStageMap.cs` |
-| Mock 是否越界重实现 Resolver | `src/QiVision.Pep.WorkbenchUi.Core/Gateway/MockForgeGateway.cs`（`ResolveAsync` 的闭包遍历是否算业务规则重实现，请重点判断） |
+| Mock 是否越界重实现 Resolver | `src/QiVision.Pep.WorkbenchUi.Core/Gateway/MockForgeGateway.cs` + `MockFixtures.cs`（**已按 P1-01 修复**：`ResolveAsync` 只按场景返回预计算的 `ResolutionOutcome`，不做闭包遍历、不评估 `excludes`、不投影 Plan） |
+| 并发加载所有权 | `src/QiVision.Pep.WorkbenchUi.Core/ViewModels/PageViewModel.cs`（**已按 P1-02 修复**：单调 generation + 原子安装；Loading/成功/异常三条写入路径全部经 `PublishIfCurrent` 校验所有权） |
 | 令牌集中化与主题切换 | `src/QiVision.Pep.WorkbenchUi.Gallery/Themes/`、`ThemeManager.cs` |
 | 渲染证据的诚实性 | `src/QiVision.Pep.WorkbenchUi.Gallery/RenderSelfTest.cs` 的 XML 注释明确写了它不能证明什么 |
 

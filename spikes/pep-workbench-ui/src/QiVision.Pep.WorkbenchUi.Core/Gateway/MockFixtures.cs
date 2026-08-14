@@ -181,6 +181,81 @@ public static class MockFixtures
             "publication-mock-0000", Target, EpochUtc.AddDays(-14), 1, "已弃用（Mock）")
     ];
 
+    // --- Precomputed resolution outputs ---------------------------------------------------------
+    //
+    // These are ENGINE OUTPUTS, transcribed as fixed data. The Mock gateway selects one by scenario
+    // and returns it verbatim; it does not walk a requires closure, does not evaluate excludes and
+    // does not project a plan. Those are F-RESOLVER's rules and must not be re-implemented behind
+    // the UI (WI-PEP-WORKBENCH-UI-SPIKE-001 §3 rule 3).
+    //
+    // What the UI is therefore tested against is exactly what it will face in production: an opaque
+    // resolution result whose origins and conflicts it must render faithfully without recomputing.
+
+    /// <summary>
+    /// Resolution for the approved fixture definition, transcribed from
+    /// resolved-product-plan.example.json: three capabilities, all explicitly selected.
+    /// The child nodes carry the catalogue's requires edges as the engine reports them.
+    /// </summary>
+    public static ResolvedPlanView PrecomputedPlan { get; } = new(
+        VariantId,
+        PlanDigest,
+        PlatformReleaseId,
+        ">=1.0.0 <2.0.0",
+        [
+            new CapabilityTreeNode(
+                "cap.device.acquisition.core", "1.0.0", CapabilityOrigin.RootSelected, "定义中显式选择",
+                [new CapabilityTreeNode("cap.studio.shell", "1.0.0", CapabilityOrigin.RootSelected, "requires", [])]),
+            new CapabilityTreeNode(
+                "cap.studio.shell", "1.0.0", CapabilityOrigin.RootSelected, "定义中显式选择", []),
+            new CapabilityTreeNode(
+                "cap.viewer.2d.basic", "1.0.0", CapabilityOrigin.RootSelected, "定义中显式选择",
+                [new CapabilityTreeNode("cap.studio.shell", "1.0.0", CapabilityOrigin.RootSelected, "requires", [])])
+        ],
+        ResolvedCapabilityCount: 3,
+        ExtensionCount: 1,
+        TemplateCount: 2);
+
+    /// <summary>
+    /// Resolution for a definition that additionally selects <c>cap.workflow.engine</c>. The engine
+    /// reports <c>cap.runtime.core</c> as a requires-closure member — the worked example the approved
+    /// Workbench design calls out as "不是冲突". Used to test that the UI renders that distinction.
+    /// </summary>
+    public static ResolvedPlanView PrecomputedPlanWithRequiredClosure { get; } = new(
+        VariantId,
+        PlanDigest,
+        PlatformReleaseId,
+        ">=1.0.0 <2.0.0",
+        [
+            new CapabilityTreeNode(
+                "cap.device.acquisition.core", "1.0.0", CapabilityOrigin.RootSelected, "定义中显式选择",
+                [new CapabilityTreeNode("cap.studio.shell", "1.0.0", CapabilityOrigin.RootSelected, "requires", [])]),
+            new CapabilityTreeNode(
+                "cap.runtime.core", "1.0.0", CapabilityOrigin.RequiredClosure,
+                "由 requires 闭包自动引入（不是冲突）：cap.workflow.engine", []),
+            new CapabilityTreeNode(
+                "cap.studio.shell", "1.0.0", CapabilityOrigin.RootSelected, "定义中显式选择", []),
+            new CapabilityTreeNode(
+                "cap.viewer.2d.basic", "1.0.0", CapabilityOrigin.RootSelected, "定义中显式选择",
+                [new CapabilityTreeNode("cap.studio.shell", "1.0.0", CapabilityOrigin.RootSelected, "requires", [])]),
+            new CapabilityTreeNode(
+                "cap.workflow.engine", "1.0.0", CapabilityOrigin.RootSelected, "定义中显式选择",
+                [new CapabilityTreeNode("cap.runtime.core", "1.0.0", CapabilityOrigin.RequiredClosure, "requires", [])])
+        ],
+        ResolvedCapabilityCount: 5,
+        ExtensionCount: 1,
+        TemplateCount: 2);
+
+    /// <summary>Subset-minimal conflict set as the engine would report it. Fixed, not derived.</summary>
+    public static IReadOnlyList<ConflictEntry> PrecomputedConflicts { get; } =
+    [
+        new("cap.mock.bulk.0036 ⇄ cap.mock.bulk.0035", "excludes",
+            "'cap.mock.bulk.0036' 声明与 'cap.mock.bulk.0035' 互斥；当前选择同时要求两者。这是最小冲突集，移除任一项即可求解。",
+            "$.capabilities"),
+        new("compat_range", "range",
+            "所选能力集在 '>=1.0.0 <2.0.0' 范围内没有同时满足全部约束的精确 Release。",
+            "$.platform_release.compat_range")
+    ];
+
     // --- Provenance ---------------------------------------------------------------------------
 
     /// <summary>The reverse-lookup chain: field locator → record → plan → every input digest.</summary>
