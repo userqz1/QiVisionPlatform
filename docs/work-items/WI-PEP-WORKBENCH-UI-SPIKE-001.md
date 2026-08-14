@@ -2,7 +2,7 @@
 
 | 项目 | 内容 |
 |---|---|
-| 状态 | Builder 完成，待独立 UI 架构与工程语义审查 |
+| 状态 | Reviewer 有限复审 **PASS**（2026-08-14）；作为隔离 Spike 证据合并到本地 `main`。**Reviewer 的 PASS 不是人类批准**，不构成契约、技术栈或视觉规范批准 |
 | 类型 | **隔离 Spike**。不是正式 Workbench 产品实现，不接入产品主构建 |
 | 基线 | `main@df30c5c`。工作期间 main 由并行工作项从 `26115f0` 推进到 `df30c5c`；本工作项已重基到当前 main，两者无写集重叠（见 §11） |
 | 分支 | `claude/pep-workbench-ui-foundation-001`（仅本地，未推送、未合并） |
@@ -172,8 +172,29 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\spikes\pep-workbench-u
 | 令牌集中化与主题切换 | `src/QiVision.Pep.WorkbenchUi.Gallery/Themes/`、`ThemeManager.cs` |
 | 渲染证据的诚实性 | `src/QiVision.Pep.WorkbenchUi.Gallery/RenderSelfTest.cs` 的 XML 注释明确写了它不能证明什么 |
 
-## 10. 收口
+## 10. 复审结论与收口
 
-按仓库规则，隔离 Spike 在回答其既定技术问题后即收口，不通过反复评审打磨成产品代码。未解决的生产要求已进入组件体系文档 §11 与 §12，应转为正式 Work Item。
+### 10.1 复审结论
 
-本工作项**不合并、不推送、不修改任何既有批准状态**。
+| 项 | 结果 |
+|---|---|
+| P1-01 Mock 越界重实现 F-RESOLVER | **CLOSED**（`fc0d837`）：`ResolveAsync` 只按场景返回预计算的 `ResolutionOutcome`；输入摘要作为 Spike 回声被接受，正式实现必须消费引擎返回值 |
+| P1-02 并发加载所有权竞争 | **CLOSED**（`fc0d837` + `d0646a7`）：单调 generation + 原子安装；代次检查已进入真正的 UI Dispatcher 回调，旧 Loading、旧成功结果与旧异常都不能覆盖新请求 |
+| 回归测试有效性 | 两项修复的回归测试均已验证**能在旧实现上稳定失败**，非装饰性测试 |
+| 新增 P0/P1 | 无 |
+
+Reviewer 独立复跑：Release 0 警告 / 0 错误、25 / 25 测试、22 / 22 离屏渲染。
+
+**Reviewer 的 `PASS` 不是人类批准**（仓库规则：`AGENTS.md` §契约与架构批准记录）。本工作项没有创建 Decision Record，也没有修改任何既有批准状态。
+
+### 10.2 合并身份
+
+合并到本地 `main` 的身份**仅为**「Workbench UI 架构与组件可行性 Spike 证据」。它**不代表**：正式 Workbench 产品实现、视觉规范冻结、OD-PEP-01 技术栈决定，也**不解锁** PEP-3 / PEP-4。
+
+### 10.3 保留项（不再要求本 Spike 修复）
+
+键盘导航与焦点可见性的实际表现、虚拟化实际生效、真实显示器上的显示效果，以及 **GAP-UI-05**（现场版本反查所需的查询契约），继续保留为后续正式工作。视觉风格优化应作为合并后的独立 UX 任务，不回流本 Spike。
+
+按仓库规则，隔离 Spike 在回答其既定技术问题后即收口，不通过反复评审打磨成产品代码。未解决的生产要求见组件体系文档 §11 与 §12，应转为正式 Work Item。
+
+本工作项**已合并到本地 `main`，未推送，未修改任何既有批准状态**。
