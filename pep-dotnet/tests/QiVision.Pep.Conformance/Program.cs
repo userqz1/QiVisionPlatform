@@ -36,6 +36,7 @@ var tests = new (string Name, Func<Task> Run)[]
     ("derivation_terminal_state_is_irreversible", DerivationTerminalStateIsIrreversible),
     ("publish_committing_uses_binding_visibility", PublishCommittingUsesBindingVisibility),
     ("candidate_published_is_not_mutable_storage_state", CandidatePublishedIsNotMutableStorageState),
+    ("definition_conditional_save_result_rejects_invalid_combinations", DefinitionConditionalSaveResultRejectsInvalidCombinations),
     ("definition_conditional_save_allows_only_one_writer", DefinitionConditionalSaveAllowsOnlyOneWriter),
     ("idempotency_same_request_returns_original_identity", IdempotencySameRequestReturnsOriginalIdentity),
     ("idempotency_same_key_different_digest_conflicts", IdempotencySameKeyDifferentDigestConflicts),
@@ -367,6 +368,16 @@ static Task CandidatePublishedIsNotMutableStorageState()
     return Task.CompletedTask;
 }
 
+static Task DefinitionConditionalSaveResultRejectsInvalidCombinations()
+{
+    var saved = new DefinitionSaveResult(new Sha256Digest(new string('a', 64)), new Sha256Digest(new string('b', 64)));
+    Expect<ArgumentException>(() => _ = new DefinitionConditionalSaveResult(DefinitionSaveOutcome.Saved, null));
+    Expect<ArgumentException>(() => _ = new DefinitionConditionalSaveResult(DefinitionSaveOutcome.NotFound, saved));
+    Expect<ArgumentException>(() => _ = new DefinitionConditionalSaveResult(DefinitionSaveOutcome.RevisionConflict, saved));
+    Expect<ArgumentOutOfRangeException>(() => _ = new DefinitionConditionalSaveResult((DefinitionSaveOutcome)999, null));
+    return Task.CompletedTask;
+}
+
 static async Task DefinitionConditionalSaveAllowsOnlyOneWriter()
 {
     var repository = new InMemoryDefinitionRepository();
@@ -389,8 +400,22 @@ static async Task DefinitionConditionalSaveAllowsOnlyOneWriter()
         source,
         default);
 
-    Assert(first is not null, "First conditional writer was rejected.");
-    Assert(second is null, "Stale source revision overwrote a newer Definition.");
+    Assert(first.Outcome == DefinitionSaveOutcome.Saved && first.Saved is not null, "First conditional writer was rejected.");
+    Assert(second.Outcome == DefinitionSaveOutcome.RevisionConflict && second.Saved is null,
+        "Stale source revision did not produce the approved concurrency outcome.");
+
+    var missingSource = Encoding.UTF8.GetBytes(
+        Encoding.UTF8.GetString(source).Replace("mock.camera-viewer", "mock.missing-viewer", StringComparison.Ordinal));
+    var missing = await repository.ConditionalSaveAsync(
+        "mock.missing-viewer",
+        opened.Summary.ProductVersion,
+        opened.Summary.SourceRevision,
+        missingSource,
+        default);
+    Assert(missing.Outcome == DefinitionSaveOutcome.NotFound && missing.Saved is null,
+        "Missing Definition was not distinguishable from a stale revision.");
+    Assert(await repository.OpenAsync("mock.missing-viewer", opened.Summary.ProductVersion, default) is null,
+        "Rejected missing save created repository bytes.");
 }
 
 static async Task IdempotencySameRequestReturnsOriginalIdentity()

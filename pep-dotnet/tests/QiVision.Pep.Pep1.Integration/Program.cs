@@ -14,7 +14,8 @@ const string FrozenPlanDigest = "sha256:070ca9b4f1698cee72424076891ef652cf608587
 var tests = new (string Name, Func<Task> Run)[]
 {
     ("approved_sources_cross_real_catalog_and_reproduce_frozen_plan", ApprovedSourcesCrossRealCatalogAsync),
-    ("materializer_rejects_embedded_capability_drift", MaterializerRejectsCapabilityDriftAsync)
+    ("materializer_rejects_embedded_capability_drift", MaterializerRejectsCapabilityDriftAsync),
+    ("license_owner_split_is_observable", LicenseOwnerSplitIsObservableAsync)
 };
 
 var failures = 0;
@@ -94,6 +95,47 @@ static Task MaterializerRejectsCapabilityDriftAsync()
         () => ApprovedCatalogMaterializer.EnsureCapabilityConsistency(source.Release.Capabilities, drifted),
         "A duplicated Capability fact diverged from its Release-embedded source without being rejected.");
     return Task.CompletedTask;
+}
+
+static async Task LicenseOwnerSplitIsObservableAsync()
+{
+    var repositoryRoot = FindRepositoryRoot();
+    using var sandbox = IntegrationSandbox.Create();
+    var assets = new FileAssetRepository(Path.Combine(sandbox.Path, "assets"));
+    var definitions = new FileDefinitionRepository(Path.Combine(sandbox.Path, "definitions"));
+    var source = ApprovedSourceSet.Load(repositoryRoot);
+    var materialized = await ApprovedCatalogMaterializer.MaterializeAsync(assets, source, default);
+
+    var approvedText = File.ReadAllText(source.DefinitionPath, Encoding.UTF8);
+    var ownerSplitText = approvedText.Replace(
+        "[\"cap.device.acquisition.core\", \"cap.studio.shell\", \"cap.viewer.2d.basic\"]",
+        "[\"cap.studio.shell\"]",
+        StringComparison.Ordinal);
+    Assert(!string.Equals(approvedText, ownerSplitText, StringComparison.Ordinal),
+        "License-owner fixture mutation did not change the root Capability set.");
+    var definition = DefinitionCatalog.CreateSnapshot(Encoding.UTF8.GetBytes(ownerSplitText));
+    Assert(await definitions.CreateIfAbsentAsync(definition, default),
+        "License-owner Definition was not written through the real Catalog.");
+
+    var forge = new ForgeEnginePep1Slice(definitions, assets, materialized.CatalogSnapshotId);
+    var opened = await forge.OpenDefinitionAsync(
+        new OpenDefinitionQuery(new DefinitionIdentity(definition.Summary.ProductId, definition.Summary.ProductVersion)),
+        default);
+    var validation = await forge.ValidateDefinitionAsync(new ValidateDefinitionQuery(opened), default);
+    Assert(validation.Findings.Count == 0,
+        "Validator exceeded its approved existence/integrity ownership boundary.");
+
+    var first = await forge.ResolveDefinitionAsync(
+        new ResolveDefinitionQuery(opened, materialized.CatalogSnapshotId),
+        default);
+    var second = await forge.ResolveDefinitionAsync(
+        new ResolveDefinitionQuery(opened, materialized.CatalogSnapshotId),
+        default);
+    var expected = new[] { "license-feature:owner:cap.device.acquisition.core" };
+    Assert(first.Plan is null && first.MinimalConflictSet.SequenceEqual(expected, StringComparer.Ordinal),
+        "Resolver did not own the out-of-closure License mapping conflict.");
+    Assert(second.Plan is null && second.MinimalConflictSet.SequenceEqual(first.MinimalConflictSet, StringComparer.Ordinal),
+        "License mapping conflict set changed between identical runs.");
 }
 
 static string FindRepositoryRoot()

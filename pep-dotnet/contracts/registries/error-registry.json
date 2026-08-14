@@ -15,6 +15,7 @@
     { "code": "PEP.CATALOG.INVALID_VERSION_RANGE", "category": "validation", "owner_module": "F-CATALOG", "retryability": "never" },
     { "code": "PEP.CATALOG.STORAGE_CORRUPT", "category": "integrity", "owner_module": "F-CATALOG", "retryability": "after_external_change" },
     { "code": "PEP.DEFINITION.REVISION_CONFLICT", "category": "concurrency", "owner_module": "F-CATALOG", "retryability": "after_external_change" },
+    { "code": "PEP.DEFINITION.NOT_FOUND", "category": "not_found", "owner_module": "F-CATALOG", "retryability": "after_external_change" },
     { "code": "PEP.IDEMPOTENCY.CONFLICT", "category": "conflict", "owner_module": "F-PIPELINE/F-PUBLISH", "retryability": "never" },
     { "code": "PEP.INTEGRITY.DIGEST_MISMATCH", "category": "integrity", "owner_module": "F-MODEL", "retryability": "never" },
     { "code": "PEP.OPERATION.INVALID_TRANSITION", "category": "internal", "owner_module": "F-PIPELINE/F-PUBLISH", "retryability": "never" },

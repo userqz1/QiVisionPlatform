@@ -115,7 +115,7 @@ public sealed class FileDefinitionRepository : IDefinitionRepository
         }
     }
 
-    public async ValueTask<DefinitionSaveResult?> ConditionalSaveAsync(
+    public async ValueTask<DefinitionConditionalSaveResult> ConditionalSaveAsync(
         string productId,
         string productVersion,
         Sha256Digest expectedSourceRevision,
@@ -136,7 +136,7 @@ public sealed class FileDefinitionRepository : IDefinitionRepository
         var directory = DefinitionDirectory(productId, productVersion);
         if (!Directory.Exists(directory))
         {
-            return null;
+            return new DefinitionConditionalSaveResult(DefinitionSaveOutcome.NotFound, null);
         }
 
         var definitionPath = Path.Combine(directory, DefinitionFileName);
@@ -144,18 +144,20 @@ public sealed class FileDefinitionRepository : IDefinitionRepository
             Path.Combine(directory, ".definition.lock"), cancellationToken).ConfigureAwait(false);
         if (!File.Exists(definitionPath))
         {
-            return null;
+            return new DefinitionConditionalSaveResult(DefinitionSaveOutcome.NotFound, null);
         }
 
         var existing = ReadDefinition(definitionPath);
         EnsureIdentity(existing, productId, productVersion, definitionPath);
         if (existing.Summary.SourceRevision != expectedSourceRevision)
         {
-            return null;
+            return new DefinitionConditionalSaveResult(DefinitionSaveOutcome.RevisionConflict, null);
         }
 
         await CatalogFileOperations.ReplaceAsync(definitionPath, replacement.SourceBytes, cancellationToken).ConfigureAwait(false);
-        return new DefinitionSaveResult(replacement.Summary.SemanticDigest, replacement.Summary.SourceRevision);
+        return new DefinitionConditionalSaveResult(
+            DefinitionSaveOutcome.Saved,
+            new DefinitionSaveResult(replacement.Summary.SemanticDigest, replacement.Summary.SourceRevision));
     }
 
     private string DefinitionPath(string productId, string productVersion)
