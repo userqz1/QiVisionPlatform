@@ -1,0 +1,17 @@
+{
+  "schema": "pep.product-definition/v0.1",
+  "identity": {
+    "product_id": "mock.camera-viewer",
+    "product_version": "0.1.0",
+    "display_name": "Mock Camera Viewer",
+    "family": "mock",
+    "owner_team": "mock-product-team",
+    "runtime_private_setting": true
+  },
+  "platform_release": { "compat_range": ">=1.0.0 <2.0.0" },
+  "capabilities": ["cap.studio.shell"],
+  "extensions": [],
+  "template": "tpl.mock.viewer-workspace",
+  "brand": "brand.mock.default",
+  "licensing": { "feature_map": {} }
+}

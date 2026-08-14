@@ -71,3 +71,7 @@ Module-candidate review establishes design readiness only. Implementation-period
 Diagrams only restate clauses and tables that already exist. This item changes no architecture semantics, approval state, decision id or product boundary, and authorizes no implementation.
 
 `WI-STUDIO-UI-ARCH-001` produces a contract-adjacent architecture candidate, not Studio code and not a D9 vendor decision. Its Builder may only consume unapproved Workflow/Project/Data semantics as explicitly labelled candidates; it must not create a sixth long-term contract or allow UI components to own Runtime execution semantics.
+
+## PEP implementation
+
+1. [`WI-PEP0-001`](./WI-PEP0-001_Public_Contract_Foundation.md) — the single-writer Product Definition/DTO/Port/Error/identity/state/conformance foundation approved by [`DR-PEP-001`](../../decisions/DR-PEP-001.md). PEP-1 remains blocked until its machine artifacts and executable conformance pass.
