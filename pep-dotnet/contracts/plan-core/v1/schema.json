@@ -1,0 +1,97 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://qivision.local/schemas/pep/plan-core/v1",
+  "title": "QiVision PEP Resolved Product Plan Core v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "constraint_model_version",
+    "definition",
+    "extensions",
+    "license_features",
+    "platform_release_id",
+    "resolved_capabilities",
+    "templates"
+  ],
+  "properties": {
+    "constraint_model_version": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+    "definition": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["definition_semantic_digest", "product_id", "product_version"],
+      "properties": {
+        "definition_semantic_digest": { "$ref": "#/$defs/sha256" },
+        "product_id": { "$ref": "#/$defs/dottedId" },
+        "product_version": { "$ref": "#/$defs/semver" }
+      }
+    },
+    "extensions": {
+      "type": "array",
+      "x-qivision-set-order": ["extension_id", "version", "asset_digest"],
+      "items": { "$ref": "#/$defs/extension" }
+    },
+    "license_features": {
+      "type": "object",
+      "propertyNames": { "$ref": "#/$defs/dottedId" },
+      "additionalProperties": { "$ref": "#/$defs/dottedId" }
+    },
+    "platform_release_id": { "type": "string", "minLength": 1 },
+    "resolved_capabilities": {
+      "type": "array",
+      "minItems": 1,
+      "x-qivision-set-order": ["capability_id", "version", "asset_digest"],
+      "items": { "$ref": "#/$defs/capability" }
+    },
+    "templates": {
+      "type": "array",
+      "x-qivision-set-order": ["template_id", "version", "hash"],
+      "items": { "$ref": "#/$defs/template" }
+    }
+  },
+  "$defs": {
+    "dottedId": { "type": "string", "pattern": "^[a-z][a-z0-9]*(?:[.-][a-z0-9]+)*$" },
+    "semver": { "type": "string", "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(?:-[0-9A-Za-z.-]+)?(?:\\+[0-9A-Za-z.-]+)?$" },
+    "sha256": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" },
+    "artifact": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["hash", "path"],
+      "properties": {
+        "hash": { "type": "string", "minLength": 1 },
+        "path": { "type": "string", "minLength": 1, "pattern": "^(?!/)(?![A-Za-z]:)(?!.*\\\\)(?!.*(?:^|/)\\.\\.?(?:/|$)).+$" }
+      }
+    },
+    "capability": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["artifacts", "capability_id", "version"],
+      "properties": {
+        "artifacts": { "type": "array", "x-qivision-set-order": ["path"], "items": { "$ref": "#/$defs/artifact" } },
+        "capability_id": { "$ref": "#/$defs/dottedId" },
+        "version": { "$ref": "#/$defs/semver" },
+        "contributions": { "type": "array", "uniqueItems": true, "x-qivision-set-order": ["value"], "items": { "type": "string", "minLength": 1 } }
+      }
+    },
+    "extension": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["artifacts", "extension_id", "version"],
+      "properties": {
+        "artifacts": { "type": "array", "x-qivision-set-order": ["path"], "items": { "$ref": "#/$defs/artifact" } },
+        "extension_id": { "$ref": "#/$defs/dottedId" },
+        "version": { "$ref": "#/$defs/semver" }
+      }
+    },
+    "template": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["hash", "template_id", "template_kind", "version"],
+      "properties": {
+        "hash": { "type": "string", "minLength": 1 },
+        "template_id": { "$ref": "#/$defs/dottedId" },
+        "template_kind": { "enum": ["brand", "workspace"] },
+        "version": { "$ref": "#/$defs/semver" }
+      }
+    }
+  }
+}
