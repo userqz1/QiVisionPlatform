@@ -1,0 +1,15 @@
+{
+  "schema": "pep.build-execution-request/v1",
+  "operation_id": "op-11111111-1111-1111-1111-111111111111",
+  "build_record_id": "br-pep3-contract-0001",
+  "plan_ref": {
+    "uri": "pep://plans/sha256:070ca9b4f1698cee72424076891ef652cf60858704f36b75b7c416e7490a749e",
+    "projection": "pep.plan-core/v1",
+    "digest": "sha256:070ca9b4f1698cee72424076891ef652cf60858704f36b75b7c416e7490a749e"
+  },
+  "target": "windows-x64",
+  "staging_scope_id": "op-11111111-1111-1111-1111-111111111111",
+  "executor_profile_id": "mock.fixed-fixture",
+  "executor_profile_version": "1",
+  "command": "powershell -Command Invoke-Expression $input"
+}

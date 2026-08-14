@@ -9,6 +9,7 @@ var tests = new (string Name, Func<Task> Run)[]
     ("plan_blob_is_content_addressed_across_restart", PlanBlobIsContentAddressedAcrossRestart),
     ("record_is_append_once_and_finalize_once_across_restart", RecordIsAppendOnceAndFinalizeOnceAcrossRestart),
     ("candidate_seal_is_atomic_and_quarantine_persists", CandidateSealIsAtomicAndQuarantinePersists),
+    ("candidate_sealed_content_is_verified_across_restart", CandidateSealedContentIsVerifiedAcrossRestart),
     ("operation_outbox_survives_restart", OperationOutboxSurvivesRestart),
     ("expired_owner_requires_attested_takeover_after_restart", ExpiredOwnerRequiresAttestedTakeoverAfterRestart),
     ("concurrent_takeover_has_one_winner_and_fences_old_owner", ConcurrentTakeoverHasOneWinnerAndFencesOldOwner),
@@ -82,9 +83,46 @@ static async Task CandidateSealIsAtomicAndQuarantinePersists()
         await store.SealAsync(candidate, "distribution-bytes"u8.ToArray(), default);
         var reopened = new FileCandidateStore(root);
         Assert(await reopened.GetAsync(candidate.CandidateId, default) == candidate, "Sealed Candidate was not recoverable.");
+        var available = await reopened.ReadSealedContentAsync(candidate.CandidateId, default);
+        Assert(available.Outcome == CandidateContentReadOutcome.Available
+            && available.Content is not null
+            && available.Content.DistributionBytes.Span.SequenceEqual("distribution-bytes"u8), "Sealed Candidate content was not recoverable.");
         Assert(await reopened.QuarantineAsync(candidate.CandidateId, "process_lost", default), "Candidate quarantine failed.");
         Assert((await new FileCandidateStore(root).GetAsync(candidate.CandidateId, default))?.StorageState == CandidateStorageState.Quarantined, "Quarantine did not persist.");
+        var quarantined = await new FileCandidateStore(root).ReadSealedContentAsync(candidate.CandidateId, default);
+        Assert(quarantined.Outcome == CandidateContentReadOutcome.NotSealed && quarantined.Content is null, "Quarantined Candidate exposed sealed bytes.");
         await ExpectAsync<InvalidOperationException>(() => reopened.SealAsync(candidate, "different"u8.ToArray(), default).AsTask());
+    });
+}
+
+static async Task CandidateSealedContentIsVerifiedAcrossRestart()
+{
+    await InTemporaryRoot(async root =>
+    {
+        var candidate = new CandidateSnapshot(
+            new CandidateId("candidate-content-1"),
+            new DistributionId("distribution-content-1"),
+            CandidateStorageState.Sealed,
+            new BuildRecordId("record-content-1"),
+            Sha256Digest.ComputeUtf8("manifest"),
+            Sha256Digest.ComputeUtf8("payload"),
+            new DateTimeOffset(2026, 8, 14, 8, 0, 0, TimeSpan.Zero));
+        await new FileCandidateStore(root).SealAsync(candidate, "verified-distribution"u8.ToArray(), default);
+
+        var reopened = new FileCandidateStore(root);
+        var available = await reopened.ReadSealedContentAsync(candidate.CandidateId, default);
+        Assert(available.Outcome == CandidateContentReadOutcome.Available
+            && available.Content is not null
+            && available.Content.Snapshot == candidate
+            && available.Content.DistributionBytes.Span.SequenceEqual("verified-distribution"u8), "Restarted Store did not return exact sealed bytes.");
+
+        var missing = await reopened.ReadSealedContentAsync(new CandidateId("candidate-missing"), default);
+        Assert(missing.Outcome == CandidateContentReadOutcome.NotFound && missing.Content is null, "Missing Candidate was not distinguishable.");
+
+        var payloadPath = Directory.GetFiles(root, "distribution.bin", SearchOption.AllDirectories).Single();
+        await File.WriteAllBytesAsync(payloadPath, "tampered-distribution"u8.ToArray());
+        var damaged = await new FileCandidateStore(root).ReadSealedContentAsync(candidate.CandidateId, default);
+        Assert(damaged.Outcome == CandidateContentReadOutcome.IntegrityFailure && damaged.Content is null, "Tampered sealed bytes were not reported as an integrity failure.");
     });
 }
 

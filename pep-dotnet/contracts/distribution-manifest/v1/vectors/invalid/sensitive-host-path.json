@@ -1,0 +1,32 @@
+{
+  "schema": "pep.distribution-manifest/v1",
+  "distribution_projection": "pep.distribution/v1",
+  "variant_projection": "pep.plan-core/v1",
+  "distribution_id": "distribution-sha256-edd09aa47035f05dc31c3ac74ca7f8cfc3d3a2de1c62a41a58fd79f485f04fb6",
+  "product_id": "mock.camera-viewer",
+  "product_version": "0.1.0",
+  "release_channel": "mock",
+  "variant_id": "variant-sha256-070ca9b4f1698cee72424076891ef652cf60858704f36b75b7c416e7490a749e",
+  "platform_release_id": "pep-mock-release-1.0.0+mock.1",
+  "target": "windows-x64",
+  "payload_manifest_digest": "sha256:24464f214fd7964151ce0daf6c6878803972fd653dfc67f74ad7c906ae94df15",
+  "packaging_profile_id": "mock-directory",
+  "packaging_profile_version": "1",
+  "capabilities": ["cap.studio.shell@1.0.0"],
+  "extensions": [],
+  "payloads": [
+    {
+      "path": "bin/mock-product.exe",
+      "type": "executable",
+      "media_type": "application/vnd.microsoft.portable-executable",
+      "sha256": "sha256:e505bf1271ff5a9f88ea5f5e95b1538eb3a2c6f1b214a2331fb653f263dc8206",
+      "size_bytes": 11
+    }
+  ],
+  "build_record_locator": "pep://build-records/br-pep3-contract-0001",
+  "created_utc": "2026-08-14T12:00:00Z",
+  "signature_algorithm": "mock-sha256/v1",
+  "signer_key_id": "mock.pep3",
+  "signature": "mock-sha256-0000000000000000000000000000000000000000000000000000000000000000",
+  "factory_working_directory": "C:\\Forge\\work\\secret"
+}
