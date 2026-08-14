@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>$(QiVisionDevelopmentTargetFramework)</TargetFramework>
+    <RootNamespace>QiVision.Pep.Provenance.Conformance</RootNamespace>
+    <AssemblyName>QiVision.Pep.Provenance.Conformance</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\QiVision.Pep.Provenance\QiVision.Pep.Provenance.csproj" />
+    <ProjectReference Include="..\..\src\QiVision.Pep.Domain\QiVision.Pep.Domain.csproj" />
+    <ProjectReference Include="..\..\src\QiVision.Pep.Contracts\QiVision.Pep.Contracts.csproj" />
+    <ProjectReference Include="..\..\testing\QiVision.Pep.Testing\QiVision.Pep.Testing.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <Content Include="..\..\..\docs\pep\examples\build-record.example.json" Link="goldens\build-record.example.json" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\..\docs\pep\examples\build-record.failed.example.json" Link="goldens\build-record.failed.example.json" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\..\docs\pep\examples\build-record.canceled.example.json" Link="goldens\build-record.canceled.example.json" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\..\docs\pep\examples\build-record.process-lost.example.json" Link="goldens\build-record.process-lost.example.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>
