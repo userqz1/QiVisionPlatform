@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "pep.build-execution-request/v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "operation_id",
+    "build_record_id",
+    "plan_ref",
+    "target",
+    "staging_scope_id",
+    "executor_profile_id",
+    "executor_profile_version"
+  ],
+  "properties": {
+    "schema": { "const": "pep.build-execution-request/v1" },
+    "operation_id": { "type": "string", "pattern": "^op-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$" },
+    "build_record_id": { "type": "string", "minLength": 1 },
+    "plan_ref": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["uri", "projection", "digest"],
+      "properties": {
+        "uri": { "type": "string", "pattern": "^pep://plans/" },
+        "projection": { "const": "pep.plan-core/v1" },
+        "digest": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" }
+      }
+    },
+    "target": { "type": "string", "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)+$" },
+    "staging_scope_id": { "type": "string", "pattern": "^op-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$" },
+    "executor_profile_id": { "type": "string", "pattern": "^[a-z0-9]+(?:[._-][a-z0-9]+)*$" },
+    "executor_profile_version": { "type": "string", "pattern": "^[0-9]+(?:\\.[0-9]+){0,2}$" }
+  }
+}

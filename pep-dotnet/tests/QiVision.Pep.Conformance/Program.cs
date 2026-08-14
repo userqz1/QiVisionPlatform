@@ -1,5 +1,6 @@
 using System.Text;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using QiVision.Pep.Contracts.Application;
 using QiVision.Pep.Contracts.Errors;
 using QiVision.Pep.Contracts.Serialization;
@@ -56,7 +57,13 @@ var tests = new (string Name, Func<Task> Run)[]
     ("owner_takeover_fences_out_old_host", OwnerTakeoverFencesOutOldHost),
     ("build_stage_takeover_requires_executor_exit_attestation", BuildStageTakeoverRequiresExecutorExitAttestation),
     ("owner_renew_and_release_results_are_distinguishable", OwnerRenewAndReleaseResultsAreDistinguishable),
-    ("ownerless_cas_is_only_initializing_to_queued", OwnerlessCasIsOnlyInitializingToQueued)
+    ("ownerless_cas_is_only_initializing_to_queued", OwnerlessCasIsOnlyInitializingToQueued),
+    ("candidate_content_result_enforces_valid_combinations", CandidateContentResultEnforcesValidCombinations),
+    ("sealed_candidate_content_is_readable_until_quarantined", SealedCandidateContentIsReadableUntilQuarantined),
+    ("staging_artifacts_are_immutable_verified_and_quarantinable", StagingArtifactsAreImmutableVerifiedAndQuarantinable),
+    ("release_writer_takeover_fences_old_host", ReleaseWriterTakeoverFencesOldHost),
+    ("release_writer_epoch_survives_clean_release", ReleaseWriterEpochSurvivesCleanRelease),
+    ("pep3_machine_contract_vectors_are_executable", Pep3MachineContractVectorsAreExecutable)
 };
 
 var failures = new List<string>();
@@ -524,8 +531,8 @@ static async Task ReleaseKeyCannotBindAnotherCandidate()
     var lease = await repository.TryAcquireWriterAsync("test-owner", default) ?? throw new InvalidOperationException("Writer lease not acquired.");
     var first = CreateBindingRequest("stable", "candidate-a", "distribution-shared", "publication-a");
     var second = CreateBindingRequest("stable", "candidate-b", "distribution-shared", "publication-b");
-    await repository.CommitBindingAsync(lease, first, default);
-    await ExpectAsync<InvalidOperationException>(() => repository.CommitBindingAsync(lease, second, default).AsTask());
+    await repository.CommitBindingAsync(OwnerFence.FromLease(lease), first, default);
+    await ExpectAsync<InvalidOperationException>(() => repository.CommitBindingAsync(OwnerFence.FromLease(lease), second, default).AsTask());
     var stored = await repository.ReadBindingAsync("stable", default);
     Assert(stored is not null && stored.CandidateId == first.CandidateId, "Release key binding changed after conflict.");
 }
@@ -536,7 +543,7 @@ static async Task PublicationReceiptRebuildIsDeterministic()
     var repository = new InMemoryReleaseRepository(() => publishedUtc);
     var lease = await repository.TryAcquireWriterAsync("test-owner", default) ?? throw new InvalidOperationException("Writer lease not acquired.");
     var request = CreateBindingRequest("stable", "candidate-a", "distribution-a", "publication-a");
-    var committed = await repository.CommitBindingAsync(lease, request, default);
+    var committed = await repository.CommitBindingAsync(OwnerFence.FromLease(lease), request, default);
     var recovered = await repository.ReadBindingAsync("stable", default) ?? throw new InvalidOperationException("Binding not recoverable.");
     Assert(PublicationReceipt.FromBinding(committed) == PublicationReceipt.FromBinding(recovered), "Receipt reconstruction changed binding facts.");
     Assert(committed.PublishedUtc == publishedUtc && committed.BindingVersion == 1, "ReleaseRepo did not determine immutable commit facts.");
@@ -751,6 +758,383 @@ static async Task OwnerlessCasIsOnlyInitializingToQueued()
         null,
         default), "Ownerless CAS escaped the single bootstrap exception.");
     Assert((await store.ReadPendingOutboxAsync(initializing.OperationId, default)).Count == 1, "Rejected ownerless CAS changed outbox state.");
+}
+
+static Task CandidateContentResultEnforcesValidCombinations()
+{
+    var snapshot = CreateCandidate("candidate-content-shape", "distribution-content-shape", new BuildRecordId("br-content-shape"));
+    var content = new SealedCandidateContent(snapshot, "distribution"u8.ToArray());
+    _ = new CandidateContentReadResult(CandidateContentReadOutcome.Available, content);
+    _ = new CandidateContentReadResult(CandidateContentReadOutcome.NotFound, null);
+    Expect<ArgumentException>(() => _ = new CandidateContentReadResult(CandidateContentReadOutcome.Available, null));
+    Expect<ArgumentException>(() => _ = new CandidateContentReadResult(CandidateContentReadOutcome.NotSealed, content));
+    Expect<ArgumentOutOfRangeException>(() => _ = new CandidateContentReadResult((CandidateContentReadOutcome)999, null));
+    Expect<ArgumentException>(() => _ = new SealedCandidateContent(
+        snapshot with { StorageState = CandidateStorageState.Quarantined },
+        "distribution"u8.ToArray()));
+    return Task.CompletedTask;
+}
+
+static async Task SealedCandidateContentIsReadableUntilQuarantined()
+{
+    var store = new InMemoryCandidateStore();
+    var candidate = CreateCandidate("candidate-readable", "distribution-readable", new BuildRecordId("br-readable"));
+    var bytes = Encoding.UTF8.GetBytes("sealed-distribution");
+    await store.SealAsync(candidate, bytes, default);
+    bytes[0] = (byte)'X';
+
+    var available = await store.ReadSealedContentAsync(candidate.CandidateId, default);
+    Assert(available.Outcome == CandidateContentReadOutcome.Available && available.Content is not null, "Sealed Candidate content is not available.");
+    var content = available.Content ?? throw new InvalidOperationException("Available Candidate omitted content.");
+    Assert(Encoding.UTF8.GetString(content.DistributionBytes.Span) == "sealed-distribution", "CandidateStore did not preserve exact immutable bytes.");
+    Assert((await store.ReadSealedContentAsync(new CandidateId("candidate-missing"), default)).Outcome == CandidateContentReadOutcome.NotFound, "Missing Candidate was not distinguished.");
+
+    Assert(await store.QuarantineAsync(candidate.CandidateId, "process_lost", default), "Candidate quarantine failed.");
+    var quarantined = await store.ReadSealedContentAsync(candidate.CandidateId, default);
+    Assert(quarantined.Outcome == CandidateContentReadOutcome.NotSealed && quarantined.Content is null, "Quarantined Candidate content remained publishable.");
+}
+
+static async Task StagingArtifactsAreImmutableVerifiedAndQuarantinable()
+{
+    var store = new InMemoryStagingArtifactStore();
+    var operationId = OperationId.New();
+    var bytes = Encoding.UTF8.GetBytes("artifact-bytes");
+    var reference = new BuildOutputRef(
+        new CanonicalRelativePath("bin/mock-product.exe"),
+        new ArtifactRef("artifact-mock-product", "application/vnd.microsoft.portable-executable", Sha256Digest.Compute(bytes)));
+
+    Assert(await store.PutImmutableAsync(operationId, reference, bytes, default), "First staging put did not create content.");
+    Assert(!await store.PutImmutableAsync(operationId, reference, bytes, default), "Identical staging replay was not idempotent.");
+    bytes[0] = (byte)'X';
+    var read = await store.ReadVerifiedAsync(operationId, reference.RelativePath, default);
+    Assert(read is not null && Encoding.UTF8.GetString(read.Bytes.Span) == "artifact-bytes", "Staging bytes were mutable or unreadable.");
+    var listed = await store.ListAsync(operationId, default);
+    Assert(listed.Count == 1 && listed[0] == reference, "Staging list did not return the immutable reference.");
+    Expect<ArgumentNullException>(() => _ = new BuildOutputRef(reference.RelativePath, null!));
+    Expect<ArgumentException>(() => _ = new BuildOutputRef(
+        reference.RelativePath,
+        new ArtifactRef("", reference.Artifact.MediaType, reference.Artifact.Digest)));
+    Expect<ArgumentException>(() => _ = new BuildOutputRef(
+        reference.RelativePath,
+        new ArtifactRef(reference.Artifact.ArtifactId, "", reference.Artifact.Digest)));
+
+    var conflictingBytes = Encoding.UTF8.GetBytes("other-bytes");
+    var conflictingReference = new BuildOutputRef(
+        reference.RelativePath,
+        reference.Artifact with { Digest = Sha256Digest.Compute(conflictingBytes) });
+    await ExpectAsync<InvalidOperationException>(() => store.PutImmutableAsync(operationId, conflictingReference, conflictingBytes, default).AsTask());
+    await ExpectAsync<ArgumentException>(() => store.PutImmutableAsync(
+        operationId,
+        new BuildOutputRef(reference.RelativePath, reference.Artifact with { Digest = Sha256Digest.ComputeUtf8("wrong") }),
+        "not-wrong"u8.ToArray(),
+        default).AsTask());
+
+    Assert(await store.QuarantineAsync(operationId, "process_lost", default), "Staging quarantine failed.");
+    Assert(await store.QuarantineAsync(operationId, "process_lost", default), "Same quarantine fact was not idempotent.");
+    Assert(!await store.QuarantineAsync(operationId, "different_reason", default), "Quarantine reason was silently rewritten.");
+    await ExpectAsync<InvalidOperationException>(() => store.ReadVerifiedAsync(operationId, reference.RelativePath, default).AsTask());
+    await ExpectAsync<InvalidOperationException>(() => store.PutImmutableAsync(operationId, reference, "artifact-bytes"u8.ToArray(), default).AsTask());
+}
+
+static async Task ReleaseWriterTakeoverFencesOldHost()
+{
+    var now = new DateTimeOffset(2026, 8, 14, 12, 0, 0, TimeSpan.Zero);
+    var repository = new InMemoryReleaseRepository(() => now, TimeSpan.FromSeconds(30));
+    var oldLease = await repository.TryAcquireWriterAsync("host-a", default)
+        ?? throw new InvalidOperationException("Initial release writer was not acquired.");
+    Assert(await repository.TryTakeoverExpiredWriterAsync(oldLease.Epoch, "host-b", default) is null, "Active release writer was stolen.");
+    now = now.AddMinutes(1);
+    Assert(await repository.TryAcquireWriterAsync("host-b", default) is null, "Ordinary acquire stole an expired release writer.");
+    var observation = await repository.GetWriterAsync(default);
+    Assert(observation is not null && observation.Epoch == oldLease.Epoch && observation.OwnerIdentity == "host-a", "Writer observation changed or exposed the wrong owner.");
+
+    var attempts = await Task.WhenAll(
+        repository.TryTakeoverExpiredWriterAsync(oldLease.Epoch, "host-b", default).AsTask(),
+        repository.TryTakeoverExpiredWriterAsync(oldLease.Epoch, "host-c", default).AsTask());
+    var newLease = attempts.Single(item => item is not null)!;
+    Assert(attempts.Count(item => item is not null) == 1 && newLease.Epoch == oldLease.Epoch + 1, "Expired release writer takeover did not elect one newer epoch.");
+
+    var oldFence = OwnerFence.FromLease(oldLease);
+    Assert((await repository.RenewWriterAsync(oldFence, default)).Outcome == ReleaseWriterLeaseChangeOutcome.FenceMismatch, "Old release writer renewed after takeover.");
+    Assert((await repository.ReleaseWriterAsync(oldFence, default)).Outcome == ReleaseWriterLeaseChangeOutcome.FenceMismatch, "Old release writer released the new writer.");
+    var request = CreateBindingRequest("stable", "candidate-new-writer", "distribution-new-writer", "publication-new-writer");
+    await ExpectAsync<InvalidOperationException>(() => repository.CommitBindingAsync(oldFence, request, default).AsTask());
+    Assert(await repository.ReadBindingAsync("stable", default) is null, "Fenced-out release writer changed a binding.");
+
+    var binding = await repository.CommitBindingAsync(OwnerFence.FromLease(newLease), request, default);
+    Assert(PublicationReceipt.FromBinding(binding) == PublicationReceipt.FromBinding(await repository.ReadBindingAsync("stable", default) ?? throw new InvalidOperationException("Binding vanished.")), "Binding did not rebuild the same Receipt.");
+}
+
+static async Task ReleaseWriterEpochSurvivesCleanRelease()
+{
+    var now = new DateTimeOffset(2026, 8, 14, 12, 0, 0, TimeSpan.Zero);
+    var repository = new InMemoryReleaseRepository(() => now, TimeSpan.FromSeconds(30));
+    var first = await repository.TryAcquireWriterAsync("host-a", default)
+        ?? throw new InvalidOperationException("First release writer was not acquired.");
+    var renewed = await repository.RenewWriterAsync(OwnerFence.FromLease(first), default);
+    Assert(renewed.Outcome == ReleaseWriterLeaseChangeOutcome.Succeeded && renewed.Lease?.Epoch == first.Epoch, "Release writer renewal changed epoch.");
+    Expect<ArgumentOutOfRangeException>(() => _ = new ReleaseWriterLeaseChangeResult((ReleaseWriterLeaseChangeOutcome)999));
+    Expect<ArgumentException>(() => _ = new ReleaseWriterLeaseChangeResult(ReleaseWriterLeaseChangeOutcome.FenceMismatch, renewed.Lease));
+    Assert((await repository.ReleaseWriterAsync(OwnerFence.FromLease(renewed.Lease!), default)).Outcome == ReleaseWriterLeaseChangeOutcome.Succeeded, "Release writer clean release failed.");
+    var second = await repository.TryAcquireWriterAsync("host-b", default)
+        ?? throw new InvalidOperationException("Second release writer was not acquired.");
+    Assert(second.Epoch == first.Epoch + 1, "Clean release reused a writer epoch.");
+    now = now.AddMinutes(1);
+    Assert((await repository.RenewWriterAsync(OwnerFence.FromLease(second), default)).Outcome == ReleaseWriterLeaseChangeOutcome.LeaseExpired, "Expired release writer renewed itself.");
+}
+
+static Task Pep3MachineContractVectorsAreExecutable()
+{
+    AssertSchema("build-execution-request/v1/schema.json", "pep.build-execution-request/v1", [
+        "schema", "operation_id", "build_record_id", "plan_ref", "target", "staging_scope_id", "executor_profile_id", "executor_profile_version"
+    ]);
+    AssertSchema("payload-manifest/v1/schema.json", "pep.payload-manifest/v1", ["schema", "target", "payloads"]);
+    AssertSchema("distribution-manifest/v1/schema.json", "pep.distribution-manifest/v1", [
+        "schema", "distribution_projection", "variant_projection", "distribution_id", "product_id", "product_version",
+        "release_channel", "variant_id", "platform_release_id", "target", "payload_manifest_digest",
+        "packaging_profile_id", "packaging_profile_version", "capabilities", "extensions", "payloads",
+        "build_record_locator", "created_utc", "signature_algorithm", "signer_key_id", "signature"
+    ]);
+    AssertSchema("conformance-report/v1/schema.json", "pep.conformance-report/v1", ["schema", "plan_digest", "checks"]);
+
+    Assert(ValidateBuildExecutionRequest(ReadContract("build-execution-request/v1/vectors/valid/minimal.json")), "Valid Build Execution Request was rejected.");
+    Assert(!ValidateBuildExecutionRequest(ReadContract("build-execution-request/v1/vectors/invalid/arbitrary-command.json")), "Arbitrary command entered the Build Execution Request.");
+    Assert(!ValidateBuildExecutionRequest(ReadContract("build-execution-request/v1/vectors/invalid/host-path.json")), "Host path entered the Build Execution Request.");
+
+    var payload = ReadContract("payload-manifest/v1/vectors/valid/minimal.json");
+    Assert(ValidatePayloadManifest(payload), "Valid Payload Manifest was rejected.");
+    Assert(PepIdentityProjection.ComputePayloadManifestDigest(payload).Tagged == "sha256:24464f214fd7964151ce0daf6c6878803972fd653dfc67f74ad7c906ae94df15", "Payload Manifest projection changed.");
+    Assert(!ValidatePayloadManifest(ReadContract("payload-manifest/v1/vectors/invalid/path-escape.json")), "Escaping payload path was accepted.");
+    Assert(!ValidatePayloadManifest(ReadContract("payload-manifest/v1/vectors/invalid/windows-case-collision.json")), "Windows path collision was accepted.");
+
+    var distribution = ReadContract("distribution-manifest/v1/vectors/valid/minimal.json");
+    Assert(ValidateDistributionManifest(distribution), "Valid Distribution Manifest was rejected.");
+    Assert(PepIdentityProjection.ComputeDistributionId(distribution) == "distribution-sha256-edd09aa47035f05dc31c3ac74ca7f8cfc3d3a2de1c62a41a58fd79f485f04fb6", "Distribution ID projection changed.");
+    Assert(!ValidateDistributionManifest(ReadContract("distribution-manifest/v1/vectors/invalid/missing-packaging-profile-version.json")), "Distribution without packaging profile version was accepted.");
+    Assert(!ValidateDistributionManifest(ReadContract("distribution-manifest/v1/vectors/invalid/sensitive-host-path.json")), "Sensitive host path entered the Distribution Manifest.");
+
+    Assert(ValidateConformanceReport(ReadContract("conformance-report/v1/vectors/valid/minimal.json")), "Valid Conformance Report was rejected.");
+    Assert(!ValidateConformanceReport(ReadContract("conformance-report/v1/vectors/invalid/skipped-without-reason.json")), "Skipped check without reason was accepted.");
+    Assert(!ValidateConformanceReport(ReadContract("conformance-report/v1/vectors/invalid/unknown-outcome.json")), "Waiver-like unknown outcome was accepted.");
+    return Task.CompletedTask;
+}
+
+static void AssertSchema(string relativePath, string expectedId, IReadOnlyCollection<string> expectedRequired)
+{
+    using var document = JsonDocument.Parse(ReadContract(relativePath));
+    var root = document.RootElement;
+    Assert(root.GetProperty("$schema").GetString() == "https://json-schema.org/draft/2020-12/schema", $"{expectedId} does not declare JSON Schema 2020-12.");
+    Assert(root.GetProperty("$id").GetString() == expectedId, $"{expectedId} schema ID changed.");
+    Assert(root.GetProperty("additionalProperties").ValueKind == JsonValueKind.False, $"{expectedId} permits unknown root fields.");
+    var required = root.GetProperty("required").EnumerateArray().Select(item => item.GetString()!).ToHashSet(StringComparer.Ordinal);
+    Assert(required.SetEquals(expectedRequired), $"{expectedId} required field set changed.");
+}
+
+static bool ValidateBuildExecutionRequest(ReadOnlySpan<byte> json)
+{
+    try
+    {
+        using var document = JsonDocument.Parse(json.ToArray());
+        var root = document.RootElement;
+        if (!HasExactProperties(root, [
+            "schema", "operation_id", "build_record_id", "plan_ref", "target", "staging_scope_id", "executor_profile_id", "executor_profile_version"
+        ]) ||
+            root.GetProperty("schema").GetString() != "pep.build-execution-request/v1" ||
+            !TryCanonicalOperationId(root.GetProperty("operation_id").GetString(), out var operationId) ||
+            root.GetProperty("staging_scope_id").GetString() != operationId ||
+            string.IsNullOrWhiteSpace(root.GetProperty("build_record_id").GetString()) ||
+            !Regex.IsMatch(root.GetProperty("target").GetString() ?? string.Empty, "^[a-z0-9]+(?:-[a-z0-9]+)+$", RegexOptions.CultureInvariant) ||
+            !Regex.IsMatch(root.GetProperty("executor_profile_id").GetString() ?? string.Empty, "^[a-z0-9]+(?:[._-][a-z0-9]+)*$", RegexOptions.CultureInvariant) ||
+            !Regex.IsMatch(root.GetProperty("executor_profile_version").GetString() ?? string.Empty, "^[0-9]+(?:\\.[0-9]+){0,2}$", RegexOptions.CultureInvariant))
+        {
+            return false;
+        }
+
+        var plan = root.GetProperty("plan_ref");
+        return HasExactProperties(plan, ["uri", "projection", "digest"]) &&
+            (plan.GetProperty("uri").GetString()?.StartsWith("pep://plans/", StringComparison.Ordinal) ?? false) &&
+            plan.GetProperty("projection").GetString() == ProjectionVersions.PlanCore &&
+            IsTaggedSha256(plan.GetProperty("digest").GetString());
+    }
+    catch (Exception exception) when (exception is JsonException or InvalidOperationException)
+    {
+        return false;
+    }
+}
+
+static bool ValidatePayloadManifest(ReadOnlySpan<byte> json)
+{
+    try
+    {
+        using var document = JsonDocument.Parse(json.ToArray());
+        var root = document.RootElement;
+        if (!HasExactProperties(root, ["schema", "target", "payloads"]) ||
+            root.GetProperty("schema").GetString() != "pep.payload-manifest/v1" ||
+            root.GetProperty("payloads").GetArrayLength() == 0 ||
+            !ValidatePayloadEntries(root.GetProperty("payloads")))
+        {
+            return false;
+        }
+
+        _ = PepIdentityProjection.ComputePayloadManifestDigest(json);
+        return true;
+    }
+    catch (Exception exception) when (exception is JsonException or InvalidOperationException or ArgumentException or PepCanonicalizationException)
+    {
+        return false;
+    }
+}
+
+static bool ValidateDistributionManifest(ReadOnlySpan<byte> json)
+{
+    try
+    {
+        using var document = JsonDocument.Parse(json.ToArray());
+        var root = document.RootElement;
+        if (!HasExactProperties(root, [
+            "schema", "distribution_projection", "variant_projection", "distribution_id", "product_id", "product_version",
+            "release_channel", "variant_id", "platform_release_id", "target", "payload_manifest_digest",
+            "packaging_profile_id", "packaging_profile_version", "capabilities", "extensions", "payloads",
+            "build_record_locator", "created_utc", "signature_algorithm", "signer_key_id", "signature"
+        ]) ||
+            root.GetProperty("schema").GetString() != "pep.distribution-manifest/v1" ||
+            root.GetProperty("distribution_projection").GetString() != ProjectionVersions.Distribution ||
+            root.GetProperty("variant_projection").GetString() != ProjectionVersions.PlanCore ||
+            string.IsNullOrWhiteSpace(root.GetProperty("packaging_profile_id").GetString()) ||
+            !Regex.IsMatch(root.GetProperty("packaging_profile_version").GetString() ?? string.Empty, "^[0-9]+(?:\\.[0-9]+){0,2}$", RegexOptions.CultureInvariant) ||
+            root.GetProperty("signature_algorithm").GetString() != "mock-sha256/v1" ||
+            root.GetProperty("signer_key_id").GetString() != "mock.pep3" ||
+            !Regex.IsMatch(root.GetProperty("signature").GetString() ?? string.Empty, "^mock-sha256-[0-9a-f]{64}$", RegexOptions.CultureInvariant) ||
+            !ValidatePayloadEntries(root.GetProperty("payloads")))
+        {
+            return false;
+        }
+
+        var payloadDigest = PepIdentityProjection.ComputePayloadManifestDigest(json);
+        return root.GetProperty("payload_manifest_digest").GetString() == payloadDigest.Tagged &&
+            root.GetProperty("distribution_id").GetString() == PepIdentityProjection.ComputeDistributionId(json) &&
+            (root.GetProperty("build_record_locator").GetString()?.StartsWith("pep://build-records/", StringComparison.Ordinal) ?? false);
+    }
+    catch (Exception exception) when (exception is JsonException or InvalidOperationException or ArgumentException or PepCanonicalizationException)
+    {
+        return false;
+    }
+}
+
+static bool ValidateConformanceReport(ReadOnlySpan<byte> json)
+{
+    try
+    {
+        using var document = JsonDocument.Parse(json.ToArray());
+        var root = document.RootElement;
+        if (!HasExactProperties(root, ["schema", "plan_digest", "checks"]) ||
+            root.GetProperty("schema").GetString() != "pep.conformance-report/v1" ||
+            !IsTaggedSha256(root.GetProperty("plan_digest").GetString()))
+        {
+            return false;
+        }
+
+        foreach (var check in root.GetProperty("checks").EnumerateArray())
+        {
+            if (!HasExactProperties(check, ["check_id", "check_version", "input_digest", "outcome", "reason", "evidence"]) ||
+                string.IsNullOrWhiteSpace(check.GetProperty("check_id").GetString()) ||
+                string.IsNullOrWhiteSpace(check.GetProperty("check_version").GetString()) ||
+                !IsTaggedSha256(check.GetProperty("input_digest").GetString()))
+            {
+                return false;
+            }
+
+            var outcome = check.GetProperty("outcome").GetString();
+            if (outcome is not ("pass" or "fail" or "skipped" or "not_applicable"))
+            {
+                return false;
+            }
+
+            if (outcome is "skipped" or "not_applicable" &&
+                (check.GetProperty("reason").ValueKind != JsonValueKind.String || string.IsNullOrWhiteSpace(check.GetProperty("reason").GetString())))
+            {
+                return false;
+            }
+
+            foreach (var evidence in check.GetProperty("evidence").EnumerateArray())
+            {
+                if (!HasExactProperties(evidence, ["artifact_id", "media_type", "digest"]) ||
+                    string.IsNullOrWhiteSpace(evidence.GetProperty("artifact_id").GetString()) ||
+                    string.IsNullOrWhiteSpace(evidence.GetProperty("media_type").GetString()) ||
+                    !IsTaggedSha256(evidence.GetProperty("digest").GetString()))
+                {
+                    return false;
+                }
+            }
+        }
+
+        return true;
+    }
+    catch (Exception exception) when (exception is JsonException or InvalidOperationException)
+    {
+        return false;
+    }
+}
+
+static bool ValidatePayloadEntries(JsonElement payloads)
+{
+    foreach (var payload in payloads.EnumerateArray())
+    {
+        if (!HasExactProperties(payload, ["path", "type", "media_type", "sha256", "size_bytes"]) ||
+            string.IsNullOrWhiteSpace(payload.GetProperty("type").GetString()) ||
+            string.IsNullOrWhiteSpace(payload.GetProperty("media_type").GetString()) ||
+            !IsTaggedSha256(payload.GetProperty("sha256").GetString()) ||
+            !payload.GetProperty("size_bytes").TryGetInt64(out var size) ||
+            size < 0 || size > 9_007_199_254_740_991)
+        {
+            return false;
+        }
+
+        _ = new CanonicalRelativePath(payload.GetProperty("path").GetString()!);
+    }
+
+    return true;
+}
+
+static bool HasExactProperties(JsonElement element, IReadOnlyCollection<string> expected)
+{
+    if (element.ValueKind != JsonValueKind.Object)
+    {
+        return false;
+    }
+
+    var actual = element.EnumerateObject().Select(property => property.Name).ToHashSet(StringComparer.Ordinal);
+    return actual.SetEquals(expected);
+}
+
+static bool IsTaggedSha256(string? value)
+{
+    if (value is null || !value.StartsWith("sha256:", StringComparison.Ordinal))
+    {
+        return false;
+    }
+
+    try
+    {
+        _ = new Sha256Digest(value["sha256:".Length..]);
+        return true;
+    }
+    catch (ArgumentException)
+    {
+        return false;
+    }
+}
+
+static bool TryCanonicalOperationId(string? value, out string canonical)
+{
+    canonical = string.Empty;
+    if (value is null || !value.StartsWith("op-", StringComparison.Ordinal) || !Guid.TryParseExact(value[3..], "D", out var guid))
+    {
+        return false;
+    }
+
+    canonical = $"op-{guid:D}";
+    return value == canonical;
 }
 
 static DerivationOperationSnapshot CreateOperation(DerivationState state, DerivationStage stage)

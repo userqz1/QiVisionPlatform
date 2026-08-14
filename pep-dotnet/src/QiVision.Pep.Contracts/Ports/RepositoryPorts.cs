@@ -44,13 +44,36 @@ public interface ICandidateStore
 {
     ValueTask<CandidateSnapshot> SealAsync(CandidateSnapshot candidate, ReadOnlyMemory<byte> distributionBytes, CancellationToken cancellationToken);
     ValueTask<CandidateSnapshot?> GetAsync(CandidateId candidateId, CancellationToken cancellationToken);
+    ValueTask<CandidateContentReadResult> ReadSealedContentAsync(CandidateId candidateId, CancellationToken cancellationToken);
     ValueTask<bool> QuarantineAsync(CandidateId candidateId, string reasonCode, CancellationToken cancellationToken);
+}
+
+public interface IStagingArtifactStore
+{
+    ValueTask<bool> PutImmutableAsync(
+        OperationId operationId,
+        BuildOutputRef reference,
+        ReadOnlyMemory<byte> bytes,
+        CancellationToken cancellationToken);
+    ValueTask<StagedArtifactContent?> ReadVerifiedAsync(
+        OperationId operationId,
+        CanonicalRelativePath relativePath,
+        CancellationToken cancellationToken);
+    ValueTask<IReadOnlyList<BuildOutputRef>> ListAsync(OperationId operationId, CancellationToken cancellationToken);
+    ValueTask<bool> QuarantineAsync(OperationId operationId, string reasonCode, CancellationToken cancellationToken);
 }
 
 public interface IReleaseRepository
 {
     ValueTask<OwnerLease?> TryAcquireWriterAsync(string ownerIdentity, CancellationToken cancellationToken);
+    ValueTask<OwnerLeaseObservation?> GetWriterAsync(CancellationToken cancellationToken);
+    ValueTask<OwnerLease?> TryTakeoverExpiredWriterAsync(
+        long expectedWriterEpoch,
+        string newOwnerIdentity,
+        CancellationToken cancellationToken);
+    ValueTask<ReleaseWriterLeaseChangeResult> RenewWriterAsync(OwnerFence writerFence, CancellationToken cancellationToken);
+    ValueTask<ReleaseWriterLeaseChangeResult> ReleaseWriterAsync(OwnerFence writerFence, CancellationToken cancellationToken);
     ValueTask<PublicationBinding?> ReadBindingAsync(string releaseKey, CancellationToken cancellationToken);
-    ValueTask<PublicationBinding> CommitBindingAsync(OwnerLease lease, PublicationBindingRequest request, CancellationToken cancellationToken);
+    ValueTask<PublicationBinding> CommitBindingAsync(OwnerFence writerFence, PublicationBindingRequest request, CancellationToken cancellationToken);
     ValueTask<Page<PublicationBinding>> ListAsync(string? filter, string? cursor, CancellationToken cancellationToken);
 }

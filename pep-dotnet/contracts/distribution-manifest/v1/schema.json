@@ -1,0 +1,70 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "pep.distribution-manifest/v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "distribution_projection",
+    "variant_projection",
+    "distribution_id",
+    "product_id",
+    "product_version",
+    "release_channel",
+    "variant_id",
+    "platform_release_id",
+    "target",
+    "payload_manifest_digest",
+    "packaging_profile_id",
+    "packaging_profile_version",
+    "capabilities",
+    "extensions",
+    "payloads",
+    "build_record_locator",
+    "created_utc",
+    "signature_algorithm",
+    "signer_key_id",
+    "signature"
+  ],
+  "properties": {
+    "schema": { "const": "pep.distribution-manifest/v1" },
+    "distribution_projection": { "const": "pep.distribution/v1" },
+    "variant_projection": { "const": "pep.plan-core/v1" },
+    "distribution_id": { "type": "string", "pattern": "^distribution-sha256-[0-9a-f]{64}$" },
+    "product_id": { "type": "string", "pattern": "^[a-z0-9]+(?:[._-][a-z0-9]+)*$" },
+    "product_version": { "type": "string", "minLength": 1 },
+    "release_channel": { "type": "string", "pattern": "^[a-z0-9]+(?:[._-][a-z0-9]+)*$" },
+    "variant_id": { "type": "string", "pattern": "^variant-sha256-[0-9a-f]{64}$" },
+    "platform_release_id": { "type": "string", "minLength": 1 },
+    "target": { "type": "string", "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)+$" },
+    "payload_manifest_digest": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" },
+    "packaging_profile_id": { "type": "string", "pattern": "^[a-z0-9]+(?:[._-][a-z0-9]+)*$" },
+    "packaging_profile_version": { "type": "string", "pattern": "^[0-9]+(?:\\.[0-9]+){0,2}$" },
+    "capabilities": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+    "extensions": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+    "payloads": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/payload" }
+    },
+    "build_record_locator": { "type": "string", "pattern": "^pep://build-records/" },
+    "created_utc": { "type": "string", "format": "date-time" },
+    "signature_algorithm": { "const": "mock-sha256/v1" },
+    "signer_key_id": { "const": "mock.pep3" },
+    "signature": { "type": "string", "pattern": "^mock-sha256-[0-9a-f]{64}$" }
+  },
+  "$defs": {
+    "payload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "type", "media_type", "sha256", "size_bytes"],
+      "properties": {
+        "path": { "type": "string", "pattern": "^(?!/)(?![A-Za-z]:)(?!.*\\\\)(?!.*(?:^|/)\\.{1,2}(?:/|$))[^/]+(?:/[^/]+)*$" },
+        "type": { "type": "string", "pattern": "^[a-z0-9]+(?:[._-][a-z0-9]+)*$" },
+        "media_type": { "type": "string", "pattern": "^[a-z0-9!#$&^_.+-]+/[a-z0-9!#$&^_.+-]+$" },
+        "sha256": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" },
+        "size_bytes": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 }
+      }
+    }
+  }
+}

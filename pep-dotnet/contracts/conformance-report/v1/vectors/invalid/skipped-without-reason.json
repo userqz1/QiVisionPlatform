@@ -1,0 +1,14 @@
+{
+  "schema": "pep.conformance-report/v1",
+  "plan_digest": "sha256:070ca9b4f1698cee72424076891ef652cf60858704f36b75b7c416e7490a749e",
+  "checks": [
+    {
+      "check_id": "PEP3.MOCK.SMOKE",
+      "check_version": "1",
+      "input_digest": "sha256:e505bf1271ff5a9f88ea5f5e95b1538eb3a2c6f1b214a2331fb653f263dc8206",
+      "outcome": "skipped",
+      "reason": null,
+      "evidence": []
+    }
+  ]
+}

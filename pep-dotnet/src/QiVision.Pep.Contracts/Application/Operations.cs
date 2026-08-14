@@ -63,6 +63,56 @@ public sealed record CandidateSnapshot(
     Sha256Digest PayloadManifestDigest,
     DateTimeOffset SealedUtc);
 
+public enum CandidateContentReadOutcome
+{
+    Available,
+    NotFound,
+    NotSealed,
+    IntegrityFailure
+}
+
+public sealed record SealedCandidateContent
+{
+    public SealedCandidateContent(CandidateSnapshot snapshot, ReadOnlyMemory<byte> distributionBytes)
+    {
+        ArgumentNullException.ThrowIfNull(snapshot);
+        if (snapshot.StorageState != CandidateStorageState.Sealed)
+        {
+            throw new ArgumentException("Sealed Candidate content requires a sealed snapshot.", nameof(snapshot));
+        }
+
+        Snapshot = snapshot;
+        DistributionBytes = distributionBytes.ToArray();
+    }
+
+    public CandidateSnapshot Snapshot { get; }
+    public ReadOnlyMemory<byte> DistributionBytes { get; }
+}
+
+public sealed record CandidateContentReadResult
+{
+    public CandidateContentReadResult(
+        CandidateContentReadOutcome outcome,
+        SealedCandidateContent? content)
+    {
+        if (!Enum.IsDefined(outcome))
+        {
+            throw new ArgumentOutOfRangeException(nameof(outcome), outcome, "Unknown Candidate content outcome.");
+        }
+
+        if ((outcome == CandidateContentReadOutcome.Available) != (content is not null))
+        {
+            throw new ArgumentException("Available requires content; all failure outcomes forbid content.", nameof(content));
+        }
+
+        Outcome = outcome;
+        Content = content;
+    }
+
+    public CandidateContentReadOutcome Outcome { get; }
+    public SealedCandidateContent? Content { get; }
+}
+
 public sealed record PublicationBinding(
     string ReleaseKey,
     CandidateId CandidateId,
@@ -124,6 +174,38 @@ public sealed record OwnerLeaseChangeResult(
     OwnerLeaseChangeOutcome Outcome,
     OwnerLease? Lease = null);
 
+public enum ReleaseWriterLeaseChangeOutcome
+{
+    Succeeded,
+    NoWriter,
+    FenceMismatch,
+    LeaseExpired
+}
+
+public sealed record ReleaseWriterLeaseChangeResult
+{
+    public ReleaseWriterLeaseChangeResult(
+        ReleaseWriterLeaseChangeOutcome outcome,
+        OwnerLease? lease = null)
+    {
+        if (!Enum.IsDefined(outcome))
+        {
+            throw new ArgumentOutOfRangeException(nameof(outcome), outcome, "Unknown Release writer lease outcome.");
+        }
+
+        if (outcome != ReleaseWriterLeaseChangeOutcome.Succeeded && lease is not null)
+        {
+            throw new ArgumentException("Failure outcomes forbid a lease.", nameof(lease));
+        }
+
+        Outcome = outcome;
+        Lease = lease;
+    }
+
+    public ReleaseWriterLeaseChangeOutcome Outcome { get; }
+    public OwnerLease? Lease { get; }
+}
+
 public abstract record RecoveryAttestation
 {
     protected RecoveryAttestation(long observedOperationVersion)
@@ -173,11 +255,51 @@ public sealed record ExecutorConfirmedExitedAttestation : RecoveryAttestation
 
 public sealed record BuildExecutionHandle(string ExecutionId, string ProcessIdentity);
 
+public sealed record BuildOutputRef
+{
+    public BuildOutputRef(CanonicalRelativePath relativePath, ArtifactRef artifact)
+    {
+        ArgumentNullException.ThrowIfNull(artifact);
+        if (string.IsNullOrWhiteSpace(artifact.ArtifactId))
+        {
+            throw new ArgumentException("Build output artifact identity is required.", nameof(artifact));
+        }
+        if (string.IsNullOrWhiteSpace(artifact.MediaType))
+        {
+            throw new ArgumentException("Build output media type is required.", nameof(artifact));
+        }
+
+        RelativePath = relativePath;
+        Artifact = artifact;
+    }
+
+    public CanonicalRelativePath RelativePath { get; }
+    public ArtifactRef Artifact { get; }
+}
+
+public sealed record StagedArtifactContent
+{
+    public StagedArtifactContent(BuildOutputRef reference, ReadOnlyMemory<byte> bytes)
+    {
+        ArgumentNullException.ThrowIfNull(reference);
+        if (reference.Artifact.Digest != Sha256Digest.Compute(bytes.Span))
+        {
+            throw new ArgumentException("Staged artifact bytes do not match the declared digest.", nameof(bytes));
+        }
+
+        Reference = reference;
+        Bytes = bytes.ToArray();
+    }
+
+    public BuildOutputRef Reference { get; }
+    public ReadOnlyMemory<byte> Bytes { get; }
+}
+
 public sealed record BuildExecutionResult(
     int ExitCode,
     ArtifactRef? StandardOutput,
     ArtifactRef? StandardError,
-    IReadOnlyList<ArtifactRef> Outputs);
+    IReadOnlyList<BuildOutputRef> Outputs);
 
 public enum ConformanceOutcome
 {

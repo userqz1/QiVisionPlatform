@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "pep.conformance-report/v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "plan_digest", "checks"],
+  "properties": {
+    "schema": { "const": "pep.conformance-report/v1" },
+    "plan_digest": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" },
+    "checks": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/check" }
+    }
+  },
+  "$defs": {
+    "check": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["check_id", "check_version", "input_digest", "outcome", "reason", "evidence"],
+      "properties": {
+        "check_id": { "type": "string", "pattern": "^[A-Z0-9]+(?:[._-][A-Z0-9]+)*$" },
+        "check_version": { "type": "string", "minLength": 1 },
+        "input_digest": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" },
+        "outcome": { "enum": ["pass", "fail", "skipped", "not_applicable"] },
+        "reason": { "type": ["string", "null"] },
+        "evidence": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/artifact_ref" }
+        }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "outcome": { "enum": ["skipped", "not_applicable"] } }, "required": ["outcome"] },
+          "then": { "properties": { "reason": { "type": "string", "minLength": 1 } } }
+        }
+      ]
+    },
+    "artifact_ref": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["artifact_id", "media_type", "digest"],
+      "properties": {
+        "artifact_id": { "type": "string", "minLength": 1 },
+        "media_type": { "type": "string", "pattern": "^[a-z0-9!#$&^_.+-]+/[a-z0-9!#$&^_.+-]+$" },
+        "digest": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" }
+      }
+    }
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "schema": "pep.payload-manifest/v1",
+  "target": "windows-x64",
+  "payloads": [
+    {
+      "path": "Bin/Mock.dll",
+      "type": "library",
+      "media_type": "application/octet-stream",
+      "sha256": "sha256:e505bf1271ff5a9f88ea5f5e95b1538eb3a2c6f1b214a2331fb653f263dc8206",
+      "size_bytes": 11
+    },
+    {
+      "path": "bin/mock.DLL",
+      "type": "library",
+      "media_type": "application/octet-stream",
+      "sha256": "sha256:e505bf1271ff5a9f88ea5f5e95b1538eb3a2c6f1b214a2331fb653f263dc8206",
+      "size_bytes": 11
+    }
+  ]
+}
