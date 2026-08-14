@@ -61,7 +61,7 @@ internal static class FileStoreOperations
         var temporary = path + ".tmp-" + Guid.NewGuid().ToString("N");
         try
         {
-            await File.WriteAllBytesAsync(temporary, bytes, cancellationToken).ConfigureAwait(false);
+            await WriteTemporaryAsync(temporary, bytes, cancellationToken).ConfigureAwait(false);
             File.Move(temporary, path, overwrite: false);
         }
         finally
@@ -76,13 +76,31 @@ internal static class FileStoreOperations
         var temporary = path + ".tmp-" + Guid.NewGuid().ToString("N");
         try
         {
-            await File.WriteAllBytesAsync(temporary, bytes, cancellationToken).ConfigureAwait(false);
+            await WriteTemporaryAsync(temporary, bytes, cancellationToken).ConfigureAwait(false);
             File.Move(temporary, path, overwrite: true);
         }
         finally
         {
             File.Delete(temporary);
         }
+    }
+
+    private static async ValueTask WriteTemporaryAsync(
+        string path,
+        ReadOnlyMemory<byte> bytes,
+        CancellationToken cancellationToken)
+    {
+        await using var stream = new FileStream(
+            path,
+            FileMode.CreateNew,
+            FileAccess.Write,
+            FileShare.None,
+            bufferSize: 4096,
+            FileOptions.Asynchronous | FileOptions.WriteThrough);
+
+        await stream.WriteAsync(bytes, cancellationToken).ConfigureAwait(false);
+        await stream.FlushAsync(cancellationToken).ConfigureAwait(false);
+        stream.Flush(flushToDisk: true);
     }
 
     public static byte[] Serialize<T>(T value) => JsonSerializer.SerializeToUtf8Bytes(value, JsonOptions);
