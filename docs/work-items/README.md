@@ -74,4 +74,6 @@ Diagrams only restate clauses and tables that already exist. This item changes n
 
 ## PEP implementation
 
-1. [`WI-PEP0-001`](./WI-PEP0-001_Public_Contract_Foundation.md) — the single-writer Product Definition/DTO/Port/Error/identity/state/conformance foundation approved by [`DR-PEP-001`](../../decisions/DR-PEP-001.md). PEP-1 remains blocked until its machine artifacts and executable conformance pass.
+1. [`WI-PEP0-001`](./WI-PEP0-001_Public_Contract_Foundation.md) — the single-writer Product Definition/DTO/Port/Error/identity/state/conformance foundation approved by [`DR-PEP-001`](../../decisions/DR-PEP-001.md). **PEP-0 is complete** (merged, Conformance 39/39).
+2. [`WI-PEP1-FCATALOG-001`](./WI-PEP1-FCATALOG-001.md), [`WI-PEP1-FVALIDATOR-001`](./WI-PEP1-FVALIDATOR-001.md), [`WI-PEP1-FRESOLVER-001`](./WI-PEP1-FRESOLVER-001.md) and [`WI-PEP1-INTEGRATION-001`](./WI-PEP1-INTEGRATION-001.md) — **PEP-1 is complete** under [`DR-PEP-002`](../../decisions/DR-PEP-002.md): all three modules and the cross-module integration passed independent review and merged at `2a7f611` (Release 0 warning / 0 error; 66/66 conformance PASS; frozen Plan digest reproduced through the real file Catalog).
+3. [`WI-PEP2-START-CLOSURE-001`](./WI-PEP2-START-CLOSURE-001.md) — **PEP-2 is awaiting Human Architecture Owner approval** ([`DR-PEP-003`](../../decisions/DR-PEP-003.md) is DRAFT · NOT APPROVED); no PEP-2 implementation may start before that approval. PEP-3 through PEP-5 are not started.
