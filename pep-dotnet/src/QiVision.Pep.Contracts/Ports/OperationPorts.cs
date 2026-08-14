@@ -12,10 +12,18 @@ public interface IOperationStore
         long expectedVersion,
         DerivationOperationSnapshot replacement,
         OutboxEvent outboxEvent,
+        OwnerFence? ownerFence,
         CancellationToken cancellationToken);
+    ValueTask<OwnerLeaseObservation?> GetOwnerAsync(OperationId operationId, CancellationToken cancellationToken);
     ValueTask<OwnerLease?> TryAcquireOwnerAsync(OperationId operationId, string ownerIdentity, CancellationToken cancellationToken);
-    ValueTask<bool> RenewOwnerAsync(OperationId operationId, OwnerLease lease, CancellationToken cancellationToken);
-    ValueTask ReleaseOwnerAsync(OperationId operationId, OwnerLease lease, CancellationToken cancellationToken);
+    ValueTask<OwnerLease?> TryTakeoverExpiredOwnerAsync(
+        OperationId operationId,
+        long expectedOwnerEpoch,
+        string newOwnerIdentity,
+        RecoveryAttestation attestation,
+        CancellationToken cancellationToken);
+    ValueTask<OwnerLeaseChangeResult> RenewOwnerAsync(OperationId operationId, OwnerFence ownerFence, CancellationToken cancellationToken);
+    ValueTask<OwnerLeaseChangeResult> ReleaseOwnerAsync(OperationId operationId, OwnerFence ownerFence, CancellationToken cancellationToken);
     ValueTask<IReadOnlyList<OutboxEvent>> ReadPendingOutboxAsync(OperationId operationId, CancellationToken cancellationToken);
     ValueTask<bool> AcknowledgeOutboxAsync(OperationId operationId, EventId eventId, CancellationToken cancellationToken);
 }

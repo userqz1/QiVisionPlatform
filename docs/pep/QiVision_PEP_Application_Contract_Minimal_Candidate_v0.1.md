@@ -190,7 +190,7 @@ occurred_utc, stage?, state?, progress?, message?, artifact_refs[], error?
 |---|---|---|---|
 | DefinitionRepo | F-CATALOG | list/open/create/conditional-save | 以 semantic digest 代替 source revision 做并发控制 |
 | AssetRepo | F-CATALOG；Pipeline 只读字节 | enumerate/get/put-immutable/verify | 返回摘要不匹配字节；覆盖既有 identity+version |
-| OperationStore | F-PIPELINE | create-if-absent/get/CAS-state-with-outbox/acquire-renew-release-owner/read-ack-outbox | 终态回退；仅凭 lease 超时确认进程死亡；状态与事件无保护双写 |
+| OperationStore | F-PIPELINE | create-if-absent/get/CAS-state-with-outbox/get-owner/acquire-owner/attested-takeover/renew-release-owner/read-ack-outbox | 终态回退；仅凭 lease 超时接管；无 owner fence 写状态；状态与事件无保护双写 |
 | PlanBlobStore | F-PIPELINE | put-if-absent/get/verify | 覆盖同 digest；Blob 缺失仍进入下游 |
 | RecordStore | F-PROVENANCE | create-draft/append-fact/finalize-once/get | Pipeline 直写；finalized 后追加 |
 | CandidateStore | F-PIPELINE/F-PUBLISH | seal/get/quarantine | 以 distribution_id 当唯一键；发布 staging/quarantined；通过修改 Candidate 载荷表达“已发布” |
@@ -241,6 +241,9 @@ occurred_utc, stage?, state?, progress?, message?, artifact_refs[], error?
 - `StartDerivation`、`CancelDerivation`、`PublishCandidate` 必须持久化幂等；
 - request digest 由版本化逻辑请求 DTO 的规范化投影计算，不含 request_id/requested_utc；
 - owner lease 只表明 Coordinator 最近续租，不证明外部进程已死亡；process_lost 必须确认 BuildExecutor 进程树不存在；
+- 普通 owner acquire 只允许取得真正无 owner 的槽位；过期 owner 仍须经显式 takeover。takeover 原子检查 Store 权威时钟已过期、owner epoch 与 Operation version 匹配、Operation 非终态及结构化 RecoveryAttestation，并生成新 token 与单调递增且永不复用的 epoch；
+- `stage < build` 可以使用 `PreBuildNoExecutor`；`build` 及之后必须携带已经由 F-PIPELINE 确认退出的精确 `execution_id + process_identity` 与证据引用。未发现 handle 或仅凭 lease 超时不得构造退出事实；
+- 除唯一的 ownerless `initializing → queued` 建立步骤外，状态与 outbox CAS 必须携带当前且未过期的 owner fence。旧、过期或不匹配 fence 对 renew/release/CAS 必须返回可判定失败且零写入；owner 只读观察不得暴露 lease token；
 - Workbench 关闭不转移 owner，不隐式成功。第一阶段同进程宿主关闭时请求取消并等待有界收口；无法确认执行器退出则保留非终态并在下次启动恢复。
 
 ## 10. PEP-0 必须产出的机器制品
