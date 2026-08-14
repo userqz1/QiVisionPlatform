@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>$(QiVisionDevelopmentTargetFramework)</TargetFramework>
+    <RootNamespace>QiVision.Pep.ConformanceEngine.Conformance</RootNamespace>
+    <AssemblyName>QiVision.Pep.ConformanceEngine.Conformance</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\QiVision.Pep.Conformance\QiVision.Pep.Conformance.csproj" />
+    <ProjectReference Include="..\..\src\QiVision.Pep.Domain\QiVision.Pep.Domain.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="..\..\..\docs\pep\examples\resolved-product-plan.example.json" Link="fixtures\resolved-product-plan.example.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

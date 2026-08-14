@@ -2,7 +2,7 @@
 
 | 项目 | 内容 |
 |---|---|
-| 状态 | **独立 Reviewer PASS；开工边界由 [DR-PEP-005](../../decisions/DR-PEP-005.md) 批准；PEP3-A Builder 已完成，待独立审查** |
+| 状态 | **独立 Reviewer PASS；开工边界由 [DR-PEP-005](../../decisions/DR-PEP-005.md) 批准；PEP3-A 已合入本地 main，PEP3-B 与 PEP3-C2 Builder 完成、分别待独立审查** |
 | Builder | Codex（本卡唯一写者） |
 | 基线 | `main@6a5dd76c3511190a73fb4ad7fab72f30fe5c4476`；PEP-2 已完成，纵向文件存储闭环 99/99 PASS |
 | 性质 | 只登记 PEP-3 必需公共缺口、批准边界和实施波次；不含生产代码，不批准 PEP-4/Workbench |
