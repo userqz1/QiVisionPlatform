@@ -15,6 +15,8 @@ var tests = new (string Name, Func<Task> Run)[]
     ("canonical_object_order_and_nfc", CanonicalObjectOrderAndNfc),
     ("canonical_duplicate_key_after_nfc_rejected", CanonicalDuplicateKeyRejected),
     ("canonical_floating_number_rejected", CanonicalFloatingNumberRejected),
+    ("canonical_jcs_control_character_encoding", CanonicalJcsControlCharacterEncoding),
+    ("canonical_unsafe_integer_rejected", CanonicalUnsafeIntegerRejected),
     ("definition_source_revision_normalizes_bom_and_line_endings", DefinitionSourceRevisionNormalizes),
     ("canonical_relative_path_rules", CanonicalRelativePathRules),
     ("product_definition_valid_vector", ProductDefinitionValidVector),
@@ -29,6 +31,7 @@ var tests = new (string Name, Func<Task> Run)[]
     ("approved_definition_identity_golden", ApprovedDefinitionIdentityGolden),
     ("approved_plan_identity_golden", ApprovedPlanIdentityGolden),
     ("approved_distribution_identity_golden", ApprovedDistributionIdentityGolden),
+    ("payload_manifest_rejects_invalid_or_colliding_paths", PayloadManifestRejectsInvalidOrCollidingPaths),
     ("approved_build_record_hash_goldens", ApprovedBuildRecordHashGoldens),
     ("derivation_terminal_state_is_irreversible", DerivationTerminalStateIsIrreversible),
     ("publish_committing_uses_binding_visibility", PublishCommittingUsesBindingVisibility),
@@ -89,6 +92,25 @@ static Task CanonicalDuplicateKeyRejected()
 static Task CanonicalFloatingNumberRejected()
 {
     Expect<PepCanonicalizationException>(() => CanonicalJson.Canonicalize("{\"value\":1.5}"u8));
+    return Task.CompletedTask;
+}
+
+static Task CanonicalJcsControlCharacterEncoding()
+{
+    var actual = CanonicalJson.Canonicalize(Encoding.UTF8.GetBytes("{\"a\":\"\\u001f\\u007f\\u0085\"}"));
+    var expected = Encoding.UTF8.GetBytes("{\"a\":\"\\u001f\u007f\u0085\"}");
+    Assert(actual.AsSpan().SequenceEqual(expected), "JCS string escaping changed DEL/C1 bytes or used non-lowercase control escapes.");
+    return Task.CompletedTask;
+}
+
+static Task CanonicalUnsafeIntegerRejected()
+{
+    Expect<PepCanonicalizationException>(() => CanonicalJson.Canonicalize("{\"value\":9007199254740992}"u8));
+    Expect<PepCanonicalizationException>(() => CanonicalJson.Canonicalize("{\"value\":9007199254740993}"u8));
+    Expect<PepCanonicalizationException>(() => CanonicalJson.Canonicalize("{\"value\":-9007199254740992}"u8));
+    Assert(
+        Encoding.UTF8.GetString(CanonicalJson.Canonicalize("{\"value\":9007199254740991}"u8)) == "{\"value\":9007199254740991}",
+        "Largest exact IEEE-754 integer was rejected or changed.");
     return Task.CompletedTask;
 }
 
@@ -281,6 +303,22 @@ static Task ApprovedDistributionIdentityGolden()
         unsignedDigest,
         root.GetProperty("signature").GetString()!);
     Assert(candidateId == candidate.GetProperty("candidate_id").GetString(), $"Candidate ID differs: actual={candidateId}.");
+    return Task.CompletedTask;
+}
+
+static Task PayloadManifestRejectsInvalidOrCollidingPaths()
+{
+    Expect<PepCanonicalizationException>(() => PepIdentityProjection.ComputePayloadManifestDigest(
+        CreatePayloadManifest("windows-x64", "{\"path\":\"bin/a.dll\",\"type\":\"library\",\"sha256\":\"aa\",\"size_bytes\":1},{\"path\":\"bin/a.dll\",\"type\":\"library\",\"sha256\":\"bb\",\"size_bytes\":1}")));
+    Expect<PepCanonicalizationException>(() => PepIdentityProjection.ComputePayloadManifestDigest(
+        CreatePayloadManifest("windows-x64", "{\"path\":\"Bin/App.dll\",\"type\":\"library\",\"sha256\":\"aa\",\"size_bytes\":1},{\"path\":\"bin/APP.DLL\",\"type\":\"library\",\"sha256\":\"bb\",\"size_bytes\":1}")));
+    Expect<PepCanonicalizationException>(() => PepIdentityProjection.ComputePayloadManifestDigest(
+        CreatePayloadManifest("windows-x64", "{\"path\":\"../evil.dll\",\"type\":\"library\",\"sha256\":\"aa\",\"size_bytes\":1}")));
+    Expect<PepCanonicalizationException>(() => PepIdentityProjection.ComputePayloadManifestDigest(
+        CreatePayloadManifest("windows-x64", "{\"path\":\"bin\\\\evil.dll\",\"type\":\"library\",\"sha256\":\"aa\",\"size_bytes\":1}")));
+
+    _ = PepIdentityProjection.ComputePayloadManifestDigest(
+        CreatePayloadManifest("linux-x64", "{\"path\":\"Bin/App.dll\",\"type\":\"library\",\"sha256\":\"aa\",\"size_bytes\":1},{\"path\":\"bin/APP.DLL\",\"type\":\"library\",\"sha256\":\"bb\",\"size_bytes\":1}"));
     return Task.CompletedTask;
 }
 
@@ -612,6 +650,9 @@ static OutboxEvent CreateOutbox(OperationId operationId, long sequence, string e
         null,
         [],
         null));
+
+static byte[] CreatePayloadManifest(string target, string payloadItems) =>
+    Encoding.UTF8.GetBytes($"{{\"target\":\"{target}\",\"payloads\":[{payloadItems}]}}");
 
 static byte[] ReadContract(string relativePath) => File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "contracts", relativePath.Replace('/', Path.DirectorySeparatorChar)));
 static byte[] ReadFixture(string relativePath) => File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "fixtures", relativePath.Replace('/', Path.DirectorySeparatorChar)));

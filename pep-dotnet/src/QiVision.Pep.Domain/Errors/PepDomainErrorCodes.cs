@@ -3,8 +3,12 @@ namespace QiVision.Pep.Domain.Errors;
 public static class PepDomainErrorCodes
 {
     public const string CanonicalDuplicateKey = "PEP.CANONICAL.DUPLICATE_KEY";
+    public const string CanonicalInvalidUnicode = "PEP.CANONICAL.INVALID_UNICODE";
     public const string CanonicalNonIntegerNumber = "PEP.CANONICAL.NON_INTEGER_NUMBER";
+    public const string CanonicalUnsafeInteger = "PEP.CANONICAL.UNSAFE_INTEGER";
     public const string CanonicalUnsupportedJsonKind = "PEP.CANONICAL.UNSUPPORTED_JSON_KIND";
+    public const string PayloadInvalidPath = "PEP.PAYLOAD.INVALID_PATH";
+    public const string PayloadPathConflict = "PEP.PAYLOAD.PATH_CONFLICT";
     public const string SchemaCapabilities = "PEP.SCHEMA.CAPABILITIES";
     public const string SchemaEmpty = "PEP.SCHEMA.EMPTY";
     public const string SchemaExtensionRange = "PEP.SCHEMA.EXTENSION_RANGE";
@@ -17,8 +21,12 @@ public static class PepDomainErrorCodes
     public static IReadOnlySet<string> All { get; } = new HashSet<string>(StringComparer.Ordinal)
     {
         CanonicalDuplicateKey,
+        CanonicalInvalidUnicode,
         CanonicalNonIntegerNumber,
+        CanonicalUnsafeInteger,
         CanonicalUnsupportedJsonKind,
+        PayloadInvalidPath,
+        PayloadPathConflict,
         SchemaCapabilities,
         SchemaEmpty,
         SchemaExtensionRange,

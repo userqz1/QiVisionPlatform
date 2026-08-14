@@ -23,15 +23,14 @@ public static class PepIdentityProjection
     {
         _ = CanonicalJson.Canonicalize(distributionManifestJson);
         using var document = JsonDocument.Parse(distributionManifestJson.ToArray());
+        var target = document.RootElement.GetProperty("target").GetString()
+            ?? throw new PepCanonicalizationException(PepDomainErrorCodes.SchemaRequired, "Distribution target is required.");
         var payloads = document.RootElement.GetProperty("payloads")
             .EnumerateArray()
-            .Select(item => new PayloadIdentity(
-                item.GetProperty("path").GetString()!,
-                item.GetProperty("type").GetString()!,
-                item.GetProperty("sha256").GetString()!,
-                item.GetProperty("size_bytes").GetInt64()))
+            .Select(CreatePayloadIdentity)
             .OrderBy(item => item.Path, StringComparer.Ordinal)
             .ToArray();
+        RejectPayloadPathConflicts(payloads, target);
         return Sha256Digest.Compute(CanonicalJson.Serialize(payloads, IdentityJson.Options));
     }
 
@@ -92,6 +91,58 @@ public static class PepIdentityProjection
 
     private static byte[] CanonicalizeElement(JsonElement element) =>
         CanonicalJson.Canonicalize(Encoding.UTF8.GetBytes(element.GetRawText()));
+
+    private static PayloadIdentity CreatePayloadIdentity(JsonElement item)
+    {
+        var path = item.GetProperty("path").GetString()
+            ?? throw new PepCanonicalizationException(PepDomainErrorCodes.SchemaRequired, "Payload path is required.");
+        CanonicalRelativePath canonicalPath;
+        try
+        {
+            canonicalPath = new CanonicalRelativePath(path);
+        }
+        catch (ArgumentException exception)
+        {
+            throw new PepCanonicalizationException(
+                PepDomainErrorCodes.PayloadInvalidPath,
+                $"Payload path is not canonical: {exception.Message}");
+        }
+
+        return new PayloadIdentity(
+            canonicalPath.Value,
+            item.GetProperty("type").GetString()!,
+            item.GetProperty("sha256").GetString()!,
+            item.GetProperty("size_bytes").GetInt64());
+    }
+
+    private static void RejectPayloadPathConflicts(IReadOnlyList<PayloadIdentity> payloads, string target)
+    {
+        for (var index = 1; index < payloads.Count; index++)
+        {
+            if (string.Equals(payloads[index - 1].Path, payloads[index].Path, StringComparison.Ordinal))
+            {
+                throw new PepCanonicalizationException(
+                    PepDomainErrorCodes.PayloadPathConflict,
+                    $"Payload path appears more than once: {payloads[index].Path}");
+            }
+        }
+
+        if (!target.StartsWith("windows-", StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        var foldedPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var payload in payloads)
+        {
+            if (!foldedPaths.Add(payload.Path))
+            {
+                throw new PepCanonicalizationException(
+                    PepDomainErrorCodes.PayloadPathConflict,
+                    $"Payload paths collide on the case-insensitive target '{target}': {payload.Path}");
+            }
+        }
+    }
 
     private sealed record PayloadIdentity(
         [property: System.Text.Json.Serialization.JsonPropertyName("path")] string Path,
