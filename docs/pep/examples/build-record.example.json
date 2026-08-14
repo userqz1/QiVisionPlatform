@@ -1,0 +1,112 @@
+{
+  "_mock_notice": "非正式 Schema、非商业子产品、Mock 测试夹具（QiVision PEP 示例；Build Record 不出厂，Manifest 仅携带内部定位符）",
+  "schema_hint": "pep.build-record/v0-mock",
+  "record_projection": "pep.build-record/v1",
+  "build_record_id": "br-20260813-0001",
+  "record_state": "finalized",
+  "outcome": "succeeded",
+  "derivation": {
+    "product_id": "mock.camera-viewer",
+    "product_version": "0.1.0",
+    "definition_semantic_digest": "sha256:90384dcbb8f8e5188bf27a4321da53bfbbe4ce8d643548d7fa040e652a5eb5fe",
+    "definition_source_revision": "sha256:4d4b9fda52bf5087fcec12f7debffca7b82d5367909ff02f09fc549f91ac7bed",
+    "target": "windows-x64",
+    "operator": "mock-build-engineer",
+    "started_utc": "2026-08-13T02:00:00Z"
+  },
+  "environment": {
+    "registry_id": "env-registry-mock",
+    "machine_id": "machine-mock-01"
+  },
+  "resolved_product_plan": {
+    "variant_id": "variant-sha256-9ac24ffa5c66a60e007a8ab2fa415cfb83977ea6f3f0f9fedd333f59f3c365d0",
+    "plan_digest": "sha256:9ac24ffa5c66a60e007a8ab2fa415cfb83977ea6f3f0f9fedd333f59f3c365d0",
+    "plan_projection": "pep.plan-core/v1",
+    "plan_blob_ref": "pep://plan-blobs/pep.plan-core/v1/sha256/9ac24ffa5c66a60e007a8ab2fa415cfb83977ea6f3f0f9fedd333f59f3c365d0"
+  },
+  "stages": [
+    {
+      "stage": "validate",
+      "outcome": "PASS",
+      "finished_utc": "2026-08-13T02:00:30Z",
+      "facts": { "errors": 0, "warnings": 0 }
+    },
+    {
+      "stage": "resolve",
+      "outcome": "PASS",
+      "finished_utc": "2026-08-13T02:01:00Z",
+      "facts": { "variant_id": "variant-sha256-9ac24ffa5c66a60e007a8ab2fa415cfb83977ea6f3f0f9fedd333f59f3c365d0", "platform_release_id": "pep-mock-release-1.0.0+mock.1" }
+    },
+    {
+      "stage": "materialize",
+      "outcome": "PASS",
+      "finished_utc": "2026-08-13T02:02:00Z",
+      "facts": {
+        "outputs": [
+          { "path": "composition/brand-index.json", "hash": "mock-sha256-comp-brand-0001" },
+          { "path": "composition/composition-manifest.json", "hash": "mock-sha256-comp-manifest-0001" },
+          { "path": "composition/default-workspace.json", "hash": "mock-sha256-comp-workspace-0001" },
+          { "path": "composition/install-descriptor.json", "hash": "mock-sha256-comp-install-0001" },
+          { "path": "composition/module-registrations.json", "hash": "mock-sha256-comp-registry-0001" }
+        ]
+      }
+    },
+    {
+      "stage": "build",
+      "outcome": "PASS",
+      "finished_utc": "2026-08-13T02:03:00Z",
+      "facts": { "executor": "mock", "note": "第一阶段 Mock 构建节点：按 Plan 产出可独立启动夹具、占位能力制品与确定哈希" }
+    },
+    {
+      "stage": "conformance",
+      "outcome": "PASS",
+      "finished_utc": "2026-08-13T02:04:00Z",
+      "facts": {
+        "layers": [
+          { "layer": "contract-vectors", "outcome": "PASS", "mode": "mock" },
+          { "layer": "extension-envelope", "outcome": "PASS", "checks": [ "integrity", "signature", "compat" ] },
+          { "layer": "payload-conformance/studio-ui-contribution", "outcome": "PASS", "mode": "mock" },
+          { "layer": "payload-conformance/runtime-plugin", "outcome": "NOT_APPLICABLE", "reason": "本 Plan 未选择 Runtime Plugin 载荷" },
+          { "layer": "product-smoke", "outcome": "PASS", "mode": "mock", "scoped_to": [ "cap.studio.shell@1.0.0", "cap.viewer.2d.basic@1.0.0", "cap.device.acquisition.core@1.0.0" ], "offline_pep_dependency_check": "PASS" }
+        ]
+      }
+    },
+    {
+      "stage": "package",
+      "outcome": "PASS",
+      "finished_utc": "2026-08-13T02:05:30Z",
+      "facts": {
+        "distribution_id": "distribution-sha256-df9a4dcd113dc7d4731cba28e81f61cad3507f302cb9ef9b921b5c06236eff0a",
+        "release_channel": "mock",
+        "payload_manifest_digest": "sha256:beeae586aff669f8aaa364adde3b2f3da7832414b1fcd6fbbdf26363f3889959",
+        "packaging_profile_id": "mock-directory",
+        "packaging_profile_version": "1",
+        "manifest_signature": "mock-sha256-40f0ee45b7110c04d68031e47ba54da5687e8a5e2b42b1c81b1f1f9050a2949a"
+      }
+    }
+  ],
+  "outputs": [
+    { "path": "bin/device-acquisition-core.dll", "hash": "mock-sha256-cap-devacq-1000", "source": "cap.device.acquisition.core@1.0.0" },
+    { "path": "bin/mock-camera-viewer.exe", "hash": "mock-sha256-launcher-0001", "source": "Mock Build Executor" },
+    { "path": "bin/studio-shell.dll", "hash": "mock-sha256-cap-shell-1000", "source": "cap.studio.shell@1.0.0" },
+    { "path": "bin/viewer2d-basic.dll", "hash": "mock-sha256-cap-viewer2d-1000", "source": "cap.viewer.2d.basic@1.0.0" },
+    { "path": "composition/brand-index.json", "hash": "mock-sha256-comp-brand-0001", "source": "F-MATERIALIZER" },
+    { "path": "composition/composition-manifest.json", "hash": "mock-sha256-comp-manifest-0001", "source": "F-MATERIALIZER" },
+    { "path": "composition/default-workspace.json", "hash": "mock-sha256-comp-workspace-0001", "source": "F-MATERIALIZER" },
+    { "path": "composition/install-descriptor.json", "hash": "mock-sha256-comp-install-0001", "source": "F-MATERIALIZER" },
+    { "path": "composition/module-registrations.json", "hash": "mock-sha256-comp-registry-0001", "source": "F-MATERIALIZER" },
+    { "path": "distribution-manifest.json", "hash": "sha256:05a1b3eebfbe6d2c52a34148931c1dc402bedff4dc6b3132552c0707ed6c4a44", "source": "F-PACKAGE" },
+    { "path": "extensions/devices-panel/devices-panel.contribution.zip", "hash": "mock-sha256-ext-devpanel-0100", "source": "ext.mock.devices-panel@0.1.0" }
+  ],
+  "candidate_distribution": {
+    "candidate_projection": "pep.candidate/v1",
+    "candidate_id": "candidate-sha256-0c2f059e216013a686575a8adc75b148177088ca0648526319e8717c4aec47ae",
+    "candidate_ref": "pep://candidate-distributions/pep.candidate/v1/sha256/0c2f059e216013a686575a8adc75b148177088ca0648526319e8717c4aec47ae",
+    "distribution_id": "distribution-sha256-df9a4dcd113dc7d4731cba28e81f61cad3507f302cb9ef9b921b5c06236eff0a",
+    "unsigned_manifest_digest": "sha256:40f0ee45b7110c04d68031e47ba54da5687e8a5e2b42b1c81b1f1f9050a2949a",
+    "payload_manifest_digest": "sha256:beeae586aff669f8aaa364adde3b2f3da7832414b1fcd6fbbdf26363f3889959",
+    "sealed_utc": "2026-08-13T02:05:40Z"
+  },
+  "finalized_utc": "2026-08-13T02:05:45Z",
+  "record_hash": "sha256:969921ac4097410a6c5a8c34ae881e284bc2d6e86e3f2ad274fbf725be9bb132"
+}

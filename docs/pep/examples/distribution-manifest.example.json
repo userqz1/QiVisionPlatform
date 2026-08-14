@@ -1,0 +1,42 @@
+{
+  "_mock_notice": "非正式 Schema、非商业子产品、Mock 测试夹具（QiVision PEP 示例；最小非敏感集——不含 Definition 原文、Plan、内部路径、操作者与机器信息）",
+  "schema_hint": "pep.distribution-manifest/v0-mock",
+  "identity_projection": "pep.distribution-manifest/v1",
+  "distribution_projection": "pep.distribution/v1",
+  "variant_projection": "pep.plan-core/v1",
+  "distribution_id": "distribution-sha256-df9a4dcd113dc7d4731cba28e81f61cad3507f302cb9ef9b921b5c06236eff0a",
+  "product_id": "mock.camera-viewer",
+  "product_version": "0.1.0",
+  "release_channel": "mock",
+  "variant_id": "variant-sha256-9ac24ffa5c66a60e007a8ab2fa415cfb83977ea6f3f0f9fedd333f59f3c365d0",
+  "platform_release_id": "pep-mock-release-1.0.0+mock.1",
+  "target": "windows-x64",
+  "payload_manifest_digest": "sha256:beeae586aff669f8aaa364adde3b2f3da7832414b1fcd6fbbdf26363f3889959",
+  "packaging_profile_id": "mock-directory",
+  "packaging_profile_version": "1",
+  "capabilities": [
+    "cap.device.acquisition.core@1.0.0",
+    "cap.studio.shell@1.0.0",
+    "cap.viewer.2d.basic@1.0.0"
+  ],
+  "extensions": [
+    "ext.mock.devices-panel@0.1.0"
+  ],
+  "payloads": [
+    { "path": "bin/device-acquisition-core.dll", "type": "library", "sha256": "mock-sha256-cap-devacq-1000", "size_bytes": 1000 },
+    { "path": "bin/mock-camera-viewer.exe", "type": "executable", "sha256": "mock-sha256-launcher-0001", "size_bytes": 1000 },
+    { "path": "bin/studio-shell.dll", "type": "library", "sha256": "mock-sha256-cap-shell-1000", "size_bytes": 1000 },
+    { "path": "bin/viewer2d-basic.dll", "type": "library", "sha256": "mock-sha256-cap-viewer2d-1000", "size_bytes": 1000 },
+    { "path": "composition/brand-index.json", "type": "composition", "sha256": "mock-sha256-comp-brand-0001", "size_bytes": 1000 },
+    { "path": "composition/composition-manifest.json", "type": "composition", "sha256": "mock-sha256-comp-manifest-0001", "size_bytes": 1000 },
+    { "path": "composition/default-workspace.json", "type": "composition", "sha256": "mock-sha256-comp-workspace-0001", "size_bytes": 1000 },
+    { "path": "composition/install-descriptor.json", "type": "composition", "sha256": "mock-sha256-comp-install-0001", "size_bytes": 1000 },
+    { "path": "composition/module-registrations.json", "type": "composition", "sha256": "mock-sha256-comp-registry-0001", "size_bytes": 1000 },
+    { "path": "extensions/devices-panel/devices-panel.contribution.zip", "type": "studio-ui-contribution", "sha256": "mock-sha256-ext-devpanel-0100", "size_bytes": 1000 }
+  ],
+  "build_record_locator": "pep://build-records/br-20260813-0001",
+  "created_utc": "2026-08-13T02:05:30Z",
+  "signature_algorithm": "mock",
+  "signer_key_id": "mock-release-engineering",
+  "signature": "mock-sha256-40f0ee45b7110c04d68031e47ba54da5687e8a5e2b42b1c81b1f1f9050a2949a"
+}

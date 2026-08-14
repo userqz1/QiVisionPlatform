@@ -1,0 +1,26 @@
+{
+  "schema_hint": "pep.build-record/v0-mock",
+  "record_projection": "pep.build-record/v1",
+  "build_record_id": "br-20260813-failed-0001",
+  "record_state": "finalized",
+  "outcome": "failed",
+  "derivation": {
+    "product_id": "mock.camera-viewer",
+    "product_version": "0.1.0",
+    "target": "windows-x64",
+    "started_utc": "2026-08-13T03:00:00Z"
+  },
+  "resolved_product_plan": {
+    "plan_projection": "pep.plan-core/v1",
+    "variant_id": "variant-sha256-9ac24ffa5c66a60e007a8ab2fa415cfb83977ea6f3f0f9fedd333f59f3c365d0",
+    "plan_digest": "sha256:9ac24ffa5c66a60e007a8ab2fa415cfb83977ea6f3f0f9fedd333f59f3c365d0",
+    "plan_blob_ref": "pep://plan-blobs/pep.plan-core/v1/sha256/9ac24ffa5c66a60e007a8ab2fa415cfb83977ea6f3f0f9fedd333f59f3c365d0"
+  },
+  "failure": {
+    "code": "build_failed",
+    "stage": "build",
+    "message": "Mock executor returned exit code 7"
+  },
+  "finalized_utc": "2026-08-13T03:00:30Z",
+  "record_hash": "sha256:5411f59630cbe8ab1fc44b908c20147f2e74b21b2e7c96d194ac2e9ea0f86c1a"
+}

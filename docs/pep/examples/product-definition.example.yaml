@@ -1,0 +1,38 @@
+# =============================================================================
+# Mock Camera Viewer — Product Definition 示例
+# 声明：非正式 Schema、非商业子产品、Mock 测试夹具。
+# 本文件只演示对象语义（QiVision_PEP_资产模型与产品派生_v0.1.md §1/§2），
+# 字段编码不构成正式 Schema（OD-PEP-06）。
+# 本文件的语义摘要与源修订由 canonicalization 测试从实际字节计算。
+# =============================================================================
+schema_hint: pep.product-definition/v0-mock
+
+identity:
+  product_id: mock.camera-viewer
+  product_version: 0.1.0
+  display_name: "Mock Camera Viewer"
+  family: mock              # 非 P1~P4：正式产品线属未来子产品，本示例仅为测试夹具
+  owner_team: mock-product-team
+
+platform_release:
+  compat_range: ">=1.0.0 <2.0.0"   # 只声明兼容范围；精确 Release 只出现在 Resolved Product Plan
+
+capabilities:                # 只按 ID 选择；版本随精确 Release 解析
+  - cap.studio.shell
+  - cap.viewer.2d.basic
+  - cap.device.acquisition.core
+
+extensions:
+  - extension_id: ext.mock.devices-panel
+    version_range: ">=0.1.0 <0.2.0"   # 精确制品哈希绑定发生在 Plan，不在此处
+
+template: tpl.mock.viewer-workspace    # 起始内容模板（按 ID 引用，内容摘要在 Plan 绑定）
+brand: brand.mock.default              # 品牌资源（按 ID 引用）
+
+licensing:
+  feature_map:
+    cap.device.acquisition.core: feature.mock.camera-basic
+
+# 禁止字段示意（F-VALIDATOR 负向清单，出现即拒绝）：
+# 设备地址、工艺阈值、密钥、客户数据、绝对路径、平台仓库 commit。
+# 本文件不含上述任何内容。
