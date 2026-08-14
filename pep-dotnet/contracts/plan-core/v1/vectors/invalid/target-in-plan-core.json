@@ -1,0 +1,16 @@
+{
+  "constraint_model_version": 1,
+  "definition": {
+    "definition_semantic_digest": "sha256:db7efd712325f379f31788938feb3ab161eb80dab27a1b0029660cc0a53fd595",
+    "product_id": "mock.camera-viewer",
+    "product_version": "0.1.0"
+  },
+  "extensions": [],
+  "license_features": {},
+  "platform_release_id": "release-1",
+  "resolved_capabilities": [
+    { "artifacts": [], "capability_id": "cap.studio.shell", "version": "1.0.0" }
+  ],
+  "target": "windows-x64",
+  "templates": []
+}

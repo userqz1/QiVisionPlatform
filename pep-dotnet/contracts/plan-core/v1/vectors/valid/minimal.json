@@ -1,0 +1,51 @@
+{
+  "constraint_model_version": 1,
+  "definition": {
+    "definition_semantic_digest": "sha256:db7efd712325f379f31788938feb3ab161eb80dab27a1b0029660cc0a53fd595",
+    "product_id": "mock.camera-viewer",
+    "product_version": "0.1.0"
+  },
+  "extensions": [
+    {
+      "artifacts": [
+        {
+          "hash": "mock-sha256-ext-devpanel-0100",
+          "path": "extensions/devices-panel/devices-panel.contribution.zip"
+        }
+      ],
+      "extension_id": "ext.mock.devices-panel",
+      "version": "0.1.0"
+    }
+  ],
+  "license_features": {
+    "cap.device.acquisition.core": "feature.mock.camera-basic"
+  },
+  "platform_release_id": "pep-mock-release-1.0.0+mock.1",
+  "resolved_capabilities": [
+    {
+      "artifacts": [
+        { "hash": "mock-sha256-cap-devacq-1000", "path": "bin/device-acquisition-core.dll" }
+      ],
+      "capability_id": "cap.device.acquisition.core",
+      "version": "1.0.0"
+    },
+    {
+      "artifacts": [
+        { "hash": "mock-sha256-cap-shell-1000", "path": "bin/studio-shell.dll" }
+      ],
+      "capability_id": "cap.studio.shell",
+      "version": "1.0.0"
+    },
+    {
+      "artifacts": [
+        { "hash": "mock-sha256-cap-viewer2d-1000", "path": "bin/viewer2d-basic.dll" }
+      ],
+      "capability_id": "cap.viewer.2d.basic",
+      "version": "1.0.0"
+    }
+  ],
+  "templates": [
+    { "hash": "mock-sha256-brand-default-0001", "template_id": "brand.mock.default", "template_kind": "brand", "version": "1.0.0" },
+    { "hash": "mock-sha256-tpl-viewerws-1000", "template_id": "tpl.mock.viewer-workspace", "template_kind": "workspace", "version": "1.0.0" }
+  ]
+}
