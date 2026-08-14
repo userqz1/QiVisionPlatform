@@ -7,6 +7,7 @@
 | 状态 | **APPROVED**；由 [DR-PEP-001](../../decisions/DR-PEP-001.md) 批准，规范性语义快照为 `9987503473553976175a058e436a2b2b71c9d1d0` |
 | 基线 | `main@097c53b`；输入资料 `claude/docs-product-platform-001@fd9dbb6`（冻结，只读，不合并） |
 | 权威地位 | 本目录为最高产品/架构文档层；Platform Core 及长期契约按各自领域继续权威 |
+| 实现进度 | PEP-0 完成；PEP-1 完成（合并 `2a7f611`，66/66 PASS）；PEP-2 已批准（[DR-PEP-003](../../decisions/DR-PEP-003.md)），实现波次未启动；PEP-3～PEP-5 未启动 |
 
 ## 阅读顺序
 
