@@ -2,7 +2,7 @@
 
 | 项目 | 内容 |
 |---|---|
-| 状态 | Builder 完成；待独立 Reviewer |
+| 状态 | 独立 Reviewer PASS；已合入本地 `main@60f15d8`，PEP-3 未解锁 |
 | 批准依据 | `DR-PEP-003` §4 PEP2-E、§4a |
 | Builder | Codex（本卡唯一写者） |
 | 基线 | 本地 `main@09c2e3b`（PEP2-B/C/D 已独立审查 PASS 并合并） |
