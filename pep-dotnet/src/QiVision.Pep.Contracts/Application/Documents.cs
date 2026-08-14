@@ -23,6 +23,35 @@ public sealed record DefinitionSaveResult(
     Sha256Digest SemanticDigest,
     Sha256Digest SourceRevision);
 
+public enum DefinitionSaveOutcome
+{
+    Saved,
+    NotFound,
+    RevisionConflict
+}
+
+public sealed record DefinitionConditionalSaveResult
+{
+    public DefinitionConditionalSaveResult(DefinitionSaveOutcome outcome, DefinitionSaveResult? saved)
+    {
+        if (!Enum.IsDefined(outcome))
+        {
+            throw new ArgumentOutOfRangeException(nameof(outcome), outcome, "Unknown conditional-save outcome.");
+        }
+
+        if ((outcome == DefinitionSaveOutcome.Saved) != (saved is not null))
+        {
+            throw new ArgumentException("Saved requires a payload; non-saved outcomes forbid one.", nameof(saved));
+        }
+
+        Outcome = outcome;
+        Saved = saved;
+    }
+
+    public DefinitionSaveOutcome Outcome { get; }
+    public DefinitionSaveResult? Saved { get; }
+}
+
 public sealed record AssetIdentity(
     string Kind,
     string Id,

@@ -92,12 +92,16 @@ static async Task DefinitionLifecycleAsync()
     Check(listed.Items.Select(item => item.ProductId).SequenceEqual(["aaa.viewer", "mock.viewer"]), "Definitions must use stable ordinal ordering.");
 
     var reformatted = Pretty(original);
-    var saved = await repository.ConditionalSaveAsync(
+    var saveResult = await repository.ConditionalSaveAsync(
         "mock.viewer",
         "1.0.0",
         opened.Summary.SourceRevision,
         reformatted,
-        default) ?? throw new InvalidOperationException("Conditional save with the current source revision must succeed.");
+        default);
+    Check(saveResult.Outcome == DefinitionSaveOutcome.Saved && saveResult.Saved is not null,
+        "Conditional save with the current source revision must succeed.");
+    var saved = saveResult.Saved
+        ?? throw new InvalidOperationException("Saved outcome did not carry its approved payload.");
     Check(saved.SemanticDigest == opened.Summary.SemanticDigest, "Whitespace-only save must preserve semantic digest.");
     Check(saved.SourceRevision != opened.Summary.SourceRevision, "Whitespace-only save must change source revision.");
 
@@ -107,9 +111,21 @@ static async Task DefinitionLifecycleAsync()
         opened.Summary.SourceRevision,
         original,
         default);
-    Check(stale is null, "Stale source revision must be rejected.");
+    Check(stale.Outcome == DefinitionSaveOutcome.RevisionConflict && stale.Saved is null,
+        "Stale source revision must be distinguishable from a missing Definition.");
     var afterStale = await repository.OpenAsync("mock.viewer", "1.0.0", default);
     Check(afterStale is not null && afterStale.SourceBytes.Span.SequenceEqual(reformatted.Span), "Stale save must leave current bytes unchanged.");
+
+    var missing = await repository.ConditionalSaveAsync(
+        "missing.viewer",
+        "1.0.0",
+        opened.Summary.SourceRevision,
+        DefinitionBytes("missing.viewer", "Missing Viewer"),
+        default);
+    Check(missing.Outcome == DefinitionSaveOutcome.NotFound && missing.Saved is null,
+        "Missing Definition must have its own observable outcome.");
+    Check(await repository.OpenAsync("missing.viewer", "1.0.0", default) is null,
+        "Rejected missing save must not create bytes.");
 }
 
 static async Task DefinitionConcurrencyAsync()
@@ -126,7 +142,10 @@ static async Task DefinitionConcurrencyAsync()
     var right = Task.Run(async () => await repository.ConditionalSaveAsync(
         "mock.concurrent", "1.0.0", original.Summary.SourceRevision, rightBytes, default));
     var results = await Task.WhenAll(left, right);
-    Check(results.Count(result => result is not null) == 1, "Concurrent CAS saves must have exactly one winner.");
+    Check(results.Count(result => result.Outcome == DefinitionSaveOutcome.Saved) == 1,
+        "Concurrent CAS saves must have exactly one winner.");
+    Check(results.Count(result => result.Outcome == DefinitionSaveOutcome.RevisionConflict) == 1,
+        "Concurrent CAS loser must report a revision conflict.");
 
     var opened = await repository.OpenAsync("mock.concurrent", "1.0.0", default)
         ?? throw new InvalidOperationException("Winning Definition must remain readable.");

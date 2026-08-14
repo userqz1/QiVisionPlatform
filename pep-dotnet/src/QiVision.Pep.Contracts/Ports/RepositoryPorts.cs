@@ -9,7 +9,7 @@ public interface IDefinitionRepository
     ValueTask<Page<DefinitionSummary>> ListAsync(string? filter, string? cursor, CancellationToken cancellationToken);
     ValueTask<OpenedDefinition?> OpenAsync(string productId, string productVersion, CancellationToken cancellationToken);
     ValueTask<bool> CreateIfAbsentAsync(OpenedDefinition definition, CancellationToken cancellationToken);
-    ValueTask<DefinitionSaveResult?> ConditionalSaveAsync(
+    ValueTask<DefinitionConditionalSaveResult> ConditionalSaveAsync(
         string productId,
         string productVersion,
         Sha256Digest expectedSourceRevision,

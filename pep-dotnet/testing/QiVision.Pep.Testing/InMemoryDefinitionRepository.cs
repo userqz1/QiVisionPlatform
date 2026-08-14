@@ -47,7 +47,7 @@ public sealed class InMemoryDefinitionRepository : IDefinitionRepository
         }
     }
 
-    public ValueTask<DefinitionSaveResult?> ConditionalSaveAsync(
+    public ValueTask<DefinitionConditionalSaveResult> ConditionalSaveAsync(
         string productId,
         string productVersion,
         Sha256Digest expectedSourceRevision,
@@ -73,13 +73,20 @@ public sealed class InMemoryDefinitionRepository : IDefinitionRepository
         lock (_gate)
         {
             var key = (productId, productVersion);
-            if (!_definitions.TryGetValue(key, out var existing) || existing.Summary.SourceRevision != expectedSourceRevision)
+            if (!_definitions.TryGetValue(key, out var existing))
             {
-                return ValueTask.FromResult<DefinitionSaveResult?>(null);
+                return ValueTask.FromResult(new DefinitionConditionalSaveResult(DefinitionSaveOutcome.NotFound, null));
+            }
+
+            if (existing.Summary.SourceRevision != expectedSourceRevision)
+            {
+                return ValueTask.FromResult(new DefinitionConditionalSaveResult(DefinitionSaveOutcome.RevisionConflict, null));
             }
 
             _definitions[key] = replacement;
-            return ValueTask.FromResult<DefinitionSaveResult?>(new DefinitionSaveResult(semanticDigest, sourceRevision));
+            return ValueTask.FromResult(new DefinitionConditionalSaveResult(
+                DefinitionSaveOutcome.Saved,
+                new DefinitionSaveResult(semanticDigest, sourceRevision)));
         }
     }
 

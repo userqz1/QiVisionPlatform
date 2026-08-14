@@ -7,6 +7,7 @@ public static class CatalogErrorCodes
     public const string InvalidVersionRange = "PEP.CATALOG.INVALID_VERSION_RANGE";
     public const string DefinitionIntegrity = "PEP.CATALOG.DEFINITION_INTEGRITY";
     public const string DefinitionIdentityMismatch = "PEP.CATALOG.DEFINITION_IDENTITY_MISMATCH";
+    public const string DefinitionNotFound = "PEP.DEFINITION.NOT_FOUND";
     public const string AssetDigestMismatch = "PEP.CATALOG.ASSET_DIGEST_MISMATCH";
     public const string AssetImmutableConflict = "PEP.CATALOG.ASSET_IMMUTABLE_CONFLICT";
     public const string StorageCorrupt = "PEP.CATALOG.STORAGE_CORRUPT";
