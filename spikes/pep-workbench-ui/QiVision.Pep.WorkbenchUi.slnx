@@ -1,0 +1,16 @@
+<!--
+  Standalone spike solution.
+
+  It is deliberately NOT referenced by /QiVisionPlatform.sln: the spike must stay out of the product
+  build graph (WI-PEP-WORKBENCH-UI-SPIKE-001 scope rule 7), and the root solution is Integrator-owned
+  protected write set.
+-->
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/QiVision.Pep.WorkbenchUi.Core/QiVision.Pep.WorkbenchUi.Core.csproj" />
+    <Project Path="src/QiVision.Pep.WorkbenchUi.Gallery/QiVision.Pep.WorkbenchUi.Gallery.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/QiVision.Pep.WorkbenchUi.Tests/QiVision.Pep.WorkbenchUi.Tests.csproj" />
+  </Folder>
+</Solution>

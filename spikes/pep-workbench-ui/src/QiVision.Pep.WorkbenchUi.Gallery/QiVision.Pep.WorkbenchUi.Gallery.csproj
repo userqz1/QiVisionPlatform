@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    WPF Component Gallery spike.
+
+    No PackageReference. No ProjectReference outside this spike. Not referenced by
+    QiVisionPlatform.sln. Everything it draws with is .NET/WPF built-in.
+  -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>$(QiVisionWindowsDevelopmentTargetFramework)</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <RootNamespace>QiVision.Pep.WorkbenchUi.Gallery</RootNamespace>
+    <AssemblyName>QiVision.Pep.WorkbenchUi.Gallery</AssemblyName>
+    <PlatformTarget>x64</PlatformTarget>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\QiVision.Pep.WorkbenchUi.Core\QiVision.Pep.WorkbenchUi.Core.csproj" />
+  </ItemGroup>
+
+</Project>

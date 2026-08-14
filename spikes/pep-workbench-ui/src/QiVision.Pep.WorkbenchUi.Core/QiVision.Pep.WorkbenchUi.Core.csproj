@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Headless presentation core for the PEP Workbench UI spike.
+
+    It targets plain net10.0 on purpose: the ViewModel layer must be constructible and
+    testable without WPF, a desktop session, or a Dispatcher. That constraint is what
+    keeps business-shaped logic out of the View. ICommand and INotifyPropertyChanged
+    both live in System.ObjectModel and are available without the Windows Desktop pack.
+  -->
+  <PropertyGroup>
+    <TargetFramework>$(QiVisionDevelopmentTargetFramework)</TargetFramework>
+    <RootNamespace>QiVision.Pep.WorkbenchUi.Core</RootNamespace>
+    <AssemblyName>QiVision.Pep.WorkbenchUi.Core</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!--
+      The test-only seams on PipelineViewModel (the event cursor and the single-event entry point)
+      are internal so they cannot become part of the ViewModel's public surface. The test assembly
+      needs them to drive the event stream deterministically instead of racing a poll loop.
+    -->
+    <InternalsVisibleTo Include="QiVision.Pep.WorkbenchUi.Tests" />
+  </ItemGroup>
+
+</Project>

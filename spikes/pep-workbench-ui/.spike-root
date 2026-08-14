@@ -1,0 +1,2 @@
+Sentinel used by the spike test runner to locate the spike tree without embedding
+an absolute path into a deterministic build. Do not delete.
