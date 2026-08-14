@@ -1,6 +1,7 @@
 using System.Text;
 using System.Text.Json;
 using QiVision.Pep.Contracts.Application;
+using QiVision.Pep.Contracts.Errors;
 using QiVision.Pep.Contracts.Serialization;
 using QiVision.Pep.Domain.Canonicalization;
 using QiVision.Pep.Domain.Definitions;
@@ -210,6 +211,22 @@ static Task ContractJsonUsesMachineScalarShapes()
         new SaveDefinitionCommand(new DefinitionIdentity("mock.camera-viewer", "0.1.0"), source, Sha256Digest.Compute(source)),
         PepContractJson.Options));
     Assert(save.RootElement.GetProperty("expected_source_revision").GetString()?.StartsWith("sha256:", StringComparison.Ordinal) == true, "SHA-256 did not serialize as the registered scalar.");
+
+    AssertJsonRejected<OperationId>("\"11111111-1111-1111-1111-111111111111\"", "Operation ID without its canonical prefix was accepted.");
+    AssertJsonRejected<PublishOperationId>("\"11111111-1111-1111-1111-111111111111\"", "Publish operation ID without its canonical prefix was accepted.");
+    AssertJsonRejected<EventId>("\"11111111-1111-1111-1111-111111111111\"", "Event ID without its canonical prefix was accepted.");
+    AssertJsonRejected<Sha256Digest>($"\"{Sha256Digest.Compute(source).Hex}\"", "SHA-256 without its canonical prefix was accepted.");
+
+    var error = new PepError(
+        "PEP.TEST.INVALID",
+        PepErrorCategory.Validation,
+        "F-MODEL",
+        "TEST-001",
+        "Invalid test input.",
+        PepRetryability.Never,
+        Array.Empty<string>());
+    using var serializedError = JsonDocument.Parse(JsonSerializer.Serialize(error, PepContractJson.Options));
+    Assert(serializedError.RootElement.GetProperty("evidence_refs").ValueKind == JsonValueKind.Array, "PepError omitted the required evidence_refs array.");
     return Task.CompletedTask;
 }
 
@@ -384,6 +401,10 @@ static async Task RecordPlanReferenceIsAppendOnce()
     Assert(!await recordStore.AppendFactOnceAsync(recordId, "plan_ref", "{\"plan_ref\":\"pep://plan/two\"}", default), "Plan reference was overwritten.");
     var recovered = await recordStore.GetAsync(recordId, default);
     Assert(recovered?.Contains("pep://plan/one", StringComparison.Ordinal) == true, "Attached Plan reference was not recoverable from the draft Record.");
+    using var recoveredDocument = JsonDocument.Parse(recovered!);
+    Assert(
+        recoveredDocument.RootElement.GetProperty("facts").GetProperty("plan_ref").ValueKind == JsonValueKind.Object,
+        "Draft Record encoded an appended fact as a JSON string instead of an embedded fact object.");
 }
 
 static async Task SealedCandidateBeforeRecordFinalizeIsQuarantined()
@@ -612,6 +633,20 @@ static void Assert(bool condition, string message)
     {
         throw new InvalidOperationException(message);
     }
+}
+
+static void AssertJsonRejected<T>(string json, string message)
+{
+    try
+    {
+        _ = JsonSerializer.Deserialize<T>(json, PepContractJson.Options);
+    }
+    catch (JsonException)
+    {
+        return;
+    }
+
+    throw new InvalidOperationException(message);
 }
 
 static void Expect<TException>(Action action) where TException : Exception

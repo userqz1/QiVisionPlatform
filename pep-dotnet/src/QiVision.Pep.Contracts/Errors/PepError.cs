@@ -28,5 +28,5 @@ public sealed record PepError(
     string RuleId,
     string Message,
     PepRetryability Retryability,
-    string? Location = null,
-    IReadOnlyList<string>? EvidenceRefs = null);
+    IReadOnlyList<string> EvidenceRefs,
+    string? Location = null);

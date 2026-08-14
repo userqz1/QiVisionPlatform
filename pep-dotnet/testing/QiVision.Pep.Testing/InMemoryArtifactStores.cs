@@ -75,6 +75,7 @@ public sealed class InMemoryRecordStore : IRecordStore
     public ValueTask<bool> AppendFactOnceAsync(BuildRecordId recordId, string factId, string factJson, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
+        using var parsedFact = JsonDocument.Parse(factJson);
         lock (_gate)
         {
             if (!_entries.TryGetValue(recordId, out var entry) || entry.FinalRecordJson is not null)
@@ -95,6 +96,7 @@ public sealed class InMemoryRecordStore : IRecordStore
     public ValueTask<bool> FinalizeOnceAsync(BuildRecordId recordId, string outcome, string finalRecordJson, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
+        using var parsedRecord = JsonDocument.Parse(finalRecordJson);
         if (outcome is not ("succeeded" or "failed" or "canceled"))
         {
             throw new ArgumentException("Unknown Build Record outcome.", nameof(outcome));
@@ -130,11 +132,21 @@ public sealed class InMemoryRecordStore : IRecordStore
                 return ValueTask.FromResult<string?>(null);
             }
 
-            return ValueTask.FromResult<string?>(entry.FinalRecordJson ?? JsonSerializer.Serialize(new
+            if (entry.FinalRecordJson is not null)
+            {
+                return ValueTask.FromResult<string?>(entry.FinalRecordJson);
+            }
+
+            var facts = entry.Facts
+                .OrderBy(item => item.Key, StringComparer.Ordinal)
+                .ToDictionary(
+                    item => item.Key,
+                    item => JsonSerializer.Deserialize<JsonElement>(item.Value),
+                    StringComparer.Ordinal);
+            return ValueTask.FromResult<string?>(JsonSerializer.Serialize(new
             {
                 record_state = "draft",
-                facts = entry.Facts.OrderBy(item => item.Key, StringComparer.Ordinal)
-                    .ToDictionary(item => item.Key, item => item.Value, StringComparer.Ordinal)
+                facts
             }));
         }
     }

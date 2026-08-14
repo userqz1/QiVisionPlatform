@@ -98,7 +98,7 @@ public sealed class InMemoryReleaseRepository(Func<DateTimeOffset>? utcNow = nul
                 return ValueTask.FromResult<OwnerLease?>(null);
             }
 
-            _writer = new OwnerLease(ownerIdentity, Guid.NewGuid().ToString("N"), DateTimeOffset.UtcNow.AddMinutes(1), 1);
+            _writer = new OwnerLease(ownerIdentity, Guid.NewGuid().ToString("N"), _utcNow().AddMinutes(1), 1);
             return ValueTask.FromResult<OwnerLease?>(_writer);
         }
     }
