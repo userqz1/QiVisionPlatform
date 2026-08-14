@@ -4,7 +4,7 @@
 |---|---|
 | Work Item | `WI-PEP-MOTHER-PRODUCT-V1-001` |
 | 标题 | 一次性建立以 QiVision PEP 为母产品的最终文档候选；文档阶段收口，进入实际生产实现 |
-| 状态 | Builder 完成，待 Codex 架构语义审核 |
+| 状态 | **COMPLETED**；语义审查 PASS，已由 [DR-PEP-001](../../decisions/DR-PEP-001.md) 批准并执行权威迁移 |
 | Builder | Claude（本卡） |
 | Reviewer | Codex（独立） |
 | 基线 | `main@097c53b`（统一基线） |

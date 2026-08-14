@@ -9,6 +9,8 @@
 
 ## 1. 总体结论
 
+**与母产品的关系**：本文映射的是 Platform Core 代码与运行时接口。Platform Core 经平台 CI 形成 Platform Release 和 Capability Catalog，再由 [QiVision PEP](../pep/README.md) 的 Forge 消费并派生 Product Distribution。PEP/Forge 不是本文六层运行平台的新一层。
+
 QiVision不是一个把UI、算法、相机和数据库编译进同一进程的桌面程序，而是由稳定契约连接的产品组合：
 
 - **Studio**：Windows、C#/.NET/WPF，负责工程编辑、节点画布、调试和部署；

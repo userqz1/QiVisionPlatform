@@ -3,9 +3,9 @@
 | 项目 | 内容 |
 |---|---|
 | 文档 | `QiVision_PEP_产品功能与Workbench设计_v0.1` |
-| 状态 | Proposed；信息架构与第一版范围候选，不冻结控件与视觉规范 |
+| 状态 | [DR-PEP-001](../../decisions/DR-PEP-001.md) 批准第一版产品功能与工作面边界；不冻结控件与视觉规范 |
 | 定位 | **QiVision PEP Workbench 是母产品的图形界面本体**——不是可选配置器，不是低代码设计器，不是 CI 面板。它与 CLI/SDK 经同一 Forge Engine API 操作同一份 Product Definition |
-| 上游 | [PEP 总体架构](./QiVision_PEP_总体架构_v1.0_Candidate.md)；[Forge 引擎](./QiVision_Forge_引擎模块与接口_v0.1.md)（API 与错误语义） |
+| 上游 | [PEP 总体架构](./QiVision_PEP_总体架构_v1.0.md)；[Forge 引擎](./QiVision_Forge_引擎模块与接口_v0.1.md)（API 与错误语义） |
 
 ---
 

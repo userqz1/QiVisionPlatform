@@ -2,8 +2,8 @@
 
 | 项目 | 内容 |
 |---|---|
-| 文档 | `QiVision_PEP_总体架构_v1.0_Candidate` |
-| 层级 | **最高架构候选**：经 Codex 审核与迁移方案执行后成为最高架构文档；现行《总体架构设计 v0.4》届时降为 Platform Core 架构（见[迁移方案](../architecture/drafts/QiVision_PEP_文档迁移执行方案_v0.1.md)） |
+| 文档 | `QiVision_PEP_总体架构_v1.0` |
+| 层级 | **最高产品/架构主干**：由 [DR-PEP-001](../../decisions/DR-PEP-001.md) 批准；《总体架构设计 v0.4》定位为 Platform Core 架构（见[迁移方案](../architecture/drafts/QiVision_PEP_文档迁移执行方案_v0.1.md)） |
 | 状态 | v1.0 Candidate；未批准前不改变任何现行权威顺序 |
 | 输入 | 裁定者唯一产品关系十条；`claude/docs-product-platform-001@fd9dbb6` 三份候选（冻结输入）；main 上契约/DR/模块索引/实现架构（只读） |
 | 本文不是什么 | 不是接口规格（见 Forge 文档与 PEP Application Contract）、不是 UI 规格（见 Workbench 文档）、不是 Schema（见资产模型与示例）；不修改任何已批准契约与 Decision Record |
@@ -224,7 +224,7 @@ PEP 不要求扩展代码必须在 Workbench 内编写。工程师继续使用 V
 
 ```mermaid
 flowchart LR
-    subgraph P1["第一阶段（本候选批准后的开发主体）"]
+    subgraph P1["第一阶段（DR-PEP-001 批准的开发主体）"]
         A["最小 Workbench<br/>打开定义 · 选能力 · 显冲突<br/>执行 Forge · 看流水线 · 看输出"]
         B["Forge Engine 全 DAG<br/>（构建/测试为 Mock 执行器）"]
         C["文件系资产库 + 本地发布库"]
@@ -247,7 +247,7 @@ flowchart LR
 
 ## 10. 与既有文档的关系
 
-- 现行[《总体架构设计 v0.4》](../architecture/QiVision通用视觉平台_总体架构设计_v0.4.md)继续是 **Platform Core（运行平台）** 的权威；本候选批准后按迁移方案降级更名为 Platform Core 架构，其已批准决策登记表**逐字不动**；
+- [《总体架构设计 v0.4》](../architecture/QiVision通用视觉平台_总体架构设计_v0.4.md)是 **Platform Core（运行平台）** 的权威；其已批准决策登记表**逐字不动**；
 - 五项契约与全部 Decision Record **完全不动**；PEP 是它们的消费者；
 - [实现架构与接口总览](../architecture/QiVision_平台实现架构与接口总览_v0.1.md)描述六层**运行平台**；PEP 位于其上、Forge 只属构建期（该文已有对应段落）；
 - `fd9dbb6` 三份候选是本文的输入资料：其对象模型与边界结论被[资产模型文档](./QiVision_PEP_资产模型与产品派生_v0.1.md)吸收，其余处置见[迁移方案](../architecture/drafts/QiVision_PEP_文档迁移执行方案_v0.1.md)。
@@ -263,7 +263,7 @@ flowchart LR
 | OD-PEP-05 | C-PLUGIN 契约（沿袭 OD-PP-02）；Standalone Service Payload Profile（沿袭 OD-PP-10） | 真实插件/服务载荷装载与 Conformance |
 | OD-PEP-06 | Product Definition 机器 Schema 冻结时机（示例仅示意；沿袭 OD-PP-03） | F-MODEL 的 Schema 校验从约定转正式 |
 
-### 11.1 第一阶段推荐取值（随本候选一并审批）
+### 11.1 第一阶段已批准取值
 
 | 开放项 | 第一阶段取值 | 长期边界 |
 |---|---|---|

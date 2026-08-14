@@ -4,10 +4,10 @@
 |---|---|
 | 文档 | `QiVision_产品平台与产品派生架构_v0.1` |
 | 层级 | **L2 子系统架构候选**（产品平台与产品派生领域） |
-| 状态 | Proposed；仅供独立审查，**不授权产品实现**，不冻结任何 JSON/YAML 编码 |
+| 状态 | **SUPERSEDED**；已由 [QiVision PEP 资产模型与产品派生](../pep/QiVision_PEP_资产模型与产品派生_v0.1.md) 取代；本文仅作历史输入，不再作为实现来源 |
 | 权威依据 | [总体架构 v0.4](./QiVision通用视觉平台_总体架构设计_v0.4.md)（§13 项目/配方/部署包、§15 五项契约、§17 仓库结构、§18 分阶段）、[模块边界 v0.1](./QiVision_模块边界与依赖规则_v0.1.md)、已批准 Decision Record |
 | 输入草案 | 旧目录未入库草案《架构文档体系与设计交付规范_v0.1》§3 的产品平台定位与对象区分被本文吸收并扩展；该草案不在 main，冲突已在[《现有设计文档整合盘点》](./drafts/QiVision_现有设计文档整合盘点.md)登记 |
-| 本文不是什么 | 不是完整接口规格，不是实现设计，不是 Product Definition Schema，不新增任何 Gate 或治理流程，不修改五项契约语义与任何批准状态 |
+| 命名冲突 | 本历史文档中 `PEP` 曾表示 Product Extension Package；新权威命名中 `PEP` 只表示 Product Engineering Platform，Product Extension 不得缩写为 PEP |
 
 ---
 

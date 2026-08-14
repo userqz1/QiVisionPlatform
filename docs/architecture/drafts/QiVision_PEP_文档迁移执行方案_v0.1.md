@@ -3,7 +3,7 @@
 | 项目 | 内容 |
 |---|---|
 | 文档 | `QiVision_PEP_文档迁移执行方案_v0.1` |
-| 状态 | Draft（动作清单；**本轮零执行**——所有动作待 Codex 审核通过且裁定者批准后，另开 Work Item 执行） |
+| 状态 | **EXECUTED**；根据 [DR-PEP-001](../../../decisions/DR-PEP-001.md) 一次性完成权威层级、定位声明和索引迁移 |
 | 前提 | `docs/pep/` 候选集（WI-PEP-MOTHER-PRODUCT-V1-001）通过架构语义审核并获批准 |
 | 原则 | 已批准契约与 Decision Record 逐字不动；不删除任何文件；旧文档降级/归档均以"加声明+改索引"实现，历史可追溯 |
 
@@ -13,7 +13,7 @@
 
 | 次序 | 批准前（现状） | 批准后（目标） |
 |---|---|---|
-| 1 | `docs/architecture/QiVision通用视觉平台_总体架构设计_v0.4.md`（最高架构） | **`docs/pep/QiVision_PEP_总体架构_v1.0_Candidate.md`**（转正为最高架构，去 Candidate 后缀由执行 WI 决定） |
+| 1 | `docs/architecture/QiVision通用视觉平台_总体架构设计_v0.4.md`（最高架构） | **`docs/pep/QiVision_PEP_总体架构_v1.0.md`**（最高产品/架构主干） |
 | 2 | 各领域架构文档 | 原 v0.4 总体架构**降级重定位为 Platform Core 架构**（PEP 视角下的平台底座内部架构） |
 | 3 | 契约/Decision Record | 不变（逐字不动） |
 
@@ -75,9 +75,9 @@
 
 不再拆成 A/B/C 三轮文档工作，也不为迁移结果增加新的说明文档。若根 `AGENTS.md` 变更需要单独提交，可在同一 Work Item 内由 Integrator 分提交完成，不重新启动产品语义评审。
 
-## 5. 本轮执行情况
+## 5. 执行结果
 
-**零执行。** 本文档仅为动作清单；本轮（WI-PEP-MOTHER-PRODUCT-V1-001）相对 main 的差异恰为 15 个新增文件，未修改任何既有文件。
+[DR-PEP-001](../../../decisions/DR-PEP-001.md) 发布后，总体架构已转正，Platform Core 定位、历史产品平台归档声明、实现/WPF 入口、根 README/AGENTS 和架构索引已同步。`fd9dbb6` 仍只作 Git 历史输入，没有形成第二权威入口。
 
 ## 变更记录
 

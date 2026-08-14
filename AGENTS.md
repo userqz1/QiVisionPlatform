@@ -2,15 +2,15 @@
 
 ## Repository state
 
-Repository Bootstrap and the Gate A contract snapshots are complete. Product implementation may start per Work Item when G-01/G-02, its direct dependencies, and its applicable local gates are satisfied. G-03 Review Eval calibrates reviewer routing and remains required for Gate A exit, but it is not a blanket prerequisite for writing or testing A-2xx code.
+Repository Bootstrap and the Gate A contract snapshots are complete. [DR-PEP-001](./decisions/DR-PEP-001.md) approves QiVision PEP as the internal mother product and unlocks only the single-writer PEP-0 scope. Product implementation may start per Work Item when its direct dependencies and applicable local gates are satisfied.
 
 ## Authority order
 
-1. `docs/architecture/QiVision通用视觉平台_总体架构设计_v0.4.md` — product and architecture trunk.
-2. Approved snapshots of the five long-term contracts under `contracts/` and their Decision Records.
-3. `docs/architecture/QiVision_模块边界与依赖规则_v0.1.md` and module `MODULE.md` files.
-4. Gate, Work Item, ADR, and Review Report for the active task.
-5. Implementation details.
+1. `docs/pep/QiVision_PEP_总体架构_v1.0.md` and `DR-PEP-001` — mother-product and product-engineering authority.
+2. `docs/architecture/QiVision通用视觉平台_总体架构设计_v0.4.md` — Platform Core architecture authority.
+3. Approved snapshots of the five long-term Platform Core contracts under `contracts/` and their Decision Records.
+4. PEP Application/Identity scope approved by `DR-PEP-001`, Platform Core module boundaries, and module `MODULE.md` files.
+5. Gate, Work Item, ADR, Review Report, and implementation details for the active task.
 
 Candidate documents and Reviewer PASS do not equal human approval. A-2xx code may consume only the explicit Gate A contract scope approved by a Human Contract Owner.
 

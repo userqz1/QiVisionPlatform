@@ -1,25 +1,25 @@
-# docs/pep — QiVision PEP 母产品文档集（候选）
+# docs/pep — QiVision PEP 母产品权威文档集
 
 > **一句话**：QiVision PEP（Product Engineering Platform）是我们唯一的母产品——一个带图形界面（PEP Workbench）、以 QiVision Forge Engine 为生成核心的内部软件产品工程平台；它管理 Platform Releases、Capability Packages、Product Extensions、Templates、Product Definitions 五类资产，产出可安装的 Product Distributions；2D/相机/DNN/3D 是未来经 PEP 派生的子产品，不是第一阶段目标。
 
 | 项目 | 内容 |
 |---|---|
-| 状态 | **候选**（Codex 语义收口与 ChatGPT Pro 两项独立 P0/P1 复审均 PASS；待 Human Architecture Owner 批准，未合并、未取得权威地位） |
+| 状态 | **APPROVED**；由 [DR-PEP-001](../../decisions/DR-PEP-001.md) 批准，规范性语义快照为 `9987503473553976175a058e436a2b2b71c9d1d0` |
 | 基线 | `main@097c53b`；输入资料 `claude/docs-product-platform-001@fd9dbb6`（冻结，只读，不合并） |
-| 批准后 | 本目录成为最高架构文档层；迁移动作见执行方案（下表），本轮零执行 |
+| 权威地位 | 本目录为最高产品/架构文档层；Platform Core 及长期契约按各自领域继续权威 |
 
 ## 阅读顺序
 
 | # | 文档 | 回答的问题 |
 |---|---|---|
-| 1 | [QiVision_PEP_总体架构_v1.0_Candidate.md](./QiVision_PEP_总体架构_v1.0_Candidate.md) | PEP 是什么、为什么是母产品、十条唯一产品关系、部署边界、三阶段范围、开放决策 OD-PEP-01~06 |
+| 1 | [QiVision_PEP_总体架构_v1.0.md](./QiVision_PEP_总体架构_v1.0.md) | PEP 是什么、为什么是母产品、十条唯一产品关系、部署边界、三阶段范围、OD-PEP-01~06 第一阶段批准取值 |
 | 2 | [QiVision_PEP_资产模型与产品派生_v0.1.md](./QiVision_PEP_资产模型与产品派生_v0.1.md) | 十对象权威表、对象不变量、六条边界澄清、产品演进与派生数据流、契约不动声明 |
 | 3 | [QiVision_PEP_Identity_Canonicalization_Contract_v0.1.md](./QiVision_PEP_Identity_Canonicalization_Contract_v0.1.md) | 多 Agent 必须共享的身份投影、JCS、Variant/Distribution/Record 哈希与 Golden |
 | 4 | [QiVision_Forge_引擎模块与接口_v0.1.md](./QiVision_Forge_引擎模块与接口_v0.1.md) | 11 个 F-\* 逻辑模块、直接依赖矩阵、Ports、Operation Coordinator、恢复/发布并发与实现波次 |
 | 5 | [QiVision_PEP_Application_Contract_Minimal_Candidate_v0.1.md](./QiVision_PEP_Application_Contract_Minimal_Candidate_v0.1.md) | Forge Application 命令/查询、过程状态、事件、错误、Port 操作、崩溃恢复与 PEP-0 实现门槛 |
 | 6 | [QiVision_PEP_产品功能与Workbench设计_v0.1.md](./QiVision_PEP_产品功能与Workbench设计_v0.1.md) | 六角色、产品信息架构、第一版四工作面、UI-CLI-SDK 单一模型规则 |
 | 7 | [examples/](./examples/README.md) | Mock Camera Viewer 输入/Plan/Manifest、真实摘要 Golden 与四种 Build Record 终态 |
-| 8 | [迁移执行方案](../architecture/drafts/QiVision_PEP_文档迁移执行方案_v0.1.md) | 批准后旧文档逐份处置动作（本轮零执行） |
+| 8 | [迁移执行方案](../architecture/drafts/QiVision_PEP_文档迁移执行方案_v0.1.md) | 已批准候选如何转为当前权威文档层 |
 | 9 | [WI-PEP-MOTHER-PRODUCT-V1-001](../work-items/WI-PEP-MOTHER-PRODUCT-V1-001.md) | 本候选集的工作卡（写集/验收/停止条件） |
 
 ## 命名纪律（速查）

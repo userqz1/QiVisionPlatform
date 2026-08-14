@@ -3,9 +3,9 @@
 | 项目 | 内容 |
 |---|---|
 | 文档 | `QiVision_Forge_引擎模块与接口_v0.1` |
-| 状态 | Proposed；模块边界与第一阶段应用接口候选，不冻结语言级函数签名与长期存储实现 |
+| 状态 | [DR-PEP-001](../../decisions/DR-PEP-001.md) 批准模块责任、依赖、Owner 与 Ports 语义；语言级签名由 PEP-0 单写者产出，长期存储实现未冻结 |
 | 定位 | **QiVision Forge Engine 是 PEP 的软件生成核心引擎**——不是独立母产品，不是 Runtime 层组件，只在内部构建期运行。Workbench、F-CLI、PEP SDK 都经**同一个 Forge Engine API** 操作同一份模型 |
-| 上游 | [PEP 总体架构](./QiVision_PEP_总体架构_v1.0_Candidate.md) §4/§5；[资产模型](./QiVision_PEP_资产模型与产品派生_v0.1.md) |
+| 上游 | [PEP 总体架构](./QiVision_PEP_总体架构_v1.0.md) §4/§5；[资产模型](./QiVision_PEP_资产模型与产品派生_v0.1.md) |
 
 ---
 

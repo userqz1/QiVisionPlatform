@@ -22,14 +22,15 @@ Algorithm SDK 现有 C ABI继续保留，并与Platform SDK严格区分
 
 | 文档 | 角色 |
 |---|---|
-| **[总体架构设计 v0.4](./QiVision通用视觉平台_总体架构设计_v0.4.md)** | **唯一架构主干**，含决策登记表与验收原则 |
+| **[QiVision PEP 总体架构 v1.0](../pep/QiVision_PEP_总体架构_v1.0.md)** | **最高产品/架构主干**：母产品、Workbench、Forge、Platform Core、产品派生与第一阶段边界 |
+| **[Platform Core 总体架构 v0.4](./QiVision通用视觉平台_总体架构设计_v0.4.md)** | 共享运行底座权威，含决策登记表与验收原则 |
 | **[Data Contract Specification v1.0](./QiVision_Data_Contract_Specification_v1.0.md)** | **已发布长期规格**。DC-1～DC-14已由[DR-DC-S-001](./decisions/DR-DC-S-001.md)与[DR-DC-T-001](./decisions/DR-DC-T-001.md)逐项批准 |
 | [Workflow Contract Gate A快照](./QiVision_Workflow_Contract_Minimal_Candidate_v0.1.md) | C-WORKFLOW A-102最小范围由[DR-WORKFLOW-GATEA-001](./decisions/DR-WORKFLOW-GATEA-001.md)批准；不是完整v1.0 |
 | [Project / Recipe Contract Gate A快照](./QiVision_Project_Recipe_Contract_Minimal_Candidate_v0.1.md) | C-PROJECT A-103最小范围由[DR-PROJECT-GATEA-001](./decisions/DR-PROJECT-GATEA-001.md)批准；不是完整v1.0 |
 | [Platform Protocol Gate A快照](./QiVision_Platform_Protocol_Minimal_Candidate_v0.1.md) | C-PROTOCOL A-104最小范围由[DR-PROTOCOL-GATEA-001](./decisions/DR-PROTOCOL-GATEA-001.md)批准；未选Transport/Codec且不是完整v1.0 |
 | [Plugin Contract最小候选](./QiVision_Plugin_Contract_Minimal_Candidate_v0.1.md) | C-PLUGIN评审靶子；已进入统一基线但仍未批准，不构成Plugin ABI/SDK承诺 |
 | **[数据模型与数据管理架构 v0.1](./QiVision_数据模型与数据管理架构_v0.1.md)** | **DM-1～DM-16全部批准**：DR-DM-L-001、DR-DM-E-001、DR-DM-S-001；GC算法OD-1开放 |
-| **[产品平台与产品派生架构 v0.1](./QiVision_产品平台与产品派生架构_v0.1.md)** | 内部Product Factory、Platform Capability、Product Extension Package及产品派生/发布边界候选；不是近期代码主线 |
+| [历史产品平台与产品派生架构 v0.1](./QiVision_产品平台与产品派生架构_v0.1.md) | **SUPERSEDED**；已被 `docs/pep/` 吸收，仅作历史输入 |
 | [WPF Studio 与 C++ Runtime 技术方案](./QiVisionStudio_WPF与CPlusPlusRuntime技术方案_v0.1.md) | Studio 模块划分、MVVM 规则、通信协议、Viewer 分阶段、组件选型与许可证清单、原型验收 |
 | **[3D Viewer 架构与验证方案](./QiVision_3D_Viewer架构与验证方案_v0.1.md)** | **D8-A责任边界已批准，D8-B待实测**：WPF Host、Native Core、Transport、本机/远程路径、静态/动态点云与宿主对照测试 |
 | [第三方插件体系设计](./QiVision第三方插件体系设计_v0.1.md) | 五类插件、信任分级、隔离模型、插件 ABI、版本兼容、认证测试、开放阶段 |

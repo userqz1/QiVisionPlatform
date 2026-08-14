@@ -3,13 +3,13 @@
 | 项目 | 内容 |
 |---|---|
 | 文档版本 | v0.4 |
-| 状态 | **当前架构基线（唯一主干）** |
+| 状态 | **Platform Core（共享运行底座）架构基线**；最高产品/架构主干见 [QiVision PEP 总体架构 v1.0](../pep/QiVision_PEP_总体架构_v1.0.md) |
 | 日期 | 2026-08-12 |
 | 取代 | **v0.2 与 v0.3 全部内容**。v0.2 的领域模型与 v0.3 的技术决策已合并至本文，二者转为历史版本 |
 | 详细子文档 | [Data Contract v1.0](./QiVision_Data_Contract_Specification_v1.0.md) · [Workflow Contract Gate A快照](./QiVision_Workflow_Contract_Minimal_Candidate_v0.1.md) · [Project/Recipe Contract Gate A快照](./QiVision_Project_Recipe_Contract_Minimal_Candidate_v0.1.md) · [Platform Protocol Gate A快照](./QiVision_Platform_Protocol_Minimal_Candidate_v0.1.md) · [数据模型与数据管理架构](./QiVision_数据模型与数据管理架构_v0.1.md) · [WPF Studio 与 C++ Runtime 技术方案](./QiVisionStudio_WPF与CPlusPlusRuntime技术方案_v0.1.md) · [3D Viewer 架构与验证方案](./QiVision_3D_Viewer架构与验证方案_v0.1.md) · [第三方插件体系设计](./QiVision第三方插件体系设计_v0.1.md) · [模块边界与依赖规则](./QiVision_模块边界与依赖规则_v0.1.md) · [商业平台跨平台策略调研](./商业工业视觉平台_跨平台策略调研_v0.1.md) |
 | 产品定位 | 面向工业 2D/3D 视觉应用的开发、调试、部署与生产运行平台 |
 
-> **为什么合并**：v0.2 持有领域模型，v0.3 持有技术与部署决策，二者都自称基线，导致「读 v0.3 学不到数据契约，读 v0.2 拿到已被取代的选型结论」。本文档是唯一主干；细节下钻到对应契约与专题子文档，不在此重复。
+> **定位说明**：本文档仍是 Platform Core 的运行平台权威，其契约、模块和已批准决策不因 PEP 迁移而改变。QiVision 的母产品层级、Forge、Workbench 和产品派生见 [PEP 文档集](../pep/README.md)。
 
 ---
 

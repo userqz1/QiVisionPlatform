@@ -3,7 +3,7 @@
 | 项目 | 内容 |
 |---|---|
 | 文档 | `QiVision_PEP_Identity_Canonicalization_Contract_v0.1` |
-| 状态 | v0.1 Candidate；PEP-0 实现前必须由 Architecture Owner 与本轮 PEP 候选一起批准 |
+| 状态 | **APPROVED for PEP-0**；见 [DR-PEP-001](../../decisions/DR-PEP-001.md) |
 | 范围 | Product Definition、Resolved Product Plan、Payload Manifest、Distribution Manifest、Build Record 的身份投影、哈希投影、签名投影与 Golden Vector |
 | 非范围 | 正式 Product Definition Schema、真实证书体系、加密算法敏捷策略、子产品运行期数据契约 |
 

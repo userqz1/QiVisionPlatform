@@ -2,10 +2,13 @@
 
 QiVision Platform is the cross-platform industrial vision application platform described in [`docs/architecture`](./docs/architecture/README.md).
 
+**QiVision PEP（Product Engineering Platform）是内部母产品**：它通过 PEP Workbench（显示别名 `QiVision Forge Studio`）和 QiVision Forge Engine 消费 Platform Core 资产，生成可独立安装运行的 Product Distribution。权威产品/架构入口见 [`docs/pep`](./docs/pep/README.md)。
+
 Repository Bootstrap and the approved Gate A contract snapshots are complete. The repository now contains the architecture baseline, machine-readable contract projections, reviewed module candidates, integration tooling, and isolated technical spikes. Product implementation starts per Work Item; the spikes under `spikes/` are evidence and are not linked into product targets.
 
 Start here:
 
+- [QiVision PEP mother-product architecture](./docs/pep/README.md)
 - [Architecture and document index](./docs/architecture/README.md)
 - [Implementation architecture and interface overview](./docs/architecture/QiVision_平台实现架构与接口总览_v0.1.md)
 - [Runtime module index](./docs/modules/README.md)

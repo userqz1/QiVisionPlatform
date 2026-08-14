@@ -3,8 +3,8 @@
 | 项目 | 内容 |
 |---|---|
 | 文档 | `QiVision_PEP_资产模型与产品派生_v0.1` |
-| 状态 | Proposed；对象语义候选；身份投影与规范化由[身份与规范化契约](./QiVision_PEP_Identity_Canonicalization_Contract_v0.1.md)冻结，业务 Schema 仍待 OD-PEP-06 |
-| 上游 | [PEP 总体架构 v1.0 Candidate](./QiVision_PEP_总体架构_v1.0_Candidate.md)；吸收 `fd9dbb6` 平台候选的对象模型与四轮审查结论（RV-PP-001~004 与第四轮语义修订） |
+| 状态 | [DR-PEP-001](../../decisions/DR-PEP-001.md) 批准对象语义与 PEP-0 边界；正式机器 Schema 由 PEP-0 产出 |
+| 上游 | [PEP 总体架构 v1.0](./QiVision_PEP_总体架构_v1.0.md)；吸收 `fd9dbb6` 平台候选的对象模型与四轮审查结论（RV-PP-001~004 与第四轮语义修订） |
 | 身份纪律 | 沿用已批准 DM-2：**ID 表达身份，内容哈希表达内容，二者不得互相替代**；快照身份与稳定身份分离（P-004 模式） |
 
 ---

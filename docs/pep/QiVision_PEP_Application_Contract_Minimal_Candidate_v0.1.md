@@ -3,9 +3,9 @@
 | 项目 | 内容 |
 |---|---|
 | 文档 | `QiVision_PEP_Application_Contract_Minimal_Candidate_v0.1` |
-| 状态 | Proposed；PEP-0 的逻辑应用契约候选，批准前不得作为已冻结生产接口 |
+| 状态 | **Gate PEP-0 范围已批准**；见 [DR-PEP-001](../../decisions/DR-PEP-001.md)；仍不等于完整长期 Application Contract v1.0 |
 | 目的 | 让 Workbench、CLI、测试替身和 Forge 模块对命令、查询、状态、错误、Port 与崩溃恢复只有一种解释 |
-| 上游 | [PEP 总体架构](./QiVision_PEP_总体架构_v1.0_Candidate.md)、[Forge 模块与接口](./QiVision_Forge_引擎模块与接口_v0.1.md)、[身份与规范化契约](./QiVision_PEP_Identity_Canonicalization_Contract_v0.1.md) |
+| 上游 | [PEP 总体架构](./QiVision_PEP_总体架构_v1.0.md)、[Forge 模块与接口](./QiVision_Forge_引擎模块与接口_v0.1.md)、[身份与规范化契约](./QiVision_PEP_Identity_Canonicalization_Contract_v0.1.md) |
 | 非范围 | 不冻结 C# 方法名、网络协议、数据库、序列化库、正式插件 ABI、真实签名体系或子产品 Runtime 接口 |
 
 ---

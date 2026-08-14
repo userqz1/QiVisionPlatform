@@ -36,6 +36,8 @@ WPF 是 Studio 的实现技术，不是平台边界。QiVision 的长期边界�
 
 ## 3. 解决方案边界
 
+Studio 产品的模块组成和品牌由 [QiVision PEP](../pep/README.md) 的 Product Definition 派生；本文只定义 Platform Core 提供的 Studio/Runtime 技术边界，不定义母产品的组合流程。
+
 ```mermaid
 flowchart LR
     subgraph Managed["托管进程：QiVision Studio"]

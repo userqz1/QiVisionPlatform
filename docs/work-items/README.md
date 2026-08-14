@@ -65,6 +65,8 @@ Module-candidate review establishes design readiness only. Implementation-period
 
 1. [`WI-DOC-VIS-001`](./WI-DOC-VIS-001_Architecture_Visualization.md) — Mermaid navigation diagrams for the trunk, module-boundary and data-management documents.
 2. [`WI-STUDIO-UI-ARCH-001`](./WI-STUDIO-UI-ARCH-001_Studio_UI_Node_Editor_Architecture.md) — Studio UI component ownership, graphical workflow/node editor, property editor, Undo/Redo, Viewer integration and replaceable canvas boundary.
+3. [`WI-PEP-MOTHER-PRODUCT-V1-001`](./WI-PEP-MOTHER-PRODUCT-V1-001.md) and [`WI-PEP-DOC-CLOSURE-001`](./WI-PEP-DOC-CLOSURE-001.md) — completed PEP mother-product architecture and semantic closure, approved by [`DR-PEP-001`](../../decisions/DR-PEP-001.md).
+4. [`WI-PEP-AUTHORITY-MIGRATION-001`](./WI-PEP-AUTHORITY-MIGRATION-001.md) — one-time authority/index migration after PEP approval; it does not change Platform Core contracts.
 
 Diagrams only restate clauses and tables that already exist. This item changes no architecture semantics, approval state, decision id or product boundary, and authorizes no implementation.
 
