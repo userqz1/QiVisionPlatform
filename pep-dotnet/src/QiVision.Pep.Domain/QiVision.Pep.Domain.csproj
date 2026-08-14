@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>$(QiVisionDevelopmentTargetFramework)</TargetFramework>
+    <RootNamespace>QiVision.Pep.Domain</RootNamespace>
+    <AssemblyName>QiVision.Pep.Domain</AssemblyName>
+  </PropertyGroup>
+</Project>

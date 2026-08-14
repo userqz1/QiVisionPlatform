@@ -1,0 +1,25 @@
+namespace QiVision.Pep.Domain.Identity;
+
+public static class ProjectionVersions
+{
+    public const string DefinitionSemantic = "pep.definition-semantic/v1";
+    public const string DefinitionSource = "pep.definition-source/v1";
+    public const string PlanCore = "pep.plan-core/v1";
+    public const string PayloadManifest = "pep.payload-manifest/v1";
+    public const string Distribution = "pep.distribution/v1";
+    public const string DistributionManifest = "pep.distribution-manifest/v1";
+    public const string Candidate = "pep.candidate/v1";
+    public const string BuildRecord = "pep.build-record/v1";
+
+    public static IReadOnlyList<string> All { get; } =
+    [
+        DefinitionSemantic,
+        DefinitionSource,
+        PlanCore,
+        PayloadManifest,
+        Distribution,
+        DistributionManifest,
+        Candidate,
+        BuildRecord
+    ];
+}

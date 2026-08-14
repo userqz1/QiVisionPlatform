@@ -1,0 +1,219 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://qivision.local/schemas/pep/application/v0.1",
+  "title": "QiVision PEP Application DTO v0.1",
+  "type": "object",
+  "required": ["schema", "message_type", "payload"],
+  "additionalProperties": false,
+  "properties": {
+    "schema": { "const": "pep.application/v0.1" },
+    "message_type": { "type": "string", "enum": [
+      "list_definitions_query", "open_definition_query", "create_definition_command", "save_definition_command",
+      "list_assets_query", "get_asset_query", "validate_definition_query", "resolve_definition_query",
+      "start_derivation_command", "cancel_derivation_command", "get_operation_query", "get_operation_events_query",
+      "get_build_record_query", "list_operation_artifacts_query", "get_candidate_query", "preview_manifest_query", "publish_candidate_command",
+      "get_publish_operation_query", "list_distributions_query", "derivation_operation", "publish_operation",
+      "operation_event", "pep_error"
+    ] },
+    "payload": { "type": "object" }
+  },
+  "allOf": [
+    { "if": { "properties": { "message_type": { "const": "list_definitions_query" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/list_definitions_query" } } } },
+    { "if": { "properties": { "message_type": { "const": "open_definition_query" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/open_definition_query" } } } },
+    { "if": { "properties": { "message_type": { "const": "create_definition_command" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/create_definition_command" } } } },
+    { "if": { "properties": { "message_type": { "const": "save_definition_command" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/save_definition_command" } } } },
+    { "if": { "properties": { "message_type": { "const": "list_assets_query" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/list_assets_query" } } } },
+    { "if": { "properties": { "message_type": { "const": "get_asset_query" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/get_asset_query" } } } },
+    { "if": { "properties": { "message_type": { "const": "validate_definition_query" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/validate_definition_query" } } } },
+    { "if": { "properties": { "message_type": { "const": "resolve_definition_query" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/resolve_definition_query" } } } },
+    { "if": { "properties": { "message_type": { "const": "start_derivation_command" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/start_derivation_command" } } } },
+    { "if": { "properties": { "message_type": { "const": "cancel_derivation_command" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/cancel_derivation_command" } } } },
+    { "if": { "properties": { "message_type": { "const": "get_operation_query" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/get_operation_query" } } } },
+    { "if": { "properties": { "message_type": { "const": "get_operation_events_query" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/get_operation_events_query" } } } },
+    { "if": { "properties": { "message_type": { "const": "get_build_record_query" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/get_build_record_query" } } } },
+    { "if": { "properties": { "message_type": { "const": "list_operation_artifacts_query" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/list_operation_artifacts_query" } } } },
+    { "if": { "properties": { "message_type": { "const": "get_candidate_query" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/get_candidate_query" } } } },
+    { "if": { "properties": { "message_type": { "const": "preview_manifest_query" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/preview_manifest_query" } } } },
+    { "if": { "properties": { "message_type": { "const": "publish_candidate_command" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/publish_candidate_command" } } } },
+    { "if": { "properties": { "message_type": { "const": "get_publish_operation_query" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/get_publish_operation_query" } } } },
+    { "if": { "properties": { "message_type": { "const": "list_distributions_query" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/list_distributions_query" } } } },
+    { "if": { "properties": { "message_type": { "const": "derivation_operation" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/derivation_operation" } } } },
+    { "if": { "properties": { "message_type": { "const": "publish_operation" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/publish_operation" } } } },
+    { "if": { "properties": { "message_type": { "const": "operation_event" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/operation_event" } } } },
+    { "if": { "properties": { "message_type": { "const": "pep_error" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/pep_error" } } } }
+  ],
+  "$defs": {
+    "list_definitions_query": { "$ref": "#/$defs/page_query" },
+    "open_definition_query": {
+      "type": "object", "additionalProperties": false, "required": ["identity"],
+      "properties": { "identity": { "$ref": "#/$defs/definition_identity" } }
+    },
+    "create_definition_command": {
+      "type": "object", "additionalProperties": false, "required": ["source_bytes"],
+      "properties": { "source_bytes": { "type": "string", "contentEncoding": "base64" } }
+    },
+    "save_definition_command": {
+      "type": "object", "additionalProperties": false,
+      "required": ["identity", "source_bytes", "expected_source_revision"],
+      "properties": {
+        "identity": { "$ref": "#/$defs/definition_identity" },
+        "source_bytes": { "type": "string", "contentEncoding": "base64" },
+        "expected_source_revision": { "$ref": "#/$defs/sha256" }
+      }
+    },
+    "list_assets_query": {
+      "type": "object", "additionalProperties": false, "required": ["kind"],
+      "properties": { "kind": { "type": "string" }, "version_range": { "type": ["string", "null"] }, "cursor": { "type": ["string", "null"] } }
+    },
+    "get_asset_query": {
+      "type": "object", "additionalProperties": false, "required": ["identity"],
+      "properties": { "identity": { "$ref": "#/$defs/asset_identity" } }
+    },
+    "validate_definition_query": {
+      "type": "object", "additionalProperties": false, "required": ["definition"],
+      "properties": { "definition": { "$ref": "#/$defs/opened_definition" } }
+    },
+    "resolve_definition_query": {
+      "type": "object", "additionalProperties": false, "required": ["definition", "catalog_snapshot_id"],
+      "properties": { "definition": { "$ref": "#/$defs/opened_definition" }, "catalog_snapshot_id": { "type": "string", "minLength": 1 } }
+    },
+    "start_derivation_command": {
+      "type": "object", "additionalProperties": false, "required": ["identity", "expected_source_revision", "target"],
+      "properties": { "identity": { "$ref": "#/$defs/definition_identity" }, "expected_source_revision": { "$ref": "#/$defs/sha256" }, "target": { "type": "string", "minLength": 1 } }
+    },
+    "cancel_derivation_command": {
+      "type": "object", "additionalProperties": false, "required": ["operation_id"],
+      "properties": { "operation_id": { "$ref": "#/$defs/operation_id" } }
+    },
+    "get_operation_query": { "$ref": "#/$defs/cancel_derivation_command" },
+    "get_operation_events_query": {
+      "type": "object", "additionalProperties": false,
+      "required": ["operation_kind", "operation_id", "after_sequence", "page_size"],
+      "properties": {
+        "operation_kind": { "enum": ["derivation", "publish"] }, "operation_id": { "type": "string" },
+        "after_sequence": { "type": "integer", "minimum": 0 }, "page_size": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "get_build_record_query": {
+      "type": "object", "additionalProperties": false, "required": ["build_record_id"],
+      "properties": { "build_record_id": { "type": "string", "minLength": 1 } }
+    },
+    "list_operation_artifacts_query": {
+      "type": "object", "additionalProperties": false, "required": ["operation_id"],
+      "properties": {
+        "operation_id": { "$ref": "#/$defs/operation_id" },
+        "stage": { "type": ["string", "null"], "enum": ["initialize", "validate", "resolve", "materialize", "build", "conformance", "package", "seal_candidate", "finalize_record", null] },
+        "cursor": { "type": ["string", "null"] }
+      }
+    },
+    "get_candidate_query": {
+      "type": "object", "additionalProperties": false, "required": ["candidate_id"],
+      "properties": { "candidate_id": { "type": "string", "pattern": "^candidate-sha256-[0-9a-f]{64}$" } }
+    },
+    "preview_manifest_query": { "$ref": "#/$defs/get_candidate_query" },
+    "publish_candidate_command": {
+      "type": "object", "additionalProperties": false, "required": ["candidate_id", "release_key"],
+      "properties": { "candidate_id": { "type": "string" }, "release_key": { "type": "string", "minLength": 1 } }
+    },
+    "get_publish_operation_query": {
+      "type": "object", "additionalProperties": false, "required": ["operation_id"],
+      "properties": { "operation_id": { "type": "string", "pattern": "^pubop-" } }
+    },
+    "list_distributions_query": { "$ref": "#/$defs/page_query" },
+    "derivation_operation": {
+      "type": "object", "additionalProperties": false,
+      "required": ["operation_id", "build_record_id", "state", "stage", "request_digest", "cancel_requested", "next_event_sequence", "updated_utc"],
+      "properties": {
+        "operation_id": { "$ref": "#/$defs/operation_id" }, "build_record_id": { "type": "string" },
+        "state": { "enum": ["initializing", "queued", "running", "cancel_requested", "succeeded", "failed", "canceled"] },
+        "stage": { "enum": ["initialize", "validate", "resolve", "materialize", "build", "conformance", "package", "seal_candidate", "finalize_record"] },
+        "request_digest": { "type": "string" }, "cancel_requested": { "type": "boolean" },
+        "next_event_sequence": { "type": "integer", "minimum": 1 }, "updated_utc": { "type": "string", "format": "date-time" }
+      }
+    },
+    "publish_operation": {
+      "type": "object", "additionalProperties": false,
+      "required": ["operation_id", "publication_id", "state", "candidate_id", "release_key", "request_digest", "next_event_sequence", "updated_utc"],
+      "properties": {
+        "operation_id": { "type": "string" }, "publication_id": { "type": "string" },
+        "state": { "enum": ["initializing", "validating", "committing", "succeeded", "failed"] },
+        "candidate_id": { "type": "string" }, "release_key": { "type": "string" }, "request_digest": { "type": "string" },
+        "next_event_sequence": { "type": "integer", "minimum": 1 }, "updated_utc": { "type": "string", "format": "date-time" },
+        "committed_binding": { "oneOf": [{ "$ref": "#/$defs/publication_binding" }, { "type": "null" }] }
+      },
+      "allOf": [
+        { "if": { "properties": { "state": { "const": "succeeded" } } }, "then": { "required": ["committed_binding"], "properties": { "committed_binding": { "$ref": "#/$defs/publication_binding" } } } },
+        { "if": { "properties": { "state": { "const": "failed" } } }, "then": { "properties": { "committed_binding": { "type": "null" } } } }
+      ]
+    },
+    "publication_binding": {
+      "type": "object", "additionalProperties": false,
+      "required": ["release_key", "candidate_id", "distribution_id", "publication_id", "published_utc", "binding_version"],
+      "properties": {
+        "release_key": { "type": "string" }, "candidate_id": { "type": "string" }, "distribution_id": { "type": "string" },
+        "publication_id": { "type": "string" }, "published_utc": { "type": "string", "format": "date-time" },
+        "binding_version": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "operation_event": {
+      "type": "object", "additionalProperties": false,
+      "required": ["event_id", "operation_kind", "operation_id", "sequence", "event_type", "occurred_utc", "artifact_refs"],
+      "properties": {
+        "event_id": { "type": "string", "pattern": "^event-" }, "operation_kind": { "enum": ["derivation", "publish"] },
+        "operation_id": { "type": "string" }, "sequence": { "type": "integer", "minimum": 1 }, "event_type": { "type": "string" },
+        "occurred_utc": { "type": "string", "format": "date-time" }, "stage": { "type": ["string", "null"] },
+        "state": { "type": ["string", "null"] }, "progress": { "type": ["integer", "null"], "minimum": 0, "maximum": 100 },
+        "message": { "type": ["string", "null"] }, "artifact_refs": { "type": "array", "items": { "type": "object" } },
+        "error": { "oneOf": [{ "$ref": "#/$defs/pep_error" }, { "type": "null" }] }
+      }
+    },
+    "pep_error": {
+      "type": "object", "additionalProperties": false,
+      "required": ["code", "category", "owner_module", "rule_id", "message", "retryability", "evidence_refs"],
+      "properties": {
+        "code": { "type": "string", "pattern": "^PEP\\." },
+        "category": { "enum": ["validation", "conflict", "concurrency", "not_found", "integrity", "execution", "canceled", "publication", "internal"] },
+        "owner_module": { "type": "string" }, "rule_id": { "type": "string" }, "message": { "type": "string" },
+        "retryability": { "enum": ["never", "same_request", "new_operation", "after_external_change"] },
+        "location": { "type": ["string", "null"] }, "evidence_refs": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "definition_identity": {
+      "type": "object", "additionalProperties": false, "required": ["product_id", "product_version"],
+      "properties": { "product_id": { "type": "string" }, "product_version": { "type": "string" } }
+    },
+    "asset_identity": {
+      "type": "object", "additionalProperties": false, "required": ["kind", "id", "version", "digest"],
+      "properties": { "kind": { "type": "string" }, "id": { "type": "string" }, "version": { "type": "string" }, "digest": { "$ref": "#/$defs/sha256" } }
+    },
+    "opened_definition": {
+      "type": "object", "additionalProperties": false, "required": ["summary", "source_bytes", "semantic_projection"],
+      "properties": {
+        "summary": { "$ref": "#/$defs/definition_summary" },
+        "source_bytes": { "type": "string", "contentEncoding": "base64" },
+        "semantic_projection": { "$ref": "#/$defs/canonical_document" }
+      }
+    },
+    "definition_summary": {
+      "type": "object", "additionalProperties": false,
+      "required": ["product_id", "product_version", "display_name", "semantic_digest", "source_revision"],
+      "properties": {
+        "product_id": { "type": "string" }, "product_version": { "type": "string" }, "display_name": { "type": "string" },
+        "semantic_digest": { "$ref": "#/$defs/sha256" }, "source_revision": { "$ref": "#/$defs/sha256" }
+      }
+    },
+    "canonical_document": {
+      "type": "object", "additionalProperties": false, "required": ["projection", "digest", "canonical_bytes"],
+      "properties": {
+        "projection": { "type": "string" }, "digest": { "$ref": "#/$defs/sha256" },
+        "canonical_bytes": { "type": "string", "contentEncoding": "base64" }
+      }
+    },
+    "page_query": {
+      "type": "object", "additionalProperties": false,
+      "properties": { "filter": { "type": ["string", "null"] }, "cursor": { "type": ["string", "null"] } }
+    },
+    "operation_id": { "type": "string", "pattern": "^op-" },
+    "sha256": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" }
+  }
+}

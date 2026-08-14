@@ -5,10 +5,10 @@
 期望值：
 
 ```text
-SHA-256 = 9ac24ffa5c66a60e007a8ab2fa415cfb83977ea6f3f0f9fedd333f59f3c365d0
-variant_id = variant-sha256-9ac24ffa5c66a60e007a8ab2fa415cfb83977ea6f3f0f9fedd333f59f3c365d0
-definition_semantic_digest = sha256:90384dcbb8f8e5188bf27a4321da53bfbbe4ce8d643548d7fa040e652a5eb5fe
-definition_source_revision = sha256:4d4b9fda52bf5087fcec12f7debffca7b82d5367909ff02f09fc549f91ac7bed
+SHA-256 = 070ca9b4f1698cee72424076891ef652cf60858704f36b75b7c416e7490a749e
+variant_id = variant-sha256-070ca9b4f1698cee72424076891ef652cf60858704f36b75b7c416e7490a749e
+definition_semantic_digest = sha256:db7efd712325f379f31788938feb3ab161eb80dab27a1b0029660cc0a53fd595
+definition_source_revision = sha256:40576c68543c67effdc928832969c7439eb5d74ca0e6d0167bc3524be46968aa
 ```
 
 最低 Conformance：

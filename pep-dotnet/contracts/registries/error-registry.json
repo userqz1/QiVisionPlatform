@@ -1,0 +1,27 @@
+{
+  "registry": "pep.errors/v1",
+  "errors": [
+    { "code": "PEP.CANONICAL.DUPLICATE_KEY", "category": "integrity", "owner_module": "F-MODEL", "retryability": "never" },
+    { "code": "PEP.CANONICAL.INVALID_UNICODE", "category": "validation", "owner_module": "F-MODEL", "retryability": "never" },
+    { "code": "PEP.CANONICAL.NON_INTEGER_NUMBER", "category": "validation", "owner_module": "F-MODEL", "retryability": "never" },
+    { "code": "PEP.CANONICAL.UNSAFE_INTEGER", "category": "validation", "owner_module": "F-MODEL", "retryability": "never" },
+    { "code": "PEP.CANONICAL.UNSUPPORTED_JSON_KIND", "category": "validation", "owner_module": "F-MODEL", "retryability": "never" },
+    { "code": "PEP.DEFINITION.REVISION_CONFLICT", "category": "concurrency", "owner_module": "F-CATALOG", "retryability": "after_external_change" },
+    { "code": "PEP.IDEMPOTENCY.CONFLICT", "category": "conflict", "owner_module": "F-PIPELINE/F-PUBLISH", "retryability": "never" },
+    { "code": "PEP.INTEGRITY.DIGEST_MISMATCH", "category": "integrity", "owner_module": "F-MODEL", "retryability": "never" },
+    { "code": "PEP.OPERATION.INVALID_TRANSITION", "category": "internal", "owner_module": "F-PIPELINE/F-PUBLISH", "retryability": "never" },
+    { "code": "PEP.OPERATION.PROCESS_LOST", "category": "execution", "owner_module": "F-PIPELINE", "retryability": "new_operation" },
+    { "code": "PEP.PAYLOAD.INVALID_PATH", "category": "validation", "owner_module": "F-MODEL", "retryability": "never" },
+    { "code": "PEP.PAYLOAD.PATH_CONFLICT", "category": "conflict", "owner_module": "F-MODEL", "retryability": "never" },
+    { "code": "PEP.PUBLICATION.RELEASE_KEY_CONFLICT", "category": "publication", "owner_module": "F-PUBLISH", "retryability": "never" },
+    { "code": "PEP.SCHEMA.CAPABILITIES", "category": "validation", "owner_module": "F-MODEL", "retryability": "never" },
+    { "code": "PEP.SCHEMA.EMPTY", "category": "validation", "owner_module": "F-MODEL", "retryability": "never" },
+    { "code": "PEP.SCHEMA.EXTENSION_RANGE", "category": "validation", "owner_module": "F-MODEL", "retryability": "never" },
+    { "code": "PEP.SCHEMA.ID", "category": "validation", "owner_module": "F-MODEL", "retryability": "never" },
+    { "code": "PEP.SCHEMA.INVALID", "category": "validation", "owner_module": "F-MODEL", "retryability": "never" },
+    { "code": "PEP.SCHEMA.REQUIRED", "category": "validation", "owner_module": "F-MODEL", "retryability": "never" },
+    { "code": "PEP.SCHEMA.SEMVER", "category": "validation", "owner_module": "F-MODEL", "retryability": "never" },
+    { "code": "PEP.SCHEMA.UNKNOWN_FIELD", "category": "validation", "owner_module": "F-MODEL", "retryability": "never" },
+    { "code": "PEP.SCHEMA.VERSION", "category": "validation", "owner_module": "F-MODEL", "retryability": "never" }
+  ]
+}

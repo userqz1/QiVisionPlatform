@@ -1,0 +1,719 @@
+using System.Text;
+using System.Text.Json;
+using QiVision.Pep.Contracts.Application;
+using QiVision.Pep.Contracts.Errors;
+using QiVision.Pep.Contracts.Serialization;
+using QiVision.Pep.Domain.Canonicalization;
+using QiVision.Pep.Domain.Definitions;
+using QiVision.Pep.Domain.Errors;
+using QiVision.Pep.Domain.Identity;
+using QiVision.Pep.Domain.Operations;
+using QiVision.Pep.Testing;
+
+var tests = new (string Name, Func<Task> Run)[]
+{
+    ("canonical_object_order_and_nfc", CanonicalObjectOrderAndNfc),
+    ("canonical_duplicate_key_after_nfc_rejected", CanonicalDuplicateKeyRejected),
+    ("canonical_floating_number_rejected", CanonicalFloatingNumberRejected),
+    ("canonical_jcs_control_character_encoding", CanonicalJcsControlCharacterEncoding),
+    ("canonical_unsafe_integer_rejected", CanonicalUnsafeIntegerRejected),
+    ("definition_source_revision_normalizes_bom_and_line_endings", DefinitionSourceRevisionNormalizes),
+    ("canonical_relative_path_rules", CanonicalRelativePathRules),
+    ("product_definition_valid_vector", ProductDefinitionValidVector),
+    ("product_definition_unknown_field_rejected", ProductDefinitionUnknownFieldRejected),
+    ("product_definition_missing_required_rejected", ProductDefinitionMissingRequiredRejected),
+    ("product_definition_duplicate_key_rejected", ProductDefinitionDuplicateKeyRejected),
+    ("product_definition_legacy_schema_hint_rejected", ProductDefinitionLegacySchemaHintRejected),
+    ("projection_registry_matches_code", ProjectionRegistryMatchesCode),
+    ("error_registry_is_unique", ErrorRegistryIsUnique),
+    ("application_schema_covers_public_messages", ApplicationSchemaCoversPublicMessages),
+    ("contract_json_uses_machine_scalar_shapes", ContractJsonUsesMachineScalarShapes),
+    ("approved_definition_identity_golden", ApprovedDefinitionIdentityGolden),
+    ("approved_plan_identity_golden", ApprovedPlanIdentityGolden),
+    ("approved_distribution_identity_golden", ApprovedDistributionIdentityGolden),
+    ("payload_manifest_rejects_invalid_or_colliding_paths", PayloadManifestRejectsInvalidOrCollidingPaths),
+    ("approved_build_record_hash_goldens", ApprovedBuildRecordHashGoldens),
+    ("derivation_terminal_state_is_irreversible", DerivationTerminalStateIsIrreversible),
+    ("publish_committing_uses_binding_visibility", PublishCommittingUsesBindingVisibility),
+    ("candidate_published_is_not_mutable_storage_state", CandidatePublishedIsNotMutableStorageState),
+    ("definition_conditional_save_allows_only_one_writer", DefinitionConditionalSaveAllowsOnlyOneWriter),
+    ("idempotency_same_request_returns_original_identity", IdempotencySameRequestReturnsOriginalIdentity),
+    ("idempotency_same_key_different_digest_conflicts", IdempotencySameKeyDifferentDigestConflicts),
+    ("plan_blob_before_record_reference_is_unobservable", PlanBlobBeforeRecordReferenceIsUnobservable),
+    ("record_plan_reference_is_append_once", RecordPlanReferenceIsAppendOnce),
+    ("sealed_candidate_before_record_finalize_is_quarantined", SealedCandidateBeforeRecordFinalizeIsQuarantined),
+    ("finalized_record_recovery_only_advances_operation", FinalizedRecordRecoveryOnlyAdvancesOperation),
+    ("release_key_cannot_bind_another_candidate", ReleaseKeyCannotBindAnotherCandidate),
+    ("publication_receipt_rebuild_is_deterministic", PublicationReceiptRebuildIsDeterministic),
+    ("event_reconnect_reads_after_sequence", EventReconnectReadsAfterSequence),
+    ("cancel_requested_is_not_canceled", CancelRequestedIsNotCanceled),
+    ("crash_injection_exposes_five_commit_boundaries", CrashInjectionExposesFiveCommitBoundaries),
+    ("reusable_port_contracts_pass_in_memory_adapters", ReusablePortContractsPassInMemoryAdapters),
+    ("outbox_replays_after_state_cas_before_event_append", OutboxReplaysAfterStateCas),
+    ("outbox_replay_after_event_append_is_idempotent", OutboxReplayAfterEventAppendIsIdempotent)
+};
+
+var failures = new List<string>();
+foreach (var (name, run) in tests)
+{
+    try
+    {
+        await run();
+        Console.WriteLine($"PASS {name}");
+    }
+    catch (Exception exception)
+    {
+        failures.Add($"FAIL {name}: {exception.GetType().Name}: {exception.Message}");
+        Console.Error.WriteLine(failures[^1]);
+    }
+}
+
+Console.WriteLine($"TOTAL={tests.Length} PASSED={tests.Length - failures.Count} FAILED={failures.Count}");
+return failures.Count == 0 ? 0 : 1;
+
+static Task CanonicalObjectOrderAndNfc()
+{
+    var a = ReadFixture("canonicalization/equivalent-a.json");
+    var b = ReadFixture("canonicalization/equivalent-b.json");
+    var canonicalA = CanonicalJson.Canonicalize(a);
+    var canonicalB = CanonicalJson.Canonicalize(b);
+    Assert(canonicalA.AsSpan().SequenceEqual(canonicalB), "Equivalent documents produced different canonical bytes.");
+    Assert(Encoding.UTF8.GetString(canonicalA) == "{\"a\":1,\"b\":\"é\"}", "Unexpected canonical encoding.");
+    Assert(Sha256Digest.Compute(canonicalA) == Sha256Digest.Compute(canonicalB), "Equivalent documents produced different digests.");
+    return Task.CompletedTask;
+}
+
+static Task CanonicalDuplicateKeyRejected()
+{
+    Expect<PepCanonicalizationException>(() => CanonicalJson.Canonicalize(Encoding.UTF8.GetBytes("{\"é\":1,\"é\":2}")));
+    return Task.CompletedTask;
+}
+
+static Task CanonicalFloatingNumberRejected()
+{
+    Expect<PepCanonicalizationException>(() => CanonicalJson.Canonicalize("{\"value\":1.5}"u8));
+    return Task.CompletedTask;
+}
+
+static Task CanonicalJcsControlCharacterEncoding()
+{
+    var actual = CanonicalJson.Canonicalize(Encoding.UTF8.GetBytes("{\"a\":\"\\u001f\\u007f\\u0085\"}"));
+    var expected = Encoding.UTF8.GetBytes("{\"a\":\"\\u001f\u007f\u0085\"}");
+    Assert(actual.AsSpan().SequenceEqual(expected), "JCS string escaping changed DEL/C1 bytes or used non-lowercase control escapes.");
+    return Task.CompletedTask;
+}
+
+static Task CanonicalUnsafeIntegerRejected()
+{
+    Expect<PepCanonicalizationException>(() => CanonicalJson.Canonicalize("{\"value\":9007199254740992}"u8));
+    Expect<PepCanonicalizationException>(() => CanonicalJson.Canonicalize("{\"value\":9007199254740993}"u8));
+    Expect<PepCanonicalizationException>(() => CanonicalJson.Canonicalize("{\"value\":-9007199254740992}"u8));
+    Assert(
+        Encoding.UTF8.GetString(CanonicalJson.Canonicalize("{\"value\":9007199254740991}"u8)) == "{\"value\":9007199254740991}",
+        "Largest exact IEEE-754 integer was rejected or changed.");
+    return Task.CompletedTask;
+}
+
+static Task DefinitionSourceRevisionNormalizes()
+{
+    var lf = Encoding.UTF8.GetBytes("a\nb\n");
+    var crlfWithBom = new byte[] { 0xEF, 0xBB, 0xBF }.Concat(Encoding.UTF8.GetBytes("a\r\nb\r\n")).ToArray();
+    Assert(DefinitionRevision.ComputeSourceRevision(lf) == DefinitionRevision.ComputeSourceRevision(crlfWithBom), "Source revision did not normalize BOM/CRLF.");
+    return Task.CompletedTask;
+}
+
+static Task CanonicalRelativePathRules()
+{
+    Assert(new CanonicalRelativePath("bin/product.exe").Value == "bin/product.exe", "Valid path rejected.");
+    Expect<ArgumentException>(() => _ = new CanonicalRelativePath("../product.exe"));
+    Expect<ArgumentException>(() => _ = new CanonicalRelativePath("C:/product.exe"));
+    Expect<ArgumentException>(() => _ = new CanonicalRelativePath("bin\\product.exe"));
+    return Task.CompletedTask;
+}
+
+static Task ProductDefinitionValidVector()
+{
+    var definition = ProductDefinitionParser.Parse(ReadContract("product-definition/v0.1/vectors/valid/minimal.json"));
+    var digest = ProductDefinitionParser.ComputeSemanticDigest(definition);
+    Assert(digest.Hex.Length == 64, "Semantic digest is not SHA-256.");
+    return Task.CompletedTask;
+}
+
+static Task ProductDefinitionUnknownFieldRejected()
+{
+    Expect<PepCanonicalizationException>(() => ProductDefinitionParser.Parse(ReadContract("product-definition/v0.1/vectors/invalid/unknown-field.json")));
+    return Task.CompletedTask;
+}
+
+static Task ProductDefinitionMissingRequiredRejected()
+{
+    Expect<PepCanonicalizationException>(() => ProductDefinitionParser.Parse(ReadContract("product-definition/v0.1/vectors/invalid/missing-product-id.json")));
+    return Task.CompletedTask;
+}
+
+static Task ProductDefinitionDuplicateKeyRejected()
+{
+    var source = ReadContract("product-definition/v0.1/vectors/valid/minimal.json");
+    var json = Encoding.UTF8.GetString(source).Replace(
+        "\"product_id\": \"mock.camera-viewer\"",
+        "\"product_id\": \"mock.camera-viewer\", \"product_id\": \"mock.other\"",
+        StringComparison.Ordinal);
+    Expect<PepCanonicalizationException>(() => ProductDefinitionParser.Parse(Encoding.UTF8.GetBytes(json)));
+    return Task.CompletedTask;
+}
+
+static Task ProductDefinitionLegacySchemaHintRejected()
+{
+    Expect<PepCanonicalizationException>(() => ProductDefinitionParser.Parse(ReadContract("product-definition/v0.1/vectors/invalid/legacy-schema-hint.json")));
+    return Task.CompletedTask;
+}
+
+static Task ProjectionRegistryMatchesCode()
+{
+    using var document = JsonDocument.Parse(ReadContract("registries/projection-registry.json"));
+    var registered = document.RootElement.GetProperty("projections").EnumerateArray()
+        .Select(item => item.GetString()!)
+        .Order(StringComparer.Ordinal)
+        .ToArray();
+    var code = ProjectionVersions.All.Order(StringComparer.Ordinal).ToArray();
+    Assert(registered.SequenceEqual(code, StringComparer.Ordinal), "Projection registry differs from code constants.");
+    return Task.CompletedTask;
+}
+
+static Task ErrorRegistryIsUnique()
+{
+    using var document = JsonDocument.Parse(ReadContract("registries/error-registry.json"));
+    var errors = document.RootElement.GetProperty("errors").EnumerateArray().ToArray();
+    var codes = errors.Select(item => item.GetProperty("code").GetString()!).ToArray();
+    Assert(codes.Length == codes.Distinct(StringComparer.Ordinal).Count(), "Error registry contains duplicate codes.");
+    Assert(PepDomainErrorCodes.All.All(code => codes.Contains(code, StringComparer.Ordinal)), "A Domain error code is not registered.");
+    var categories = new HashSet<string>(["validation", "conflict", "concurrency", "not_found", "integrity", "execution", "canceled", "publication", "internal"], StringComparer.Ordinal);
+    Assert(errors.All(item => categories.Contains(item.GetProperty("category").GetString()!)), "Error registry contains an unknown category.");
+    return Task.CompletedTask;
+}
+
+static Task ApplicationSchemaCoversPublicMessages()
+{
+    using var document = JsonDocument.Parse(ReadContract("application/v0.1/schema.json"));
+    var root = document.RootElement;
+    var messages = root.GetProperty("properties").GetProperty("message_type").GetProperty("enum")
+        .EnumerateArray().Select(item => item.GetString()!).ToArray();
+    var definitions = root.GetProperty("$defs");
+    Assert(messages.Length == messages.Distinct(StringComparer.Ordinal).Count(), "Application Schema contains duplicate message types.");
+    Assert(messages.All(message => definitions.TryGetProperty(message, out _)), "Application Schema message has no payload definition.");
+    Assert(root.GetProperty("allOf").GetArrayLength() == messages.Length, "Application Schema does not bind every discriminator to its payload.");
+    return Task.CompletedTask;
+}
+
+static Task ContractJsonUsesMachineScalarShapes()
+{
+    var operation = new DerivationOperationSnapshot(
+        new OperationId(Guid.Parse("11111111-1111-1111-1111-111111111111")),
+        new BuildRecordId("br-json"),
+        DerivationState.CancelRequested,
+        DerivationStage.SealCandidate,
+        "sha256:request",
+        true,
+        3,
+        new DateTimeOffset(2026, 8, 13, 0, 0, 0, TimeSpan.Zero));
+    var json = JsonSerializer.Serialize(operation, PepContractJson.Options);
+    using var document = JsonDocument.Parse(json);
+    var root = document.RootElement;
+    Assert(root.GetProperty("operation_id").GetString() == "op-11111111-1111-1111-1111-111111111111", "Operation ID did not serialize as an opaque scalar.");
+    Assert(root.GetProperty("build_record_id").GetString() == "br-json", "Build Record ID did not serialize as an opaque scalar.");
+    Assert(root.GetProperty("state").GetString() == "cancel_requested", "Enum did not serialize as snake-case text.");
+    Assert(root.GetProperty("stage").GetString() == "seal_candidate", "Stage did not serialize as snake-case text.");
+
+    var source = new byte[] { 1, 2, 3 };
+    using var create = JsonDocument.Parse(JsonSerializer.Serialize(new CreateDefinitionCommand(source), PepContractJson.Options));
+    Assert(create.RootElement.GetProperty("source_bytes").GetString() == Convert.ToBase64String(source), "Binary source did not use the machine Schema field.");
+    using var open = JsonDocument.Parse(JsonSerializer.Serialize(new OpenDefinitionQuery(new DefinitionIdentity("mock.camera-viewer", "0.1.0")), PepContractJson.Options));
+    Assert(open.RootElement.GetProperty("identity").GetProperty("product_id").GetString() == "mock.camera-viewer", "Nested Definition identity does not match the machine Schema.");
+    using var save = JsonDocument.Parse(JsonSerializer.Serialize(
+        new SaveDefinitionCommand(new DefinitionIdentity("mock.camera-viewer", "0.1.0"), source, Sha256Digest.Compute(source)),
+        PepContractJson.Options));
+    Assert(save.RootElement.GetProperty("expected_source_revision").GetString()?.StartsWith("sha256:", StringComparison.Ordinal) == true, "SHA-256 did not serialize as the registered scalar.");
+
+    AssertJsonRejected<OperationId>("\"11111111-1111-1111-1111-111111111111\"", "Operation ID without its canonical prefix was accepted.");
+    AssertJsonRejected<PublishOperationId>("\"11111111-1111-1111-1111-111111111111\"", "Publish operation ID without its canonical prefix was accepted.");
+    AssertJsonRejected<EventId>("\"11111111-1111-1111-1111-111111111111\"", "Event ID without its canonical prefix was accepted.");
+    AssertJsonRejected<Sha256Digest>($"\"{Sha256Digest.Compute(source).Hex}\"", "SHA-256 without its canonical prefix was accepted.");
+
+    var error = new PepError(
+        "PEP.TEST.INVALID",
+        PepErrorCategory.Validation,
+        "F-MODEL",
+        "TEST-001",
+        "Invalid test input.",
+        PepRetryability.Never,
+        Array.Empty<string>());
+    using var serializedError = JsonDocument.Parse(JsonSerializer.Serialize(error, PepContractJson.Options));
+    Assert(serializedError.RootElement.GetProperty("evidence_refs").ValueKind == JsonValueKind.Array, "PepError omitted the required evidence_refs array.");
+    return Task.CompletedTask;
+}
+
+static Task ApprovedDefinitionIdentityGolden()
+{
+    var yamlSource = ReadApprovedExample("product-definition.example.yaml");
+    var semanticGolden = TrimSingleFinalLineEnding(ReadApprovedExample("definition-semantic.canonical.json"));
+    var formalJson = ReadContract("product-definition/v0.1/vectors/valid/minimal.json");
+    var parsed = ProductDefinitionParser.Parse(formalJson);
+    var actualSemantic = ProductDefinitionParser.CreateSemanticProjection(parsed);
+    Assert(actualSemantic.AsSpan().SequenceEqual(semanticGolden), "Formal Product Definition v0.1 vector differs from the migrated YAML semantic object.");
+
+    using var record = JsonDocument.Parse(ReadApprovedExample("build-record.example.json"));
+    var derivation = record.RootElement.GetProperty("derivation");
+    Assert($"sha256:{Sha256Digest.Compute(semanticGolden).Hex}" == derivation.GetProperty("definition_semantic_digest").GetString(), "Definition semantic digest differs from the approved Build Record.");
+    Assert($"sha256:{DefinitionRevision.ComputeSourceRevision(yamlSource).Hex}" == derivation.GetProperty("definition_source_revision").GetString(), "Definition source revision differs from the migrated YAML bytes.");
+    return Task.CompletedTask;
+}
+
+static Task ApprovedPlanIdentityGolden()
+{
+    var source = ReadApprovedExample("resolved-product-plan.example.json");
+    using var document = JsonDocument.Parse(source);
+    var expectedVariant = document.RootElement.GetProperty("variant_id").GetString();
+    var expectedDigest = document.RootElement.GetProperty("plan_digest").GetString();
+    var actualDigest = PepIdentityProjection.ComputePlanDigest(source);
+    Assert(PepIdentityProjection.ComputeVariantId(source) == expectedVariant, "Variant ID differs from the approved example.");
+    Assert($"sha256:{actualDigest.Hex}" == expectedDigest, "Plan digest differs from the approved example.");
+
+    var golden = TrimSingleFinalLineEnding(ReadApprovedExample("plan-core.canonical.json"));
+    var actual = CanonicalJson.Canonicalize(Encoding.UTF8.GetBytes(document.RootElement.GetProperty("plan_core").GetRawText()));
+    Assert(actual.AsSpan().SequenceEqual(golden), "Plan Core canonical bytes differ from the approved Golden.");
+    return Task.CompletedTask;
+}
+
+static Task ApprovedDistributionIdentityGolden()
+{
+    var manifest = ReadApprovedExample("distribution-manifest.example.json");
+    using var document = JsonDocument.Parse(manifest);
+    var root = document.RootElement;
+    var payloadDigest = PepIdentityProjection.ComputePayloadManifestDigest(manifest);
+    var unsignedDigest = PepIdentityProjection.ComputeUnsignedManifestDigest(manifest);
+    Assert($"sha256:{payloadDigest.Hex}" == root.GetProperty("payload_manifest_digest").GetString(), "Payload Manifest digest differs from the approved example.");
+    Assert(PepIdentityProjection.ComputeDistributionId(manifest) == root.GetProperty("distribution_id").GetString(), "Distribution ID differs from the approved example.");
+
+    var successfulRecord = ReadApprovedExample("build-record.example.json");
+    using var record = JsonDocument.Parse(successfulRecord);
+    var candidate = record.RootElement.GetProperty("candidate_distribution");
+    Assert($"sha256:{unsignedDigest.Hex}" == candidate.GetProperty("unsigned_manifest_digest").GetString(), $"Unsigned Manifest digest differs: actual={unsignedDigest.Hex}.");
+    var candidateId = PepIdentityProjection.ComputeCandidateId(
+        root.GetProperty("distribution_id").GetString()!,
+        unsignedDigest,
+        root.GetProperty("signature").GetString()!);
+    Assert(candidateId == candidate.GetProperty("candidate_id").GetString(), $"Candidate ID differs: actual={candidateId}.");
+    return Task.CompletedTask;
+}
+
+static Task PayloadManifestRejectsInvalidOrCollidingPaths()
+{
+    Expect<PepCanonicalizationException>(() => PepIdentityProjection.ComputePayloadManifestDigest(
+        CreatePayloadManifest("windows-x64", "{\"path\":\"bin/a.dll\",\"type\":\"library\",\"sha256\":\"aa\",\"size_bytes\":1},{\"path\":\"bin/a.dll\",\"type\":\"library\",\"sha256\":\"bb\",\"size_bytes\":1}")));
+    Expect<PepCanonicalizationException>(() => PepIdentityProjection.ComputePayloadManifestDigest(
+        CreatePayloadManifest("windows-x64", "{\"path\":\"Bin/App.dll\",\"type\":\"library\",\"sha256\":\"aa\",\"size_bytes\":1},{\"path\":\"bin/APP.DLL\",\"type\":\"library\",\"sha256\":\"bb\",\"size_bytes\":1}")));
+    Expect<PepCanonicalizationException>(() => PepIdentityProjection.ComputePayloadManifestDigest(
+        CreatePayloadManifest("windows-x64", "{\"path\":\"../evil.dll\",\"type\":\"library\",\"sha256\":\"aa\",\"size_bytes\":1}")));
+    Expect<PepCanonicalizationException>(() => PepIdentityProjection.ComputePayloadManifestDigest(
+        CreatePayloadManifest("windows-x64", "{\"path\":\"bin\\\\evil.dll\",\"type\":\"library\",\"sha256\":\"aa\",\"size_bytes\":1}")));
+
+    _ = PepIdentityProjection.ComputePayloadManifestDigest(
+        CreatePayloadManifest("linux-x64", "{\"path\":\"Bin/App.dll\",\"type\":\"library\",\"sha256\":\"aa\",\"size_bytes\":1},{\"path\":\"bin/APP.DLL\",\"type\":\"library\",\"sha256\":\"bb\",\"size_bytes\":1}"));
+    return Task.CompletedTask;
+}
+
+static Task ApprovedBuildRecordHashGoldens()
+{
+    foreach (var name in new[]
+             {
+                 "build-record.example.json",
+                 "build-record.failed.example.json",
+                 "build-record.canceled.example.json",
+                 "build-record.process-lost.example.json"
+             })
+    {
+        var source = ReadApprovedExample(name);
+        using var document = JsonDocument.Parse(source);
+        var expected = document.RootElement.GetProperty("record_hash").GetString();
+        var actual = PepIdentityProjection.ComputeBuildRecordHash(source);
+        Assert($"sha256:{actual.Hex}" == expected, $"Build Record hash differs for {name}: actual={actual.Hex}.");
+    }
+
+    return Task.CompletedTask;
+}
+
+static Task DerivationTerminalStateIsIrreversible()
+{
+    Assert(OperationStateMachine.CanTransition(DerivationState.Running, DerivationState.Succeeded), "Expected running -> succeeded.");
+    Assert(!OperationStateMachine.CanTransition(DerivationState.Succeeded, DerivationState.Running), "Terminal state regressed.");
+    Assert(!OperationStateMachine.CanTransition(DerivationState.Failed, DerivationState.Queued), "Terminal state retried in place.");
+    return Task.CompletedTask;
+}
+
+static Task PublishCommittingUsesBindingVisibility()
+{
+    Assert(OperationStateMachine.CanTransition(PublishState.Validating, PublishState.Failed, bindingVisible: false), "Pre-binding validation failure must be expressible.");
+    Assert(OperationStateMachine.CanTransition(PublishState.Committing, PublishState.Failed, bindingVisible: false), "Committing operation could not fail before binding visibility.");
+    Assert(OperationStateMachine.CanTransition(PublishState.Committing, PublishState.Succeeded, bindingVisible: true), "Committing must close to succeeded after binding visibility.");
+    Assert(!OperationStateMachine.CanTransition(PublishState.Committing, PublishState.Failed, bindingVisible: true), "Binding-visible operation could report failed.");
+    Assert(!OperationStateMachine.CanTransition(PublishState.Committing, PublishState.Succeeded, bindingVisible: false), "Publish succeeded without a visible binding.");
+    return Task.CompletedTask;
+}
+
+static Task CandidatePublishedIsNotMutableStorageState()
+{
+    Assert(Enum.GetNames<CandidateStorageState>().SequenceEqual(["Staging", "Sealed", "Quarantined"]), "Candidate storage state invented mutable Published state.");
+    Assert(!OperationStateMachine.CanTransition(CandidateStorageState.Quarantined, CandidateStorageState.Sealed), "Quarantined candidate became sealed again.");
+    return Task.CompletedTask;
+}
+
+static async Task DefinitionConditionalSaveAllowsOnlyOneWriter()
+{
+    var repository = new InMemoryDefinitionRepository();
+    var source = ReadContract("product-definition/v0.1/vectors/valid/minimal.json");
+    var opened = InMemoryDefinitionRepository.Open(source);
+    Assert(await repository.CreateIfAbsentAsync(opened, default), "Definition create failed.");
+
+    var updatedText = Encoding.UTF8.GetString(source).Replace("Mock Camera Viewer", "Mock Camera Viewer Updated", StringComparison.Ordinal);
+    var updated = Encoding.UTF8.GetBytes(updatedText);
+    var first = await repository.ConditionalSaveAsync(
+        opened.Summary.ProductId,
+        opened.Summary.ProductVersion,
+        opened.Summary.SourceRevision,
+        updated,
+        default);
+    var second = await repository.ConditionalSaveAsync(
+        opened.Summary.ProductId,
+        opened.Summary.ProductVersion,
+        opened.Summary.SourceRevision,
+        source,
+        default);
+
+    Assert(first is not null, "First conditional writer was rejected.");
+    Assert(second is null, "Stale source revision overwrote a newer Definition.");
+}
+
+static async Task IdempotencySameRequestReturnsOriginalIdentity()
+{
+    var store = new InMemoryIdempotencyStore();
+    var original = new IdempotencyEntry(OperationKind.Derivation, "key-1", "digest-a", IdempotencyState.Pending, "op-original", null);
+    var retry = original with { OperationIdentity = "op-must-not-replace" };
+    var first = await store.BeginAsync(original, default);
+    var second = await store.BeginAsync(retry, default);
+    Assert(first.Status == IdempotencyBeginStatus.Created, "Initial idempotency entry was not created.");
+    Assert(second.Status == IdempotencyBeginStatus.ExistingSameRequest, "Same request was not recognized.");
+    Assert(second.Entry.OperationIdentity == "op-original", "Retry replaced the original operation identity.");
+}
+
+static async Task IdempotencySameKeyDifferentDigestConflicts()
+{
+    var store = new InMemoryIdempotencyStore();
+    var original = new IdempotencyEntry(OperationKind.Publish, "key-1", "digest-a", IdempotencyState.Pending, "pub-original", null);
+    await store.BeginAsync(original, default);
+    var conflict = await store.BeginAsync(original with { RequestDigest = "digest-b", OperationIdentity = "pub-other" }, default);
+    Assert(conflict.Status == IdempotencyBeginStatus.Conflict, "Same key with another request digest did not conflict.");
+    Assert(conflict.Entry.OperationIdentity == "pub-original", "Conflict changed the original identity.");
+}
+
+static async Task PlanBlobBeforeRecordReferenceIsUnobservable()
+{
+    var planStore = new InMemoryPlanBlobStore();
+    var recordStore = new InMemoryRecordStore();
+    var plan = CreatePlanDocument("{\"capabilities\":[\"cap.a\"],\"version\":1}");
+    var planRef = await planStore.PutIfAbsentAsync(plan, default);
+    var recordId = new BuildRecordId("br-plan-orphan");
+    await recordStore.CreateDraftIfAbsentAsync(recordId, OperationId.New(), "request-a", default);
+    var record = await recordStore.GetAsync(recordId, default);
+    Assert(await planStore.VerifyAsync(planRef, default), "Plan blob was not stored by digest.");
+    Assert(record is not null && !record.Contains("plan", StringComparison.OrdinalIgnoreCase), "Unattached Plan became visible through the Record.");
+}
+
+static async Task RecordPlanReferenceIsAppendOnce()
+{
+    var recordStore = new InMemoryRecordStore();
+    var recordId = new BuildRecordId("br-plan-attach");
+    await recordStore.CreateDraftIfAbsentAsync(recordId, OperationId.New(), "request-a", default);
+    const string fact = "{\"plan_ref\":\"pep://plan/one\"}";
+    Assert(await recordStore.AppendFactOnceAsync(recordId, "plan_ref", fact, default), "Initial Plan reference append failed.");
+    Assert(await recordStore.AppendFactOnceAsync(recordId, "plan_ref", fact, default), "Idempotent Plan reference replay failed.");
+    Assert(!await recordStore.AppendFactOnceAsync(recordId, "plan_ref", "{\"plan_ref\":\"pep://plan/two\"}", default), "Plan reference was overwritten.");
+    var recovered = await recordStore.GetAsync(recordId, default);
+    Assert(recovered?.Contains("pep://plan/one", StringComparison.Ordinal) == true, "Attached Plan reference was not recoverable from the draft Record.");
+    using var recoveredDocument = JsonDocument.Parse(recovered!);
+    Assert(
+        recoveredDocument.RootElement.GetProperty("facts").GetProperty("plan_ref").ValueKind == JsonValueKind.Object,
+        "Draft Record encoded an appended fact as a JSON string instead of an embedded fact object.");
+}
+
+static async Task SealedCandidateBeforeRecordFinalizeIsQuarantined()
+{
+    var candidateStore = new InMemoryCandidateStore();
+    var recordStore = new InMemoryRecordStore();
+    var operationStore = new InMemoryOperationStore();
+    var operationId = OperationId.New();
+    var recordId = new BuildRecordId("br-seal-window");
+    var operation = new DerivationOperationSnapshot(operationId, recordId, DerivationState.Running, DerivationStage.FinalizeRecord, "request", false, 1, DateTimeOffset.UtcNow);
+    await operationStore.CreateIfAbsentAsync(operation, default);
+    await recordStore.CreateDraftIfAbsentAsync(recordId, operationId, "request", default);
+    var candidate = CreateCandidate("candidate-seal-window", "distribution-seal-window", recordId);
+    await candidateStore.SealAsync(candidate, "distribution"u8.ToArray(), default);
+
+    // Recovery after Candidate seal but before a succeeded Record finalization.
+    Assert(await candidateStore.QuarantineAsync(candidate.CandidateId, "process_lost", default), "Orphan Candidate was not quarantined.");
+    Assert(await recordStore.FinalizeOnceAsync(recordId, "failed", "{\"outcome\":\"failed\",\"code\":\"process_lost\"}", default), "Failed Record finalization failed.");
+    var failed = operation with { State = DerivationState.Failed, NextEventSequence = 2 };
+    Assert(await operationStore.CompareExchangeWithOutboxAsync(operationId, 0, failed, CreateOutbox(operationId, 1, "operation.failed"), default), "Operation did not close as failed.");
+    var stored = await candidateStore.GetAsync(candidate.CandidateId, default);
+    Assert(stored?.StorageState == CandidateStorageState.Quarantined, "Recovery exposed a false successful Candidate.");
+}
+
+static async Task FinalizedRecordRecoveryOnlyAdvancesOperation()
+{
+    var recordStore = new InMemoryRecordStore();
+    var operationStore = new InMemoryOperationStore();
+    var operationId = OperationId.New();
+    var recordId = new BuildRecordId("br-finalized-window");
+    var running = new DerivationOperationSnapshot(operationId, recordId, DerivationState.Running, DerivationStage.FinalizeRecord, "request", false, 1, DateTimeOffset.UtcNow);
+    await operationStore.CreateIfAbsentAsync(running, default);
+    await recordStore.CreateDraftIfAbsentAsync(recordId, operationId, "request", default);
+    Assert(await recordStore.FinalizeOnceAsync(recordId, "succeeded", "{\"outcome\":\"succeeded\"}", default), "Record finalization failed.");
+
+    var succeeded = running with { State = DerivationState.Succeeded, NextEventSequence = 2 };
+    Assert(await operationStore.CompareExchangeWithOutboxAsync(operationId, 0, succeeded, CreateOutbox(operationId, 1, "operation.succeeded"), default), "Recovery did not advance Operation.");
+    Assert(await recordStore.FinalizeOnceAsync(recordId, "succeeded", "{\"outcome\":\"succeeded\"}", default), "Idempotent Record readback failed.");
+    Assert(!await recordStore.FinalizeOnceAsync(recordId, "failed", "{\"outcome\":\"failed\"}", default), "Recovery rewrote a finalized Record.");
+}
+
+static async Task ReleaseKeyCannotBindAnotherCandidate()
+{
+    var repository = new InMemoryReleaseRepository();
+    var lease = await repository.TryAcquireWriterAsync("test-owner", default) ?? throw new InvalidOperationException("Writer lease not acquired.");
+    var first = CreateBindingRequest("stable", "candidate-a", "distribution-shared", "publication-a");
+    var second = CreateBindingRequest("stable", "candidate-b", "distribution-shared", "publication-b");
+    await repository.CommitBindingAsync(lease, first, default);
+    await ExpectAsync<InvalidOperationException>(() => repository.CommitBindingAsync(lease, second, default).AsTask());
+    var stored = await repository.ReadBindingAsync("stable", default);
+    Assert(stored is not null && stored.CandidateId == first.CandidateId, "Release key binding changed after conflict.");
+}
+
+static async Task PublicationReceiptRebuildIsDeterministic()
+{
+    var publishedUtc = new DateTimeOffset(2026, 8, 13, 0, 0, 7, TimeSpan.Zero);
+    var repository = new InMemoryReleaseRepository(() => publishedUtc);
+    var lease = await repository.TryAcquireWriterAsync("test-owner", default) ?? throw new InvalidOperationException("Writer lease not acquired.");
+    var request = CreateBindingRequest("stable", "candidate-a", "distribution-a", "publication-a");
+    var committed = await repository.CommitBindingAsync(lease, request, default);
+    var recovered = await repository.ReadBindingAsync("stable", default) ?? throw new InvalidOperationException("Binding not recoverable.");
+    Assert(PublicationReceipt.FromBinding(committed) == PublicationReceipt.FromBinding(recovered), "Receipt reconstruction changed binding facts.");
+    Assert(committed.PublishedUtc == publishedUtc && committed.BindingVersion == 1, "ReleaseRepo did not determine immutable commit facts.");
+}
+
+static async Task EventReconnectReadsAfterSequence()
+{
+    var store = new InMemoryEventStore();
+    var operationId = OperationId.New();
+    for (var sequence = 1; sequence <= 3; sequence++)
+    {
+        var eventId = EventId.New();
+        await store.AppendIfAbsentAsync(new OperationEvent(eventId, OperationKind.Derivation, operationId.ToString(), sequence, $"event.{sequence}", DateTimeOffset.UtcNow, null, null, null, null, [], null), default);
+    }
+
+    var first = await store.ReadAfterAsync(OperationKind.Derivation, operationId.ToString(), 0, 2, default);
+    var second = await store.ReadAfterAsync(OperationKind.Derivation, operationId.ToString(), first.Items[^1].Sequence, 2, default);
+    Assert(first.Items.Select(item => item.Sequence).SequenceEqual([1L, 2L]), "First event page is not ordered.");
+    Assert(second.Items.Select(item => item.Sequence).SequenceEqual([3L]), "Reconnect did not continue after sequence.");
+}
+
+static Task CancelRequestedIsNotCanceled()
+{
+    Assert(!DerivationState.CancelRequested.IsTerminal(), "A cancellation request was reported as terminal.");
+    Assert(OperationStateMachine.CanTransition(DerivationState.Running, DerivationState.CancelRequested), "Running Operation cannot request cancellation.");
+    Assert(!OperationStateMachine.CanTransition(DerivationState.CancelRequested, DerivationState.Succeeded), "Cancel-requested Operation skipped executor confirmation and Record closure.");
+    return Task.CompletedTask;
+}
+
+static async Task CrashInjectionExposesFiveCommitBoundaries()
+{
+    var points = Enum.GetValues<PepCrashPoint>();
+    Assert(points.SequenceEqual([
+        PepCrashPoint.StartAfterRecordDraft,
+        PepCrashPoint.AttachPlanAfterBlobPut,
+        PepCrashPoint.SealAfterCandidateSeal,
+        PepCrashPoint.FinalizeAfterRecordFinalize,
+        PepCrashPoint.PublishAfterBindingCommit
+    ]), "Crash injection boundary set changed.");
+
+    foreach (var point in points)
+    {
+        var injector = new SelectedPointCrashInjector(point);
+        await ExpectAsync<PepInjectedCrashException>(() => injector.HitAsync(point, "operation", default).AsTask());
+    }
+}
+
+static async Task ReusablePortContractsPassInMemoryAdapters()
+{
+    await PepPortContract.VerifyIdempotencyStoreAsync(new InMemoryIdempotencyStore());
+    var operationId = OperationId.New();
+    var first = new OperationEvent(EventId.New(), OperationKind.Derivation, operationId.ToString(), 1, "one", DateTimeOffset.UtcNow, null, null, null, null, [], null);
+    var second = new OperationEvent(EventId.New(), OperationKind.Derivation, operationId.ToString(), 2, "two", DateTimeOffset.UtcNow, null, null, null, null, [], null);
+    await PepPortContract.VerifyEventStoreAsync(new InMemoryEventStore(), first, second);
+}
+
+static async Task OutboxReplaysAfterStateCas()
+{
+    var operationStore = new InMemoryOperationStore();
+    var eventStore = new InMemoryEventStore();
+    var (initial, running, outbox, operationEvent) = CreateOperationTransition();
+    Assert(await operationStore.CreateIfAbsentAsync(initial, default), "Operation create failed.");
+    Assert(await operationStore.CompareExchangeWithOutboxAsync(initial.OperationId, 0, running, outbox, default), "CAS with outbox failed.");
+
+    // Crash window: state CAS is durable, EventStore append has not happened.
+    var pending = await operationStore.ReadPendingOutboxAsync(initial.OperationId, default);
+    Assert(pending.Count == 1, "State transition lost its durable outbox event.");
+    Assert(await eventStore.AppendIfAbsentAsync(pending[0].Payload, default), "Recovery append failed.");
+    Assert(pending[0].Payload == operationEvent, "Outbox did not preserve the exact OperationEvent payload.");
+    Assert(await operationStore.AcknowledgeOutboxAsync(initial.OperationId, outbox.EventId, default), "Outbox ack failed.");
+    var page = await eventStore.ReadAfterAsync(OperationKind.Derivation, initial.OperationId.ToString(), 0, 10, default);
+    Assert(page.Items.Count == 1, "Recovered event is not readable.");
+}
+
+static async Task OutboxReplayAfterEventAppendIsIdempotent()
+{
+    var operationStore = new InMemoryOperationStore();
+    var eventStore = new InMemoryEventStore();
+    var (initial, running, outbox, operationEvent) = CreateOperationTransition();
+    Assert(await operationStore.CreateIfAbsentAsync(initial, default), "Operation create failed.");
+    Assert(await operationStore.CompareExchangeWithOutboxAsync(initial.OperationId, 0, running, outbox, default), "CAS with outbox failed.");
+    Assert(await eventStore.AppendIfAbsentAsync(outbox.Payload, default), "First append failed.");
+
+    // Crash window: append succeeded, outbox ack did not.
+    Assert(!await eventStore.AppendIfAbsentAsync(outbox.Payload, default), "Replay created a duplicate event.");
+    Assert(await operationStore.AcknowledgeOutboxAsync(initial.OperationId, outbox.EventId, default), "Outbox ack failed.");
+    var page = await eventStore.ReadAfterAsync(OperationKind.Derivation, initial.OperationId.ToString(), 0, 10, default);
+    Assert(page.Items.Count == 1 && page.Items[0].Sequence == 1, "Replay changed sequence or event count.");
+}
+
+static (DerivationOperationSnapshot Initial, DerivationOperationSnapshot Running, OutboxEvent Outbox, OperationEvent Event) CreateOperationTransition()
+{
+    var operationId = OperationId.New();
+    var recordId = new BuildRecordId("br-test-0001");
+    var now = DateTimeOffset.UtcNow;
+    var initial = new DerivationOperationSnapshot(operationId, recordId, DerivationState.Queued, DerivationStage.Initialize, "digest", false, 1, now);
+    var running = initial with { State = DerivationState.Running, Stage = DerivationStage.Validate, NextEventSequence = 2, UpdatedUtc = now.AddSeconds(1) };
+    var eventId = EventId.New();
+    var operationEvent = new OperationEvent(eventId, OperationKind.Derivation, operationId.ToString(), 1, "operation.running", now.AddSeconds(1), DerivationStage.Validate, "running", null, null, [], null);
+    var outbox = new OutboxEvent(operationEvent);
+    return (initial, running, outbox, operationEvent);
+}
+
+static CanonicalDocument CreatePlanDocument(string json)
+{
+    var bytes = CanonicalJson.Canonicalize(Encoding.UTF8.GetBytes(json));
+    return new CanonicalDocument(ProjectionVersions.PlanCore, Sha256Digest.Compute(bytes), bytes);
+}
+
+static CandidateSnapshot CreateCandidate(string candidateId, string distributionId, BuildRecordId recordId)
+{
+    var digest = Sha256Digest.ComputeUtf8(candidateId);
+    return new CandidateSnapshot(
+        new CandidateId(candidateId),
+        new DistributionId(distributionId),
+        CandidateStorageState.Sealed,
+        recordId,
+        digest,
+        Sha256Digest.ComputeUtf8(distributionId),
+        DateTimeOffset.UtcNow);
+}
+
+static PublicationBindingRequest CreateBindingRequest(
+    string releaseKey,
+    string candidateId,
+    string distributionId,
+    string publicationId) =>
+    new(
+        releaseKey,
+        new CandidateId(candidateId),
+        new DistributionId(distributionId),
+        new PublicationId(publicationId));
+
+static OutboxEvent CreateOutbox(OperationId operationId, long sequence, string eventType) =>
+    new(new OperationEvent(
+        EventId.New(),
+        OperationKind.Derivation,
+        operationId.ToString(),
+        sequence,
+        eventType,
+        DateTimeOffset.UtcNow,
+        null,
+        null,
+        null,
+        null,
+        [],
+        null));
+
+static byte[] CreatePayloadManifest(string target, string payloadItems) =>
+    Encoding.UTF8.GetBytes($"{{\"target\":\"{target}\",\"payloads\":[{payloadItems}]}}");
+
+static byte[] ReadContract(string relativePath) => File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "contracts", relativePath.Replace('/', Path.DirectorySeparatorChar)));
+static byte[] ReadFixture(string relativePath) => File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "fixtures", relativePath.Replace('/', Path.DirectorySeparatorChar)));
+static byte[] ReadApprovedExample(string relativePath) => ReadFixture($"approved-examples/{relativePath}");
+
+static byte[] TrimSingleFinalLineEnding(byte[] bytes)
+{
+    if (bytes.Length > 0 && bytes[^1] == (byte)'\n')
+    {
+        return bytes.Length > 1 && bytes[^2] == (byte)'\r' ? bytes[..^2] : bytes[..^1];
+    }
+
+    return bytes;
+}
+
+static void Assert(bool condition, string message)
+{
+    if (!condition)
+    {
+        throw new InvalidOperationException(message);
+    }
+}
+
+static void AssertJsonRejected<T>(string json, string message)
+{
+    try
+    {
+        _ = JsonSerializer.Deserialize<T>(json, PepContractJson.Options);
+    }
+    catch (JsonException)
+    {
+        return;
+    }
+
+    throw new InvalidOperationException(message);
+}
+
+static void Expect<TException>(Action action) where TException : Exception
+{
+    try
+    {
+        action();
+    }
+    catch (TException)
+    {
+        return;
+    }
+
+    throw new InvalidOperationException($"Expected {typeof(TException).Name}.");
+}
+
+static async Task ExpectAsync<TException>(Func<Task> action) where TException : Exception
+{
+    try
+    {
+        await action();
+    }
+    catch (TException)
+    {
+        return;
+    }
+
+    throw new InvalidOperationException($"Expected {typeof(TException).Name}.");
+}

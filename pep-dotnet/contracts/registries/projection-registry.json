@@ -1,0 +1,13 @@
+{
+  "registry": "pep.projections/v1",
+  "projections": [
+    "pep.build-record/v1",
+    "pep.candidate/v1",
+    "pep.definition-semantic/v1",
+    "pep.definition-source/v1",
+    "pep.distribution-manifest/v1",
+    "pep.distribution/v1",
+    "pep.payload-manifest/v1",
+    "pep.plan-core/v1"
+  ]
+}

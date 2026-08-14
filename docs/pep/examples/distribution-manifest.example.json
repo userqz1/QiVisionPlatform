@@ -4,11 +4,11 @@
   "identity_projection": "pep.distribution-manifest/v1",
   "distribution_projection": "pep.distribution/v1",
   "variant_projection": "pep.plan-core/v1",
-  "distribution_id": "distribution-sha256-df9a4dcd113dc7d4731cba28e81f61cad3507f302cb9ef9b921b5c06236eff0a",
+  "distribution_id": "distribution-sha256-cdfdad8045a8401c421d1ff98cbdd7c3f3faecf67d23480008f9c574dcf7431c",
   "product_id": "mock.camera-viewer",
   "product_version": "0.1.0",
   "release_channel": "mock",
-  "variant_id": "variant-sha256-9ac24ffa5c66a60e007a8ab2fa415cfb83977ea6f3f0f9fedd333f59f3c365d0",
+  "variant_id": "variant-sha256-070ca9b4f1698cee72424076891ef652cf60858704f36b75b7c416e7490a749e",
   "platform_release_id": "pep-mock-release-1.0.0+mock.1",
   "target": "windows-x64",
   "payload_manifest_digest": "sha256:beeae586aff669f8aaa364adde3b2f3da7832414b1fcd6fbbdf26363f3889959",
@@ -38,5 +38,5 @@
   "created_utc": "2026-08-13T02:05:30Z",
   "signature_algorithm": "mock",
   "signer_key_id": "mock-release-engineering",
-  "signature": "mock-sha256-40f0ee45b7110c04d68031e47ba54da5687e8a5e2b42b1c81b1f1f9050a2949a"
+  "signature": "mock-sha256-f21c6d7c71155fea712ce3e7cdb682dadb082c25304982db8e9d5a6351cb681d"
 }
