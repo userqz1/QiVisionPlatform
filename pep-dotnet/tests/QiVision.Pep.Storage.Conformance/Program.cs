@@ -10,6 +10,12 @@ var tests = new (string Name, Func<Task> Run)[]
     ("record_is_append_once_and_finalize_once_across_restart", RecordIsAppendOnceAndFinalizeOnceAcrossRestart),
     ("candidate_seal_is_atomic_and_quarantine_persists", CandidateSealIsAtomicAndQuarantinePersists),
     ("candidate_sealed_content_is_verified_across_restart", CandidateSealedContentIsVerifiedAcrossRestart),
+    ("staging_artifacts_are_durable_immutable_and_quarantinable", StagingArtifactsAreDurableImmutableAndQuarantinable),
+    ("idempotency_is_partitioned_and_durable", IdempotencyIsPartitionedAndDurable),
+    ("event_stream_is_append_once_and_sequence_ordered", EventStreamIsAppendOnceAndSequenceOrdered),
+    ("publish_operation_outbox_survives_restart", PublishOperationOutboxSurvivesRestart),
+    ("release_writer_fence_and_binding_survive_restart", ReleaseWriterFenceAndBindingSurviveRestart),
+    ("concurrent_file_infrastructure_has_single_winners", ConcurrentFileInfrastructureHasSingleWinners),
     ("operation_outbox_survives_restart", OperationOutboxSurvivesRestart),
     ("expired_owner_requires_attested_takeover_after_restart", ExpiredOwnerRequiresAttestedTakeoverAfterRestart),
     ("concurrent_takeover_has_one_winner_and_fences_old_owner", ConcurrentTakeoverHasOneWinnerAndFencesOldOwner),
@@ -123,6 +129,235 @@ static async Task CandidateSealedContentIsVerifiedAcrossRestart()
         await File.WriteAllBytesAsync(payloadPath, "tampered-distribution"u8.ToArray());
         var damaged = await new FileCandidateStore(root).ReadSealedContentAsync(candidate.CandidateId, default);
         Assert(damaged.Outcome == CandidateContentReadOutcome.IntegrityFailure && damaged.Content is null, "Tampered sealed bytes were not reported as an integrity failure.");
+    });
+}
+
+static async Task StagingArtifactsAreDurableImmutableAndQuarantinable()
+{
+    await InTemporaryRoot(async root =>
+    {
+        var operationId = OperationId.New();
+        var bytes = "staged-binary"u8.ToArray();
+        var reference = new BuildOutputRef(
+            new CanonicalRelativePath("bin/mock-product.exe"),
+            new ArtifactRef("artifact-staged-binary", "application/octet-stream", Sha256Digest.Compute(bytes)));
+        var store = new FileStagingArtifactStore(root);
+        Assert(await store.PutImmutableAsync(operationId, reference, bytes, default), "First staging write was not created.");
+        Assert(!await store.PutImmutableAsync(operationId, reference, bytes, default), "Identical staging replay was not idempotent.");
+
+        var reopened = new FileStagingArtifactStore(root);
+        var content = await reopened.ReadVerifiedAsync(operationId, reference.RelativePath, default);
+        Assert(content is not null && content.Reference == reference && content.Bytes.Span.SequenceEqual(bytes), "Staging artifact did not survive restart.");
+        Assert((await reopened.ListAsync(operationId, default)).SequenceEqual([reference]), "Staging list was not stable across restart.");
+
+        var different = "different-binary"u8.ToArray();
+        var conflicting = new BuildOutputRef(
+            reference.RelativePath,
+            reference.Artifact with { Digest = Sha256Digest.Compute(different) });
+        await ExpectAsync<InvalidOperationException>(() => reopened.PutImmutableAsync(operationId, conflicting, different, default).AsTask());
+
+        var payloadPath = Directory.GetFiles(root, "artifact.bin", SearchOption.AllDirectories).Single();
+        await File.WriteAllBytesAsync(payloadPath, "tampered-binary"u8.ToArray());
+        await ExpectAsync<InvalidDataException>(() => new FileStagingArtifactStore(root).ReadVerifiedAsync(operationId, reference.RelativePath, default).AsTask());
+
+        var quarantineOperation = OperationId.New();
+        var quarantineStore = new FileStagingArtifactStore(root);
+        Assert(await quarantineStore.PutImmutableAsync(quarantineOperation, reference, bytes, default), "Quarantine fixture write failed.");
+        Assert(await quarantineStore.QuarantineAsync(quarantineOperation, "process_lost", default), "Staging quarantine failed.");
+        Assert(await new FileStagingArtifactStore(root).QuarantineAsync(quarantineOperation, "process_lost", default), "Staging quarantine replay was not idempotent.");
+        Assert(!await quarantineStore.QuarantineAsync(quarantineOperation, "another_reason", default), "Staging quarantine reason was overwritten.");
+        await ExpectAsync<InvalidOperationException>(() => new FileStagingArtifactStore(root).ReadVerifiedAsync(quarantineOperation, reference.RelativePath, default).AsTask());
+        await ExpectAsync<InvalidOperationException>(() => new FileStagingArtifactStore(root).ListAsync(quarantineOperation, default).AsTask());
+        await ExpectAsync<InvalidOperationException>(() => new FileStagingArtifactStore(root).PutImmutableAsync(quarantineOperation, reference, bytes, default).AsTask());
+    });
+}
+
+static async Task IdempotencyIsPartitionedAndDurable()
+{
+    await InTemporaryRoot(async root =>
+    {
+        const string key = "request-key";
+        var derivation = new IdempotencyEntry(OperationKind.Derivation, key, "digest-a", IdempotencyState.Pending, OperationId.New().ToString(), null);
+        var publish = new IdempotencyEntry(OperationKind.Publish, key, "digest-p", IdempotencyState.Pending, PublishOperationId.New().ToString(), null);
+        var store = new FileIdempotencyStore(root);
+        Assert((await store.BeginAsync(derivation, default)).Status == IdempotencyBeginStatus.Created, "Derivation idempotency entry was not created.");
+        Assert((await store.BeginAsync(derivation, default)).Status == IdempotencyBeginStatus.ExistingSameRequest, "Same derivation request was not recognized.");
+        Assert((await store.BeginAsync(derivation with { RequestDigest = "digest-other" }, default)).Status == IdempotencyBeginStatus.Conflict, "Changed derivation request did not conflict.");
+        Assert((await store.BeginAsync(publish, default)).Status == IdempotencyBeginStatus.Created, "Operation kind did not partition idempotency keys.");
+
+        var reopened = new FileIdempotencyStore(root);
+        Assert(await reopened.CompleteAsync(OperationKind.Derivation, key, "digest-a", "{\"status\":\"done\"}", default), "Idempotency completion failed after restart.");
+        Assert(await reopened.CompleteAsync(OperationKind.Derivation, key, "digest-a", "{\"status\":\"done\"}", default), "Identical completion replay failed.");
+        Assert(!await reopened.CompleteAsync(OperationKind.Derivation, key, "digest-a", "{\"status\":\"changed\"}", default), "Completed response was overwritten.");
+        Assert(!await reopened.CompleteAsync(OperationKind.Derivation, key, "wrong-digest", "{\"status\":\"done\"}", default), "Wrong request digest completed an entry.");
+        var completed = await new FileIdempotencyStore(root).GetAsync(OperationKind.Derivation, key, default);
+        Assert(completed?.State == IdempotencyState.Completed && completed.FinalResponseJson == "{\"status\":\"done\"}", "Completed idempotency response did not survive restart.");
+    });
+}
+
+static async Task EventStreamIsAppendOnceAndSequenceOrdered()
+{
+    await InTemporaryRoot(async root =>
+    {
+        var operationId = OperationId.New();
+        var first = CreateOutbox(operationId, 1, "operation.started").Payload;
+        var second = CreateOutbox(operationId, 2, "operation.succeeded").Payload;
+        var store = new FileEventStore(root);
+        Assert(await store.AppendIfAbsentAsync(first, default), "First event append failed.");
+        Assert(!await store.AppendIfAbsentAsync(first, default), "Identical Event replay was not idempotent.");
+        await ExpectAsync<InvalidOperationException>(() => store.AppendIfAbsentAsync(first with { EventType = "operation.changed" }, default).AsTask());
+        await ExpectAsync<InvalidOperationException>(() => store.AppendIfAbsentAsync(second with { Sequence = 3 }, default).AsTask());
+        Assert(await store.AppendIfAbsentAsync(second, default), "Second event append failed.");
+
+        var reopened = new FileEventStore(root);
+        var firstPage = await reopened.ReadAfterAsync(OperationKind.Derivation, operationId.ToString(), 0, 1, default);
+        Assert(firstPage.Items.Count == 1 && firstPage.Items[0].EventId == first.EventId && firstPage.NextCursor == "1", "Event first page or cursor changed after restart.");
+        var secondPage = await reopened.ReadAfterAsync(OperationKind.Derivation, operationId.ToString(), 1, 10, default);
+        Assert(secondPage.Items.Count == 1 && secondPage.Items[0].EventId == second.EventId && secondPage.NextCursor is null, "Event reconnect did not continue by sequence.");
+    });
+}
+
+static async Task PublishOperationOutboxSurvivesRestart()
+{
+    await InTemporaryRoot(async root =>
+    {
+        var operation = CreatePublishOperation();
+        var store = new FilePublishOperationStore(root);
+        Assert(await store.CreateIfAbsentAsync(operation, default), "Publish Operation create failed.");
+        var validating = operation with { State = PublishState.Validating, NextEventSequence = 2 };
+        var firstEvent = CreatePublishOutbox(operation.OperationId, 1, "publish.validating");
+        Assert(await store.CompareExchangeWithOutboxAsync(operation.OperationId, 0, validating, firstEvent, default), "Publish validating CAS failed.");
+
+        var reopened = new FilePublishOperationStore(root);
+        Assert((await reopened.GetAsync(operation.OperationId, default))?.Version == 1, "Publish Operation version did not survive restart.");
+        Assert((await reopened.ReadPendingOutboxAsync(operation.OperationId, default)).Single().EventId == firstEvent.EventId, "Publish outbox did not survive restart.");
+        Assert(await reopened.AcknowledgeOutboxAsync(operation.OperationId, firstEvent.EventId, default), "Publish outbox acknowledgement failed.");
+
+        var committing = validating with { State = PublishState.Committing, NextEventSequence = 3 };
+        Assert(await reopened.CompareExchangeWithOutboxAsync(
+            operation.OperationId,
+            1,
+            committing,
+            CreatePublishOutbox(operation.OperationId, 2, "publish.committing"),
+            default), "Publish committing CAS failed.");
+        var binding = CreatePublicationBinding(operation);
+        var invalidFailed = committing with { State = PublishState.Failed, NextEventSequence = 4, CommittedBinding = binding };
+        Assert(!await reopened.CompareExchangeWithOutboxAsync(
+            operation.OperationId,
+            2,
+            invalidFailed,
+            CreatePublishOutbox(operation.OperationId, 3, "publish.failed"),
+            default), "Publish Operation became failed after binding visibility.");
+        var succeeded = committing with { State = PublishState.Succeeded, NextEventSequence = 4, CommittedBinding = binding };
+        Assert(await reopened.CompareExchangeWithOutboxAsync(
+            operation.OperationId,
+            2,
+            succeeded,
+            CreatePublishOutbox(operation.OperationId, 3, "publish.succeeded"),
+            default), "Publish succeeded CAS failed after binding visibility.");
+        Assert((await new FilePublishOperationStore(root).GetAsync(operation.OperationId, default))?.Value == succeeded, "Succeeded Publish Operation did not survive restart.");
+    });
+}
+
+static async Task ReleaseWriterFenceAndBindingSurviveRestart()
+{
+    await InTemporaryRoot(async root =>
+    {
+        var now = new DateTimeOffset(2026, 8, 14, 12, 0, 0, TimeSpan.Zero);
+        var first = new FileReleaseRepository(root, () => now, TimeSpan.FromSeconds(30));
+        var oldLease = await first.TryAcquireWriterAsync("host-a", default)
+            ?? throw new InvalidOperationException("Release writer acquire failed.");
+        var observation = await new FileReleaseRepository(root, () => now, TimeSpan.FromSeconds(30)).GetWriterAsync(default);
+        Assert(observation?.Epoch == oldLease.Epoch && observation.OwnerIdentity == "host-a", "Release writer observation did not survive restart.");
+
+        now = now.AddMinutes(1);
+        var second = new FileReleaseRepository(root, () => now, TimeSpan.FromSeconds(30));
+        var third = new FileReleaseRepository(root, () => now, TimeSpan.FromSeconds(30));
+        Assert(await second.TryAcquireWriterAsync("host-b", default) is null, "Ordinary acquire stole an expired Release writer.");
+        var attempts = await Task.WhenAll(
+            second.TryTakeoverExpiredWriterAsync(oldLease.Epoch, "host-b", default).AsTask(),
+            third.TryTakeoverExpiredWriterAsync(oldLease.Epoch, "host-c", default).AsTask());
+        var newLease = attempts.Single(item => item is not null)!;
+        Assert(attempts.Count(item => item is not null) == 1 && newLease.Epoch == oldLease.Epoch + 1, "Release writer takeover did not elect one newer epoch.");
+
+        var request = new PublicationBindingRequest(
+            "stable",
+            new CandidateId("candidate-release-storage"),
+            new DistributionId("distribution-release-storage"),
+            new PublicationId("publication-release-storage"));
+        await ExpectAsync<InvalidOperationException>(() => first.CommitBindingAsync(OwnerFence.FromLease(oldLease), request, default).AsTask());
+        Assert(await first.ReadBindingAsync("stable", default) is null, "Old writer changed Release binding state.");
+
+        var binding = await second.CommitBindingAsync(OwnerFence.FromLease(newLease), request, default);
+        var reopened = new FileReleaseRepository(root, () => now, TimeSpan.FromSeconds(30));
+        var recovered = await reopened.ReadBindingAsync("stable", default);
+        Assert(recovered == binding && PublicationReceipt.FromBinding(recovered!) == PublicationReceipt.FromBinding(binding), "Release binding or Receipt changed after restart.");
+        Assert(await reopened.CommitBindingAsync(OwnerFence.FromLease(newLease), request, default) == binding, "Identical binding replay changed publication facts.");
+        await ExpectAsync<InvalidOperationException>(() => reopened.CommitBindingAsync(
+            OwnerFence.FromLease(newLease),
+            request with { CandidateId = new CandidateId("candidate-conflict") },
+            default).AsTask());
+
+        Assert((await reopened.ReleaseWriterAsync(OwnerFence.FromLease(newLease), default)).Outcome == ReleaseWriterLeaseChangeOutcome.Succeeded, "Release writer clean release failed.");
+        var nextLease = await new FileReleaseRepository(root, () => now, TimeSpan.FromSeconds(30)).TryAcquireWriterAsync("host-d", default)
+            ?? throw new InvalidOperationException("Release writer reacquire failed.");
+        Assert(nextLease.Epoch == newLease.Epoch + 1, "Release writer epoch was reused after restart and clean release.");
+    });
+}
+
+static async Task ConcurrentFileInfrastructureHasSingleWinners()
+{
+    await InTemporaryRoot(async root =>
+    {
+        var operationId = OperationId.New();
+        var bytes = "concurrent-artifact"u8.ToArray();
+        var reference = new BuildOutputRef(
+            new CanonicalRelativePath("bin/concurrent.bin"),
+            new ArtifactRef("artifact-concurrent", "application/octet-stream", Sha256Digest.Compute(bytes)));
+        var stagingResults = await Task.WhenAll(
+            new FileStagingArtifactStore(Path.Combine(root, "staging")).PutImmutableAsync(operationId, reference, bytes, default).AsTask(),
+            new FileStagingArtifactStore(Path.Combine(root, "staging")).PutImmutableAsync(operationId, reference, bytes, default).AsTask());
+        Assert(stagingResults.Count(result => result) == 1, "Concurrent staging replay did not have exactly one creator.");
+
+        var idempotencyEntry = new IdempotencyEntry(
+            OperationKind.Derivation,
+            "concurrent-key",
+            "concurrent-digest",
+            IdempotencyState.Pending,
+            operationId.ToString(),
+            null);
+        var idempotencyResults = await Task.WhenAll(
+            new FileIdempotencyStore(Path.Combine(root, "idempotency")).BeginAsync(idempotencyEntry, default).AsTask(),
+            new FileIdempotencyStore(Path.Combine(root, "idempotency")).BeginAsync(idempotencyEntry, default).AsTask());
+        Assert(idempotencyResults.Count(result => result.Status == IdempotencyBeginStatus.Created) == 1 &&
+               idempotencyResults.Count(result => result.Status == IdempotencyBeginStatus.ExistingSameRequest) == 1,
+            "Concurrent idempotency begin did not elect one creator and one replay.");
+
+        var eventPayload = CreateOutbox(operationId, 1, "operation.concurrent").Payload;
+        var eventResults = await Task.WhenAll(
+            new FileEventStore(Path.Combine(root, "events")).AppendIfAbsentAsync(eventPayload, default).AsTask(),
+            new FileEventStore(Path.Combine(root, "events")).AppendIfAbsentAsync(eventPayload, default).AsTask());
+        Assert(eventResults.Count(result => result) == 1, "Concurrent Event replay produced more than one append.");
+
+        var publishOperation = CreatePublishOperation();
+        var publishRoot = Path.Combine(root, "publish-operations");
+        var publishStore = new FilePublishOperationStore(publishRoot);
+        await publishStore.CreateIfAbsentAsync(publishOperation, default);
+        var validating = publishOperation with { State = PublishState.Validating, NextEventSequence = 2 };
+        var publishResults = await Task.WhenAll(
+            new FilePublishOperationStore(publishRoot).CompareExchangeWithOutboxAsync(
+                publishOperation.OperationId,
+                0,
+                validating,
+                CreatePublishOutbox(publishOperation.OperationId, 1, "publish.validating"),
+                default).AsTask(),
+            new FilePublishOperationStore(publishRoot).CompareExchangeWithOutboxAsync(
+                publishOperation.OperationId,
+                0,
+                validating,
+                CreatePublishOutbox(publishOperation.OperationId, 1, "publish.validating"),
+                default).AsTask());
+        Assert(publishResults.Count(result => result) == 1, "Concurrent Publish Operation CAS did not have exactly one winner.");
     });
 }
 
@@ -254,6 +489,31 @@ static DerivationOperationSnapshot CreateOperation(DerivationState state, Deriva
 
 static OutboxEvent CreateOutbox(OperationId operationId, long sequence, string eventType) => new(
     new OperationEvent(EventId.New(), OperationKind.Derivation, operationId.ToString(), sequence, eventType, DateTimeOffset.UtcNow, null, null, null, null, [], null));
+
+static PublishOperationSnapshot CreatePublishOperation()
+{
+    var operationId = PublishOperationId.New();
+    return new PublishOperationSnapshot(
+        operationId,
+        new PublicationId($"publication-{operationId}"),
+        PublishState.Initializing,
+        new CandidateId($"candidate-{operationId}"),
+        "stable",
+        "publish-request",
+        1,
+        DateTimeOffset.UtcNow);
+}
+
+static PublicationBinding CreatePublicationBinding(PublishOperationSnapshot operation) => new(
+    operation.ReleaseKey,
+    operation.CandidateId,
+    new DistributionId($"distribution-{operation.OperationId}"),
+    operation.PublicationId,
+    new DateTimeOffset(2026, 8, 14, 12, 0, 0, TimeSpan.Zero),
+    1);
+
+static OutboxEvent CreatePublishOutbox(PublishOperationId operationId, long sequence, string eventType) => new(
+    new OperationEvent(EventId.New(), OperationKind.Publish, operationId.ToString(), sequence, eventType, DateTimeOffset.UtcNow, null, null, null, null, [], null));
 
 static async Task InTemporaryRoot(Func<string, Task> action)
 {
