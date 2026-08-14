@@ -112,7 +112,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\spikes\pep-workbench-u
 | 验收项 | 标准 | 结果 |
 |---|---|---|
 | Release 构建 | 零警告零错误 | **PASS**：0 警告 0 错误（`TreatWarningsAsErrors` 生效） |
-| ViewModel / 状态转换测试 | 全通过，退出码 0 | **PASS**：24 / 24 |
+| ViewModel / 状态转换测试 | 全通过，退出码 0 | **PASS**：25 / 25 |
 | 离屏渲染自检 | 全部页面在两套主题下成功栅格化 | **PASS**：22 / 22 页（11 页 × 2 主题） |
 | Gallery 九项演示要求 | 逐项可见 | **PASS**（第 9 项键盘导航见下方 NOT_VERIFIED） |
 | MVVM 边界 | View 不持有业务规则；ViewModel 可无 WPF 构造 | **PASS**：Core 目标 `net10.0`，全部测试无 WPF 运行 |

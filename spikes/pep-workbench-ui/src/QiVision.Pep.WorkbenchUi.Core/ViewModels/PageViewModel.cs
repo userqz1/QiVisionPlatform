@@ -53,14 +53,21 @@ public abstract class PageViewModel : ObservableObject
             // Every write to Status is marshalled. This is the single choke point that makes the
             // "background callbacks must return to the dispatcher" rule structurally true instead
             // of a convention each page has to remember.
-            Dispatcher.OnUi(() =>
-            {
-                if (SetProperty(ref _status, value, nameof(Status)))
-                {
-                    RaisePropertyChanged(nameof(IsLoading));
-                    RaisePropertyChanged(nameof(HasContent));
-                }
-            });
+            Dispatcher.OnUi(() => ApplyStatus(value));
+        }
+    }
+
+    /// <summary>
+    /// Writes the field and raises the notifications. Must already be on the UI thread — callers are
+    /// responsible for marshalling, which lets an ownership check share one UI callback with the
+    /// write it guards.
+    /// </summary>
+    private void ApplyStatus(SurfaceStatus status)
+    {
+        if (SetProperty(ref _status, status, nameof(Status)))
+        {
+            RaisePropertyChanged(nameof(IsLoading));
+            RaisePropertyChanged(nameof(HasContent));
         }
     }
 
@@ -149,21 +156,28 @@ public abstract class PageViewModel : ObservableObject
 
     /// <summary>
     /// Writes <paramref name="status"/> only while <paramref name="generation"/> is still the newest
-    /// load. The check and the decision happen under the same lock that hands out generations, so a
-    /// superseded load cannot pass the check and then publish.
+    /// load.
+    ///
+    /// The marshalling, the ownership check AND the write are ONE UI callback. Checking on the
+    /// calling thread and then posting the write would reopen the race on the dispatcher queue: the
+    /// check would pass, a newer load would start and publish, and the older callback — already
+    /// queued with an unconditional write — would then run and repaint the page with a stale result.
+    /// Because the check now runs on the UI thread, and every status write runs on that same thread,
+    /// no generation change can slip between the check and the write it guards.
     /// </summary>
-    private void PublishIfCurrent(long generation, SurfaceStatus status)
-    {
-        lock (_loadGate)
+    private void PublishIfCurrent(long generation, SurfaceStatus status) =>
+        Dispatcher.OnUi(() =>
         {
-            if (generation != _loadGeneration)
+            lock (_loadGate)
             {
-                return;
+                if (generation != _loadGeneration)
+                {
+                    return;
+                }
             }
-        }
 
-        Status = status;
-    }
+            ApplyStatus(status);
+        });
 
     /// <summary>Test seam: the generation the next load would claim minus one.</summary>
     internal long CurrentLoadGeneration

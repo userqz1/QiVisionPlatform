@@ -39,6 +39,7 @@ var scenarios = new (string Name, Func<Task> Run)[]
     // --- threading / commands ------------------------------------------------------------
     ("three_overlapping_loads_only_the_newest_publishes_status", OverlappingLoadsAsync),
     ("superseded_load_cannot_publish_even_when_it_faults", SupersededFaultAsync),
+    ("stale_dispatcher_callback_cannot_repaint_a_newer_generation", StaleDispatcherCallbackAsync),
     ("all_status_writes_are_marshalled_to_the_dispatcher", MarshallingAsync),
     ("async_command_is_single_flight_and_cancellation_is_not_a_fault", CommandAsync),
 
@@ -620,6 +621,54 @@ static async Task SupersededFaultAsync()
     Check.Equal("winner", page.Status.Headline, "A superseded fault must not repaint the page.");
     Check.Equal(UiSurfaceState.Ready, page.Status.State, "The page keeps the winning status.");
     Check.True(load1.IsCompletedSuccessfully, "The fault is absorbed, not rethrown to the caller.");
+}
+
+/// <summary>
+/// A load's result is queued on the dispatcher, a NEWER load then starts and publishes, and only
+/// afterwards does the older callback finally run.
+///
+/// This is the window an inline dispatcher cannot show. If the ownership check runs on the calling
+/// thread and only the write is posted, the older callback is already queued carrying an
+/// unconditional write: it passed its check before the newer load existed, and it repaints the page
+/// when it eventually lands. The real WPF dispatcher always lands later, so this is the ordering
+/// production would actually see.
+/// </summary>
+static async Task StaleDispatcherCallbackAsync()
+{
+    var dispatcher = new QueuedDispatcher();
+    var older = new TaskCompletionSource<SurfaceStatus>(TaskCreationOptions.RunContinuationsAsynchronously);
+    var newer = new TaskCompletionSource<SurfaceStatus>(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    var page = new ProbePageViewModel(
+        new MockForgeGateway(MockScenario.Success),
+        dispatcher,
+        (call, _) => call == 1 ? older.Task : newer.Task);
+
+    // Generation 1 runs to completion and QUEUES its result. Nothing has been applied yet.
+    var load1 = page.LoadAsync();
+    older.SetResult(new SurfaceStatus(UiSurfaceState.Conflict, "stale-load-1"));
+    await load1;
+
+    // Generation 2 starts after generation 1's callback is already sitting in the queue.
+    var load2 = page.LoadAsync();
+    newer.SetResult(new SurfaceStatus(UiSurfaceState.Ready, "winner-load-2"));
+    await load2;
+
+    Check.Equal(4, dispatcher.Count, "Two loads queued a Loading callback and a result callback each.");
+    Check.Equal(UiSurfaceState.Loading, page.Status.State, "No callback has run yet, so the page is untouched.");
+
+    // The newer generation's callbacks land first: indices 2 (its Loading) and 3 (its result).
+    dispatcher.Run(2);
+    dispatcher.Run(3);
+    Check.Equal("winner-load-2", page.Status.Headline, "The newest generation published.");
+
+    // Now the deliberately delayed older callbacks land. They must change nothing — neither the
+    // stale result nor the stale Loading may repaint a page a newer generation already owns.
+    dispatcher.RunAllRemaining();
+
+    Check.Equal("winner-load-2", page.Status.Headline, "A stale queued callback must not repaint the page.");
+    Check.Equal(UiSurfaceState.Ready, page.Status.State, "A stale queued Loading must not reset the state.");
+    Check.Equal(0, dispatcher.PendingCount, "Every queued callback ran.");
 }
 
 static async Task MarshallingAsync()

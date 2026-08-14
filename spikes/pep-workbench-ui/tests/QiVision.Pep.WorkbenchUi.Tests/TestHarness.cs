@@ -68,6 +68,92 @@ public static class Check
 /// immediately so tests stay deterministic — the assertion is about WHICH PATH was taken, not about
 /// timing.
 /// </summary>
+/// <summary>
+/// A dispatcher that QUEUES callbacks instead of running them, and lets the test choose the order in
+/// which they run.
+///
+/// <see cref="RecordingDispatcher"/> runs everything inline, which hides any defect that depends on
+/// a callback landing later than the code that queued it — and the real WPF dispatcher always lands
+/// later. This double makes that gap observable and controllable.
+///
+/// It never reports itself as the UI thread, so every write takes the posting path.
+/// </summary>
+public sealed class QueuedDispatcher : IUiDispatcher
+{
+    private readonly List<Action?> _queue = [];
+
+    public bool IsOnUiThread => false;
+
+    /// <summary>Callbacks queued so far, including ones already run.</summary>
+    public int Count
+    {
+        get { lock (_queue) { return _queue.Count; } }
+    }
+
+    /// <summary>Callbacks queued but not yet run.</summary>
+    public int PendingCount
+    {
+        get { lock (_queue) { return _queue.Count(action => action is not null); } }
+    }
+
+    public void Post(Action action)
+    {
+        lock (_queue)
+        {
+            _queue.Add(action);
+        }
+    }
+
+    public Task InvokeAsync(Action action, CancellationToken cancellationToken = default)
+    {
+        Post(action);
+        return Task.CompletedTask;
+    }
+
+    /// <summary>Runs the callback queued at <paramref name="index"/>, out of order if the test says so.</summary>
+    public void Run(int index)
+    {
+        Action? action;
+        lock (_queue)
+        {
+            action = _queue[index];
+            _queue[index] = null;
+        }
+
+        action?.Invoke();
+    }
+
+    /// <summary>Runs every callback not yet run, oldest first.</summary>
+    public void RunAllRemaining()
+    {
+        while (true)
+        {
+            Action? action = null;
+            lock (_queue)
+            {
+                for (var i = 0; i < _queue.Count; i++)
+                {
+                    if (_queue[i] is null)
+                    {
+                        continue;
+                    }
+
+                    action = _queue[i];
+                    _queue[i] = null;
+                    break;
+                }
+            }
+
+            if (action is null)
+            {
+                return;
+            }
+
+            action();
+        }
+    }
+}
+
 public sealed class RecordingDispatcher : IUiDispatcher
 {
     private readonly int _uiThreadId;

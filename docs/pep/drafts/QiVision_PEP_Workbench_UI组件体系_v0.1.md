@@ -472,7 +472,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\spikes\pep-workbench-u
 | .NET SDK | 10.0.302 |
 | 基线 | `main@df30c5c`，分支 `claude/pep-workbench-ui-foundation-001` |
 | Release 构建 | **0 警告 0 错误**（`TreatWarningsAsErrors` 由仓库 `Directory.Build.props` 强制） |
-| ViewModel / 状态转换测试 | **24 / 24 PASS**，退出码 0 |
+| ViewModel / 状态转换测试 | **25 / 25 PASS**，退出码 0 |
 | 离屏渲染自检 | **22 / 22 页 PASS**（11 页 × 明暗两套主题），退出码 0 |
 
 原始日志：`out/pep-workbench-ui-spike/evidence.log`；渲染 PNG：`out/pep-workbench-ui-spike/render/`。`out/` 在 `.gitignore` 中，属可重生成产物，用上述命令即可复现。
