@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>$(QiVisionDevelopmentTargetFramework)</TargetFramework>
+    <RootNamespace>QiVision.Pep.MockBuildExecutor.Conformance</RootNamespace>
+    <AssemblyName>QiVision.Pep.MockBuildExecutor.Conformance</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/QiVision.Pep.MockBuildExecutor/QiVision.Pep.MockBuildExecutor.csproj" />
+    <ProjectReference Include="../../src/QiVision.Pep.Storage/QiVision.Pep.Storage.csproj" />
+    <ProjectReference Include="../../src/QiVision.Pep.Contracts/QiVision.Pep.Contracts.csproj" />
+    <ProjectReference Include="../../src/QiVision.Pep.Domain/QiVision.Pep.Domain.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="../../contracts/build-execution-request/v1/**/*.json" Link="contracts/build-execution-request/v1/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>
