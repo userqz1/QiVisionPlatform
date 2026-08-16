@@ -146,7 +146,9 @@ stateDiagram-v2
 
 `initialize → validate → resolve → materialize → build → conformance → package → seal_candidate → finalize_record`。
 
-状态与阶段正交：`cancel_requested` 可以发生在任一非终态阶段。事件和 Record fact 必须同时携带 stage；没有 Plan 的失败/取消只能发生在 `initialize|validate|resolve`，并明确 `plan_created=false`。
+状态与阶段正交，但 `finalize_record` 是成功提交意图的线性化点：进入该阶段前可以接受 `cancel_requested`；已以有效 owner fence 和原子 outbox 进入 `running/finalize_record` 后，取消请求只能返回 `SuccessCommitStarted` 且不得写入状态、version、sequence 或 outbox。事件和 Record fact 必须同时携带 stage；没有 Plan 的失败/取消只能发生在 `initialize|validate|resolve`，并明确 `plan_created=false`。
+
+`finalize_record` 第一阶段专用于成功提交窗口。F-PIPELINE 只能在 Package 和全部 required Conformance 通过、Candidate 已 sealed 且身份/摘要已验证、Candidate 不可变引用已 append-once 进入 Record 草稿后，携带当前未过期 owner fence 推进该阶段。失败、取消和 `process_lost` 必须从其实际 stage 收口，不得借用 `finalize_record`。
 
 ### 5.3 Candidate 状态
 
@@ -224,7 +226,9 @@ occurred_utc, stage?, state?, progress?, message?, artifact_refs[], error?
 
 ### 8.3 Complete Derivation
 
-成功严格为：`Seal Candidate → append candidate identity → FinalizeSucceeded Record → Operation succeeded`。失败/取消严格为：`append terminal fact → Finalize Record → Operation terminal`。Record 已定稿、Operation 尚未终态时，恢复器只能把 Operation 推进到与 Record 相同的终态；不得重写 Record。
+成功严格为：`Seal Candidate → append candidate identity → owner-fenced running/finalize_record + outbox → FinalizeSucceeded Record → Operation succeeded`。进入 `finalize_record` 是成功提交意图的唯一线性化点：取消先落盘则阶段 CAS 失败且走 canceled 收口；阶段 CAS 先落盘则后续取消返回 `SuccessCommitStarted` 且零写入。失败/取消严格为：`append terminal fact → Finalize Record → Operation terminal`。Record 已定稿、Operation 尚未终态时，恢复器只能把 Operation 推进到与 Record 相同的终态；不得重写 Record。
+
+若在 `running/finalize_record` 后崩溃：已定稿 succeeded Record 必须在验证 sealed Candidate 后恢复为 Operation succeeded；仍是 draft Record 则不得猜测成功，必须 quarantine Candidate/staging 并以 `failed/process_lost` 收口。不得放开 `cancel_requested → succeeded`。
 
 ### 8.4 Publish
 
@@ -239,6 +243,7 @@ occurred_utc, stage?, state?, progress?, message?, artifact_refs[], error?
 
 - `SaveDefinition` 使用 source revision 条件写，不使用 idempotency key 代替并发控制；
 - `StartDerivation`、`CancelDerivation`、`PublishCandidate` 必须持久化幂等；
+- `CancelDerivation` 与 owner-fenced `running → running/finalize_record` 必须在同一 OperationStore 原子竞争域内线性化；取消先赢则返回 `Requested`，成功提交先赢则返回 `SuccessCommitStarted` 且不产生取消事件。`requested_utc` 在后一结果中不得被消费；
 - request digest 由版本化逻辑请求 DTO 的规范化投影计算，不含 request_id/requested_utc；
 - owner lease 只表明 Coordinator 最近续租，不证明外部进程已死亡；process_lost 必须确认 BuildExecutor 进程树不存在；
 - 普通 owner acquire 只允许取得真正无 owner 的槽位；过期 owner 仍须经显式 takeover。takeover 原子检查 Store 权威时钟已过期、owner epoch 与 Operation version 匹配、Operation 非终态及结构化 RecoveryAttestation，并生成新 token 与单调递增且永不复用的 epoch；
@@ -279,6 +284,7 @@ PEP-0 完成定义是以下制品同时存在且互相引用，而不是“写�
 | PAPP-CF-12 | Workbench 与 CLI 操作同一 Definition/Operation | 看到同状态、同错误、同终态；无入口私有事实 |
 | PAPP-CF-13 | Operation 状态 CAS 后、EventStore 追加前崩溃 | 恢复器重放 outbox；终态事件最终可读且只有一条 |
 | PAPP-CF-14 | EventStore 追加成功、outbox 确认前崩溃 | 重放按 event_id 幂等；sequence 不增加、不重复显示 |
+| PAPP-CF-15 | 取消与 owner-fenced `running/finalize_record` 并发 | 同一 Store 临界区内恰一方获胜；取消先赢则阶段 CAS 零写入，成功提交先赢则返回 `SuccessCommitStarted` 且取消零写入 |
 
 ## 12. AI 分工边界
 
@@ -304,3 +310,4 @@ PEP-0 完成定义是以下制品同时存在且互相引用，而不是“写�
 | 版本 | 变更 |
 |---|---|
 | v0.1 Candidate | 首版：定义 Application 命令/查询、过程对象、状态、事件、错误、Port 操作、跨存储可恢复提交、Conformance 与 AI 实现门槛 |
+| DR-PEP-007 | 增补 Derivation 成功提交与取消线性化；`running/finalize_record` 为不可逆成功提交意图，提交先赢时取消返回 `SuccessCommitStarted` 且零写入 |

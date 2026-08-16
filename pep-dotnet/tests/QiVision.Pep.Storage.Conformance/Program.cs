@@ -19,6 +19,7 @@ var tests = new (string Name, Func<Task> Run)[]
     ("operation_outbox_survives_restart", OperationOutboxSurvivesRestart),
     ("derivation_stage_progress_and_cancel_survive_restart", DerivationStageProgressAndCancelSurviveRestart),
     ("cancel_and_owner_progress_race_preserves_cancellation", CancelAndOwnerProgressRacePreservesCancellation),
+    ("success_commit_and_cancellation_have_one_durable_winner", SuccessCommitAndCancellationHaveOneDurableWinner),
     ("nonterminal_operation_scan_is_stable_across_restart", NonterminalOperationScanIsStableAcrossRestart),
     ("expired_owner_requires_attested_takeover_after_restart", ExpiredOwnerRequiresAttestedTakeoverAfterRestart),
     ("concurrent_takeover_has_one_winner_and_fences_old_owner", ConcurrentTakeoverHasOneWinnerAndFencesOldOwner),
@@ -513,6 +514,70 @@ static async Task CancelAndOwnerProgressRacePreservesCancellation()
                 "Cancellation race changed stage outside the serialized winner order.");
             Assert(outbox.Count == (progressWon ? 2 : 1) && outbox.Select(item => item.Sequence).SequenceEqual(Enumerable.Range(1, outbox.Count).Select(value => (long)value)),
                 "Cancellation race produced a gap, duplicate or leaked outbox event.");
+        }
+    });
+}
+
+static async Task SuccessCommitAndCancellationHaveOneDurableWinner()
+{
+    await InTemporaryRoot(async root =>
+    {
+        for (var iteration = 0; iteration < 12; iteration++)
+        {
+            var operationRoot = Path.Combine(root, iteration.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            var now = new DateTimeOffset(2026, 8, 16, 7, 50, iteration, TimeSpan.Zero);
+            var operation = CreateOperation(DerivationState.Running, DerivationStage.SealCandidate) with { UpdatedUtc = now };
+            var ownerStore = new FileOperationStore(operationRoot, () => now);
+            var apiStore = new FileOperationStore(operationRoot, () => now);
+            await ownerStore.CreateIfAbsentAsync(operation, default);
+            var lease = await ownerStore.TryAcquireOwnerAsync(operation.OperationId, "owner-host", default)
+                ?? throw new InvalidOperationException("Owner acquire failed.");
+            var finalizing = operation with
+            {
+                Stage = DerivationStage.FinalizeRecord,
+                NextEventSequence = 2,
+                UpdatedUtc = now.AddSeconds(1)
+            };
+            var commitTask = ownerStore.CompareExchangeWithOutboxAsync(
+                operation.OperationId,
+                0,
+                finalizing,
+                CreateOutbox(operation.OperationId, 1, "success.commit.started"),
+                OwnerFence.FromLease(lease),
+                default).AsTask();
+            var cancelTask = apiStore.RequestCancellationAsync(
+                operation.OperationId,
+                EventId.New(),
+                now.AddYears(-1),
+                default).AsTask();
+            await Task.WhenAll(commitTask, cancelTask);
+
+            var commitWon = await commitTask;
+            var cancel = await cancelTask;
+            var reopened = new FileOperationStore(operationRoot, () => now);
+            var recovered = await reopened.GetAsync(operation.OperationId, default)
+                ?? throw new InvalidOperationException("Raced Operation disappeared.");
+            var outbox = await reopened.ReadPendingOutboxAsync(operation.OperationId, default);
+            Assert(outbox.Count == 1 && recovered.Version == 1 && recovered.Value.NextEventSequence == 2,
+                "Linearization race produced duplicate writes, versions or outbox events.");
+            if (commitWon)
+            {
+                Assert(cancel.Outcome == DerivationCancelRequestOutcome.SuccessCommitStarted &&
+                       recovered.Value.State == DerivationState.Running &&
+                       recovered.Value.Stage == DerivationStage.FinalizeRecord &&
+                       !recovered.Value.CancelRequested &&
+                       outbox[0].Payload.EventType == "success.commit.started",
+                    "Commit-first race did not return a zero-write SuccessCommitStarted result.");
+            }
+            else
+            {
+                Assert(cancel.Outcome == DerivationCancelRequestOutcome.Requested &&
+                       recovered.Value.State == DerivationState.CancelRequested &&
+                       recovered.Value.Stage == DerivationStage.SealCandidate &&
+                       recovered.Value.CancelRequested &&
+                       outbox[0].Payload.EventType == "operation.cancel_requested",
+                    "Cancel-first race did not fence out success commit intent.");
+            }
         }
     });
 }
