@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>$(QiVisionDevelopmentTargetFramework)</TargetFramework>
+    <RootNamespace>QiVision.Pep.MockBuildRunner</RootNamespace>
+    <AssemblyName>QiVision.Pep.MockBuildRunner</AssemblyName>
+  </PropertyGroup>
+</Project>
