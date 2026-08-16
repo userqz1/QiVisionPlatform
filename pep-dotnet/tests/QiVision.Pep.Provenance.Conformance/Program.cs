@@ -17,7 +17,9 @@ var scenarios = new (string Name, Func<Task> Run)[]
     ("terminal_fact_requirements_are_enforced", TerminalFactRequirementsAreEnforcedAsync),
     ("final_record_must_be_backed_by_accumulated_facts", FinalRecordMustBeBackedByFactsAsync),
     ("incomplete_create_window_is_not_stolen_and_can_be_recovered", IncompleteCreateWindowCanBeRecoveredAsync),
-    ("missing_draft_and_invalid_fact_are_rejected", MissingDraftAndInvalidFactAreRejectedAsync)
+    ("missing_draft_and_invalid_fact_are_rejected", MissingDraftAndInvalidFactAreRejectedAsync),
+    ("draft_recovery_projection_is_strict_and_stable", DraftRecoveryProjectionIsStrictAndStableAsync),
+    ("finalized_recovery_projection_verifies_frozen_hash", FinalizedRecoveryProjectionVerifiesFrozenHashAsync)
 };
 
 var failures = new List<string>();
@@ -239,6 +241,74 @@ static async Task MissingDraftAndInvalidFactAreRejectedAsync()
         provenance.AppendFactAsync(recordId, Fact("terminal", "/record_hash", "\"forbidden\"")).AsTask());
     await ExpectAsync(ProvenanceFailure.InvalidFact, () =>
         provenance.AppendFactAsync(recordId, Fact("pointer", "not-a-pointer", "true")).AsTask());
+}
+
+static async Task DraftRecoveryProjectionIsStrictAndStableAsync()
+{
+    var store = new InMemoryRecordStore();
+    var recordId = new BuildRecordId("br-recovery-draft");
+    var provenance = new BuildRecordProvenance(store);
+    await provenance.CreateDraftAsync(recordId, OperationId.New(), "request-recovery");
+    await provenance.AppendFactAsync(recordId, Fact(
+        "recovery.plan",
+        "/resolved_product_plan",
+        "{\"plan_blob_ref\":\"pep://plan-blobs/one\",\"plan_digest\":\"sha256:" + new string('1', 64) + "\"}"));
+    await provenance.AppendFactAsync(recordId, Fact(
+        "recovery.execution",
+        "/stages/4/facts/execution",
+        "{\"execution_id\":\"execution-1\",\"process_identity\":\"pid:42;start:2026-08-16T04:00:00Z\"}"));
+    await provenance.AppendFactAsync(recordId, Fact(
+        "recovery.candidate",
+        "/candidate_distribution",
+        "{\"candidate_id\":\"candidate-one\",\"distribution_id\":\"distribution-one\"}"));
+
+    var recovered = await new BuildRecordProvenance(store).ReadRecoverySnapshotAsync(recordId)
+        ?? throw new InvalidOperationException("Draft recovery projection returned no Record.");
+    Equal("draft", recovered.RecordState, "recovery state");
+    True(recovered.Outcome is null, "draft recovery invented an outcome");
+    True(recovered.Facts.Select(fact => fact.FactId).SequenceEqual(
+        ["recovery.candidate", "recovery.execution", "recovery.plan"]), "recovery facts are not stably sorted");
+    Equal(
+        "{\"execution_id\":\"execution-1\",\"process_identity\":\"pid:42;start:2026-08-16T04:00:00Z\"}",
+        Encoding.UTF8.GetString(recovered.Facts.Single(fact => fact.FactId == "recovery.execution").CanonicalValueJson.Span),
+        "execution recovery bytes");
+
+    var corruptStore = new InMemoryRecordStore();
+    var corruptId = new BuildRecordId("br-recovery-corrupt");
+    await corruptStore.CreateDraftIfAbsentAsync(corruptId, OperationId.New(), "request-corrupt", default);
+    await corruptStore.AppendFactOnceAsync(
+        corruptId,
+        "provenance.initialization",
+        "{\"kind\":\"initialization\",\"operation_id\":\"op-corrupt\",\"request_digest\":\"request-corrupt\",\"unexpected\":true}",
+        default);
+    await ExpectAsync(ProvenanceFailure.InvalidFinalRecord, () =>
+        new BuildRecordProvenance(corruptStore).ReadRecoverySnapshotAsync(corruptId).AsTask());
+}
+
+static async Task FinalizedRecoveryProjectionVerifiesFrozenHashAsync()
+{
+    var json = await ReadGoldenAsync("build-record.failed.example.json");
+    using var document = JsonDocument.Parse(json);
+    var recordId = new BuildRecordId(document.RootElement.GetProperty("build_record_id").GetString()!);
+    var store = new InMemoryRecordStore();
+    var provenance = new BuildRecordProvenance(store);
+    await provenance.CreateDraftAsync(recordId, OperationId.New(), "request-final-recovery");
+    await AppendGoldenFactsAsync(provenance, recordId, document.RootElement);
+    var finalized = await provenance.FinalizeFailedAsync(recordId, json);
+    var recovered = await new BuildRecordProvenance(store).ReadRecoverySnapshotAsync(recordId)
+        ?? throw new InvalidOperationException("Finalized recovery projection returned no Record.");
+    Equal("finalized", recovered.RecordState, "final recovery state");
+    Equal("failed", recovered.Outcome, "final recovery outcome");
+    Equal(finalized.RecordHash, PepIdentityProjection.ComputeBuildRecordHash(recovered.CanonicalRecordBytes.Span), "final recovery hash");
+    True(recovered.Facts.Count == 0, "Finalized recovery exposed mutable draft facts.");
+
+    var tampered = JsonNode.Parse(json)!.AsObject();
+    tampered["record_hash"] = "sha256:" + new string('0', 64);
+    var corruptStore = new InMemoryRecordStore();
+    await corruptStore.CreateDraftIfAbsentAsync(recordId, OperationId.New(), "request-corrupt-final", default);
+    await corruptStore.FinalizeOnceAsync(recordId, "failed", tampered.ToJsonString(), default);
+    await ExpectAsync(ProvenanceFailure.InvalidFinalRecord, () =>
+        new BuildRecordProvenance(corruptStore).ReadRecoverySnapshotAsync(recordId).AsTask());
 }
 
 static async Task AppendGoldenFactsAsync(BuildRecordProvenance provenance, BuildRecordId recordId, JsonElement root)

@@ -53,6 +53,82 @@ public sealed class FileOperationStore : IOperationStore
             envelope is null ? null : new Versioned<DerivationOperationSnapshot>(envelope.Snapshot, envelope.Version));
     }
 
+    public ValueTask<Page<Versioned<DerivationOperationSnapshot>>> ListNonTerminalAsync(
+        string? cursor,
+        int pageSize,
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(pageSize);
+        var directory = FileStoreOperations.Resolve(_root, "operations");
+        if (!Directory.Exists(directory))
+        {
+            return ValueTask.FromResult(new Page<Versioned<DerivationOperationSnapshot>>([], null));
+        }
+
+        FileStoreOperations.RejectReparsePoint(directory);
+        var ordered = Directory.EnumerateFiles(directory, "*.json", SearchOption.TopDirectoryOnly)
+            .Select(ReadListedEnvelope)
+            .Where(envelope => !envelope.Snapshot.State.IsTerminal())
+            .Select(envelope => new Versioned<DerivationOperationSnapshot>(envelope.Snapshot, envelope.Version))
+            .Where(item => cursor is null || string.CompareOrdinal(item.Value.OperationId.ToString(), cursor) > 0)
+            .OrderBy(item => item.Value.OperationId.ToString(), StringComparer.Ordinal)
+            .Take(checked(pageSize + 1))
+            .ToArray();
+        var page = ordered.Take(pageSize).ToArray();
+        var next = ordered.Length > pageSize ? page[^1].Value.OperationId.ToString() : null;
+        return ValueTask.FromResult(new Page<Versioned<DerivationOperationSnapshot>>(page, next));
+    }
+
+    public async ValueTask<DerivationCancelRequestResult> RequestCancellationAsync(
+        OperationId operationId,
+        EventId eventId,
+        DateTimeOffset requestedUtc,
+        CancellationToken cancellationToken)
+    {
+        RequireUtc(requestedUtc, nameof(requestedUtc));
+        var path = PathFor(operationId);
+        await using var writeLock = await LockAsync(operationId, cancellationToken).ConfigureAwait(false);
+        var envelope = ReadOrNull(operationId);
+        if (envelope is null)
+        {
+            return new DerivationCancelRequestResult(DerivationCancelRequestOutcome.OperationNotFound, null);
+        }
+        if (envelope.Snapshot.State.IsTerminal())
+        {
+            return CancelResult(DerivationCancelRequestOutcome.AlreadyTerminal, envelope);
+        }
+        if (envelope.Snapshot.State == DerivationState.CancelRequested)
+        {
+            return CancelResult(DerivationCancelRequestOutcome.AlreadyRequested, envelope);
+        }
+        if (envelope.Snapshot.State is not (DerivationState.Queued or DerivationState.Running))
+        {
+            throw new InvalidOperationException("Only queued or running derivations can accept cancellation.");
+        }
+        if (envelope.PendingOutbox.Any(item => item.EventId == eventId))
+        {
+            throw new InvalidOperationException($"Event ID '{eventId}' is already used by this Operation.");
+        }
+
+        var current = envelope.Snapshot;
+        var replacement = current with
+        {
+            State = DerivationState.CancelRequested,
+            CancelRequested = true,
+            NextEventSequence = checked(current.NextEventSequence + 1),
+            UpdatedUtc = _utcNow()
+        };
+        envelope = envelope with
+        {
+            Snapshot = replacement,
+            Version = checked(envelope.Version + 1),
+            PendingOutbox = [.. envelope.PendingOutbox, CancellationOutbox(current, eventId, requestedUtc)]
+        };
+        await FileStoreOperations.ReplaceAsync(path, FileStoreOperations.Serialize(envelope), cancellationToken).ConfigureAwait(false);
+        return CancelResult(DerivationCancelRequestOutcome.Requested, envelope);
+    }
+
     public async ValueTask<bool> CompareExchangeWithOutboxAsync(
         OperationId operationId,
         long expectedVersion,
@@ -237,11 +313,10 @@ public sealed class FileOperationStore : IOperationStore
             return null;
         }
         var envelope = FileStoreOperations.Read<Envelope>(path);
-        if (envelope.Snapshot.OperationId != operationId ||
-            envelope.LastOwnerEpoch < (envelope.Owner?.Epoch ?? 0) ||
-            envelope.PendingOutbox is null)
+        envelope = ValidateEnvelope(envelope);
+        if (envelope.Snapshot.OperationId != operationId)
         {
-            throw new InvalidDataException("Operation storage identity or owner epoch is corrupt.");
+            throw new InvalidDataException("Operation storage path and identity disagree.");
         }
         return envelope;
     }
@@ -288,4 +363,64 @@ public sealed class FileOperationStore : IOperationStore
         FileStoreOperations.AcquireLockAsync(
             FileStoreOperations.Resolve(_root, "locks", "operation-" + operationId.Value.ToString("D") + ".lock"),
             cancellationToken);
+
+    private static Envelope ValidateEnvelope(Envelope envelope)
+    {
+        if (envelope.Snapshot.OperationId.Value == Guid.Empty ||
+            envelope.LastOwnerEpoch < (envelope.Owner?.Epoch ?? 0) ||
+            envelope.PendingOutbox is null ||
+            envelope.PendingOutbox.Any(item =>
+                item.OperationKind != OperationKind.Derivation ||
+                !string.Equals(item.OperationId, envelope.Snapshot.OperationId.ToString(), StringComparison.Ordinal)))
+        {
+            throw new InvalidDataException("Operation storage identity, owner epoch or outbox is corrupt.");
+        }
+        return envelope;
+    }
+
+    private static Envelope ReadListedEnvelope(string path)
+    {
+        var fileName = Path.GetFileNameWithoutExtension(path);
+        if (!Guid.TryParseExact(fileName, "D", out var pathIdentity))
+        {
+            throw new InvalidDataException("Operation storage file name is not a canonical Operation identity.");
+        }
+        var envelope = ValidateEnvelope(FileStoreOperations.Read<Envelope>(path));
+        if (envelope.Snapshot.OperationId.Value != pathIdentity)
+        {
+            throw new InvalidDataException("Operation storage file name and content identity disagree.");
+        }
+        return envelope;
+    }
+
+    private static DerivationCancelRequestResult CancelResult(
+        DerivationCancelRequestOutcome outcome,
+        Envelope envelope) =>
+        new(outcome, new Versioned<DerivationOperationSnapshot>(envelope.Snapshot, envelope.Version));
+
+    private static OutboxEvent CancellationOutbox(
+        DerivationOperationSnapshot current,
+        EventId eventId,
+        DateTimeOffset requestedUtc) =>
+        new(new OperationEvent(
+            eventId,
+            OperationKind.Derivation,
+            current.OperationId.ToString(),
+            current.NextEventSequence,
+            "operation.cancel_requested",
+            requestedUtc,
+            current.Stage,
+            "cancel_requested",
+            null,
+            null,
+            [],
+            null));
+
+    private static void RequireUtc(DateTimeOffset value, string parameterName)
+    {
+        if (value.Offset != TimeSpan.Zero)
+        {
+            throw new ArgumentException("Cancellation audit time must be UTC.", parameterName);
+        }
+    }
 }

@@ -17,6 +17,9 @@ var tests = new (string Name, Func<Task> Run)[]
     ("release_writer_fence_and_binding_survive_restart", ReleaseWriterFenceAndBindingSurviveRestart),
     ("concurrent_file_infrastructure_has_single_winners", ConcurrentFileInfrastructureHasSingleWinners),
     ("operation_outbox_survives_restart", OperationOutboxSurvivesRestart),
+    ("derivation_stage_progress_and_cancel_survive_restart", DerivationStageProgressAndCancelSurviveRestart),
+    ("cancel_and_owner_progress_race_preserves_cancellation", CancelAndOwnerProgressRacePreservesCancellation),
+    ("nonterminal_operation_scan_is_stable_across_restart", NonterminalOperationScanIsStableAcrossRestart),
     ("expired_owner_requires_attested_takeover_after_restart", ExpiredOwnerRequiresAttestedTakeoverAfterRestart),
     ("concurrent_takeover_has_one_winner_and_fences_old_owner", ConcurrentTakeoverHasOneWinnerAndFencesOldOwner),
     ("process_lost_closes_candidate_record_and_operation", ProcessLostClosesCandidateRecordAndOperation)
@@ -378,6 +381,139 @@ static async Task OperationOutboxSurvivesRestart()
         Assert((await reopened.ReadPendingOutboxAsync(operation.OperationId, default)).Single().EventId == outbox.EventId, "Outbox did not persist.");
         Assert(await reopened.AcknowledgeOutboxAsync(operation.OperationId, outbox.EventId, default), "Outbox ack failed.");
         Assert((await new FileOperationStore(root).ReadPendingOutboxAsync(operation.OperationId, default)).Count == 0, "Outbox ack did not persist.");
+    });
+}
+
+static async Task DerivationStageProgressAndCancelSurviveRestart()
+{
+    await InTemporaryRoot(async root =>
+    {
+        var now = new DateTimeOffset(2026, 8, 16, 4, 15, 0, TimeSpan.Zero);
+        var operation = CreateOperation(DerivationState.Running, DerivationStage.Validate) with { UpdatedUtc = now };
+        var store = new FileOperationStore(root, () => now);
+        await store.CreateIfAbsentAsync(operation, default);
+        var lease = await store.TryAcquireOwnerAsync(operation.OperationId, "host-a", default)
+            ?? throw new InvalidOperationException("Owner acquire failed.");
+        var resolve = operation with { Stage = DerivationStage.Resolve, NextEventSequence = 2 };
+        Assert(await store.CompareExchangeWithOutboxAsync(
+            operation.OperationId,
+            0,
+            resolve,
+            CreateOutbox(operation.OperationId, 1, "stage.resolve"),
+            OwnerFence.FromLease(lease),
+            default), "Running stage progress was rejected.");
+
+        var auditTime = now.AddMinutes(-10);
+        var eventId = EventId.New();
+        var canceled = await new FileOperationStore(root, () => now).RequestCancellationAsync(
+            operation.OperationId,
+            eventId,
+            auditTime,
+            default);
+        Assert(canceled.Outcome == DerivationCancelRequestOutcome.Requested &&
+               canceled.Operation?.Value.State == DerivationState.CancelRequested &&
+               canceled.Operation.Value.Stage == DerivationStage.Resolve &&
+               canceled.Operation.Value.UpdatedUtc == now,
+            "Cross-instance cancellation did not preserve stage or Store time.");
+        var reopened = new FileOperationStore(root, () => now);
+        var stored = await reopened.GetAsync(operation.OperationId, default);
+        var outbox = await reopened.ReadPendingOutboxAsync(operation.OperationId, default);
+        Assert(stored?.Value.State == DerivationState.CancelRequested && stored.Version == 2,
+            "Cancellation did not survive restart.");
+        Assert(outbox.Count == 2 && outbox[1].EventId == eventId && outbox[1].Payload.OccurredUtc == auditTime,
+            "Cancellation audit event did not survive restart.");
+        var replay = await reopened.RequestCancellationAsync(operation.OperationId, EventId.New(), now, default);
+        Assert(replay.Outcome == DerivationCancelRequestOutcome.AlreadyRequested && replay.Operation?.Version == 2,
+            "Cancellation replay changed durable state.");
+    });
+}
+
+static async Task NonterminalOperationScanIsStableAcrossRestart()
+{
+    await InTemporaryRoot(async root =>
+    {
+        var store = new FileOperationStore(root);
+        var first = CreateOperation(DerivationState.Queued, DerivationStage.Initialize) with
+        {
+            OperationId = new OperationId(Guid.Parse("00000000-0000-0000-0000-000000000001")),
+            BuildRecordId = new BuildRecordId("record-scan-1")
+        };
+        var second = first with
+        {
+            OperationId = new OperationId(Guid.Parse("00000000-0000-0000-0000-000000000002")),
+            BuildRecordId = new BuildRecordId("record-scan-2")
+        };
+        var terminal = first with
+        {
+            OperationId = new OperationId(Guid.Parse("00000000-0000-0000-0000-000000000003")),
+            BuildRecordId = new BuildRecordId("record-scan-3"),
+            State = DerivationState.Failed
+        };
+        await store.CreateIfAbsentAsync(second, default);
+        await store.CreateIfAbsentAsync(terminal, default);
+        await store.CreateIfAbsentAsync(first, default);
+
+        var reopened = new FileOperationStore(root);
+        var page1 = await reopened.ListNonTerminalAsync(null, 1, default);
+        var page2 = await new FileOperationStore(root).ListNonTerminalAsync(page1.NextCursor, 1, default);
+        Assert(page1.Items.Single().Value.OperationId == first.OperationId && page1.NextCursor == first.OperationId.ToString(),
+            "First recovery scan page is unstable.");
+        Assert(page2.Items.Single().Value.OperationId == second.OperationId && page2.NextCursor is null,
+            "Recovery scan repeated, skipped or included terminal state.");
+        Assert(await reopened.GetOwnerAsync(first.OperationId, default) is null &&
+               await reopened.GetOwnerAsync(second.OperationId, default) is null,
+            "Recovery scan acquired an owner.");
+        var operationsDirectory = Path.Combine(root, "operations");
+        File.Copy(
+            Path.Combine(operationsDirectory, first.OperationId.Value.ToString("D") + ".json"),
+            Path.Combine(operationsDirectory, "00000000-0000-0000-0000-000000000004.json"));
+        await ExpectAsync<InvalidDataException>(() =>
+            new FileOperationStore(root).ListNonTerminalAsync(null, 10, default).AsTask());
+    });
+}
+
+static async Task CancelAndOwnerProgressRacePreservesCancellation()
+{
+    await InTemporaryRoot(async root =>
+    {
+        for (var iteration = 0; iteration < 8; iteration++)
+        {
+            var operationRoot = Path.Combine(root, iteration.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            var now = new DateTimeOffset(2026, 8, 16, 4, 30, iteration, TimeSpan.Zero);
+            var operation = CreateOperation(DerivationState.Running, DerivationStage.Validate) with { UpdatedUtc = now };
+            var ownerStore = new FileOperationStore(operationRoot, () => now);
+            var apiStore = new FileOperationStore(operationRoot, () => now);
+            await ownerStore.CreateIfAbsentAsync(operation, default);
+            var lease = await ownerStore.TryAcquireOwnerAsync(operation.OperationId, "owner-host", default)
+                ?? throw new InvalidOperationException("Owner acquire failed.");
+            var progress = operation with { Stage = DerivationStage.Resolve, NextEventSequence = 2, UpdatedUtc = now };
+            var progressEvent = CreateOutbox(operation.OperationId, 1, "stage.resolve");
+            var cancelEventId = EventId.New();
+            var progressTask = ownerStore.CompareExchangeWithOutboxAsync(
+                operation.OperationId,
+                0,
+                progress,
+                progressEvent,
+                OwnerFence.FromLease(lease),
+                default).AsTask();
+            var cancelTask = apiStore.RequestCancellationAsync(
+                operation.OperationId,
+                cancelEventId,
+                now,
+                default).AsTask();
+            await Task.WhenAll(progressTask, cancelTask);
+            var progressWon = await progressTask;
+            var cancel = await cancelTask;
+            var recovered = await new FileOperationStore(operationRoot, () => now).GetAsync(operation.OperationId, default)
+                ?? throw new InvalidOperationException("Raced Operation disappeared.");
+            var outbox = await ownerStore.ReadPendingOutboxAsync(operation.OperationId, default);
+            Assert(cancel.Outcome == DerivationCancelRequestOutcome.Requested && recovered.Value.State == DerivationState.CancelRequested,
+                "Owner progress race lost the durable cancellation request.");
+            Assert(recovered.Value.Stage == (progressWon ? DerivationStage.Resolve : DerivationStage.Validate),
+                "Cancellation race changed stage outside the serialized winner order.");
+            Assert(outbox.Count == (progressWon ? 2 : 1) && outbox.Select(item => item.Sequence).SequenceEqual(Enumerable.Range(1, outbox.Count).Select(value => (long)value)),
+                "Cancellation race produced a gap, duplicate or leaked outbox event.");
+        }
     });
 }
 

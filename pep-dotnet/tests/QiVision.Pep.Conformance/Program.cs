@@ -58,6 +58,9 @@ var tests = new (string Name, Func<Task> Run)[]
     ("build_stage_takeover_requires_executor_exit_attestation", BuildStageTakeoverRequiresExecutorExitAttestation),
     ("owner_renew_and_release_results_are_distinguishable", OwnerRenewAndReleaseResultsAreDistinguishable),
     ("ownerless_cas_is_only_initializing_to_queued", OwnerlessCasIsOnlyInitializingToQueued),
+    ("running_stage_progress_is_fenced_and_monotonic", RunningStageProgressIsFencedAndMonotonic),
+    ("cancellation_request_is_durable_limited_and_idempotent", CancellationRequestIsDurableLimitedAndIdempotent),
+    ("nonterminal_listing_is_stable_and_read_only", NonterminalListingIsStableAndReadOnly),
     ("candidate_content_result_enforces_valid_combinations", CandidateContentResultEnforcesValidCombinations),
     ("sealed_candidate_content_is_readable_until_quarantined", SealedCandidateContentIsReadableUntilQuarantined),
     ("staging_artifacts_are_immutable_verified_and_quarantinable", StagingArtifactsAreImmutableVerifiedAndQuarantinable),
@@ -758,6 +761,116 @@ static async Task OwnerlessCasIsOnlyInitializingToQueued()
         null,
         default), "Ownerless CAS escaped the single bootstrap exception.");
     Assert((await store.ReadPendingOutboxAsync(initializing.OperationId, default)).Count == 1, "Rejected ownerless CAS changed outbox state.");
+}
+
+static async Task RunningStageProgressIsFencedAndMonotonic()
+{
+    var store = new InMemoryOperationStore();
+    var running = CreateOperation(DerivationState.Running, DerivationStage.Validate);
+    await store.CreateIfAbsentAsync(running, default);
+    var lease = await store.TryAcquireOwnerAsync(running.OperationId, "pipeline-host", default)
+        ?? throw new InvalidOperationException("Pipeline owner was not acquired.");
+    var resolve = running with { Stage = DerivationStage.Resolve, NextEventSequence = 2 };
+    Assert(await store.CompareExchangeWithOutboxAsync(
+        running.OperationId, 0, resolve, CreateOutbox(running.OperationId, 1, "stage.resolve"), OwnerFence.FromLease(lease), default),
+        "Running Operation could not advance its stage.");
+    var progress = resolve with { NextEventSequence = 3 };
+    Assert(await store.CompareExchangeWithOutboxAsync(
+        running.OperationId, 1, progress, CreateOutbox(running.OperationId, 2, "stage.resolve.progress"), OwnerFence.FromLease(lease), default),
+        "Fenced same-stage progress event was rejected.");
+    var regression = progress with { Stage = DerivationStage.Validate, NextEventSequence = 4 };
+    Assert(!await store.CompareExchangeWithOutboxAsync(
+        running.OperationId, 2, regression, CreateOutbox(running.OperationId, 3, "stage.regression"), OwnerFence.FromLease(lease), default),
+        "Running Operation regressed its stage.");
+    var materialize = progress with { Stage = DerivationStage.Materialize, NextEventSequence = 4 };
+    Assert(!await store.CompareExchangeWithOutboxAsync(
+        running.OperationId, 2, materialize, CreateOutbox(running.OperationId, 3, "stage.materialize"), new OwnerFence("wrong", lease.Epoch), default),
+        "Stage progress bypassed owner fencing.");
+    Assert((await store.ReadPendingOutboxAsync(running.OperationId, default)).Count == 2, "Rejected progress leaked an outbox event.");
+}
+
+static async Task CancellationRequestIsDurableLimitedAndIdempotent()
+{
+    var now = new DateTimeOffset(2026, 8, 16, 4, 0, 0, TimeSpan.Zero);
+    var store = new InMemoryOperationStore(() => now);
+    var running = CreateOperation(DerivationState.Running, DerivationStage.Build) with { UpdatedUtc = now };
+    await store.CreateIfAbsentAsync(running, default);
+    var lease = await store.TryAcquireOwnerAsync(running.OperationId, "pipeline-host", default)
+        ?? throw new InvalidOperationException("Pipeline owner was not acquired.");
+    var auditTime = now.AddMinutes(-5);
+    var eventId = EventId.New();
+    var requested = await store.RequestCancellationAsync(running.OperationId, eventId, auditTime, default);
+    var requestedOperation = requested.Operation ?? throw new InvalidOperationException("Cancellation returned no Operation.");
+    Assert(requested.Outcome == DerivationCancelRequestOutcome.Requested &&
+           requestedOperation.Value.State == DerivationState.CancelRequested &&
+           requestedOperation.Value.Stage == DerivationStage.Build &&
+           requestedOperation.Value.CancelRequested,
+        "Cancellation did not durably narrow the Operation state.");
+    Assert(requestedOperation.Value.UpdatedUtc == now, "Caller audit time was used as Store operational time.");
+    var pending = await store.ReadPendingOutboxAsync(running.OperationId, default);
+    Assert(pending.Count == 1 && pending[0].Payload.OccurredUtc == auditTime && pending[0].EventId == eventId,
+        "Cancellation audit event was not atomically persisted.");
+
+    var replay = await store.RequestCancellationAsync(running.OperationId, EventId.New(), now, default);
+    Assert(replay.Outcome == DerivationCancelRequestOutcome.AlreadyRequested && replay.Operation?.Version == 1,
+        "Repeated cancellation was not a zero-write idempotent result.");
+    Assert(!await store.CompareExchangeWithOutboxAsync(
+        running.OperationId, 0, running with { Stage = DerivationStage.Package, NextEventSequence = 2 },
+        CreateOutbox(running.OperationId, 1, "stale-owner-progress"), OwnerFence.FromLease(lease), default),
+        "Owner progress CAS ignored the cancellation version change.");
+    var canceled = requestedOperation.Value with
+    {
+        State = DerivationState.Canceled,
+        Stage = DerivationStage.FinalizeRecord,
+        NextEventSequence = 3,
+        UpdatedUtc = now.AddSeconds(1)
+    };
+    Assert(await store.CompareExchangeWithOutboxAsync(
+        running.OperationId, 1, canceled, CreateOutbox(running.OperationId, 2, "operation.canceled"), OwnerFence.FromLease(lease), default),
+        "Owner could not close a confirmed cancellation.");
+    var terminal = await store.RequestCancellationAsync(running.OperationId, EventId.New(), now, default);
+    Assert(terminal.Outcome == DerivationCancelRequestOutcome.AlreadyTerminal && terminal.Operation?.Version == 2,
+        "Terminal cancellation request was not a zero-write result.");
+
+    var missing = await store.RequestCancellationAsync(OperationId.New(), EventId.New(), now, default);
+    Assert(missing.Outcome == DerivationCancelRequestOutcome.OperationNotFound && missing.Operation is null,
+        "Missing Operation cancellation outcome is ambiguous.");
+    Expect<ArgumentException>(() => _ = new DerivationCancelRequestResult(DerivationCancelRequestOutcome.Requested, null));
+    Expect<ArgumentException>(() => _ = new DerivationCancelRequestResult(
+        DerivationCancelRequestOutcome.OperationNotFound,
+        new Versioned<DerivationOperationSnapshot>(running, 0)));
+}
+
+static async Task NonterminalListingIsStableAndReadOnly()
+{
+    var store = new InMemoryOperationStore();
+    var first = CreateOperation(DerivationState.Queued, DerivationStage.Initialize) with
+    {
+        OperationId = new OperationId(Guid.Parse("00000000-0000-0000-0000-000000000001"))
+    };
+    var second = first with
+    {
+        OperationId = new OperationId(Guid.Parse("00000000-0000-0000-0000-000000000002")),
+        BuildRecordId = new BuildRecordId("record-list-2")
+    };
+    var terminal = first with
+    {
+        OperationId = new OperationId(Guid.Parse("00000000-0000-0000-0000-000000000003")),
+        BuildRecordId = new BuildRecordId("record-list-3"),
+        State = DerivationState.Failed
+    };
+    await store.CreateIfAbsentAsync(second, default);
+    await store.CreateIfAbsentAsync(terminal, default);
+    await store.CreateIfAbsentAsync(first, default);
+
+    var page1 = await store.ListNonTerminalAsync(null, 1, default);
+    var page2 = await store.ListNonTerminalAsync(page1.NextCursor, 1, default);
+    Assert(page1.Items.Single().Value.OperationId == first.OperationId && page1.NextCursor == first.OperationId.ToString(),
+        "First nonterminal page was not stable.");
+    Assert(page2.Items.Single().Value.OperationId == second.OperationId && page2.NextCursor is null,
+        "Nonterminal cursor repeated, skipped or included a terminal Operation.");
+    Assert(await store.GetOwnerAsync(first.OperationId, default) is null && await store.GetOwnerAsync(second.OperationId, default) is null,
+        "Read-only listing acquired or renewed an owner.");
 }
 
 static Task CandidateContentResultEnforcesValidCombinations()
