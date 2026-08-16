@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>$(QiVisionDevelopmentTargetFramework)</TargetFramework>
+    <RootNamespace>QiVision.Pep.Publish</RootNamespace>
+    <AssemblyName>QiVision.Pep.Publish</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../QiVision.Pep.Contracts/QiVision.Pep.Contracts.csproj" />
+    <ProjectReference Include="../QiVision.Pep.Domain/QiVision.Pep.Domain.csproj" />
+    <ProjectReference Include="../QiVision.Pep.Package/QiVision.Pep.Package.csproj" />
+  </ItemGroup>
+</Project>

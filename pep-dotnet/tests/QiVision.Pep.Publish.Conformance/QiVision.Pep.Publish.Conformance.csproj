@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>$(QiVisionDevelopmentTargetFramework)</TargetFramework>
+    <RootNamespace>QiVision.Pep.Publish.Conformance</RootNamespace>
+    <AssemblyName>QiVision.Pep.Publish.Conformance</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/QiVision.Pep.Contracts/QiVision.Pep.Contracts.csproj" />
+    <ProjectReference Include="../../src/QiVision.Pep.Domain/QiVision.Pep.Domain.csproj" />
+    <ProjectReference Include="../../src/QiVision.Pep.Package/QiVision.Pep.Package.csproj" />
+    <ProjectReference Include="../../src/QiVision.Pep.Publish/QiVision.Pep.Publish.csproj" />
+    <ProjectReference Include="../../testing/QiVision.Pep.Testing/QiVision.Pep.Testing.csproj" />
+  </ItemGroup>
+</Project>
