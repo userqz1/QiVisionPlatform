@@ -102,6 +102,11 @@ public sealed class FileOperationStore : IOperationStore
         {
             return CancelResult(DerivationCancelRequestOutcome.AlreadyRequested, envelope);
         }
+        if (envelope.Snapshot.State == DerivationState.Running &&
+            envelope.Snapshot.Stage == DerivationStage.FinalizeRecord)
+        {
+            return CancelResult(DerivationCancelRequestOutcome.SuccessCommitStarted, envelope);
+        }
         if (envelope.Snapshot.State is not (DerivationState.Queued or DerivationState.Running))
         {
             throw new InvalidOperationException("Only queued or running derivations can accept cancellation.");

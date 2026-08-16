@@ -47,6 +47,7 @@ public enum DerivationCancelRequestOutcome
 {
     Requested,
     AlreadyRequested,
+    SuccessCommitStarted,
     OperationNotFound,
     AlreadyTerminal
 }

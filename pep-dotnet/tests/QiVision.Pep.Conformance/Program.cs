@@ -60,6 +60,7 @@ var tests = new (string Name, Func<Task> Run)[]
     ("ownerless_cas_is_only_initializing_to_queued", OwnerlessCasIsOnlyInitializingToQueued),
     ("running_stage_progress_is_fenced_and_monotonic", RunningStageProgressIsFencedAndMonotonic),
     ("cancellation_request_is_durable_limited_and_idempotent", CancellationRequestIsDurableLimitedAndIdempotent),
+    ("success_commit_and_cancellation_are_linearized", SuccessCommitAndCancellationAreLinearized),
     ("nonterminal_listing_is_stable_and_read_only", NonterminalListingIsStableAndReadOnly),
     ("candidate_content_result_enforces_valid_combinations", CandidateContentResultEnforcesValidCombinations),
     ("sealed_candidate_content_is_readable_until_quarantined", SealedCandidateContentIsReadableUntilQuarantined),
@@ -839,6 +840,67 @@ static async Task CancellationRequestIsDurableLimitedAndIdempotent()
     Expect<ArgumentException>(() => _ = new DerivationCancelRequestResult(
         DerivationCancelRequestOutcome.OperationNotFound,
         new Versioned<DerivationOperationSnapshot>(running, 0)));
+}
+
+static async Task SuccessCommitAndCancellationAreLinearized()
+{
+    var now = new DateTimeOffset(2026, 8, 16, 7, 50, 52, TimeSpan.Zero);
+
+    var commitFirstStore = new InMemoryOperationStore(() => now);
+    var commitFirst = CreateOperation(DerivationState.Running, DerivationStage.SealCandidate) with { UpdatedUtc = now };
+    await commitFirstStore.CreateIfAbsentAsync(commitFirst, default);
+    var commitLease = await commitFirstStore.TryAcquireOwnerAsync(commitFirst.OperationId, "pipeline-host", default)
+        ?? throw new InvalidOperationException("Pipeline owner was not acquired.");
+    var finalizing = commitFirst with
+    {
+        Stage = DerivationStage.FinalizeRecord,
+        NextEventSequence = 2,
+        UpdatedUtc = now.AddSeconds(1)
+    };
+    Assert(await commitFirstStore.CompareExchangeWithOutboxAsync(
+        commitFirst.OperationId,
+        0,
+        finalizing,
+        CreateOutbox(commitFirst.OperationId, 1, "success.commit.started"),
+        OwnerFence.FromLease(commitLease),
+        default), "Success commit intent was not persisted.");
+    var beforeCancel = await commitFirstStore.GetAsync(commitFirst.OperationId, default)
+        ?? throw new InvalidOperationException("Finalizing Operation disappeared.");
+    var outboxBeforeCancel = await commitFirstStore.ReadPendingOutboxAsync(commitFirst.OperationId, default);
+    var commitWon = await commitFirstStore.RequestCancellationAsync(
+        commitFirst.OperationId,
+        EventId.New(),
+        now.AddYears(-1),
+        default);
+    var afterCancel = await commitFirstStore.GetAsync(commitFirst.OperationId, default)
+        ?? throw new InvalidOperationException("Finalizing Operation disappeared after cancellation.");
+    var outboxAfterCancel = await commitFirstStore.ReadPendingOutboxAsync(commitFirst.OperationId, default);
+    Assert(commitWon.Outcome == DerivationCancelRequestOutcome.SuccessCommitStarted &&
+           commitWon.Operation == beforeCancel &&
+           afterCancel == beforeCancel,
+        "Cancellation rewrote a success commit already in progress.");
+    Assert(outboxAfterCancel.SequenceEqual(outboxBeforeCancel),
+        "SuccessCommitStarted emitted a cancellation event or changed the outbox.");
+
+    var cancelFirstStore = new InMemoryOperationStore(() => now);
+    var cancelFirst = CreateOperation(DerivationState.Running, DerivationStage.SealCandidate) with { UpdatedUtc = now };
+    await cancelFirstStore.CreateIfAbsentAsync(cancelFirst, default);
+    var cancelLease = await cancelFirstStore.TryAcquireOwnerAsync(cancelFirst.OperationId, "pipeline-host", default)
+        ?? throw new InvalidOperationException("Pipeline owner was not acquired.");
+    var cancelWon = await cancelFirstStore.RequestCancellationAsync(cancelFirst.OperationId, EventId.New(), now, default);
+    Assert(cancelWon.Outcome == DerivationCancelRequestOutcome.Requested, "Cancellation did not win before success commit intent.");
+    Assert(!await cancelFirstStore.CompareExchangeWithOutboxAsync(
+        cancelFirst.OperationId,
+        0,
+        cancelFirst with { Stage = DerivationStage.FinalizeRecord, NextEventSequence = 2 },
+        CreateOutbox(cancelFirst.OperationId, 1, "success.commit.started"),
+        OwnerFence.FromLease(cancelLease),
+        default), "Success commit bypassed an accepted cancellation.");
+    var canceledOutbox = await cancelFirstStore.ReadPendingOutboxAsync(cancelFirst.OperationId, default);
+    Assert(canceledOutbox.Count == 1 && canceledOutbox[0].Payload.State == "cancel_requested",
+        "Rejected success commit leaked an outbox event.");
+    Assert(!OperationStateMachine.CanTransition(DerivationState.CancelRequested, DerivationState.Succeeded),
+        "Success linearization accidentally enabled cancel_requested -> succeeded.");
 }
 
 static async Task NonterminalListingIsStableAndReadOnly()

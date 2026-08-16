@@ -2,7 +2,7 @@
 
 | 项目 | 内容 |
 |---|---|
-| 状态 | **候选；待独立 Reviewer 与 Human Architecture Owner 批准** |
+| 状态 | **Human Architecture Owner 已批准；Contract Editor 实施完成，待独立有限复审** |
 | Builder | Codex（本卡唯一写者） |
 | 基线 | `main@4f30864a594c02f5c85587dffda7dc07188e0609` |
 | 性质 | PEP3-D 实现中发现的最小公共面修订；本卡不实现 F-PIPELINE |
@@ -94,3 +94,11 @@ Human Approval 后由单一 Contract Editor：
 - 不修改 Candidate、Package、Publish、Release、身份投影、Manifest 或 Golden；
 - 不批准 PEP3-E、Workbench 行为实现或 PublishOperation 后台扫描。
 
+## 6. Contract Editor 实施记录
+
+- 批准输入：`20b47352543af449e93f82eb157141a66bf0092c`；批准记录见 `DR-PEP-007`。
+- `DerivationCancelRequestOutcome` 仅 additive 增加 `SuccessCommitStarted`；Error Registry 零变更。
+- 内存与文件 Store 都在既有原子临界区内对 `running/finalize_record` 返回当前快照，不写 state/version/sequence/outbox，不消费 `requestedUtc`。
+- 新增内存确定性双顺序测试与文件 Store 双 Host 并发测试；同时保留 `cancel_requested → succeeded` 负向断言。
+- Release 整体构建 `0 warning / 0 error`；13 套件合计 `162/162 PASS`；`dotnet format --verify-no-changes` PASS；`git diff --check` PASS。
+- 本卡未实现 F-PIPELINE；崩溃窗口、sealed Candidate/fact 前置和 canceled 后 quarantine 由恢复 F-PIPELINE 时按已批准语义落地并审查。

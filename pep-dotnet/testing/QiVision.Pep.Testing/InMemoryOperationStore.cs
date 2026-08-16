@@ -93,6 +93,12 @@ public sealed class InMemoryOperationStore(
                 return ValueTask.FromResult(CancelResult(DerivationCancelRequestOutcome.AlreadyRequested, entry));
             }
 
+            if (entry.Snapshot.State == DerivationState.Running &&
+                entry.Snapshot.Stage == DerivationStage.FinalizeRecord)
+            {
+                return ValueTask.FromResult(CancelResult(DerivationCancelRequestOutcome.SuccessCommitStarted, entry));
+            }
+
             if (entry.Snapshot.State is not (DerivationState.Queued or DerivationState.Running))
             {
                 throw new InvalidOperationException("Only queued or running derivations can accept cancellation.");
