@@ -44,6 +44,81 @@ public sealed class InMemoryOperationStore(
         }
     }
 
+    public ValueTask<Page<Versioned<DerivationOperationSnapshot>>> ListNonTerminalAsync(
+        string? cursor,
+        int pageSize,
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(pageSize);
+        lock (_gate)
+        {
+            var ordered = _entries.Values
+                .Where(entry => !entry.Snapshot.State.IsTerminal())
+                .Select(entry => new Versioned<DerivationOperationSnapshot>(entry.Snapshot, entry.Version))
+                .Where(item => cursor is null || string.CompareOrdinal(item.Value.OperationId.ToString(), cursor) > 0)
+                .OrderBy(item => item.Value.OperationId.ToString(), StringComparer.Ordinal)
+                .Take(checked(pageSize + 1))
+                .ToArray();
+            var page = ordered.Take(pageSize).ToArray();
+            var next = ordered.Length > pageSize ? page[^1].Value.OperationId.ToString() : null;
+            return ValueTask.FromResult(new Page<Versioned<DerivationOperationSnapshot>>(page, next));
+        }
+    }
+
+    public ValueTask<DerivationCancelRequestResult> RequestCancellationAsync(
+        OperationId operationId,
+        EventId eventId,
+        DateTimeOffset requestedUtc,
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        RequireUtc(requestedUtc, nameof(requestedUtc));
+        lock (_gate)
+        {
+            if (!_entries.TryGetValue(operationId, out var entry))
+            {
+                return ValueTask.FromResult(new DerivationCancelRequestResult(
+                    DerivationCancelRequestOutcome.OperationNotFound,
+                    null));
+            }
+
+            if (entry.Snapshot.State.IsTerminal())
+            {
+                return ValueTask.FromResult(CancelResult(DerivationCancelRequestOutcome.AlreadyTerminal, entry));
+            }
+
+            if (entry.Snapshot.State == DerivationState.CancelRequested)
+            {
+                return ValueTask.FromResult(CancelResult(DerivationCancelRequestOutcome.AlreadyRequested, entry));
+            }
+
+            if (entry.Snapshot.State is not (DerivationState.Queued or DerivationState.Running))
+            {
+                throw new InvalidOperationException("Only queued or running derivations can accept cancellation.");
+            }
+            if (entry.PendingOutbox.ContainsKey(eventId))
+            {
+                throw new InvalidOperationException($"Event ID '{eventId}' is already used by this Operation.");
+            }
+
+            var now = _utcNow();
+            var current = entry.Snapshot;
+            var replacement = current with
+            {
+                State = DerivationState.CancelRequested,
+                CancelRequested = true,
+                NextEventSequence = checked(current.NextEventSequence + 1),
+                UpdatedUtc = now
+            };
+            var outbox = CancellationOutbox(current, eventId, requestedUtc);
+            entry.Snapshot = replacement;
+            entry.Version++;
+            entry.PendingOutbox.Add(eventId, outbox);
+            return ValueTask.FromResult(CancelResult(DerivationCancelRequestOutcome.Requested, entry));
+        }
+    }
+
     public ValueTask<bool> CompareExchangeWithOutboxAsync(
         OperationId operationId,
         long expectedVersion,
@@ -252,4 +327,35 @@ public sealed class InMemoryOperationStore(
         stage < DerivationStage.Build
             ? attestation is PreBuildNoExecutorAttestation or ExecutorConfirmedExitedAttestation
             : attestation is ExecutorConfirmedExitedAttestation;
+
+    private static DerivationCancelRequestResult CancelResult(
+        DerivationCancelRequestOutcome outcome,
+        Entry entry) =>
+        new(outcome, new Versioned<DerivationOperationSnapshot>(entry.Snapshot, entry.Version));
+
+    private static OutboxEvent CancellationOutbox(
+        DerivationOperationSnapshot current,
+        EventId eventId,
+        DateTimeOffset requestedUtc) =>
+        new(new OperationEvent(
+            eventId,
+            OperationKind.Derivation,
+            current.OperationId.ToString(),
+            current.NextEventSequence,
+            "operation.cancel_requested",
+            requestedUtc,
+            current.Stage,
+            "cancel_requested",
+            null,
+            null,
+            [],
+            null));
+
+    private static void RequireUtc(DateTimeOffset value, string parameterName)
+    {
+        if (value.Offset != TimeSpan.Zero)
+        {
+            throw new ArgumentException("Cancellation audit time must be UTC.", parameterName);
+        }
+    }
 }

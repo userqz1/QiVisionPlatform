@@ -52,7 +52,7 @@ public static class OperationStateMachine
     {
         (DerivationState.Initializing, DerivationState.Queued or DerivationState.Failed) => true,
         (DerivationState.Queued, DerivationState.Running or DerivationState.CancelRequested or DerivationState.Failed) => true,
-        (DerivationState.Running, DerivationState.CancelRequested or DerivationState.Succeeded or DerivationState.Failed) => true,
+        (DerivationState.Running, DerivationState.Running or DerivationState.CancelRequested or DerivationState.Succeeded or DerivationState.Failed) => true,
         (DerivationState.CancelRequested, DerivationState.Canceled or DerivationState.Failed) => true,
         _ => false
     };

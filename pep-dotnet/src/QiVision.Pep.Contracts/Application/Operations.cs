@@ -43,6 +43,38 @@ public sealed record DerivationOperationSnapshot(
     long NextEventSequence,
     DateTimeOffset UpdatedUtc);
 
+public enum DerivationCancelRequestOutcome
+{
+    Requested,
+    AlreadyRequested,
+    OperationNotFound,
+    AlreadyTerminal
+}
+
+public sealed record DerivationCancelRequestResult
+{
+    public DerivationCancelRequestResult(
+        DerivationCancelRequestOutcome outcome,
+        Versioned<DerivationOperationSnapshot>? operation)
+    {
+        if (!Enum.IsDefined(outcome))
+        {
+            throw new ArgumentOutOfRangeException(nameof(outcome), outcome, "Unknown derivation cancellation outcome.");
+        }
+
+        if ((outcome == DerivationCancelRequestOutcome.OperationNotFound) != (operation is null))
+        {
+            throw new ArgumentException("Only OperationNotFound forbids an Operation snapshot.", nameof(operation));
+        }
+
+        Outcome = outcome;
+        Operation = operation;
+    }
+
+    public DerivationCancelRequestOutcome Outcome { get; }
+    public Versioned<DerivationOperationSnapshot>? Operation { get; }
+}
+
 public sealed record PublishOperationSnapshot(
     PublishOperationId OperationId,
     PublicationId PublicationId,

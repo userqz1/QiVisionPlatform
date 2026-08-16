@@ -3,12 +3,12 @@
 | 项目 | 内容 |
 |---|---|
 | Decision Record ID | `DR-PEP-006` |
-| Status | **DRAFT · NOT APPROVED** |
+| Status | **APPROVED** |
 | Decision scope | F-PIPELINE 开工前的阶段推进、非终态扫描、持久化取消与 Provenance 只读恢复投影 |
-| Human Approver | `<待人类填写>` |
-| Approver role | `<待人类填写>` |
-| Decided at | `<待人类填写 UTC>` |
-| Approval input | `<待冻结候选 commit>` |
+| Human Approver | `zqfly` |
+| Approver role | `QiVision Architecture Owner` |
+| Decided at | `2026-08-16T04:04:57Z`（批准声明由 Human Architecture Owner 在本会话明确发出） |
+| Approval input | Git commit `76fccd106f9388651912ffac556aa4731eb60c55` |
 | Effective baseline | `main@bcaa9ebf1b9bf99b4e31c7e8abcb70c258e4537c` |
 | Supersedes / superseded by | 扩展 DR-PEP-004/005 的 F-PIPELINE 可执行公共面；不改变其余决定 |
 
@@ -54,7 +54,20 @@ PEP3-C1/C2/C3/C4 已独立审查 PASS 并合入本地 main。开始实现 F-PIPE
 
 ## 5. Human Approval
 
-尚未发生。Reviewer PASS 不等于 Human Approval；本节不得由 Builder 预填。
+```text
+我批准 DR-PEP-006：PEP3-D 可恢复阶段推进与取消公共面修订，批准输入为 commit
+76fccd106f9388651912ffac556aa4731eb60c55；批准范围、约束、Conformance 与不批准项以
+WI-PEP3-D-RECOVERY-CONTRACT-001 和 DR-PEP-006 候选为准。批准人 zqfly，角色
+QiVision Architecture Owner。
+
+附加实施约束：允许带有效 owner fence 和原子 outbox 的同 stage `Running → Running`
+进度事件；`requestedUtc` 仅用于审计，不得用于租约、接管、排序或安全判定；
+PublishOperation 后台扫描不纳入本次修订，留待 PEP3-E 单独处理。
+
+UTC timestamp (recorded): 2026-08-16T04:04:57Z
+Approval reference/signature method: 本仓库会话中由 Human Architecture Owner 发出的明确批准消息，
+由 Builder 逐字转录；批准对象是 commit 76fccd1 的候选语义，后续仅同步批准元数据与实现。
+```
 
 ## 6. 后续替代
 

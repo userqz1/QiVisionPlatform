@@ -38,6 +38,18 @@ public sealed record FinalizedBuildRecord(
     Sha256Digest RecordHash,
     ReadOnlyMemory<byte> CanonicalBytes);
 
+public sealed record RecoveredBuildRecordFact(
+    string FactId,
+    string RecordJsonPointer,
+    ReadOnlyMemory<byte> CanonicalValueJson);
+
+public sealed record BuildRecordRecoverySnapshot(
+    BuildRecordId BuildRecordId,
+    string RecordState,
+    string? Outcome,
+    IReadOnlyList<RecoveredBuildRecordFact> Facts,
+    ReadOnlyMemory<byte> CanonicalRecordBytes);
+
 public sealed class BuildRecordProvenance(IRecordStore recordStore)
 {
     private const string InitializationFactId = "provenance.initialization";
@@ -131,6 +143,95 @@ public sealed class BuildRecordProvenance(IRecordStore recordStore)
         throw new ProvenanceException(
             ProvenanceFailure.DraftConflict,
             $"Build Record '{buildRecordId}' belongs to another operation or request.");
+    }
+
+    public async ValueTask<BuildRecordRecoverySnapshot?> ReadRecoverySnapshotAsync(
+        BuildRecordId buildRecordId,
+        CancellationToken cancellationToken = default)
+    {
+        ValidateBuildRecordId(buildRecordId);
+        var stored = await recordStore.GetAsync(buildRecordId, cancellationToken).ConfigureAwait(false);
+        if (stored is null)
+        {
+            return null;
+        }
+
+        using var document = ParseJson(
+            stored,
+            ProvenanceFailure.InvalidFinalRecord,
+            "Stored Build Record is not valid JSON.");
+        var root = document.RootElement;
+        if (IsFinalized(root))
+        {
+            var outcome = ReadRequiredString(root, "outcome");
+            if (outcome is not ("succeeded" or "failed" or "canceled"))
+            {
+                throw new ProvenanceException(ProvenanceFailure.InvalidFinalRecord, "Finalized Build Record has an unknown outcome.");
+            }
+            ValidateTerminalEnvelope(root, buildRecordId, outcome);
+            var canonical = CanonicalJson.Canonicalize(Encoding.UTF8.GetBytes(stored));
+            var declaredHash = ReadDigest(root, "record_hash");
+            if (PepIdentityProjection.ComputeBuildRecordHash(canonical) != declaredHash)
+            {
+                throw new ProvenanceException(ProvenanceFailure.InvalidFinalRecord, "Finalized Build Record hash is invalid during recovery.");
+            }
+
+            return new BuildRecordRecoverySnapshot(
+                buildRecordId,
+                "finalized",
+                outcome,
+                [],
+                canonical);
+        }
+
+        if (ReadRequiredString(root, "record_state") != "draft" ||
+            !root.TryGetProperty("facts", out var facts) ||
+            facts.ValueKind != JsonValueKind.Object)
+        {
+            throw new ProvenanceException(ProvenanceFailure.InvalidFinalRecord, "Stored Build Record is neither a valid draft nor a finalized Record.");
+        }
+        RequireExactProperties(root, ["record_state", "facts"], "draft Record");
+
+        var recovered = new List<RecoveredBuildRecordFact>();
+        var initializationCount = 0;
+        foreach (var property in facts.EnumerateObject())
+        {
+            if (string.Equals(property.Name, InitializationFactId, StringComparison.Ordinal))
+            {
+                initializationCount++;
+                RequireExactProperties(property.Value, ["kind", "operation_id", "request_digest"], "initialization fact");
+                ValidateInitializationFact(property.Value);
+                continue;
+            }
+
+            var envelope = property.Value;
+            RequireExactProperties(envelope, ["kind", "record_json_pointer", "value"], $"fact '{property.Name}'");
+            if (ReadRequiredString(envelope, "kind") != RecordFactKind)
+            {
+                throw new ProvenanceException(ProvenanceFailure.InvalidFinalRecord, $"Fact '{property.Name}' has an invalid kind.");
+            }
+            var pointer = ReadRequiredString(envelope, "record_json_pointer");
+            _ = ParsePointer(pointer);
+            if (!envelope.TryGetProperty("value", out var value))
+            {
+                throw new ProvenanceException(ProvenanceFailure.InvalidFinalRecord, $"Fact '{property.Name}' has no value.");
+            }
+            recovered.Add(new RecoveredBuildRecordFact(
+                property.Name,
+                pointer,
+                CanonicalJson.Canonicalize(Encoding.UTF8.GetBytes(value.GetRawText()))));
+        }
+        if (initializationCount != 1)
+        {
+            throw new ProvenanceException(ProvenanceFailure.InvalidFinalRecord, "Draft Build Record must contain exactly one initialization fact.");
+        }
+
+        return new BuildRecordRecoverySnapshot(
+            buildRecordId,
+            "draft",
+            null,
+            recovered.OrderBy(fact => fact.FactId, StringComparer.Ordinal).ToArray(),
+            CanonicalJson.Canonicalize(Encoding.UTF8.GetBytes(stored)));
     }
 
     public async ValueTask AppendFactAsync(
@@ -435,6 +536,22 @@ public sealed class BuildRecordProvenance(IRecordStore recordStore)
             string.IsNullOrWhiteSpace(ReadRequiredString(envelope, "request_digest")))
         {
             throw new ProvenanceException(ProvenanceFailure.InvalidFinalRecord, "Draft initialization fact is invalid.");
+        }
+    }
+
+    private static void RequireExactProperties(
+        JsonElement element,
+        IReadOnlyCollection<string> expected,
+        string description)
+    {
+        if (element.ValueKind != JsonValueKind.Object)
+        {
+            throw new ProvenanceException(ProvenanceFailure.InvalidFinalRecord, $"Stored {description} is not an object.");
+        }
+        var actual = element.EnumerateObject().Select(property => property.Name).ToHashSet(StringComparer.Ordinal);
+        if (actual.Count != expected.Count || expected.Any(name => !actual.Contains(name)))
+        {
+            throw new ProvenanceException(ProvenanceFailure.InvalidFinalRecord, $"Stored {description} has an unexpected shape.");
         }
     }
 

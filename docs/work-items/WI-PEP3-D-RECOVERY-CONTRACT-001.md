@@ -2,7 +2,7 @@
 
 | 项目 | 内容 |
 |---|---|
-| 状态 | **候选；待独立 Reviewer 与 Human Architecture Owner 批准** |
+| 状态 | **独立 Reviewer PASS；由 DR-PEP-006 批准；Contract Editor 实施完成，待有限复审** |
 | Builder | Codex（本卡唯一写者） |
 | 基线 | `main@bcaa9ebf1b9bf99b4e31c7e8abcb70c258e4537c` |
 | 性质 | PEP3-D 实现前置的最小公共面修订；本卡不实现 F-PIPELINE |
@@ -160,3 +160,20 @@ ValueTask<BuildRecordRecoverySnapshot?> ReadRecoverySnapshotAsync(
 - Error Registry 预计无需新增；若实现发现需要新码，只允许 additive 并交独立 Reviewer 裁定；
 - 不改变身份投影、Schema/Golden、Candidate/Release/Publish 语义，不批准 PEP3-E、PEP-4、
   真实构建工具链、具体容量/租约时长或长期存储。
+
+## 6. Contract Editor 实施结果
+
+- `OperationStateMachine` 只增加带既有 Store stage 单调约束的
+  `running → running`；同 stage 进度事件仍必须通过有效 owner fence，并与 outbox 原子提交；
+- 内存与文件 `IOperationStore` 同步实现稳定非终态分页和受限取消原语；
+  `requestedUtc` 仅写入审计事件，Store 的状态更新时间继续使用自身权威时钟；
+- 取消与 owner 进度的并发测试不使用延时猜测，验证两个原子顺序都不会丢失取消；
+- `BuildRecordProvenance` 只增加严格只读恢复投影；draft 与 finalized 损坏均失败关闭；
+- 未增加 PublishOperation 后台扫描，未实现 F-PIPELINE，未修改 Error Registry、身份投影、
+  Manifest Schema、Golden、Candidate、Release 或 Publish 语义。
+
+本提交验证结果：Release 构建 `0 warning / 0 error`；PEP 全链
+`160/160 PASS`（PEP-0 54、Storage 17、Provenance 10、Catalog 10、Validator 7、
+Resolver 8、Materializer 9、PEP-1 Integration 3、PEP-2 Integration 2、
+Conformance Engine 9、Mock Executor 8、Package 11、Publish 12）；
+`dotnet format --verify-no-changes` PASS。上述结果是 Builder 证据，不替代独立 Reviewer Verdict。
