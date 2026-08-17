@@ -37,7 +37,9 @@ public sealed class PipelineViewModel : PageViewModel
     private readonly WorkbenchSession _session;
 
     private readonly object _attachGate = new();
+    private readonly object _eventGate = new();
     private long _attachGeneration;
+    private long _eventGeneration;
     private CancellationTokenSource? _pollCts;
 
     private OperationId? _operationId;
@@ -119,11 +121,16 @@ public sealed class PipelineViewModel : PageViewModel
 
     public string CandidateIdText => _record?.Candidate?.CandidateId.Value ?? string.Empty;
 
-    internal long LastSequence => Interlocked.Read(ref _lastSequence);
+    internal long LastSequence
+    {
+        get { lock (_eventGate) { return _lastSequence; } }
+    }
+
+    internal long AttachGeneration => CurrentAttachGeneration();
 
     internal int AppliedEventCount
     {
-        get { lock (_appliedEvents) { return _appliedEvents.Count; } }
+        get { lock (_eventGate) { return _appliedEvents.Count; } }
     }
 
     protected override Task<SurfaceStatus> LoadCoreAsync(CancellationToken cancellationToken)
@@ -242,6 +249,16 @@ public sealed class PipelineViewModel : PageViewModel
             _pollCts = cts;
         }
 
+        // Event cursor/dedup state belongs to this attach generation. Reset it synchronously
+        // before the new poll starts; a delayed event from the previous operation is rejected at
+        // the same lock before it can consume an event id or advance the new operation's cursor.
+        lock (_eventGate)
+        {
+            _eventGeneration = generation;
+            _lastSequence = 0;
+            _appliedEvents.Clear();
+        }
+
         previous?.Cancel();
 
         Publish(() =>
@@ -255,11 +272,6 @@ public sealed class PipelineViewModel : PageViewModel
             _buildRecordId = buildRecordId;
             _snapshot = null;
             _record = null;
-            Interlocked.Exchange(ref _lastSequence, 0);
-            lock (_appliedEvents)
-            {
-                _appliedEvents.Clear();
-            }
 
             Log.Clear();
             Artifacts.Clear();
@@ -325,7 +337,17 @@ public sealed class PipelineViewModel : PageViewModel
     {
         while (true)
         {
-            var after = Interlocked.Read(ref _lastSequence);
+            long after;
+            lock (_eventGate)
+            {
+                if (generation != _eventGeneration)
+                {
+                    return;
+                }
+
+                after = _lastSequence;
+            }
+
             var page = await Gateway.GetOperationEventsAsync(
                 OperationKind.Derivation,
                 operationId.ToString(),
@@ -357,24 +379,23 @@ public sealed class PipelineViewModel : PageViewModel
     /// </summary>
     internal void ApplyEvent(long generation, OperationEvent operationEvent)
     {
-        lock (_appliedEvents)
+        lock (_eventGate)
         {
+            if (generation != _eventGeneration)
+            {
+                return;
+            }
+
             if (!_appliedEvents.Add(operationEvent.EventId))
             {
                 return;
             }
-        }
 
-        long observed;
-        do
-        {
-            observed = Interlocked.Read(ref _lastSequence);
-            if (operationEvent.Sequence <= observed)
+            if (operationEvent.Sequence > _lastSequence)
             {
-                break;
+                _lastSequence = operationEvent.Sequence;
             }
         }
-        while (Interlocked.CompareExchange(ref _lastSequence, operationEvent.Sequence, observed) != observed);
 
         Publish(() =>
         {
@@ -544,11 +565,19 @@ public sealed class PipelineViewModel : PageViewModel
     /// <summary>Stops the poll loop; called by the shell during shutdown.</summary>
     public void DetachForShutdown()
     {
+        long generation;
         lock (_attachGate)
         {
-            _attachGeneration++;
+            generation = ++_attachGeneration;
             _pollCts?.Cancel();
             _pollCts = null;
+        }
+
+        lock (_eventGate)
+        {
+            _eventGeneration = generation;
+            _lastSequence = 0;
+            _appliedEvents.Clear();
         }
     }
 

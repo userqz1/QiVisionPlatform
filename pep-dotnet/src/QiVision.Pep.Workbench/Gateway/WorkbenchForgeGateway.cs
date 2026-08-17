@@ -65,7 +65,11 @@ public sealed class WorkbenchForgeGateway : IWorkbenchGateway
         CallAsync(ct => _application.StartDerivationAsync(Envelope(new StartDerivationCommand(identity, expectedSourceRevision, target), idempotencyKey), ct), cancellationToken);
 
     public ValueTask<GatewayResult<DerivationOperationSnapshot>> CancelDerivationAsync(OperationId operationId, CancellationToken cancellationToken) =>
-        CallAsync(ct => _application.CancelDerivationAsync(Envelope(new CancelDerivationCommand(operationId), idempotencyKey: null), ct), cancellationToken);
+        CallAsync(ct => _application.CancelDerivationAsync(
+            Envelope(
+                new CancelDerivationCommand(operationId),
+                idempotencyKey: "wb-cancel-" + operationId.Value.ToString("N")),
+            ct), cancellationToken);
 
     public ValueTask<GatewayResult<DerivationOperationSnapshot>> GetOperationAsync(OperationId operationId, CancellationToken cancellationToken) =>
         CallAsync(ct => _application.GetOperationAsync(new GetOperationQuery(operationId), ct), cancellationToken);

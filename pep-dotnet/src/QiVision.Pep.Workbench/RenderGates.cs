@@ -263,16 +263,18 @@ public static class RenderGates
         }
     }
 
-    /// <summary>Creates the application (and therefore its merged resource dictionaries) if the caller has none.</summary>
+    /// <summary>
+    /// Rendering is a formal application mode, not an embeddable same-process helper. Requiring an
+    /// existing WPF Application keeps its process-wide lifecycle owned by App.OnStartup; the
+    /// conformance suite invokes that mode in a child process and verifies its exit result.
+    /// </summary>
     private static void EnsureApplicationResources()
     {
-        if (WpfApplication.Current is not null)
+        if (WpfApplication.Current is null)
         {
-            return;
+            throw new InvalidOperationException(
+                "Render gates require the Workbench --render-gates application mode.");
         }
-
-        var application = new App();
-        application.InitializeComponent();
     }
 
     /// <summary>

@@ -1,4 +1,5 @@
 using System.IO;
+using System.Diagnostics;
 using System.Reflection;
 using System.Reflection.Metadata;
 using System.Reflection.PortableExecutable;
@@ -47,7 +48,9 @@ var scenarios = new (string Name, Func<Task> Run)[]
 
     // --- pipeline / publish ----------------------------------------------------------------
     ("pipeline_shows_all_nine_contract_stages_exactly_once", NineStagesAsync),
+    ("cancel_request_is_idempotent_and_reaches_pipeline", CancelRequestAsync),
     ("event_stream_is_deduplicated_and_the_cursor_is_monotonic", EventDedupAsync),
+    ("reattach_rejects_delayed_events_before_cursor_mutation", ReattachEventIsolationAsync),
     ("successful_build_does_not_publish", NoAutoPublishAsync),
     ("publish_happens_only_on_the_explicit_user_command", ExplicitPublishAsync),
     ("identities_are_stable_across_page_reload_and_host_restart", IdentityStabilityAsync),
@@ -708,11 +711,35 @@ static Task NineStagesAsync()
     return Task.CompletedTask;
 }
 
+static async Task CancelRequestAsync()
+{
+    await using var harness = await WorkbenchHarness.CreateAsync();
+    var definition = await harness.OpenDefinitionAsync();
+    var accepted = await harness.Gateway.StartDerivationAsync(
+        new DefinitionIdentity(WorkbenchHarness.ProductId, WorkbenchHarness.ProductVersion),
+        definition.Summary.SourceRevision,
+        WorkbenchHarness.Target,
+        idempotencyKey: "cancel-request-operation",
+        CancellationToken.None);
+    var operation = accepted.Value ?? throw new InvalidOperationException("The derivation was not accepted.");
+
+    // The processor is deliberately not started: the queued operation cannot race to a terminal
+    // state, so this proves the Workbench request reaches the Pipeline cancellation path.
+    var first = await harness.Gateway.CancelDerivationAsync(operation.OperationId, CancellationToken.None);
+    var replay = await harness.Gateway.CancelDerivationAsync(operation.OperationId, CancellationToken.None);
+
+    Check.True(first.IsAccepted && first.Value is { CancelRequested: true },
+        $"Cancellation must be durably accepted (outcome={first.Outcome}, code={first.Error?.Code}, rule={first.Error?.RuleId}).");
+    Check.True(replay.IsAccepted && replay.Value is not null, "The same logical cancellation must be replayable.");
+    Check.Equal(first.Value, replay.Value, "Repeated Workbench cancellation converges on the first persisted response.");
+}
+
 static async Task EventDedupAsync()
 {
     await using var harness = await WorkbenchHarness.CreateAsync();
     await harness.Controller.StartAsync();
     var terminal = await harness.RunDerivationAsync("event-dedup");
+    var expected = await ReadCompleteEventStreamAsync(harness.Gateway, terminal);
 
     var session = new WorkbenchSession();
     var pipeline = new PipelineViewModel(harness.Gateway, new RecordingDispatcher(), session)
@@ -720,17 +747,14 @@ static async Task EventDedupAsync()
         AttachText = terminal.OperationId.ToString()
     };
     await pipeline.AttachCommand.ExecuteAsync();
-    Check.True(SpinWait.SpinUntil(() => pipeline.IsTerminal && pipeline.Log.Count > 0, TimeSpan.FromSeconds(30)),
-        "The page drained the event stream.");
+    WaitForEventDrain(pipeline, expected, "The page drained the complete terminal event stream.");
 
     var appliedBefore = pipeline.AppliedEventCount;
     var sequenceBefore = pipeline.LastSequence;
     var logBefore = pipeline.Log.Count;
 
     // At-least-once delivery: re-read the whole stream from the beginning.
-    var replay = await harness.Gateway.GetOperationEventsAsync(
-        OperationKind.Derivation, terminal.OperationId.ToString(), 0, 256, default);
-    foreach (var operationEvent in replay.Value!.Items)
+    foreach (var operationEvent in expected)
     {
         pipeline.ApplyEvent(operationEvent);
     }
@@ -739,10 +763,88 @@ static async Task EventDedupAsync()
     Check.Equal(sequenceBefore, pipeline.LastSequence, "The cursor is monotonic.");
     Check.Equal(logBefore, pipeline.Log.Count, "A replay must not duplicate log lines.");
 
-    var sequences = replay.Value.Items.Select(item => item.Sequence).ToArray();
+    var sequences = expected.Select(item => item.Sequence).ToArray();
     for (var index = 1; index < sequences.Length; index++)
     {
         Check.True(sequences[index] > sequences[index - 1], "Sequences increase strictly.");
+    }
+}
+
+static async Task ReattachEventIsolationAsync()
+{
+    await using var harness = await WorkbenchHarness.CreateAsync();
+    await harness.Controller.StartAsync();
+    var first = await harness.RunDerivationAsync("reattach-first");
+    var second = await harness.RunDerivationAsync("reattach-second");
+
+    var firstEvents = await ReadCompleteEventStreamAsync(harness.Gateway, first);
+    var secondEvents = await ReadCompleteEventStreamAsync(harness.Gateway, second);
+
+    var pipeline = new PipelineViewModel(harness.Gateway, new RecordingDispatcher(), new WorkbenchSession())
+    {
+        AttachText = first.OperationId.ToString()
+    };
+    await pipeline.AttachCommand.ExecuteAsync();
+    var firstGeneration = pipeline.AttachGeneration;
+    WaitForEventDrain(pipeline, firstEvents, "The first operation event stream was attached.");
+
+    pipeline.AttachText = second.OperationId.ToString();
+    await pipeline.AttachCommand.ExecuteAsync();
+    var secondGeneration = pipeline.AttachGeneration;
+    WaitForEventDrain(pipeline, secondEvents, "The second operation event stream was attached.");
+
+    var sequenceBefore = pipeline.LastSequence;
+    var appliedBefore = pipeline.AppliedEventCount;
+    var logBefore = pipeline.Log.Count;
+    var delayed = firstEvents[^1] with
+    {
+        EventId = EventId.New(),
+        Sequence = checked(sequenceBefore + 100)
+    };
+
+    pipeline.ApplyEvent(firstGeneration, delayed);
+
+    Check.True(secondGeneration > firstGeneration, "The second attach owns a newer generation.");
+    Check.Equal(sequenceBefore, pipeline.LastSequence, "A delayed old event cannot advance the new operation cursor.");
+    Check.Equal(appliedBefore, pipeline.AppliedEventCount, "A delayed old event cannot consume a dedup identity.");
+    Check.Equal(logBefore, pipeline.Log.Count, "A delayed old event cannot repaint the new operation log.");
+}
+
+static void WaitForEventDrain(PipelineViewModel pipeline, IReadOnlyList<OperationEvent> expected, string message)
+{
+    var expectedCount = expected.Select(item => item.EventId).Distinct().Count();
+    var expectedSequence = expected.Count == 0 ? 0 : expected.Max(item => item.Sequence);
+    Check.True(SpinWait.SpinUntil(
+            () => pipeline.IsTerminal &&
+                  pipeline.AppliedEventCount == expectedCount &&
+                  pipeline.LastSequence == expectedSequence &&
+                  pipeline.Log.Count == expectedCount,
+            TimeSpan.FromSeconds(30)),
+        $"{message} expected count={expectedCount}, sequence={expectedSequence}; " +
+        $"got count={pipeline.AppliedEventCount}, sequence={pipeline.LastSequence}, log={pipeline.Log.Count}.");
+}
+
+static async Task<IReadOnlyList<OperationEvent>> ReadCompleteEventStreamAsync(
+    IWorkbenchGateway gateway,
+    DerivationOperationSnapshot terminal)
+{
+    var terminalSequence = checked(terminal.NextEventSequence - 1);
+    using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+    while (true)
+    {
+        var response = await gateway.GetOperationEventsAsync(
+            OperationKind.Derivation,
+            terminal.OperationId.ToString(),
+            afterSequence: 0,
+            pageSize: 256,
+            timeout.Token);
+        var items = response.Value?.Items;
+        if (items is { Count: > 0 } && items[^1].Sequence == terminalSequence)
+        {
+            return items;
+        }
+
+        await Task.Delay(TimeSpan.FromMilliseconds(20), timeout.Token);
     }
 }
 
@@ -976,46 +1078,63 @@ static async Task RenderGatesAsync()
     Check.True(assets.IsCompleted, "The seeded capability catalog is readable.");
 
     var output = Path.Combine(Path.GetTempPath(), "qivision-pep4-workbench-gates", Guid.NewGuid().ToString("N"));
-    RenderGateResult? result = null;
-    Exception? failure = null;
-
-    var thread = new Thread(() =>
+    var startInfo = new ProcessStartInfo
     {
-        try
-        {
-            result = RenderGates.Measure(output, "both", harness.Root);
-        }
-        catch (Exception exception)
-        {
-            failure = exception;
-        }
-    });
-    thread.SetApartmentState(ApartmentState.STA);
-    thread.Start();
-    thread.Join();
+        FileName = Environment.GetEnvironmentVariable("DOTNET_HOST_PATH") ?? "dotnet",
+        UseShellExecute = false,
+        CreateNoWindow = true,
+        RedirectStandardOutput = true,
+        RedirectStandardError = true
+    };
+    startInfo.ArgumentList.Add(typeof(RenderGates).Assembly.Location);
+    startInfo.ArgumentList.Add("--render-gates");
+    startInfo.ArgumentList.Add(output);
+    startInfo.ArgumentList.Add("--theme");
+    startInfo.ArgumentList.Add("both");
+    startInfo.ArgumentList.Add("--root");
+    startInfo.ArgumentList.Add(harness.Root);
 
-    if (failure is not null)
+    using var process = Process.Start(startInfo)
+        ?? throw new InvalidOperationException("The Workbench render-gate child process did not start.");
+    var standardOutput = process.StandardOutput.ReadToEndAsync();
+    var standardError = process.StandardError.ReadToEndAsync();
+    using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(3));
+    try
     {
-        throw new InvalidOperationException("The render gate harness threw: " + failure);
+        await process.WaitForExitAsync(timeout.Token);
+    }
+    catch (OperationCanceledException)
+    {
+        process.Kill(entireProcessTree: true);
+        throw new TimeoutException("The Workbench render-gate child process did not exit within three minutes.");
     }
 
-    Check.True(result is not null, "The render gates produced a result.");
-    foreach (var line in result!.Log)
+    var stdout = await standardOutput;
+    var stderr = await standardError;
+    foreach (var line in stdout.Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries))
     {
         Console.WriteLine("    " + line);
     }
 
-    Check.Equal(0, result.Failures, "Render / virtualization / keyboard gates must report zero failures.");
-    Check.Equal(20, result.PagesRendered, "Ten pages must render in each of the two themes.");
-    Check.Equal(10, result.KeyboardChecks, "Every page must be keyboard-gated once.");
-    Check.True(result.VirtualizationChecks >= 1,
+    Check.Equal(0, process.ExitCode,
+        $"The render-gate child process failed. stderr={stderr} stdout={stdout}");
+    Check.True(stdout.Contains("Render gates: 20 page render(s)", StringComparison.Ordinal) &&
+               stdout.Contains("0 failure(s).", StringComparison.Ordinal),
+        "The child process did not report the complete successful render-gate result.");
+    Check.Equal(10, Regex.Matches(
+            stdout,
+            "^PASS keyboard (?!negative-control|degraded-control)",
+            RegexOptions.Multiline).Count,
+        "Every page must be keyboard-gated once.");
+    Check.True(Regex.Matches(stdout, "^PASS virtualization ", RegexOptions.Multiline).Count >= 1,
         "At least one large list must have been measured; the 1000-row capability catalog is the probe.");
-    Check.Equal(2, result.NegativeControls, "Both keyboard negative controls must have run.");
 
     // The negative controls must be visible as failures in the log, or the gate proves nothing.
-    Check.True(result.Log.Any(line => line.Contains("negative-control: disabling the page host makes the probe fail", StringComparison.Ordinal)),
+    Check.True(stdout.Contains("negative-control: disabling the page host makes the probe fail", StringComparison.Ordinal),
         "The severed-host negative control did not demonstrate a failure.");
-    Check.True(result.Log.Any(line => line.Contains("degraded-control:", StringComparison.Ordinal) && line.StartsWith("PASS", StringComparison.Ordinal)),
+    Check.True(stdout.Split(Environment.NewLine).Any(line =>
+            line.Contains("degraded-control:", StringComparison.Ordinal) &&
+            line.StartsWith("PASS", StringComparison.Ordinal)),
         "The degraded-mark negative control did not demonstrate a failure.");
 
     var pngs = Directory.GetFiles(output, "*.png");

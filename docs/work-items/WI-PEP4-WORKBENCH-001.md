@@ -2,12 +2,13 @@
 
 | 项目 | 内容 |
 |---|---|
-| 状态 | **实现完成，等待 Codex 独立审查**（未合并、未推送） |
+| 状态 | **Codex P1 修复完成，等待 Claude 独立有限复审**（未合并、未推送） |
 | 授权 | [DR-PEP-009](../../decisions/DR-PEP-009.md) 候选 4/5；范围以 [WI-PEP4-START-CLOSURE-001](./WI-PEP4-START-CLOSURE-001.md) §4 (PEP4-C) 为准 |
 | Builder | Claude |
 | Reviewer | Codex（交叉审查；Builder 不得自评 PASS） |
+| P1 修复 | Codex（修复 Builder）；Claude 必须作为修复范围的独立只读 Reviewer |
 | 基线 | `main@8025a9de69679cbeca594878cea939e2531e7f03` |
-| 分支 | `claude/pep4-workbench-001`（仅本地） |
+| 分支 | 原实现 `claude/pep4-workbench-001@90ad7d2`；P1 修复 `codex/pep4-workbench-fixes-001`（均仅本地） |
 | 依赖 | PEP4-A 正式 ForgeHost 与 21 项 `IForgeApplication` 公共 API（已合入基线） |
 
 ## 1. 范围
@@ -189,6 +190,8 @@ dotnet run --project pep-dotnet/src/QiVision.Pep.Workbench/QiVision.Pep.Workbenc
 | 18 禁用/Focusable 退化时负向控制必须失败 | 同上（两个 negative-control 行） |
 | 19 Operation 历史不经 Store/目录扫描 | `operation_history_is_never_reconstructed_by_scanning` |
 | 20 构建与测试 0 warning / 0 error | 由第 10 节构建命令输出直接给出（非自指测试） |
+| 21 取消请求具备稳定幂等身份并到达 Pipeline | `cancel_request_is_idempotent_and_reaches_pipeline` |
+| 22 重新附着后旧事件不能污染新游标/去重集 | `reattach_rejects_delayed_events_before_cursor_mutation` |
 
 附加场景（超出清单）：`eight_states_are_exclusive_and_modifiers_are_orthogonal`、
 `offline_is_reported_from_host_availability_not_from_a_message`、
@@ -202,11 +205,11 @@ dotnet run --project pep-dotnet/src/QiVision.Pep.Workbench/QiVision.Pep.Workbenc
 
 | 项 | 结果 |
 |---|---|
-| Workbench Conformance | **24 / 24 PASS** |
+| Workbench Conformance | **26 / 26 PASS** |
 | Application Conformance（回归） | **8 / 8 PASS** |
 | 构建警告 / 错误 | **0 / 0**（Release，清空 obj+bin 后重建） |
 | 渲染 | 10 页 × 2 主题 = 20 张 PNG，全部完成布局与栅格化 |
-| 虚拟化实测 | 1003 项列表：顶部实体化 19 个容器、滚动到中部 18 个（上界 200） |
+| 虚拟化实测 | 1003 项列表：顶部实体化 18 个容器、滚动到中部 17 个（上界 200） |
 | 键盘门 | 10 页全部通过；2 个负向控制均确实失败（断开 PageHost / 退化一个已标记控件） |
 
 ## 13. 未验证项（NOT_VERIFIED）
@@ -231,17 +234,28 @@ dotnet run --project pep-dotnet/src/QiVision.Pep.Workbench/QiVision.Pep.Workbenc
 
 上述缺口均只登记并停用受影响功能，未私建替代 DTO、未复制算法、未修改公共契约。
 
-## 15. Finding 分级
+## 15. Codex P1 修复记录
+
+| Finding | 原失败 | 修复与回归 |
+|---|---|---|
+| RV-PEP4C-P1-01 | Gateway 以空 `idempotency_key` 调用取消，公共 Pipeline 必然返回 `PEP.PIPELINE.INVALID_REQUEST` | 按 `OperationId` 生成稳定 `wb-cancel-<guid>`；真实文件 Host 在 Processor 未启动的可控窗口中证明首次取消 durable accepted、重放返回首次快照。 |
+| RV-PEP4C-P1-02 | 旧附着的迟到事件在世代检查前写入新 Operation 的游标与去重集 | 游标、去重集与 attach generation 在同一 `_eventGate` 下判定和更新；A→B 后注入 A 的高序号唯一事件，游标、去重计数与日志逐项零变化。 |
+| RV-PEP4C-P1-03 | Conformance 在测试 STA 中创建 WPF `Application`，线程退出导致进程在渲染场景前终止 | 渲染改由正式 Workbench `--render-gates` 应用模式在隔离子进程执行；父套件验证退出码、机器日志、20 张 PNG、10 页键盘门、虚拟化门与两个负向控制，最终正常输出 `RESULT 26/26 PASS`。 |
+
+事件重放场景同时改为以终态 Operation 的 `NextEventSequence - 1` 等待完整 durable event stream，
+不再用“终态且已有一条日志”作为错误的完成判据。
+
+## 16. Finding 分级
 
 | 级别 | 数量 | 说明 |
 |---|---|---|
 | P0 | 0 | 无 |
-| P1 | 0 | 无 |
+| P1 | 0 open | RV-PEP4C-P1-01～03 已由 Codex 修复，等待 Claude 有限复审裁定 CLOSED。 |
 | P2 | 4 | GAP-WB-01～04（全部为公共契约缺口登记，非本工作项实现缺陷）；另见第 13 节 NOT_VERIFIED 清单中条件启用按钮的门覆盖限制。 |
 
-## 16. 写集审计
+## 17. 写集审计
 
-新增文件 45 个（`src` 42、`tests` 3），未修改任何既有文件。
+相对授权基线仍为新增文件 46 个（`src` 42、`tests` 3、Work Item 1），未修改任何基线既有文件。
 
 ```
 pep-dotnet/src/QiVision.Pep.Workbench/**            42 files
