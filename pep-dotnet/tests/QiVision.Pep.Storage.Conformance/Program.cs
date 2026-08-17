@@ -1,4 +1,6 @@
+using System.Text.Json;
 using QiVision.Pep.Contracts.Application;
+using QiVision.Pep.Contracts.Serialization;
 using QiVision.Pep.Domain.Canonicalization;
 using QiVision.Pep.Domain.Identity;
 using QiVision.Pep.Domain.Operations;
@@ -13,6 +15,7 @@ var tests = new (string Name, Func<Task> Run)[]
     ("staging_artifacts_are_durable_immutable_and_quarantinable", StagingArtifactsAreDurableImmutableAndQuarantinable),
     ("idempotency_is_partitioned_and_durable", IdempotencyIsPartitionedAndDurable),
     ("event_stream_is_append_once_and_sequence_ordered", EventStreamIsAppendOnceAndSequenceOrdered),
+    ("event_artifact_digest_round_trips_and_legacy_shape_is_recovered", EventArtifactDigestRoundTripsAndLegacyShapeIsRecovered),
     ("publish_operation_outbox_survives_restart", PublishOperationOutboxSurvivesRestart),
     ("release_writer_fence_and_binding_survive_restart", ReleaseWriterFenceAndBindingSurviveRestart),
     ("concurrent_file_infrastructure_has_single_winners", ConcurrentFileInfrastructureHasSingleWinners),
@@ -219,6 +222,53 @@ static async Task EventStreamIsAppendOnceAndSequenceOrdered()
         Assert(firstPage.Items.Count == 1 && firstPage.Items[0].EventId == first.EventId && firstPage.NextCursor == "1", "Event first page or cursor changed after restart.");
         var secondPage = await reopened.ReadAfterAsync(OperationKind.Derivation, operationId.ToString(), 1, 10, default);
         Assert(secondPage.Items.Count == 1 && secondPage.Items[0].EventId == second.EventId && secondPage.NextCursor is null, "Event reconnect did not continue by sequence.");
+    });
+}
+
+static async Task EventArtifactDigestRoundTripsAndLegacyShapeIsRecovered()
+{
+    await InTemporaryRoot(async root =>
+    {
+        var operationId = OperationId.New();
+        var digest = Sha256Digest.ComputeUtf8("event-artifact-payload");
+        var operationEvent = CreateOutbox(operationId, 1, "operation.artifact").Payload with
+        {
+            ArtifactRefs = [new ArtifactRef("artifact-sha256-" + digest.Hex, "application/octet-stream", digest)]
+        };
+        var store = new FileEventStore(root);
+        Assert(await store.AppendIfAbsentAsync(operationEvent, default), "Artifact event append failed.");
+
+        var reopened = new FileEventStore(root);
+        var page = await reopened.ReadAfterAsync(OperationKind.Derivation, operationId.ToString(), 0, 10, default);
+        var restored = page.Items.Single().ArtifactRefs.Single();
+        Assert(restored.Digest == digest, "Artifact digest became a default value after Event Store restart.");
+        var publicBytes = JsonSerializer.SerializeToUtf8Bytes(restored, PepContractJson.Options);
+        var publicRoundTrip = JsonSerializer.Deserialize<ArtifactRef>(publicBytes, PepContractJson.Options);
+        Assert(publicRoundTrip?.Digest == digest, "Public ArtifactRef JSON no longer round-trips after persistence.");
+
+        var eventPath = Path.Combine(root, "events", "events.json");
+        var storedJson = await File.ReadAllTextAsync(eventPath);
+        var currentShape = $"\"digest\":\"{digest.Tagged}\"";
+        Assert(storedJson.Contains(currentShape, StringComparison.Ordinal), "Event Store did not use the durable tagged digest shape.");
+        var legacyShape = $"\"digest\":{{\"hex\":\"{digest.Hex}\",\"tagged\":\"{digest.Tagged}\"}}";
+        await File.WriteAllTextAsync(eventPath, storedJson.Replace(currentShape, legacyShape, StringComparison.Ordinal));
+        var legacyPage = await new FileEventStore(root).ReadAfterAsync(
+            OperationKind.Derivation,
+            operationId.ToString(),
+            0,
+            10,
+            default);
+        Assert(legacyPage.Items.Single().ArtifactRefs.Single().Digest == digest,
+            "Legacy Event Store digest shape was not recovered without identity drift.");
+
+        var invalid = operationEvent with
+        {
+            EventId = EventId.New(),
+            Sequence = 2,
+            ArtifactRefs = [new ArtifactRef("artifact-invalid", "application/octet-stream", default)]
+        };
+        await ExpectAsync<ArgumentException>(() =>
+            new FileEventStore(root).AppendIfAbsentAsync(invalid, default).AsTask());
     });
 }
 

@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.Json;
 using QiVision.Pep.Contracts.Application;
 using QiVision.Pep.Contracts.Ports;
 
@@ -7,6 +8,8 @@ namespace QiVision.Pep.Storage;
 public sealed class FileEventStore : IEventStore
 {
     private sealed record Envelope(List<OperationEvent> Events);
+
+    private static readonly JsonSerializerOptions EventJsonOptions = FileStoreOperations.JsonOptions;
 
     private readonly string _root;
     private readonly string _path;
@@ -27,7 +30,7 @@ public sealed class FileEventStore : IEventStore
         var sameId = envelope.Events.SingleOrDefault(item => item.EventId == operationEvent.EventId);
         if (sameId is not null)
         {
-            if (!FileStoreOperations.Serialize(sameId).AsSpan().SequenceEqual(FileStoreOperations.Serialize(operationEvent)))
+            if (!Serialize(sameId).AsSpan().SequenceEqual(Serialize(operationEvent)))
             {
                 throw new InvalidOperationException("An Event ID cannot be rebound to a different payload.");
             }
@@ -47,7 +50,7 @@ public sealed class FileEventStore : IEventStore
         }
 
         envelope.Events.Add(operationEvent);
-        var bytes = FileStoreOperations.Serialize(envelope);
+        var bytes = Serialize(envelope);
         if (File.Exists(_path))
         {
             await FileStoreOperations.ReplaceAsync(_path, bytes, cancellationToken).ConfigureAwait(false);
@@ -93,7 +96,17 @@ public sealed class FileEventStore : IEventStore
         {
             return new Envelope([]);
         }
-        var envelope = FileStoreOperations.Read<Envelope>(_path);
+        Envelope envelope;
+        try
+        {
+            envelope = JsonSerializer.Deserialize<Envelope>(
+                FileStoreOperations.ReadBytes(_path),
+                EventJsonOptions) ?? throw new InvalidDataException("Event Store envelope is empty.");
+        }
+        catch (JsonException exception)
+        {
+            throw new InvalidDataException("Event Store envelope is not valid JSON.", exception);
+        }
         if (envelope.Events is null ||
             envelope.Events.GroupBy(item => item.EventId).Any(group => group.Count() > 1))
         {
@@ -130,7 +143,11 @@ public sealed class FileEventStore : IEventStore
             operationEvent.Sequence <= 0 ||
             string.IsNullOrWhiteSpace(operationEvent.EventType) ||
             operationEvent.Progress is < 0 or > 100 ||
-            operationEvent.ArtifactRefs is null)
+            operationEvent.ArtifactRefs is null ||
+            operationEvent.ArtifactRefs.Any(artifact =>
+                string.IsNullOrWhiteSpace(artifact.ArtifactId) ||
+                string.IsNullOrWhiteSpace(artifact.MediaType) ||
+                string.IsNullOrWhiteSpace(artifact.Digest.Hex)))
         {
             throw new ArgumentException("Operation Event is incomplete or outside its public value domain.", nameof(operationEvent));
         }
@@ -140,4 +157,7 @@ public sealed class FileEventStore : IEventStore
         FileStoreOperations.AcquireLockAsync(
             FileStoreOperations.Resolve(_root, "locks", "events.lock"),
             cancellationToken);
+
+    private static byte[] Serialize<T>(T value) =>
+        JsonSerializer.SerializeToUtf8Bytes(value, EventJsonOptions);
 }

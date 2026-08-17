@@ -1,6 +1,8 @@
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Serialization;
+using QiVision.Pep.Domain.Canonicalization;
 
 namespace QiVision.Pep.Storage;
 
@@ -9,10 +11,7 @@ internal static class FileStoreOperations
     private const int ReplaceRetryLimit = 100;
     private static readonly TimeSpan ReplaceRetryDelay = TimeSpan.FromMilliseconds(10);
 
-    internal static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
-    {
-        WriteIndented = false
-    };
+    internal static readonly JsonSerializerOptions JsonOptions = CreateJsonOptions();
 
     public static string InitializeRoot(string rootPath)
     {
@@ -21,6 +20,80 @@ internal static class FileStoreOperations
         Directory.CreateDirectory(root);
         RejectReparsePoint(root);
         return root;
+    }
+
+    private static JsonSerializerOptions CreateJsonOptions()
+    {
+        var options = new JsonSerializerOptions(JsonSerializerDefaults.Web)
+        {
+            WriteIndented = false
+        };
+        options.Converters.Add(new StoredSha256DigestJsonConverter());
+        return options;
+    }
+
+    private sealed class StoredSha256DigestJsonConverter : JsonConverter<Sha256Digest>
+    {
+        public override Sha256Digest Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+        {
+            if (reader.TokenType == JsonTokenType.String)
+            {
+                return ParseTagged(reader.GetString());
+            }
+            if (reader.TokenType != JsonTokenType.StartObject)
+            {
+                throw new JsonException("Stored SHA-256 digest must be a tagged string or the legacy object shape.");
+            }
+
+            using var document = JsonDocument.ParseValue(ref reader);
+            var root = document.RootElement;
+            if (!root.TryGetProperty("hex", out var hexElement) || hexElement.ValueKind != JsonValueKind.String)
+            {
+                throw new JsonException("Legacy stored SHA-256 digest is missing its hex value.");
+            }
+
+            Sha256Digest digest;
+            try
+            {
+                digest = new Sha256Digest(hexElement.GetString()!);
+            }
+            catch (ArgumentException exception)
+            {
+                throw new JsonException("Legacy stored SHA-256 digest is invalid.", exception);
+            }
+            if (root.TryGetProperty("tagged", out var taggedElement) &&
+                (taggedElement.ValueKind != JsonValueKind.String ||
+                 !string.Equals(taggedElement.GetString(), digest.Tagged, StringComparison.Ordinal)))
+            {
+                throw new JsonException("Legacy stored SHA-256 digest fields disagree.");
+            }
+            return digest;
+        }
+
+        public override void Write(Utf8JsonWriter writer, Sha256Digest value, JsonSerializerOptions options)
+        {
+            if (string.IsNullOrWhiteSpace(value.Hex))
+            {
+                throw new JsonException("A default SHA-256 digest cannot be persisted.");
+            }
+            writer.WriteStringValue(value.Tagged);
+        }
+
+        private static Sha256Digest ParseTagged(string? value)
+        {
+            if (value is null || !value.StartsWith("sha256:", StringComparison.Ordinal))
+            {
+                throw new JsonException("Stored SHA-256 digest is not tagged.");
+            }
+            try
+            {
+                return new Sha256Digest(value["sha256:".Length..]);
+            }
+            catch (ArgumentException exception)
+            {
+                throw new JsonException("Stored SHA-256 digest is invalid.", exception);
+            }
+        }
     }
 
     public static string Key(string value) =>
