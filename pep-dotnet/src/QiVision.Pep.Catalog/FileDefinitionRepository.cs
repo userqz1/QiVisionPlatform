@@ -178,7 +178,7 @@ public sealed class FileDefinitionRepository : IDefinitionRepository
         CatalogPathGuard.RejectReparsePoint(path);
         try
         {
-            return DefinitionCatalog.CreateSnapshot(File.ReadAllBytes(path));
+            return DefinitionCatalog.CreateSnapshot(CatalogFileOperations.ReadSnapshotBytes(path));
         }
         catch (CatalogException)
         {

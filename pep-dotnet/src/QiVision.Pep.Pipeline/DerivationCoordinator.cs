@@ -444,6 +444,13 @@ public sealed class DerivationCoordinator
             {
                 outputs = materialized.Artifacts.Select(artifact => new { path = artifact.Path.Value, hash = artifact.Digest.Tagged }).ToArray()
             }, cancellationToken).ConfigureAwait(false);
+            await ReportStageArtifactsAsync(
+                context,
+                DerivationStage.Materialize,
+                "derivation.stage.materialize.outputs",
+                materialized.Artifacts.Select(artifact =>
+                    new ArtifactRef("artifact-sha256-" + artifact.Digest.Hex, artifact.MediaType, artifact.Digest)).ToArray(),
+                cancellationToken).ConfigureAwait(false);
 
             context.Current = await AdvanceAsync(context, DerivationStage.Build, "derivation.stage.build", cancellationToken).ConfigureAwait(false);
             if (await ObserveCancellationAsync(context, execution, cancellationToken).ConfigureAwait(false) is { } cancelBeforeBuild) return cancelBeforeBuild;
@@ -472,6 +479,15 @@ public sealed class DerivationCoordinator
                 exit_code = buildResult.ExitCode,
                 outputs = buildResult.Outputs.Select(output => new { path = output.RelativePath.Value, hash = output.Artifact.Digest.Tagged }).ToArray()
             }, cancellationToken).ConfigureAwait(false);
+            await ReportStageArtifactsAsync(
+                context,
+                DerivationStage.Build,
+                "derivation.stage.build.outputs",
+                buildResult.Outputs.Select(output => output.Artifact)
+                    .Concat(buildResult.StandardOutput is null ? [] : [buildResult.StandardOutput])
+                    .Concat(buildResult.StandardError is null ? [] : [buildResult.StandardError])
+                    .ToArray(),
+                cancellationToken).ConfigureAwait(false);
 
             context.Current = await AdvanceAsync(context, DerivationStage.Conformance, "derivation.stage.conformance", cancellationToken).ConfigureAwait(false);
             if (await ObserveCancellationAsync(context, execution, cancellationToken).ConfigureAwait(false) is { } cancelAtConformance) return cancelAtConformance;
@@ -487,6 +503,12 @@ public sealed class DerivationCoordinator
                     reason = result.Reason
                 }).ToArray()
             }, cancellationToken).ConfigureAwait(false);
+            await ReportStageArtifactsAsync(
+                context,
+                DerivationStage.Conformance,
+                "derivation.stage.conformance.report",
+                [new ArtifactRef("artifact-sha256-" + evaluation.Report.Digest.Hex, "application/json", evaluation.Report.Digest)],
+                cancellationToken).ConfigureAwait(false);
             if (!evaluation.CanProceed)
             {
                 throw new PipelineException(PipelineErrorCodes.ConformanceFailed, "Required Conformance checks did not all pass.");
@@ -520,6 +542,15 @@ public sealed class DerivationCoordinator
                     source = "F-PACKAGE"
                 }).ToArray()),
                 cancellationToken).ConfigureAwait(false);
+            await ReportStageArtifactsAsync(
+                context,
+                DerivationStage.Package,
+                "derivation.stage.package.manifests",
+                [
+                    new ArtifactRef("artifact-sha256-" + packageResult.PayloadManifest.Digest.Hex, "application/json", packageResult.PayloadManifest.Digest),
+                    new ArtifactRef("artifact-sha256-" + packageResult.DistributionManifest.Digest.Hex, "application/json", packageResult.DistributionManifest.Digest)
+                ],
+                cancellationToken).ConfigureAwait(false);
 
             context.Current = await AdvanceAsync(context, DerivationStage.SealCandidate, "derivation.stage.seal_candidate", cancellationToken).ConfigureAwait(false);
             if (await ObserveCancellationAsync(context, execution, cancellationToken).ConfigureAwait(false) is { } cancelBeforeSeal) return cancelBeforeSeal;
@@ -527,6 +558,13 @@ public sealed class DerivationCoordinator
             await _provenance.AppendFactAsync(
                 context.Current.Value.BuildRecordId,
                 PipelineJson.Fact("pipeline.candidate", "/candidate_distribution", CandidateFact(candidate)),
+                cancellationToken).ConfigureAwait(false);
+            var distributionBytesDigest = Sha256Digest.Compute(packageResult.DistributionBytes.Span);
+            await ReportStageArtifactsAsync(
+                context,
+                DerivationStage.SealCandidate,
+                "derivation.stage.seal_candidate.output",
+                [new ArtifactRef("artifact-sha256-" + distributionBytesDigest.Hex, "application/vnd.qivision.pep.distribution+json", distributionBytesDigest)],
                 cancellationToken).ConfigureAwait(false);
 
             if (await EnterSuccessCommitAsync(context, candidate, execution, cancellationToken).ConfigureAwait(false) is { } cancelAfterSeal)
@@ -551,6 +589,12 @@ public sealed class DerivationCoordinator
         }
         catch (Exception exception)
         {
+            // A state+outbox CAS may have committed before event replay raised.
+            // Recovery and failure finalization must continue from the durable
+            // Operation version, never from the caller's pre-CAS snapshot.
+            context.Current = await RequireOperationAsync(
+                context.Current.Value.OperationId,
+                CancellationToken.None).ConfigureAwait(false);
             var recovery = await _provenance.ReadRecoverySnapshotAsync(
                 context.Current.Value.BuildRecordId,
                 CancellationToken.None).ConfigureAwait(false);
@@ -1091,6 +1135,29 @@ public sealed class DerivationCoordinator
             cancellationToken).ConfigureAwait(false);
         context.Current = transitioned;
         return transitioned;
+    }
+
+    private async ValueTask ReportStageArtifactsAsync(
+        RunContext context,
+        DerivationStage stage,
+        string eventType,
+        IReadOnlyList<ArtifactRef> artifacts,
+        CancellationToken cancellationToken)
+    {
+        if (artifacts.Count == 0)
+        {
+            return;
+        }
+        context.Lease = await RenewAsync(context, cancellationToken).ConfigureAwait(false);
+        context.Current = await TransitionAsync(
+            context.Current,
+            DerivationState.Running,
+            stage,
+            OwnerFence.FromLease(context.Lease),
+            eventType,
+            null,
+            cancellationToken,
+            artifacts).ConfigureAwait(false);
     }
 
     private async ValueTask<OwnerLease> RenewAsync(RunContext context, CancellationToken cancellationToken)

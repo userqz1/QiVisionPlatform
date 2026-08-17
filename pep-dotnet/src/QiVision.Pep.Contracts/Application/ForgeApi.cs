@@ -12,6 +12,7 @@ public sealed record CreateDefinitionCommand(ReadOnlyMemory<byte> SourceBytes);
 public sealed record SaveDefinitionCommand(DefinitionIdentity Identity, ReadOnlyMemory<byte> SourceBytes, Sha256Digest ExpectedSourceRevision);
 public sealed record ListAssetsQuery(string Kind, string? VersionRange, string? Cursor);
 public sealed record GetAssetQuery(AssetIdentity Identity);
+public sealed record GetCatalogSnapshotQuery;
 public sealed record ValidateDefinitionQuery(OpenedDefinition Definition);
 public sealed record ResolveDefinitionQuery(OpenedDefinition Definition, string CatalogSnapshotId);
 public sealed record StartDerivationCommand(DefinitionIdentity Identity, Sha256Digest ExpectedSourceRevision, string Target);
@@ -31,6 +32,7 @@ public sealed record PublishAccepted(PublishOperationId OperationId, Publication
 public sealed record ValidationFinding(string RuleId, string Location, string Message);
 public sealed record ValidationResult(IReadOnlyList<ValidationFinding> Findings);
 public sealed record ResolutionResult(CanonicalDocument? Plan, IReadOnlyList<string> MinimalConflictSet);
+public sealed record CatalogSnapshot(string SnapshotId, CanonicalDocument Projection);
 
 public interface IForgeApplication
 {
@@ -40,6 +42,7 @@ public interface IForgeApplication
     ValueTask<ResponseEnvelope<DefinitionSaveResult>> SaveDefinitionAsync(CommandEnvelope<SaveDefinitionCommand> command, CancellationToken cancellationToken);
     ValueTask<ResponseEnvelope<Page<AssetIdentity>>> ListAssetsAsync(ListAssetsQuery query, CancellationToken cancellationToken);
     ValueTask<ResponseEnvelope<AssetSnapshot>> GetAssetAsync(GetAssetQuery query, CancellationToken cancellationToken);
+    ValueTask<ResponseEnvelope<CatalogSnapshot>> GetCatalogSnapshotAsync(GetCatalogSnapshotQuery query, CancellationToken cancellationToken);
     ValueTask<ResponseEnvelope<ValidationResult>> ValidateDefinitionAsync(ValidateDefinitionQuery query, CancellationToken cancellationToken);
     ValueTask<ResponseEnvelope<ResolutionResult>> ResolveDefinitionAsync(ResolveDefinitionQuery query, CancellationToken cancellationToken);
     ValueTask<ResponseEnvelope<DerivationAccepted>> StartDerivationAsync(CommandEnvelope<StartDerivationCommand> command, CancellationToken cancellationToken);

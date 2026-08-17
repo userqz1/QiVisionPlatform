@@ -8,6 +8,7 @@ var scenarios = new (string Name, Func<Task> Run)[]
 {
     ("definition_create_open_list_and_conditional_save", DefinitionLifecycleAsync),
     ("definition_concurrent_compare_and_swap_has_one_winner", DefinitionConcurrencyAsync),
+    ("definition_replace_retries_transient_windows_sharing_conflicts", DefinitionReplaceRetriesTransientWindowsSharingConflictsAsync),
     ("definition_rejects_mismatched_snapshot_and_identity_change", DefinitionIntegrityAsync),
     ("asset_put_get_verify_and_immutable_conflict", AssetLifecycleAsync),
     ("asset_concurrent_immutable_put_has_one_winner", AssetConcurrencyAsync),
@@ -151,6 +152,37 @@ static async Task DefinitionConcurrencyAsync()
         ?? throw new InvalidOperationException("Winning Definition must remain readable.");
     Check(opened.SourceBytes.Span.SequenceEqual(leftBytes.Span) || opened.SourceBytes.Span.SequenceEqual(rightBytes.Span),
         "Stored bytes must be one complete winner, never a partial mix.");
+}
+
+static async Task DefinitionReplaceRetriesTransientWindowsSharingConflictsAsync()
+{
+    using var root = TestRoot.Create();
+    var definitionsRoot = Path.Combine(root.Path, "definitions");
+    var repository = new FileDefinitionRepository(definitionsRoot);
+    var original = DefinitionBytes("mock.sharing", "Original");
+    var created = DefinitionCatalog.CreateSnapshot(original);
+    Check(await repository.CreateIfAbsentAsync(created, default), "Initial create must succeed.");
+    var path = Path.Combine(definitionsRoot, "mock.sharing", "1.0.0", FileDefinitionRepository.DefinitionFileName);
+
+    Task<DefinitionConditionalSaveResult> save;
+    using (var blocker = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read))
+    {
+        save = repository.ConditionalSaveAsync(
+            "mock.sharing",
+            "1.0.0",
+            created.Summary.SourceRevision,
+            DefinitionBytes("mock.sharing", "Updated"),
+            default).AsTask();
+        await Task.Delay(50);
+        if (OperatingSystem.IsWindows())
+        {
+            Check(!save.IsCompleted, "Windows Catalog replace did not encounter the controlled sharing conflict.");
+        }
+    }
+
+    var result = await save;
+    Check(result.Outcome == DefinitionSaveOutcome.Saved && result.Saved is not null,
+        "Catalog replace did not recover after the transient sharing conflict cleared.");
 }
 
 static async Task DefinitionIntegrityAsync()

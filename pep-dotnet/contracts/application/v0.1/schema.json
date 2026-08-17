@@ -9,7 +9,7 @@
     "schema": { "const": "pep.application/v0.1" },
     "message_type": { "type": "string", "enum": [
       "list_definitions_query", "open_definition_query", "create_definition_command", "save_definition_command",
-      "list_assets_query", "get_asset_query", "validate_definition_query", "resolve_definition_query",
+      "list_assets_query", "get_asset_query", "get_catalog_snapshot_query", "catalog_snapshot", "validate_definition_query", "resolve_definition_query",
       "start_derivation_command", "cancel_derivation_command", "get_operation_query", "get_operation_events_query",
       "get_build_record_query", "list_operation_artifacts_query", "get_candidate_query", "preview_manifest_query", "publish_candidate_command",
       "get_publish_operation_query", "list_distributions_query", "derivation_operation", "publish_operation",
@@ -24,6 +24,8 @@
     { "if": { "properties": { "message_type": { "const": "save_definition_command" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/save_definition_command" } } } },
     { "if": { "properties": { "message_type": { "const": "list_assets_query" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/list_assets_query" } } } },
     { "if": { "properties": { "message_type": { "const": "get_asset_query" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/get_asset_query" } } } },
+    { "if": { "properties": { "message_type": { "const": "get_catalog_snapshot_query" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/get_catalog_snapshot_query" } } } },
+    { "if": { "properties": { "message_type": { "const": "catalog_snapshot" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/catalog_snapshot" } } } },
     { "if": { "properties": { "message_type": { "const": "validate_definition_query" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/validate_definition_query" } } } },
     { "if": { "properties": { "message_type": { "const": "resolve_definition_query" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/resolve_definition_query" } } } },
     { "if": { "properties": { "message_type": { "const": "start_derivation_command" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/start_derivation_command" } } } },
@@ -68,6 +70,16 @@
     "get_asset_query": {
       "type": "object", "additionalProperties": false, "required": ["identity"],
       "properties": { "identity": { "$ref": "#/$defs/asset_identity" } }
+    },
+    "get_catalog_snapshot_query": {
+      "type": "object", "additionalProperties": false
+    },
+    "catalog_snapshot": {
+      "type": "object", "additionalProperties": false, "required": ["snapshot_id", "projection"],
+      "properties": {
+        "snapshot_id": { "type": "string", "pattern": "^catalog-sha256-[0-9a-f]{64}$" },
+        "projection": { "$ref": "#/$defs/canonical_document" }
+      }
     },
     "validate_definition_query": {
       "type": "object", "additionalProperties": false, "required": ["definition"],

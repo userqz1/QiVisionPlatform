@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>$(QiVisionDevelopmentTargetFramework)</TargetFramework>
+    <RootNamespace>QiVision.Pep.Pep3.Integration</RootNamespace>
+    <AssemblyName>QiVision.Pep.Pep3.Integration</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\QiVision.Pep.Application\QiVision.Pep.Application.csproj" />
+    <ProjectReference Include="..\..\src\QiVision.Pep.Catalog\QiVision.Pep.Catalog.csproj" />
+    <ProjectReference Include="..\..\src\QiVision.Pep.Conformance\QiVision.Pep.Conformance.csproj" />
+    <ProjectReference Include="..\..\src\QiVision.Pep.Contracts\QiVision.Pep.Contracts.csproj" />
+    <ProjectReference Include="..\..\src\QiVision.Pep.Domain\QiVision.Pep.Domain.csproj" />
+    <ProjectReference Include="..\..\src\QiVision.Pep.Materializer\QiVision.Pep.Materializer.csproj" />
+    <ProjectReference Include="..\..\src\QiVision.Pep.MockBuildExecutor\QiVision.Pep.MockBuildExecutor.csproj" />
+    <ProjectReference Include="..\..\src\QiVision.Pep.Package\QiVision.Pep.Package.csproj" />
+    <ProjectReference Include="..\..\src\QiVision.Pep.Pipeline\QiVision.Pep.Pipeline.csproj" />
+    <ProjectReference Include="..\..\src\QiVision.Pep.Provenance\QiVision.Pep.Provenance.csproj" />
+    <ProjectReference Include="..\..\src\QiVision.Pep.Publish\QiVision.Pep.Publish.csproj" />
+    <ProjectReference Include="..\..\src\QiVision.Pep.Resolver\QiVision.Pep.Resolver.csproj" />
+    <ProjectReference Include="..\..\src\QiVision.Pep.Storage\QiVision.Pep.Storage.csproj" />
+    <ProjectReference Include="..\..\src\QiVision.Pep.Validator\QiVision.Pep.Validator.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="..\..\contracts\product-definition\v0.1\vectors\valid\minimal.json"
+          Link="fixtures\product-definition.json"
+          CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

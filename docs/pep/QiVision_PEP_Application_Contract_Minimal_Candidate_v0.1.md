@@ -3,7 +3,7 @@
 | 项目 | 内容 |
 |---|---|
 | 文档 | `QiVision_PEP_Application_Contract_Minimal_Candidate_v0.1` |
-| 状态 | **Gate PEP-0 范围已批准**；见 [DR-PEP-001](../../decisions/DR-PEP-001.md)；仍不等于完整长期 Application Contract v1.0 |
+| 状态 | **Gate PEP-0 范围已批准**；Catalog Snapshot additive 查询由 [DR-PEP-008](../../decisions/DR-PEP-008.md) 批准；仍不等于完整长期 Application Contract v1.0 |
 | 目的 | 让 Workbench、CLI、测试替身和 Forge 模块对命令、查询、状态、错误、Port 与崩溃恢复只有一种解释 |
 | 上游 | [PEP 总体架构](./QiVision_PEP_总体架构_v1.0.md)、[Forge 模块与接口](./QiVision_Forge_引擎模块与接口_v0.1.md)、[身份与规范化契约](./QiVision_PEP_Identity_Canonicalization_Contract_v0.1.md) |
 | 非范围 | 不冻结 C# 方法名、网络协议、数据库、序列化库、正式插件 ABI、真实签名体系或子产品 Runtime 接口 |
@@ -92,15 +92,19 @@ PepError {
 | `CreateDefinition` | initial Definition | 新 source revision | 以目标产品身份执行 create-if-absent；已存在时拒绝，不覆盖 |
 | `SaveDefinition` | Definition bytes + expected source revision | 新 semantic digest + source revision | 条件写；只改注释也使旧 revision 冲突 |
 | `ListAssets` / `GetAsset` | kind、ID、范围/精确版本 | 稳定排序列表/精确对象 | 不返回“最近似”对象；摘要不符即失败 |
+| `GetCatalogSnapshot` | 无业务参数 | `catalog_snapshot_id` + 可复算规范投影 | 只读；客户端不得复制投影算法、使用隐式 current 或自动升级 stale snapshot |
 
 ### 4.2 Analysis
 
 | 操作 | 必需输入 | 成功输出 | 核心语义 |
 |---|---|---|---|
 | `ValidateDefinition` | Definition snapshot | 完整 Validation Finding 集 | 不因第一个错误短路；未知/禁止字段拒绝 |
-| `ResolveDefinition` | 已校验 Definition snapshot + Catalog snapshot | Plan envelope 或稳定 subset-minimal conflict set | 只读；不启动 Derivation，不写 Candidate/Release |
+| `ResolveDefinition` | 已校验 Definition snapshot + 精确 `catalog_snapshot_id` | Plan envelope 或稳定 subset-minimal conflict set | 重算当前投影；失配返回 `PEP.RESOLVER.INPUT_INTEGRITY`/`catalog_snapshot_mismatch`，不启动 Derivation、不写 Candidate/Release |
 
-Analysis 输出包含输入摘要；保存 Definition 后旧 Analysis 结果不得冒充新 Revision 的结果。
+Catalog snapshot 投影固定为 `pep.catalog-snapshot/v1`，覆盖 platform-release、capability、extension、
+template、feature 五类完整分页结果，按 `(kind,id,version,digest)` Ordinal 排序后以 JCS + SHA-256
+得到 `catalog-sha256-<hex>`。Analysis 输出包含输入摘要；保存 Definition 或 Catalog 变化后，旧 Analysis
+结果不得冒充新 Revision/snapshot 的结果。
 
 ### 4.3 Derivation
 

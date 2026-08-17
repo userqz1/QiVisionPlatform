@@ -5,6 +5,7 @@ public static class ProjectionVersions
     public const string DefinitionSemantic = "pep.definition-semantic/v1";
     public const string DefinitionSource = "pep.definition-source/v1";
     public const string PlanCore = "pep.plan-core/v1";
+    public const string CatalogSnapshot = "pep.catalog-snapshot/v1";
     public const string PayloadManifest = "pep.payload-manifest/v1";
     public const string Distribution = "pep.distribution/v1";
     public const string DistributionManifest = "pep.distribution-manifest/v1";
@@ -16,6 +17,7 @@ public static class ProjectionVersions
         DefinitionSemantic,
         DefinitionSource,
         PlanCore,
+        CatalogSnapshot,
         PayloadManifest,
         Distribution,
         DistributionManifest,
