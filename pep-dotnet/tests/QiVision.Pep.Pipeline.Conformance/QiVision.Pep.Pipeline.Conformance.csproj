@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/QiVision.Pep.Pipeline/QiVision.Pep.Pipeline.csproj" />
+    <ProjectReference Include="../../src/QiVision.Pep.Catalog/QiVision.Pep.Catalog.csproj" />
+    <ProjectReference Include="../../src/QiVision.Pep.Storage/QiVision.Pep.Storage.csproj" />
+    <ProjectReference Include="../../src/QiVision.Pep.MockBuildExecutor/QiVision.Pep.MockBuildExecutor.csproj" />
+    <ProjectReference Include="../../testing/QiVision.Pep.Testing/QiVision.Pep.Testing.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="../../contracts/product-definition/v0.1/vectors/valid/minimal.json"
+          Link="fixtures/product-definition.json"
+          CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>
