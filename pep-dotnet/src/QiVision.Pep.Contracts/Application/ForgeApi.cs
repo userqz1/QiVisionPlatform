@@ -20,6 +20,7 @@ public sealed record CancelDerivationCommand(OperationId OperationId);
 public sealed record GetOperationQuery(OperationId OperationId);
 public sealed record GetOperationEventsQuery(OperationKind OperationKind, string OperationId, long AfterSequence, int PageSize);
 public sealed record GetBuildRecordQuery(BuildRecordId BuildRecordId);
+public sealed record LookupProvenanceQuery(string Locator);
 public sealed record ListOperationArtifactsQuery(OperationId OperationId, DerivationStage? Stage, string? Cursor);
 public sealed record GetCandidateQuery(CandidateId CandidateId);
 public sealed record PreviewManifestQuery(CandidateId CandidateId);
@@ -29,10 +30,46 @@ public sealed record ListDistributionsQuery(string? Filter, string? Cursor);
 
 public sealed record DerivationAccepted(OperationId OperationId, BuildRecordId BuildRecordId);
 public sealed record PublishAccepted(PublishOperationId OperationId, PublicationId PublicationId);
-public sealed record ValidationFinding(string RuleId, string Location, string Message);
-public sealed record ValidationResult(IReadOnlyList<ValidationFinding> Findings);
-public sealed record ResolutionResult(CanonicalDocument? Plan, IReadOnlyList<string> MinimalConflictSet);
+
+/// <summary>
+/// Closed severity vocabulary for Validation Findings (DR-PEP-009). Consumers must never infer
+/// severity from message text; unknown values are a schema violation, not a display choice.
+/// </summary>
+public enum ValidationSeverity
+{
+    Error,
+    Warning
+}
+
+public sealed record ValidationFinding(string RuleId, string Location, string Message, ValidationSeverity Severity);
+
+/// <summary>
+/// Analysis results carry the exact semantic digest of the analyzed Definition (DR-PEP-009):
+/// after a save produces a new revision, an old result is mechanically stale when its
+/// <c>InputSemanticDigest</c> no longer equals the reopened Definition's semantic digest.
+/// UIs must compare digests, never recompute them.
+/// </summary>
+public sealed record ValidationResult(Sha256Digest InputSemanticDigest, IReadOnlyList<ValidationFinding> Findings);
+
+public sealed record ResolutionResult(
+    Sha256Digest InputSemanticDigest,
+    CanonicalDocument? Plan,
+    IReadOnlyList<string> MinimalConflictSet);
+
 public sealed record CatalogSnapshot(string SnapshotId, CanonicalDocument Projection);
+
+/// <summary>
+/// Result of the field-locator reverse lookup (DR-PEP-009). The lookup resolves only through the
+/// authoritative Candidate / Release binding / Record relations; <c>LocatorKind</c> names which
+/// grammar matched. Unknown, ambiguous, corrupted, or identity-mismatched inputs fail decidably.
+/// </summary>
+public sealed record ProvenanceLookupResult(
+    string LocatorKind,
+    BuildRecordId BuildRecordId,
+    CandidateId? CandidateId,
+    DistributionId? DistributionId,
+    PublicationId? PublicationId,
+    BuildRecordView Record);
 
 public interface IForgeApplication
 {
@@ -49,7 +86,8 @@ public interface IForgeApplication
     ValueTask<ResponseEnvelope<DerivationOperationSnapshot>> CancelDerivationAsync(CommandEnvelope<CancelDerivationCommand> command, CancellationToken cancellationToken);
     ValueTask<ResponseEnvelope<DerivationOperationSnapshot>> GetOperationAsync(GetOperationQuery query, CancellationToken cancellationToken);
     ValueTask<ResponseEnvelope<Page<OperationEvent>>> GetOperationEventsAsync(GetOperationEventsQuery query, CancellationToken cancellationToken);
-    ValueTask<ResponseEnvelope<string>> GetBuildRecordAsync(GetBuildRecordQuery query, CancellationToken cancellationToken);
+    ValueTask<ResponseEnvelope<BuildRecordView>> GetBuildRecordAsync(GetBuildRecordQuery query, CancellationToken cancellationToken);
+    ValueTask<ResponseEnvelope<ProvenanceLookupResult>> LookupProvenanceAsync(LookupProvenanceQuery query, CancellationToken cancellationToken);
     ValueTask<ResponseEnvelope<Page<ArtifactRef>>> ListOperationArtifactsAsync(ListOperationArtifactsQuery query, CancellationToken cancellationToken);
     ValueTask<ResponseEnvelope<CandidateSnapshot>> GetCandidateAsync(GetCandidateQuery query, CancellationToken cancellationToken);
     ValueTask<ResponseEnvelope<string>> PreviewManifestAsync(PreviewManifestQuery query, CancellationToken cancellationToken);

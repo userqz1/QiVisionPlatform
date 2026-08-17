@@ -6,12 +6,17 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\QiVision.Pep.Catalog\QiVision.Pep.Catalog.csproj" />
+    <ProjectReference Include="..\QiVision.Pep.Conformance\QiVision.Pep.Conformance.csproj" />
     <ProjectReference Include="..\QiVision.Pep.Contracts\QiVision.Pep.Contracts.csproj" />
     <ProjectReference Include="..\QiVision.Pep.Domain\QiVision.Pep.Domain.csproj" />
+    <ProjectReference Include="..\QiVision.Pep.Materializer\QiVision.Pep.Materializer.csproj" />
+    <ProjectReference Include="..\QiVision.Pep.MockBuildExecutor\QiVision.Pep.MockBuildExecutor.csproj" />
     <ProjectReference Include="..\QiVision.Pep.Package\QiVision.Pep.Package.csproj" />
     <ProjectReference Include="..\QiVision.Pep.Pipeline\QiVision.Pep.Pipeline.csproj" />
+    <ProjectReference Include="..\QiVision.Pep.Provenance\QiVision.Pep.Provenance.csproj" />
     <ProjectReference Include="..\QiVision.Pep.Publish\QiVision.Pep.Publish.csproj" />
     <ProjectReference Include="..\QiVision.Pep.Resolver\QiVision.Pep.Resolver.csproj" />
+    <ProjectReference Include="..\QiVision.Pep.Storage\QiVision.Pep.Storage.csproj" />
     <ProjectReference Include="..\QiVision.Pep.Validator\QiVision.Pep.Validator.csproj" />
   </ItemGroup>
 </Project>

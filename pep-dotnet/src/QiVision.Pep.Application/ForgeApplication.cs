@@ -8,6 +8,7 @@ using QiVision.Pep.Domain.Canonicalization;
 using QiVision.Pep.Domain.Identity;
 using QiVision.Pep.Package;
 using QiVision.Pep.Pipeline;
+using QiVision.Pep.Provenance;
 using QiVision.Pep.Publish;
 using QiVision.Pep.Resolver;
 using QiVision.Pep.Validator;
@@ -27,7 +28,7 @@ public sealed class ForgeApplication : IForgeApplication
     private readonly Func<OperationId, bool> _signalDerivation;
     private readonly IOperationStore _operations;
     private readonly IEventStore _events;
-    private readonly IRecordStore _records;
+    private readonly BuildRecordProvenance _provenance;
     private readonly ICandidateStore _candidates;
     private readonly CandidatePublisher _publisher;
     private readonly IPublishOperationStore _publishOperations;
@@ -42,7 +43,7 @@ public sealed class ForgeApplication : IForgeApplication
         Func<OperationId, bool> signalDerivation,
         IOperationStore operations,
         IEventStore events,
-        IRecordStore records,
+        BuildRecordProvenance provenance,
         ICandidateStore candidates,
         CandidatePublisher publisher,
         IPublishOperationStore publishOperations,
@@ -56,7 +57,7 @@ public sealed class ForgeApplication : IForgeApplication
         _signalDerivation = signalDerivation ?? throw new ArgumentNullException(nameof(signalDerivation));
         _operations = operations ?? throw new ArgumentNullException(nameof(operations));
         _events = events ?? throw new ArgumentNullException(nameof(events));
-        _records = records ?? throw new ArgumentNullException(nameof(records));
+        _provenance = provenance ?? throw new ArgumentNullException(nameof(provenance));
         _candidates = candidates ?? throw new ArgumentNullException(nameof(candidates));
         _publisher = publisher ?? throw new ArgumentNullException(nameof(publisher));
         _publishOperations = publishOperations ?? throw new ArgumentNullException(nameof(publishOperations));
@@ -182,7 +183,8 @@ public sealed class ForgeApplication : IForgeApplication
                     []));
             }
             return ResponseEnvelope<ResolutionResult>.Completed(
-                (await _resolver.ResolveAsync(query.Definition, cancellationToken).ConfigureAwait(false)).ToContractResult());
+                (await _resolver.ResolveAsync(query.Definition, cancellationToken).ConfigureAwait(false))
+                .ToContractResult(query.Definition.Summary.SemanticDigest));
         });
 
     public ValueTask<ResponseEnvelope<DerivationAccepted>> StartDerivationAsync(
@@ -231,16 +233,21 @@ public sealed class ForgeApplication : IForgeApplication
                 query.PageSize,
                 cancellationToken).ConfigureAwait(false)));
 
-    public ValueTask<ResponseEnvelope<string>> GetBuildRecordAsync(
+    public ValueTask<ResponseEnvelope<BuildRecordView>> GetBuildRecordAsync(
         GetBuildRecordQuery query,
         CancellationToken cancellationToken) =>
         GuardAsync(async () =>
         {
-            var value = await _records.GetAsync(query.BuildRecordId, cancellationToken).ConfigureAwait(false);
-            return value is null
-                ? ResponseEnvelope<string>.Rejected(NotFound("Build Record", query.BuildRecordId.Value))
-                : ResponseEnvelope<string>.Completed(value);
+            var snapshot = await _provenance.ReadRecoverySnapshotAsync(query.BuildRecordId, cancellationToken).ConfigureAwait(false);
+            return snapshot is null
+                ? ResponseEnvelope<BuildRecordView>.Rejected(NotFound("Build Record", query.BuildRecordId.Value))
+                : ResponseEnvelope<BuildRecordView>.Completed(BuildRecordViewProjection.Project(snapshot));
         });
+
+    public ValueTask<ResponseEnvelope<ProvenanceLookupResult>> LookupProvenanceAsync(
+        LookupProvenanceQuery query,
+        CancellationToken cancellationToken) =>
+        GuardAsync(() => LookupProvenanceCoreAsync(query, cancellationToken));
 
     public ValueTask<ResponseEnvelope<Page<ArtifactRef>>> ListOperationArtifactsAsync(
         ListOperationArtifactsQuery query,
@@ -330,6 +337,179 @@ public sealed class ForgeApplication : IForgeApplication
         CancellationToken cancellationToken) =>
         GuardAsync(async () => ResponseEnvelope<Page<PublicationBinding>>.Completed(
             await _releases.ListAsync(query.Filter, query.Cursor, cancellationToken).ConfigureAwait(false)));
+
+    private async ValueTask<ResponseEnvelope<ProvenanceLookupResult>> LookupProvenanceCoreAsync(
+        LookupProvenanceQuery query,
+        CancellationToken cancellationToken)
+    {
+        const string recordLocatorPrefix = "pep://build-records/";
+        var locator = query.Locator;
+        if (string.IsNullOrWhiteSpace(locator))
+        {
+            return ResponseEnvelope<ProvenanceLookupResult>.Rejected(SchemaInvalid(
+                "locator_empty", "Provenance locator must be a non-empty field value."));
+        }
+
+        string kind;
+        BuildRecordId recordId;
+        CandidateId? candidateId = null;
+        DistributionId? distributionId = null;
+        PublicationId? publicationId = null;
+        var chained = false;
+        if (locator.StartsWith(recordLocatorPrefix, StringComparison.Ordinal))
+        {
+            var remainder = locator[recordLocatorPrefix.Length..];
+            if (remainder.Length == 0 || remainder.Contains('/', StringComparison.Ordinal))
+            {
+                return ResponseEnvelope<ProvenanceLookupResult>.Rejected(SchemaInvalid(
+                    "locator_malformed", $"Build Record locator '{locator}' is not a single-segment pep:// reference."));
+            }
+            kind = "build_record_locator";
+            recordId = new BuildRecordId(remainder);
+        }
+        else if (locator.StartsWith("br-", StringComparison.Ordinal))
+        {
+            kind = "build_record_id";
+            recordId = new BuildRecordId(locator);
+        }
+        else if (locator.StartsWith("candidate-sha256-", StringComparison.Ordinal))
+        {
+            kind = "candidate_id";
+            var candidate = await _candidates.GetAsync(new CandidateId(locator), cancellationToken).ConfigureAwait(false);
+            if (candidate is null)
+            {
+                return ResponseEnvelope<ProvenanceLookupResult>.Rejected(NotFound("Candidate", locator));
+            }
+            candidateId = candidate.CandidateId;
+            distributionId = candidate.DistributionId;
+            recordId = candidate.BuildRecordId;
+            chained = true;
+        }
+        else if (locator.StartsWith("distribution-sha256-", StringComparison.Ordinal))
+        {
+            kind = "distribution_id";
+            var bindings = await ListAllBindingsAsync(cancellationToken).ConfigureAwait(false);
+            var matches = bindings.Where(binding => string.Equals(binding.DistributionId.Value, locator, StringComparison.Ordinal)).ToArray();
+            if (matches.Length == 0)
+            {
+                return ResponseEnvelope<ProvenanceLookupResult>.Rejected(NotFound("Published distribution", locator));
+            }
+            if (matches.Select(binding => binding.CandidateId).Distinct().Count() > 1)
+            {
+                return ResponseEnvelope<ProvenanceLookupResult>.Rejected(Integrity(
+                    "distribution_binding_ambiguous",
+                    $"Distribution '{locator}' is bound to more than one Candidate identity."));
+            }
+            var chainedCandidate = await RequireBindingCandidateAsync(matches[0], cancellationToken).ConfigureAwait(false);
+            if (chainedCandidate.Error is not null)
+            {
+                return ResponseEnvelope<ProvenanceLookupResult>.Rejected(chainedCandidate.Error);
+            }
+            candidateId = chainedCandidate.Candidate!.CandidateId;
+            distributionId = chainedCandidate.Candidate.DistributionId;
+            recordId = chainedCandidate.Candidate.BuildRecordId;
+            chained = true;
+        }
+        else if (locator.StartsWith("publication-sha256-", StringComparison.Ordinal))
+        {
+            kind = "publication_id";
+            var bindings = await ListAllBindingsAsync(cancellationToken).ConfigureAwait(false);
+            var matches = bindings.Where(binding => string.Equals(binding.PublicationId.Value, locator, StringComparison.Ordinal)).ToArray();
+            if (matches.Length == 0)
+            {
+                return ResponseEnvelope<ProvenanceLookupResult>.Rejected(NotFound("Publication", locator));
+            }
+            if (matches.Length > 1)
+            {
+                return ResponseEnvelope<ProvenanceLookupResult>.Rejected(Integrity(
+                    "publication_binding_ambiguous",
+                    $"Publication '{locator}' appears in more than one Release binding."));
+            }
+            var chainedCandidate = await RequireBindingCandidateAsync(matches[0], cancellationToken).ConfigureAwait(false);
+            if (chainedCandidate.Error is not null)
+            {
+                return ResponseEnvelope<ProvenanceLookupResult>.Rejected(chainedCandidate.Error);
+            }
+            candidateId = chainedCandidate.Candidate!.CandidateId;
+            distributionId = chainedCandidate.Candidate.DistributionId;
+            publicationId = matches[0].PublicationId;
+            recordId = chainedCandidate.Candidate.BuildRecordId;
+            chained = true;
+        }
+        else
+        {
+            return ResponseEnvelope<ProvenanceLookupResult>.Rejected(SchemaInvalid(
+                "locator_unrecognized",
+                "Locator matches none of the first-phase grammars: build_record_id, pep://build-records/..., candidate_id, distribution_id, publication_id."));
+        }
+
+        var snapshot = await _provenance.ReadRecoverySnapshotAsync(recordId, cancellationToken).ConfigureAwait(false);
+        if (snapshot is null)
+        {
+            return chained
+                ? ResponseEnvelope<ProvenanceLookupResult>.Rejected(Integrity(
+                    "provenance_chain_broken",
+                    $"Authoritative chain references Build Record '{recordId.Value}', which does not exist."))
+                : ResponseEnvelope<ProvenanceLookupResult>.Rejected(NotFound("Build Record", recordId.Value));
+        }
+
+        var record = BuildRecordViewProjection.Project(snapshot);
+        if (candidateId is not null &&
+            (record.Candidate is null ||
+             record.Candidate.CandidateId != candidateId ||
+             (distributionId is not null && record.Candidate.DistributionId != distributionId)))
+        {
+            return ResponseEnvelope<ProvenanceLookupResult>.Rejected(Integrity(
+                "provenance_identity_mismatch",
+                $"Build Record '{recordId.Value}' does not confirm the queried Candidate/Distribution identity."));
+        }
+
+        return ResponseEnvelope<ProvenanceLookupResult>.Completed(new ProvenanceLookupResult(
+            kind,
+            recordId,
+            candidateId,
+            distributionId,
+            publicationId,
+            record));
+    }
+
+    private async ValueTask<(CandidateSnapshot? Candidate, PepError? Error)> RequireBindingCandidateAsync(
+        PublicationBinding binding,
+        CancellationToken cancellationToken)
+    {
+        var candidate = await _candidates.GetAsync(binding.CandidateId, cancellationToken).ConfigureAwait(false);
+        if (candidate is null)
+        {
+            return (null, Integrity(
+                "provenance_chain_broken",
+                $"Release binding references Candidate '{binding.CandidateId.Value}', which does not exist."));
+        }
+        if (candidate.DistributionId != binding.DistributionId)
+        {
+            return (null, Integrity(
+                "provenance_identity_mismatch",
+                $"Release binding distribution '{binding.DistributionId.Value}' does not match Candidate '{candidate.CandidateId.Value}'."));
+        }
+        return (candidate, null);
+    }
+
+    private async ValueTask<IReadOnlyList<PublicationBinding>> ListAllBindingsAsync(CancellationToken cancellationToken)
+    {
+        var bindings = new List<PublicationBinding>();
+        var observedCursors = new HashSet<string>(StringComparer.Ordinal);
+        string? cursor = null;
+        do
+        {
+            var page = await _releases.ListAsync(null, cursor, cancellationToken).ConfigureAwait(false);
+            bindings.AddRange(page.Items);
+            cursor = page.NextCursor;
+            if (cursor is not null && !observedCursors.Add(cursor))
+            {
+                throw new InvalidDataException("Release repository repeated a cursor while listing bindings.");
+            }
+        } while (cursor is not null);
+        return bindings;
+    }
 
     private async ValueTask<CatalogSnapshot> ComputeCatalogSnapshotAsync(CancellationToken cancellationToken)
     {
@@ -482,6 +662,7 @@ public sealed class ForgeApplication : IForgeApplication
             PipelineException pipeline => (MapPipelineCode(pipeline.Code), pipeline.Code),
             PublishException publish => (MapPublishCode(publish.Code), publish.Code),
             PackageException package => (MapPackageCode(package.Code), package.Code),
+            ProvenanceException provenance => ("PEP.INTEGRITY.DIGEST_MISMATCH", "provenance_" + provenance.Failure.ToString().ToLowerInvariant()),
             ArgumentException => ("PEP.SCHEMA.INVALID", "application_invalid_argument"),
             InvalidDataException => ("PEP.INTEGRITY.DIGEST_MISMATCH", "application_integrity_failure"),
             IOException => ("PEP.OPERATION.INVALID_TRANSITION", "storage_io_failure"),
@@ -564,6 +745,15 @@ public sealed class ForgeApplication : IForgeApplication
     private static PepError Integrity(string ruleId, string message) => new(
         "PEP.INTEGRITY.DIGEST_MISMATCH",
         PepErrorCategory.Integrity,
+        "PEP3-APP",
+        ruleId,
+        message,
+        PepRetryability.Never,
+        []);
+
+    private static PepError SchemaInvalid(string ruleId, string message) => new(
+        "PEP.SCHEMA.INVALID",
+        PepErrorCategory.Validation,
         "PEP3-APP",
         ruleId,
         message,

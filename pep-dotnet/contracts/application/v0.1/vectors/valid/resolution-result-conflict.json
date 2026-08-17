@@ -1,0 +1,13 @@
+{
+  "schema": "pep.application/v0.1",
+  "message_type": "resolution_result",
+  "payload": {
+    "input_semantic_digest": "sha256:db7efd712325f379f31788938feb3ab161eb80dab27a1b0029660cc0a53fd595",
+    "plan": null,
+    "minimal_conflict_set": [
+      "capability:excludes:cap.a->cap.b",
+      "capability:root:cap.a",
+      "capability:root:cap.b"
+    ]
+  }
+}

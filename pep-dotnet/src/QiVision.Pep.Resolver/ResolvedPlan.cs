@@ -16,9 +16,11 @@ public sealed record ResolverOutcome(
 {
     public bool IsResolved => Plan is not null;
 
-    public ResolutionResult ToContractResult() => Plan is not null
-        ? new ResolutionResult(Plan.PlanCore, [])
-        : new ResolutionResult(null, Conflict?.ConstraintIds ?? []);
+    // The analyzed Definition's semantic digest is stamped by the caller that owns the
+    // OpenedDefinition (DR-PEP-009): the Resolver itself never recomputes or reinterprets it.
+    public ResolutionResult ToContractResult(Sha256Digest inputSemanticDigest) => Plan is not null
+        ? new ResolutionResult(inputSemanticDigest, Plan.PlanCore, [])
+        : new ResolutionResult(inputSemanticDigest, null, Conflict?.ConstraintIds ?? []);
 }
 
 public sealed record ResolvedPlanEnvelope(

@@ -1,0 +1,53 @@
+{
+  "schema": "pep.application/v0.1",
+  "message_type": "provenance_lookup_result",
+  "payload": {
+    "locator_kind": "candidate_id",
+    "build_record_id": "br-sha256-2ad27b0917467086f7055e5b90bf1d31f1e28f1e8a9d55393f96b46acaefec9c",
+    "candidate_id": "candidate-sha256-4a08b6bd8fa42fb0a1f4f966f22571c4235fd7ae0865ae416a51a05e73f37deb",
+    "distribution_id": "distribution-sha256-edd09aa47035f05dc31c3ac74ca7f8cfc3d3a2de1c62a41a58fd79f485f04fb6",
+    "publication_id": null,
+    "record": {
+      "build_record_id": "br-sha256-2ad27b0917467086f7055e5b90bf1d31f1e28f1e8a9d55393f96b46acaefec9c",
+      "record_state": "finalized",
+      "outcome": "succeeded",
+      "record_hash": "sha256:69b933ae1e5eff2c1a5b04d61ec3b7f76f4b1a75a1a3f5cf8a72f96f0f6e1c2d",
+      "finalized_utc": "2026-08-17T05:00:00Z",
+      "derivation": {
+        "product_id": "mock.camera-viewer",
+        "product_version": "0.1.0",
+        "definition_semantic_digest": "sha256:db7efd712325f379f31788938feb3ab161eb80dab27a1b0029660cc0a53fd595",
+        "definition_source_revision": "sha256:aab8a68bc4525a5c65cbb8be1af16b16b5dbe9b937723570dea83a4e21a13b1e",
+        "target": "windows-x64",
+        "actor": "pep4-a-vector",
+        "started_utc": "2026-08-17T05:00:00Z"
+      },
+      "plan": {
+        "plan_projection": "pep.plan-core/v1",
+        "variant_id": "variant-sha256-eb5b2279341722a44b2a6dad4476901b9e93f506a8e13ef8586860afb8db5845",
+        "plan_digest": "sha256:eb5b2279341722a44b2a6dad4476901b9e93f506a8e13ef8586860afb8db5845",
+        "plan_blob_ref": "pep://plan-blobs/pep.plan-core/v1/sha256/eb5b2279341722a44b2a6dad4476901b9e93f506a8e13ef8586860afb8db5845"
+      },
+      "execution": {
+        "execution_id": "exec-0f8135b7",
+        "process_identity": "pep.process-tree/v1:1234:638600000000000000:5678:638600000000000001"
+      },
+      "stages": [
+        { "stage": "validate", "outcome": "PASS", "finished_utc": "2026-08-17T05:00:00Z" },
+        { "stage": "conformance", "outcome": "PASS", "finished_utc": "2026-08-17T05:00:00Z" }
+      ],
+      "outputs": [
+        { "path": "bin/mock-camera-viewer.exe", "hash": "sha256:0e5751c026e543b2e8ab2eb06099daa1d1e5df47778f7787faab45cdf12fe3a8", "source": "managed-staging" }
+      ],
+      "candidate": {
+        "candidate_id": "candidate-sha256-4a08b6bd8fa42fb0a1f4f966f22571c4235fd7ae0865ae416a51a05e73f37deb",
+        "distribution_id": "distribution-sha256-edd09aa47035f05dc31c3ac74ca7f8cfc3d3a2de1c62a41a58fd79f485f04fb6",
+        "unsigned_manifest_digest": "sha256:0000000000000000000000000000000000000000000000000000000000000001",
+        "payload_manifest_digest": "sha256:24464f214fd7964151ce0daf6c6878803972fd653dfc67f74ad7c906ae94df15",
+        "sealed_utc": "2026-08-17T05:00:00Z"
+      },
+      "failure": null,
+      "cancellation": null
+    }
+  }
+}

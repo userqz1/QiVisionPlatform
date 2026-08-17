@@ -1,0 +1,19 @@
+{
+  "schema": "pep.application/v0.1",
+  "message_type": "build_record_view",
+  "payload": {
+    "build_record_id": "br-sha256-2ad27b0917467086f7055e5b90bf1d31f1e28f1e8a9d55393f96b46acaefec9c",
+    "record_state": "draft",
+    "outcome": "succeeded",
+    "record_hash": null,
+    "finalized_utc": null,
+    "derivation": null,
+    "plan": null,
+    "execution": null,
+    "stages": [],
+    "outputs": [],
+    "candidate": null,
+    "failure": null,
+    "cancellation": null
+  }
+}

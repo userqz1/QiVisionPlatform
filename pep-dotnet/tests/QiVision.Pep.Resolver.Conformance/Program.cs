@@ -119,9 +119,11 @@ static async Task ApprovedFixtureReproducesFrozenPlanDigest()
 
     var golden = TrimFinalLineEnding(File.ReadAllBytes(Path.Combine(root, "docs", "pep", "examples", "canonicalization", "plan-core.canonical.json")));
     Assert(plan.PlanCore.CanonicalBytes.Span.SequenceEqual(golden), "Resolver Plan Core differs byte-for-byte from the approved Golden.");
-    var publicResult = outcome.ToContractResult();
+    var publicResult = outcome.ToContractResult(openedDefinition.Summary.SemanticDigest);
     Assert(publicResult.Plan is not null && publicResult.Plan.Digest.Hex == expectedDigest, "Existing Forge API ResolutionResult did not carry the resolved canonical Plan Core.");
     Assert(publicResult.MinimalConflictSet.Count == 0, "Successful resolution returned conflicts.");
+    Assert(publicResult.InputSemanticDigest == openedDefinition.Summary.SemanticDigest,
+        "ResolutionResult did not carry the analyzed Definition's semantic digest.");
 
     var envelopeBytes = plan.ToCanonicalJson();
     Assert(PepIdentityProjection.ComputePlanDigest(envelopeBytes) == plan.PlanDigest, "PEP-0 identity code disagrees with the Resolver Plan digest.");
@@ -235,7 +237,7 @@ static async Task SubsetMinimalConflictIsStable()
     };
     Assert(first.Conflict!.ConstraintIds.SequenceEqual(expected), "Resolver did not select the lexicographically first subset-minimal conflict.");
     Assert(second.Conflict!.ConstraintIds.SequenceEqual(expected), "Conflict selection changed with repository order.");
-    Assert(first.ToContractResult().MinimalConflictSet.SequenceEqual(expected), "Conflict did not map to the existing Forge API DTO.");
+    Assert(first.ToContractResult(digest).MinimalConflictSet.SequenceEqual(expected), "Conflict did not map to the existing Forge API DTO.");
 }
 
 static async Task AssetIntegrityFailureIsNotDowngraded()

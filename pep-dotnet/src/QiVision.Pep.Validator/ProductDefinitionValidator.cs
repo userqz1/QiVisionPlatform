@@ -60,17 +60,25 @@ public sealed class ProductDefinitionValidator(IAssetRepository assets)
         ArgumentNullException.ThrowIfNull(definition);
 
         var findings = new List<ValidationFinding>();
+        Sha256Digest inputSemanticDigest;
         try
         {
-            _ = ProductDefinitionParser.CreateSemanticProjection(definition);
+            // The projection digest is the analysis input identity (DR-PEP-009). The public API
+            // path never reaches the catch below: OpenedDefinition validation parses first and
+            // stamps the summary's own semantic digest.
+            inputSemanticDigest = Sha256Digest.Compute(ProductDefinitionParser.CreateSemanticProjection(definition));
         }
         catch (PepCanonicalizationException exception)
         {
             findings.Add(new ValidationFinding(
                 ValidatorRuleIds.DefinitionShape,
                 "$",
-                $"Product Definition is not a valid {ProductDefinitionParser.SchemaVersion} object: {exception.Message}"));
-            return CreateResult(findings);
+                $"Product Definition is not a valid {ProductDefinitionParser.SchemaVersion} object: {exception.Message}",
+                ValidationSeverity.Error));
+            // A shape-invalid typed Definition has no semantic projection to digest. The result
+            // still identifies its input deterministically via the empty-input digest, which can
+            // never collide with the projection digest of any well-formed Definition.
+            return CreateResult(Sha256Digest.Compute(ReadOnlySpan<byte>.Empty), findings);
         }
 
         await ValidateReferenceAsync(
@@ -138,7 +146,7 @@ public sealed class ProductDefinitionValidator(IAssetRepository assets)
                 cancellationToken);
         }
 
-        return CreateResult(findings);
+        return CreateResult(inputSemanticDigest, findings);
     }
 
     public async ValueTask<ValidationResult> ValidateAsync(
@@ -147,6 +155,9 @@ public sealed class ProductDefinitionValidator(IAssetRepository assets)
     {
         ArgumentNullException.ThrowIfNull(openedDefinition);
 
+        // The result identifies the analyzed input by the OpenedDefinition's own semantic digest
+        // (DR-PEP-009). A lying summary digest still yields PEP-VAL-003 integrity findings below.
+        var inputSemanticDigest = openedDefinition.Summary.SemanticDigest;
         var findings = FindForbiddenProductContent(openedDefinition.SourceBytes.Span);
         ProductDefinition definition;
         try
@@ -158,14 +169,15 @@ public sealed class ProductDefinitionValidator(IAssetRepository assets)
             findings.Add(new ValidationFinding(
                 ValidatorRuleIds.DefinitionShape,
                 "$",
-                $"Product Definition is not a valid {ProductDefinitionParser.SchemaVersion} document: {exception.Message}"));
-            return CreateResult(findings);
+                $"Product Definition is not a valid {ProductDefinitionParser.SchemaVersion} document: {exception.Message}",
+                ValidationSeverity.Error));
+            return CreateResult(inputSemanticDigest, findings);
         }
 
         ValidateSnapshotIntegrity(openedDefinition, definition, findings);
         var semanticResult = await ValidateAsync(definition, cancellationToken);
         findings.AddRange(semanticResult.Findings);
-        return CreateResult(findings);
+        return CreateResult(inputSemanticDigest, findings);
     }
 
     private async ValueTask ValidateReferenceAsync(
@@ -183,7 +195,8 @@ public sealed class ProductDefinitionValidator(IAssetRepository assets)
             findings.Add(new ValidationFinding(
                 ValidatorRuleIds.AssetReferenceExists,
                 location,
-                $"No {kind} asset resolves reference {reference}."));
+                $"No {kind} asset resolves reference {reference}.",
+                ValidationSeverity.Error));
             return;
         }
 
@@ -199,7 +212,8 @@ public sealed class ProductDefinitionValidator(IAssetRepository assets)
         findings.Add(new ValidationFinding(
             ValidatorRuleIds.AssetIntegrity,
             location,
-            $"No integrity-valid {kind} asset resolves the reference; candidates: {identityList}."));
+            $"No integrity-valid {kind} asset resolves the reference; candidates: {identityList}.",
+            ValidationSeverity.Error));
     }
 
     private async ValueTask<IReadOnlyList<AssetIdentity>> FindCandidatesAsync(
@@ -268,7 +282,8 @@ public sealed class ProductDefinitionValidator(IAssetRepository assets)
             findings.Add(new ValidationFinding(
                 ValidatorRuleIds.DefinitionSnapshotIntegrity,
                 "$.semantic_projection.canonical_bytes",
-                "Semantic projection bytes do not match the parsed Product Definition."));
+                "Semantic projection bytes do not match the parsed Product Definition.",
+                ValidationSeverity.Error));
         }
 
         if (!string.Equals(openedDefinition.SemanticProjection.Projection, ProjectionVersions.DefinitionSemantic, StringComparison.Ordinal))
@@ -276,7 +291,8 @@ public sealed class ProductDefinitionValidator(IAssetRepository assets)
             findings.Add(new ValidationFinding(
                 ValidatorRuleIds.DefinitionSnapshotIntegrity,
                 "$.semantic_projection.projection",
-                $"Semantic projection must be '{ProjectionVersions.DefinitionSemantic}'."));
+                $"Semantic projection must be '{ProjectionVersions.DefinitionSemantic}'.",
+                ValidationSeverity.Error));
         }
 
         CompareSummaryValue(openedDefinition.Summary.ProductId, definition.Identity.ProductId, "$.summary.product_id", findings);
@@ -298,7 +314,8 @@ public sealed class ProductDefinitionValidator(IAssetRepository assets)
         findings.Add(new ValidationFinding(
             ValidatorRuleIds.DefinitionSnapshotIntegrity,
             location,
-            $"Claimed digest {claimed.Tagged} does not match computed digest {actual.Tagged}."));
+            $"Claimed digest {claimed.Tagged} does not match computed digest {actual.Tagged}.",
+            ValidationSeverity.Error));
     }
 
     private static void CompareSummaryValue(
@@ -315,7 +332,8 @@ public sealed class ProductDefinitionValidator(IAssetRepository assets)
         findings.Add(new ValidationFinding(
             ValidatorRuleIds.DefinitionSnapshotIntegrity,
             location,
-            $"Summary value '{claimed}' does not match parsed value '{actual}'."));
+            $"Summary value '{claimed}' does not match parsed value '{actual}'.",
+            ValidationSeverity.Error));
     }
 
     private static List<ValidationFinding> FindForbiddenProductContent(ReadOnlySpan<byte> sourceBytes)
@@ -349,7 +367,8 @@ public sealed class ProductDefinitionValidator(IAssetRepository assets)
                     findings.Add(new ValidationFinding(
                         ValidatorRuleIds.ForbiddenProductContent,
                         propertyLocation,
-                        $"Product Definition must not contain forbidden product/customer field '{property.Name}'."));
+                        $"Product Definition must not contain forbidden product/customer field '{property.Name}'.",
+                        ValidationSeverity.Error));
                 }
 
                 FindForbiddenProductContent(property.Value, propertyLocation, findings);
@@ -383,8 +402,8 @@ public sealed class ProductDefinitionValidator(IAssetRepository assets)
     private static string FormatIdentity(AssetIdentity identity) =>
         $"{identity.Kind}:{identity.Id}@{identity.Version}#{identity.Digest.Tagged}";
 
-    private static ValidationResult CreateResult(IEnumerable<ValidationFinding> findings) =>
-        new(findings
+    private static ValidationResult CreateResult(Sha256Digest inputSemanticDigest, IEnumerable<ValidationFinding> findings) =>
+        new(inputSemanticDigest, findings
             .OrderBy(static finding => finding.RuleId, StringComparer.Ordinal)
             .ThenBy(static finding => finding.Location, StringComparer.Ordinal)
             .ThenBy(static finding => finding.Message, StringComparer.Ordinal)
