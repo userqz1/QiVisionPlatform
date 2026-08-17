@@ -196,7 +196,8 @@ file sealed class ForgeEnginePep1Slice(
             throw new InvalidDataException("Resolve request does not bind the materialized Catalog snapshot.");
         }
 
-        return (await _resolver.ResolveAsync(query.Definition, cancellationToken)).ToContractResult();
+        return (await _resolver.ResolveAsync(query.Definition, cancellationToken))
+            .ToContractResult(query.Definition.Summary.SemanticDigest);
     }
 }
 

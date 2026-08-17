@@ -1,0 +1,10 @@
+{
+  "schema": "pep.application/v0.1",
+  "message_type": "resolution_result",
+  "payload": {
+    "plan": null,
+    "minimal_conflict_set": [
+      "capability:root:cap.a"
+    ]
+  }
+}

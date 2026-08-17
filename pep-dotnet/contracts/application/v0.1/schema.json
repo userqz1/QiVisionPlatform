@@ -10,8 +10,10 @@
     "message_type": { "type": "string", "enum": [
       "list_definitions_query", "open_definition_query", "create_definition_command", "save_definition_command",
       "list_assets_query", "get_asset_query", "get_catalog_snapshot_query", "catalog_snapshot", "validate_definition_query", "resolve_definition_query",
+      "validation_result", "resolution_result",
       "start_derivation_command", "cancel_derivation_command", "get_operation_query", "get_operation_events_query",
-      "get_build_record_query", "list_operation_artifacts_query", "get_candidate_query", "preview_manifest_query", "publish_candidate_command",
+      "get_build_record_query", "build_record_view", "lookup_provenance_query", "provenance_lookup_result",
+      "list_operation_artifacts_query", "get_candidate_query", "preview_manifest_query", "publish_candidate_command",
       "get_publish_operation_query", "list_distributions_query", "derivation_operation", "publish_operation",
       "operation_event", "pep_error"
     ] },
@@ -28,6 +30,11 @@
     { "if": { "properties": { "message_type": { "const": "catalog_snapshot" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/catalog_snapshot" } } } },
     { "if": { "properties": { "message_type": { "const": "validate_definition_query" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/validate_definition_query" } } } },
     { "if": { "properties": { "message_type": { "const": "resolve_definition_query" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/resolve_definition_query" } } } },
+    { "if": { "properties": { "message_type": { "const": "validation_result" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/validation_result" } } } },
+    { "if": { "properties": { "message_type": { "const": "resolution_result" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/resolution_result" } } } },
+    { "if": { "properties": { "message_type": { "const": "build_record_view" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/build_record_view" } } } },
+    { "if": { "properties": { "message_type": { "const": "lookup_provenance_query" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/lookup_provenance_query" } } } },
+    { "if": { "properties": { "message_type": { "const": "provenance_lookup_result" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/provenance_lookup_result" } } } },
     { "if": { "properties": { "message_type": { "const": "start_derivation_command" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/start_derivation_command" } } } },
     { "if": { "properties": { "message_type": { "const": "cancel_derivation_command" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/cancel_derivation_command" } } } },
     { "if": { "properties": { "message_type": { "const": "get_operation_query" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/get_operation_query" } } } },
@@ -88,6 +95,150 @@
     "resolve_definition_query": {
       "type": "object", "additionalProperties": false, "required": ["definition", "catalog_snapshot_id"],
       "properties": { "definition": { "$ref": "#/$defs/opened_definition" }, "catalog_snapshot_id": { "type": "string", "minLength": 1 } }
+    },
+    "validation_finding": {
+      "type": "object", "additionalProperties": false, "required": ["rule_id", "location", "message", "severity"],
+      "properties": {
+        "rule_id": { "type": "string", "minLength": 1 },
+        "location": { "type": "string", "minLength": 1 },
+        "message": { "type": "string", "minLength": 1 },
+        "severity": { "enum": ["error", "warning"] }
+      }
+    },
+    "validation_result": {
+      "type": "object", "additionalProperties": false, "required": ["input_semantic_digest", "findings"],
+      "properties": {
+        "input_semantic_digest": { "$ref": "#/$defs/sha256" },
+        "findings": { "type": "array", "items": { "$ref": "#/$defs/validation_finding" } }
+      }
+    },
+    "resolution_result": {
+      "type": "object", "additionalProperties": false, "required": ["input_semantic_digest", "plan", "minimal_conflict_set"],
+      "properties": {
+        "input_semantic_digest": { "$ref": "#/$defs/sha256" },
+        "plan": { "oneOf": [{ "$ref": "#/$defs/canonical_document" }, { "type": "null" }] },
+        "minimal_conflict_set": { "type": "array", "items": { "type": "string", "minLength": 1 } }
+      },
+      "allOf": [
+        { "if": { "properties": { "plan": { "type": "null" } } }, "then": { "properties": { "minimal_conflict_set": { "minItems": 1 } } } },
+        { "if": { "properties": { "plan": { "$ref": "#/$defs/canonical_document" } } }, "then": { "properties": { "minimal_conflict_set": { "maxItems": 0 } } } }
+      ]
+    },
+    "lookup_provenance_query": {
+      "type": "object", "additionalProperties": false, "required": ["locator"],
+      "properties": { "locator": { "type": "string", "minLength": 1 } }
+    },
+    "provenance_lookup_result": {
+      "type": "object", "additionalProperties": false,
+      "required": ["locator_kind", "build_record_id", "record"],
+      "properties": {
+        "locator_kind": { "enum": ["build_record_id", "build_record_locator", "candidate_id", "distribution_id", "publication_id"] },
+        "build_record_id": { "type": "string", "minLength": 1 },
+        "candidate_id": { "type": ["string", "null"], "pattern": "^candidate-sha256-[0-9a-f]{64}$" },
+        "distribution_id": { "type": ["string", "null"], "pattern": "^distribution-sha256-[0-9a-f]{64}$" },
+        "publication_id": { "type": ["string", "null"], "pattern": "^publication-sha256-[0-9a-f]{64}$" },
+        "record": { "$ref": "#/$defs/build_record_view" }
+      }
+    },
+    "build_record_view": {
+      "type": "object", "additionalProperties": false,
+      "required": ["build_record_id", "record_state", "stages", "outputs"],
+      "properties": {
+        "build_record_id": { "type": "string", "minLength": 1 },
+        "record_state": { "enum": ["draft", "finalized"] },
+        "outcome": { "type": ["string", "null"], "enum": ["succeeded", "failed", "canceled", null] },
+        "record_hash": { "oneOf": [{ "$ref": "#/$defs/sha256" }, { "type": "null" }] },
+        "finalized_utc": { "type": ["string", "null"], "format": "date-time" },
+        "derivation": { "oneOf": [{ "$ref": "#/$defs/build_record_derivation" }, { "type": "null" }] },
+        "plan": { "oneOf": [{ "$ref": "#/$defs/build_record_plan" }, { "type": "null" }] },
+        "execution": { "oneOf": [{ "$ref": "#/$defs/build_record_execution" }, { "type": "null" }] },
+        "stages": { "type": "array", "items": { "$ref": "#/$defs/build_record_stage" } },
+        "outputs": { "type": "array", "items": { "$ref": "#/$defs/build_record_output" } },
+        "candidate": { "oneOf": [{ "$ref": "#/$defs/build_record_candidate" }, { "type": "null" }] },
+        "failure": { "oneOf": [{ "$ref": "#/$defs/build_record_failure" }, { "type": "null" }] },
+        "cancellation": { "oneOf": [{ "$ref": "#/$defs/build_record_cancellation" }, { "type": "null" }] }
+      },
+      "allOf": [
+        { "if": { "properties": { "record_state": { "const": "draft" } } },
+          "then": { "properties": { "outcome": { "type": "null" }, "record_hash": { "type": "null" }, "finalized_utc": { "type": "null" } } } },
+        { "if": { "properties": { "record_state": { "const": "finalized" } } },
+          "then": { "properties": { "outcome": { "enum": ["succeeded", "failed", "canceled"] }, "record_hash": { "$ref": "#/$defs/sha256" }, "finalized_utc": { "type": "string", "format": "date-time" } } } }
+      ]
+    },
+    "build_record_derivation": {
+      "type": "object", "additionalProperties": false,
+      "required": ["product_id", "product_version", "definition_semantic_digest", "definition_source_revision", "target", "actor", "started_utc"],
+      "properties": {
+        "product_id": { "type": "string", "minLength": 1 },
+        "product_version": { "type": "string", "minLength": 1 },
+        "definition_semantic_digest": { "$ref": "#/$defs/sha256" },
+        "definition_source_revision": { "$ref": "#/$defs/sha256" },
+        "target": { "type": "string", "minLength": 1 },
+        "actor": { "type": "string", "minLength": 1 },
+        "started_utc": { "type": "string", "format": "date-time" }
+      }
+    },
+    "build_record_plan": {
+      "type": "object", "additionalProperties": false,
+      "required": ["plan_projection", "variant_id", "plan_digest", "plan_blob_ref"],
+      "properties": {
+        "plan_projection": { "const": "pep.plan-core/v1" },
+        "variant_id": { "type": "string", "minLength": 1 },
+        "plan_digest": { "$ref": "#/$defs/sha256" },
+        "plan_blob_ref": { "type": "string", "minLength": 1 }
+      }
+    },
+    "build_record_execution": {
+      "type": "object", "additionalProperties": false, "required": ["execution_id", "process_identity"],
+      "properties": {
+        "execution_id": { "type": "string", "minLength": 1 },
+        "process_identity": { "type": "string", "minLength": 1 }
+      }
+    },
+    "build_record_stage": {
+      "type": "object", "additionalProperties": false, "required": ["stage", "outcome", "finished_utc"],
+      "properties": {
+        "stage": { "enum": ["initialize", "validate", "resolve", "materialize", "build", "conformance", "package", "seal_candidate", "finalize_record"] },
+        "outcome": { "enum": ["PASS", "FAIL"] },
+        "finished_utc": { "type": "string", "format": "date-time" }
+      }
+    },
+    "build_record_output": {
+      "type": "object", "additionalProperties": false, "required": ["path", "hash", "source"],
+      "properties": {
+        "path": { "type": "string", "minLength": 1 },
+        "hash": { "$ref": "#/$defs/sha256" },
+        "source": { "type": "string", "minLength": 1 }
+      }
+    },
+    "build_record_candidate": {
+      "type": "object", "additionalProperties": false,
+      "required": ["candidate_id", "distribution_id", "unsigned_manifest_digest", "payload_manifest_digest", "sealed_utc"],
+      "properties": {
+        "candidate_id": { "type": "string", "pattern": "^candidate-sha256-[0-9a-f]{64}$" },
+        "distribution_id": { "type": "string", "pattern": "^distribution-sha256-[0-9a-f]{64}$" },
+        "unsigned_manifest_digest": { "$ref": "#/$defs/sha256" },
+        "payload_manifest_digest": { "$ref": "#/$defs/sha256" },
+        "sealed_utc": { "type": "string", "format": "date-time" }
+      }
+    },
+    "build_record_failure": {
+      "type": "object", "additionalProperties": false, "required": ["code", "stage", "message", "plan_created"],
+      "properties": {
+        "code": { "type": "string", "minLength": 1 },
+        "stage": { "type": "string", "minLength": 1 },
+        "message": { "type": "string", "minLength": 1 },
+        "plan_created": { "type": "boolean" }
+      }
+    },
+    "build_record_cancellation": {
+      "type": "object", "additionalProperties": false, "required": ["code", "stage", "plan_created", "executor_exit_confirmed"],
+      "properties": {
+        "code": { "type": "string", "minLength": 1 },
+        "stage": { "type": "string", "minLength": 1 },
+        "plan_created": { "type": "boolean" },
+        "executor_exit_confirmed": { "type": "boolean" }
+      }
     },
     "start_derivation_command": {
       "type": "object", "additionalProperties": false, "required": ["identity", "expected_source_revision", "target"],

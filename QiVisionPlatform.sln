@@ -103,6 +103,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "QiVision.Pep.ConformanceEng
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "QiVision.Pep.Package.Conformance", "pep-dotnet\tests\QiVision.Pep.Package.Conformance\QiVision.Pep.Package.Conformance.csproj", "{EEFBD021-67D5-4966-B58D-2482727764B1}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "QiVision.Pep.Application.Conformance", "pep-dotnet\tests\QiVision.Pep.Application.Conformance\QiVision.Pep.Application.Conformance.csproj", "{5589BB14-AD8B-446C-B76B-5E3B178AD56E}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -569,6 +571,18 @@ Global
 		{EEFBD021-67D5-4966-B58D-2482727764B1}.Release|x64.Build.0 = Release|Any CPU
 		{EEFBD021-67D5-4966-B58D-2482727764B1}.Release|x86.ActiveCfg = Release|Any CPU
 		{EEFBD021-67D5-4966-B58D-2482727764B1}.Release|x86.Build.0 = Release|Any CPU
+		{5589BB14-AD8B-446C-B76B-5E3B178AD56E}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{5589BB14-AD8B-446C-B76B-5E3B178AD56E}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{5589BB14-AD8B-446C-B76B-5E3B178AD56E}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{5589BB14-AD8B-446C-B76B-5E3B178AD56E}.Debug|x64.Build.0 = Debug|Any CPU
+		{5589BB14-AD8B-446C-B76B-5E3B178AD56E}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{5589BB14-AD8B-446C-B76B-5E3B178AD56E}.Debug|x86.Build.0 = Debug|Any CPU
+		{5589BB14-AD8B-446C-B76B-5E3B178AD56E}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{5589BB14-AD8B-446C-B76B-5E3B178AD56E}.Release|Any CPU.Build.0 = Release|Any CPU
+		{5589BB14-AD8B-446C-B76B-5E3B178AD56E}.Release|x64.ActiveCfg = Release|Any CPU
+		{5589BB14-AD8B-446C-B76B-5E3B178AD56E}.Release|x64.Build.0 = Release|Any CPU
+		{5589BB14-AD8B-446C-B76B-5E3B178AD56E}.Release|x86.ActiveCfg = Release|Any CPU
+		{5589BB14-AD8B-446C-B76B-5E3B178AD56E}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -622,5 +636,6 @@ Global
 		{C878226E-7FDD-401D-A02A-A7D929488AC0} = {60FEBDB5-1E9B-1C4F-E191-91DEE424358E}
 		{8E2BDA68-23E4-4D07-8534-76CBE83314DA} = {60FEBDB5-1E9B-1C4F-E191-91DEE424358E}
 		{EEFBD021-67D5-4966-B58D-2482727764B1} = {60FEBDB5-1E9B-1C4F-E191-91DEE424358E}
+		{5589BB14-AD8B-446C-B76B-5E3B178AD56E} = {60FEBDB5-1E9B-1C4F-E191-91DEE424358E}
 	EndGlobalSection
 EndGlobal

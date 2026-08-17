@@ -98,8 +98,8 @@ PepError {
 
 | 操作 | 必需输入 | 成功输出 | 核心语义 |
 |---|---|---|---|
-| `ValidateDefinition` | Definition snapshot | 完整 Validation Finding 集 | 不因第一个错误短路；未知/禁止字段拒绝 |
-| `ResolveDefinition` | 已校验 Definition snapshot + 精确 `catalog_snapshot_id` | Plan envelope 或稳定 subset-minimal conflict set | 重算当前投影；失配返回 `PEP.RESOLVER.INPUT_INTEGRITY`/`catalog_snapshot_mismatch`，不启动 Derivation、不写 Candidate/Release |
+| `ValidateDefinition` | Definition snapshot | `input_semantic_digest` + 完整 Validation Finding 集（每条含 `severity=error\|warning`） | 不因第一个错误短路；未知/禁止字段拒绝；severity 是封闭机器词汇，UI 不得按文案推断 |
+| `ResolveDefinition` | 已校验 Definition snapshot + 精确 `catalog_snapshot_id` | `input_semantic_digest` + Plan envelope 或稳定 subset-minimal conflict set | 重算当前投影；失配返回 `PEP.RESOLVER.INPUT_INTEGRITY`/`catalog_snapshot_mismatch`，不启动 Derivation、不写 Candidate/Release |
 
 Catalog snapshot 投影固定为 `pep.catalog-snapshot/v1`，覆盖 platform-release、capability、extension、
 template、feature 五类完整分页结果，按 `(kind,id,version,digest)` Ordinal 排序后以 JCS + SHA-256
@@ -114,7 +114,8 @@ template、feature 五类完整分页结果，按 `(kind,id,version,digest)` Ord
 | `CancelDerivation` | operation_id、idempotency key | 当前 Operation snapshot | 只提出请求；终态须等待执行器停止与 canceled Record 定稿 |
 | `GetOperation` | operation_id | Operation snapshot | 查询不续租、不改变状态 |
 | `GetOperationEvents` | operation_kind + operation_id + after_sequence | 有序事件页 + next cursor | 同时支持 Derivation/Publish；至少一次读取；按 event_id 去重；终态可重读 |
-| `GetBuildRecord` | build_record_id | draft snapshot 或 finalized immutable record | draft 明确标注，不得计算最终 record_hash |
+| `GetBuildRecord` | build_record_id | 类型化只读 `build_record_view`（draft/finalized、outcome、record_hash、Definition 身份、target、Plan/Candidate 引用、各 stage 结果/产物、failure/cancellation） | 解析责任属 F-PROVENANCE/adapter；前端不见 Store 信封、不解析私有 JSON；draft 损坏或 finalized hash 不符即整体拒绝，不返回部分事实 |
+| `LookupProvenance` | 现场定位符（`build_record_id`、`pep://build-records/...`、`candidate_id`、`distribution_id`、`publication_id` 五类之一） | 定位符类别 + 权威 Build Record 视图 + 关联 Candidate/Distribution/Publication 身份 | 只经 Candidate、Release binding 与 Record 的既有权威关系解析；未知、歧义、损坏或跨身份重绑必须可判定失败；不做模糊搜索、不扫描 message 文本 |
 | `ListOperationArtifacts` | operation_id + stage? | ArtifactRef 列表 | 只返回受管引用，不返回裸临时路径句柄 |
 
 ### 4.4 Candidate 与 Publish

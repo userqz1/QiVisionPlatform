@@ -1,8 +1,6 @@
-using System.Text;
 using System.Text.Json;
 using QiVision.Pep.Application;
 using QiVision.Pep.Catalog;
-using QiVision.Pep.Conformance;
 using QiVision.Pep.Contracts.Application;
 using QiVision.Pep.Contracts.Errors;
 using QiVision.Pep.Contracts.Ports;
@@ -10,13 +8,7 @@ using QiVision.Pep.Domain.Canonicalization;
 using QiVision.Pep.Domain.Identity;
 using QiVision.Pep.Domain.Operations;
 using QiVision.Pep.Materializer;
-using QiVision.Pep.MockBuildExecutor;
-using QiVision.Pep.Package;
-using QiVision.Pep.Pipeline;
-using QiVision.Pep.Provenance;
-using QiVision.Pep.Publish;
 using QiVision.Pep.Resolver;
-using QiVision.Pep.Storage;
 using QiVision.Pep.Validator;
 
 var tests = new (string Name, Func<Task> Run)[]
@@ -65,6 +57,8 @@ static async Task CatalogSnapshotIsPublicDeterministicAndStaleSafe()
     var resolved = await application.ResolveDefinitionAsync(new(opened, first.SnapshotId), default);
     Assert(resolved.Disposition == ResponseDisposition.Completed && resolved.Value?.Plan is not null,
         "Snapshot-bound Resolve did not succeed through IForgeApplication.");
+    Assert(resolved.Value!.InputSemanticDigest == opened.Summary.SemanticDigest,
+        "ResolutionResult did not carry the analyzed Definition's semantic digest.");
 
     await harness.AddFeatureAsync("feature.mock.snapshot-change");
     var stale = await application.ResolveDefinitionAsync(new(opened, first.SnapshotId), default);
@@ -128,11 +122,16 @@ static async Task SingleApplicationCompletesDerivationAndExplicitPublish()
     {
         var failedRecord = await application.GetBuildRecordAsync(new(accepted.BuildRecordId), default);
         throw new InvalidOperationException(
-            $"Background F-PIPELINE ended as {operation.State}; failures: {string.Join(" | ", harness.BackgroundFailures)}; record: {failedRecord.Value}");
+            $"Background F-PIPELINE ended as {operation.State}; failures: {string.Join(" | ", harness.BackgroundFailures)}; " +
+            $"record failure: {failedRecord.Value?.Failure?.Code} {failedRecord.Value?.Failure?.Message}");
     }
 
-    var recordJson = RequireCompleted(await application.GetBuildRecordAsync(new(accepted.BuildRecordId), default));
-    var candidateId = ReadCandidateId(recordJson);
+    var record = RequireCompleted(await application.GetBuildRecordAsync(new(accepted.BuildRecordId), default));
+    Assert(record.State == BuildRecordViewState.Finalized && record.Outcome == "succeeded" &&
+           record.RecordHash is not null && record.Derivation is not null && record.Plan is not null &&
+           record.Execution is not null && record.Stages.Count > 0 && record.Outputs.Count > 0,
+        "Typed Build Record view did not project the finalized succeeded Record.");
+    var candidateId = RequireRecordCandidate(record).CandidateId;
     var candidate = RequireCompleted(await application.GetCandidateAsync(new(candidateId), default));
     Assert(candidate.StorageState == CandidateStorageState.Sealed,
         "Successful derivation did not expose a sealed Candidate.");
@@ -163,6 +162,22 @@ static async Task SingleApplicationCompletesDerivationAndExplicitPublish()
     var distributions = RequireCompleted(await application.ListDistributionsAsync(new(null, null), default));
     Assert(distributions.Items.Count == 1 && distributions.Items[0] == publishOperation.CommittedBinding,
         "Published binding is not visible from the sole application API.");
+
+    var binding = publishOperation.CommittedBinding!;
+    foreach (var locator in new[]
+             {
+                 accepted.BuildRecordId.Value,
+                 "pep://build-records/" + accepted.BuildRecordId.Value,
+                 candidateId.Value,
+                 binding.DistributionId.Value,
+                 binding.PublicationId.Value
+             })
+    {
+        var lookup = RequireCompleted(await application.LookupProvenanceAsync(new(locator), default));
+        Assert(lookup.BuildRecordId == accepted.BuildRecordId && lookup.Record.Outcome == "succeeded",
+            $"Locator '{locator}' did not resolve to the authoritative Build Record.");
+    }
+
     Assert(harness.BackgroundFailures.Count == 0,
         "Background processor observed an unhandled per-operation failure: " + string.Join(" | ", harness.BackgroundFailures));
 }
@@ -174,8 +189,8 @@ static async Task RestartReplaysTheSamePublicIdentitiesAndReceipt()
     var firstStart = await harness.Application.StartDerivationAsync(StartCommand("pep3-e-replay-start"), default);
     var accepted = firstStart.Value ?? throw new InvalidOperationException("Derivation was not accepted.");
     _ = await WaitForTerminalAsync(harness.Application, accepted.OperationId, harness.BackgroundFailures);
-    var recordJson = RequireCompleted(await harness.Application.GetBuildRecordAsync(new(accepted.BuildRecordId), default));
-    var candidateId = ReadCandidateId(recordJson);
+    var record = RequireCompleted(await harness.Application.GetBuildRecordAsync(new(accepted.BuildRecordId), default));
+    var candidateId = RequireRecordCandidate(record).CandidateId;
     var command = PublishCommand(candidateId, "pep3-e-replay-release", "pep3-e-replay-publish");
     var firstPublish = RequireCompleted(await harness.Application.PublishCandidateAsync(command, default));
     var firstOperation = RequireCompleted(await harness.Application.GetPublishOperationAsync(new(firstPublish.OperationId), default));
@@ -197,6 +212,9 @@ static async Task RestartReplaysTheSamePublicIdentitiesAndReceipt()
     var replayManifest = RequireCompleted(await application.PreviewManifestAsync(new(candidateId), default));
     Assert(string.Equals(replayManifest, firstManifest, StringComparison.Ordinal),
         "Restart changed the sealed Distribution Manifest bytes.");
+    var replayRecord = RequireCompleted(await application.GetBuildRecordAsync(new(accepted.BuildRecordId), default));
+    Assert(replayRecord.RecordHash == record.RecordHash && replayRecord.Outcome == record.Outcome,
+        "Restart changed the typed Build Record identity.");
     var events = RequireCompleted(await application.GetOperationEventsAsync(
         new(OperationKind.Derivation, accepted.OperationId.ToString(), 0, 256), default));
     Assert(events.Items.Count > 0 && events.Items[^1].State == "succeeded" &&
@@ -245,11 +263,8 @@ static async Task<DerivationOperationSnapshot> WaitForTerminalAsync(
     }
 }
 
-static CandidateId ReadCandidateId(string recordJson)
-{
-    using var document = JsonDocument.Parse(recordJson);
-    return new CandidateId(document.RootElement.GetProperty("candidate_distribution").GetProperty("candidate_id").GetString()!);
-}
+static BuildRecordCandidateView RequireRecordCandidate(BuildRecordView record) =>
+    record.Candidate ?? throw new InvalidOperationException("Succeeded Build Record view has no Candidate identity.");
 
 static T RequireCompleted<T>(ResponseEnvelope<T> response)
 {
@@ -265,37 +280,28 @@ static void Assert(bool condition, string message)
     if (!condition) throw new InvalidOperationException(message);
 }
 
+// The PEP-3 integration harness composes NOTHING by hand any more: it owns a temp root plus test
+// seed data, and every module is assembled by the sole production ForgeHost (PEP4-A). Frontends
+// and tests share exactly this composition path.
 file sealed class Pep3Harness : IAsyncDisposable
 {
     private readonly string _root;
     private readonly FixedClock _clock;
-    private readonly FixedFixtureBuildExecutor _executor;
-    private readonly DerivationBackgroundProcessor _processor;
+    private readonly ForgeHost _host;
     private readonly bool _ownsRoot;
-    private CancellationTokenSource? _processorStop;
-    private Task? _processorTask;
+    private bool _started;
 
-    private Pep3Harness(
-        string root,
-        FixedClock clock,
-        FileAssetRepository assets,
-        ForgeApplication application,
-        FixedFixtureBuildExecutor executor,
-        DerivationBackgroundProcessor processor,
-        List<string> backgroundFailures,
-        bool ownsRoot)
+    private Pep3Harness(string root, FixedClock clock, ForgeHost host, FileAssetRepository assets, List<string> backgroundFailures, bool ownsRoot)
     {
         _root = root;
         _clock = clock;
+        _host = host;
         Assets = assets;
-        Application = application;
-        _executor = executor;
-        _processor = processor;
-        _ownsRoot = ownsRoot;
         BackgroundFailures = backgroundFailures;
+        _ownsRoot = ownsRoot;
     }
 
-    public ForgeApplication Application { get; }
+    public IForgeApplication Application => _host.Application;
     public FileAssetRepository Assets { get; }
     public List<string> BackgroundFailures { get; }
 
@@ -306,17 +312,23 @@ file sealed class Pep3Harness : IAsyncDisposable
         var clock = new FixedClock(new DateTimeOffset(2026, 8, 17, 5, 0, 0, TimeSpan.Zero));
         var assets = new FileAssetRepository(Path.Combine(root, "assets"));
         await SeedAssetsAsync(assets);
-        var definitions = new FileDefinitionRepository(Path.Combine(root, "definitions"));
-        var opened = DefinitionCatalog.CreateSnapshot(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "fixtures", "product-definition.json")));
-        TestAssert.That(await definitions.CreateIfAbsentAsync(opened, default), "Definition seed failed.");
-        return CreateFromExisting(root, clock, assets, definitions, ownsRoot: true);
+        var harness = CreateFromExisting(root, clock, assets, ownsRoot: true);
+
+        var sourceBytes = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "fixtures", "product-definition.json"));
+        var created = await harness.Application.CreateDefinitionAsync(new CommandEnvelope<CreateDefinitionCommand>(
+            "request-seed-definition",
+            "pep3-e-test",
+            DateTimeOffset.UtcNow,
+            new CreateDefinitionCommand(sourceBytes),
+            IdempotencyKey: "seed-definition"), default);
+        TestAssert.That(created.Disposition == ResponseDisposition.Completed, "Definition seed via the public API failed.");
+        return harness;
     }
 
     public Task<Pep3Harness> ReopenAsync() => Task.FromResult(CreateFromExisting(
         _root,
         _clock,
         new FileAssetRepository(Path.Combine(_root, "assets")),
-        new FileDefinitionRepository(Path.Combine(_root, "definitions")),
         ownsRoot: false));
 
     public async Task AddFeatureAsync(string id)
@@ -326,109 +338,50 @@ file sealed class Pep3Harness : IAsyncDisposable
         TestAssert.That(await Assets.PutImmutableAsync(new AssetSnapshot(identity, bytes), default), "Feature seed did not change the Catalog.");
     }
 
-    public Task StartProcessorAsync()
+    public async Task StartProcessorAsync()
     {
-        if (_processorTask is not null) return Task.CompletedTask;
-        _processorStop = new CancellationTokenSource();
-        _processorTask = _processor.RunAsync(_processorStop.Token);
-        return Task.CompletedTask;
+        if (_started) return;
+        await _host.StartAsync();
+        _started = true;
     }
 
     public async Task StopProcessorAsync()
     {
-        if (_processorTask is null) return;
-        _processorStop!.Cancel();
-        await _processorTask.WaitAsync(TimeSpan.FromSeconds(10));
-        _processorStop.Dispose();
-        _processorStop = null;
-        _processorTask = null;
+        if (!_started) return;
+        await _host.StopAsync();
+        _started = false;
     }
 
     public async ValueTask DisposeAsync()
     {
-        await StopProcessorAsync();
-        await _executor.DisposeAsync();
+        await _host.DisposeAsync();
         if (_ownsRoot && Directory.Exists(_root))
         {
             Directory.Delete(_root, recursive: true);
         }
     }
 
-    private static Pep3Harness CreateFromExisting(
-        string root,
-        FixedClock clock,
-        FileAssetRepository assets,
-        FileDefinitionRepository definitions,
-        bool ownsRoot)
+    private static Pep3Harness CreateFromExisting(string root, FixedClock clock, FileAssetRepository assets, bool ownsRoot)
     {
-        var operations = new FileOperationStore(Path.Combine(root, "operations"), () => clock.UtcNow);
-        var plans = new FilePlanBlobStore(Path.Combine(root, "plans"));
-        var staging = new FileStagingArtifactStore(Path.Combine(root, "staging"));
-        var records = new FileRecordStore(Path.Combine(root, "records"));
-        var candidates = new FileCandidateStore(Path.Combine(root, "candidates"));
-        var idempotency = new FileIdempotencyStore(Path.Combine(root, "idempotency"));
-        var events = new FileEventStore(Path.Combine(root, "events"));
-        var publishOperations = new FilePublishOperationStore(Path.Combine(root, "publish-operations"));
-        var releases = new FileReleaseRepository(Path.Combine(root, "releases"), () => clock.UtcNow);
-        var executor = new FixedFixtureBuildExecutor(staging, new MockBuildExecutorOptions(TimeSpan.FromSeconds(2)));
-        var provenance = new BuildRecordProvenance(records);
-        var coordinator = new DerivationCoordinator(
-            definitions,
-            new ProductDefinitionValidator(assets),
-            new ProductResolver(assets, new FixedTimeProvider(clock.UtcNow)),
-            new CompositionMaterializer(),
-            new FixedMaterializationInputAdapter(),
-            executor,
-            CreateEvaluator(),
-            new PassingConformanceProvider(),
-            new DistributionPackager(staging, new MockSha256Signer()),
-            provenance,
-            operations,
-            plans,
-            staging,
-            candidates,
-            idempotency,
-            events,
-            clock,
-            new DerivationPipelineOptions(TimeSpan.FromMilliseconds(10), 32));
-        var failures = new List<string>();
-        var processor = new DerivationBackgroundProcessor(
-            coordinator,
-            "pep3-e-host",
-            new DerivationBackgroundOptions(16, 2, TimeSpan.FromSeconds(5)),
-            (operationId, exception) => failures.Add(operationId + ":" + exception.Message),
-            exception => failures.Add("recovery-scan:" + exception.Message));
-        var publisher = new CandidatePublisher(
-            candidates,
-            records,
-            releases,
-            publishOperations,
-            idempotency,
-            events,
-            clock);
-        var application = new ForgeApplication(
-            definitions,
-            assets,
-            new ProductDefinitionValidator(assets),
-            new ProductResolver(assets, new FixedTimeProvider(clock.UtcNow)),
-            coordinator,
-            processor.TrySignal,
-            operations,
-            events,
-            records,
-            candidates,
-            publisher,
-            publishOperations,
-            releases);
-        return new Pep3Harness(root, clock, assets, application, executor, processor, failures, ownsRoot);
+        var backgroundFailures = new List<string>();
+        var host = new ForgeHost(new ForgeHostOptions(
+            rootPath: root,
+            ownerIdentity: "pep3-e-host",
+            maxConcurrency: 2,
+            signalQueueCapacity: 16,
+            executionPollInterval: TimeSpan.FromMilliseconds(10),
+            recoveryPageSize: 32,
+            ownerLeaseDuration: TimeSpan.FromSeconds(10),
+            releaseWriterLeaseDuration: TimeSpan.FromSeconds(10),
+            cooperativeCancelWindow: TimeSpan.FromSeconds(2),
+            shutdownGracePeriod: TimeSpan.FromSeconds(5))
+        {
+            Clock = clock,
+            DerivationFailureObserver = (operationId, exception) => backgroundFailures.Add(operationId + ":" + exception.Message),
+            RecoveryFailureObserver = exception => backgroundFailures.Add("recovery-scan:" + exception.Message)
+        });
+        return new Pep3Harness(root, clock, host, assets, backgroundFailures, ownsRoot);
     }
-
-    private static ConformanceEvaluator CreateEvaluator() => new([
-        new("PEP3.CONTRACT.VECTORS", "1", ConformanceLayer.ContractVectors),
-        new("PEP3.EXTENSION.ENVELOPE", "1", ConformanceLayer.ExtensionEnvelope, requiresExtension: true),
-        new("PEP3.PAYLOAD.OWNER", "1", ConformanceLayer.PayloadOwner),
-        new("PEP3.PRODUCT.SMOKE", "1", ConformanceLayer.ProductSmoke)
-    ]);
 
     private static async Task SeedAssetsAsync(FileAssetRepository repository)
     {
@@ -453,10 +406,40 @@ file sealed class Pep3Harness : IAsyncDisposable
             RequiresCapabilities = ["cap.studio.shell"],
             Artifacts = []
         });
-        await Put(repository, ValidatorAssetKinds.Template, "tpl.mock.viewer-workspace", "1.0.0",
-            new TemplateAsset { TemplateId = "tpl.mock.viewer-workspace", TemplateKind = "workspace", Version = "1.0.0", Hash = "mock-sha256-tpl-viewerws-1000" });
-        await Put(repository, ValidatorAssetKinds.Template, "brand.mock.default", "1.0.0",
-            new TemplateAsset { TemplateId = "brand.mock.default", TemplateKind = "brand", Version = "1.0.0", Hash = "mock-sha256-brand-default-0001" });
+        await Put(repository, ValidatorAssetKinds.Template, "tpl.mock.viewer-workspace", "1.0.0", new
+        {
+            template_id = "tpl.mock.viewer-workspace",
+            template_kind = "workspace",
+            version = "1.0.0",
+            hash = "mock-sha256-tpl-viewerws-1000",
+            content = new
+            {
+                schema = "pep.materializer-template/v1",
+                template_id = "tpl.mock.viewer-workspace",
+                version = "1.0.0",
+                template_kind = "workspace",
+                artifact_type = MaterializedArtifactTypes.DefaultWorkspace,
+                workspace = new { layout_id = "workspace.mock.default", panels = Array.Empty<object>() },
+                brand = (object?)null
+            }
+        });
+        await Put(repository, ValidatorAssetKinds.Template, "brand.mock.default", "1.0.0", new
+        {
+            template_id = "brand.mock.default",
+            template_kind = "brand",
+            version = "1.0.0",
+            hash = "mock-sha256-brand-default-0001",
+            content = new
+            {
+                schema = "pep.materializer-template/v1",
+                template_id = "brand.mock.default",
+                version = "1.0.0",
+                template_kind = "brand",
+                artifact_type = MaterializedArtifactTypes.BrandIndex,
+                workspace = (object?)null,
+                brand = new { display_name = "Mock Camera Viewer", resources = Array.Empty<object>() }
+            }
+        });
         await Put(repository, ValidatorAssetKinds.Feature, "feature.mock.camera-basic", "1.0.0", new { feature_id = "feature.mock.camera-basic" });
     }
 
@@ -478,66 +461,10 @@ file sealed class Pep3Harness : IAsyncDisposable
     }
 }
 
-file sealed class FixedMaterializationInputAdapter : IMaterializationInputAdapter
-{
-    public ValueTask<IReadOnlyList<VerifiedMaterializationAsset>> LoadAsync(CanonicalDocument planCore, CancellationToken cancellationToken)
-    {
-        cancellationToken.ThrowIfCancellationRequested();
-        var workspace = CanonicalJson.Serialize(new
-        {
-            schema = "pep.materializer-template/v1",
-            template_id = "tpl.mock.viewer-workspace",
-            version = "1.0.0",
-            template_kind = "workspace",
-            artifact_type = MaterializedArtifactTypes.DefaultWorkspace,
-            workspace = new { layout_id = "workspace.mock.default", panels = Array.Empty<object>() },
-            brand = (object?)null
-        });
-        var brand = CanonicalJson.Serialize(new
-        {
-            schema = "pep.materializer-template/v1",
-            template_id = "brand.mock.default",
-            version = "1.0.0",
-            template_kind = "brand",
-            artifact_type = MaterializedArtifactTypes.BrandIndex,
-            workspace = (object?)null,
-            brand = new { display_name = "Mock Camera Viewer", resources = Array.Empty<object>() }
-        });
-        IReadOnlyList<VerifiedMaterializationAsset> result =
-        [
-            new(new("tpl.mock.viewer-workspace", "1.0.0", "workspace", "mock-sha256-tpl-viewerws-1000"), Sha256Digest.Compute(workspace), workspace),
-            new(new("brand.mock.default", "1.0.0", "brand", "mock-sha256-brand-default-0001"), Sha256Digest.Compute(brand), brand)
-        ];
-        return ValueTask.FromResult(result);
-    }
-}
-
-file sealed class PassingConformanceProvider : IConformanceProvider
-{
-    private static readonly string[] Checks =
-    [
-        "PEP3.CONTRACT.VECTORS",
-        "PEP3.EXTENSION.ENVELOPE",
-        "PEP3.PAYLOAD.OWNER",
-        "PEP3.PRODUCT.SMOKE"
-    ];
-
-    public ValueTask<IReadOnlyList<string>> EnumerateChecksAsync(string planJson, CancellationToken cancellationToken) =>
-        ValueTask.FromResult<IReadOnlyList<string>>(Checks);
-
-    public ValueTask<ConformanceResult> ExecuteAsync(string checkId, string inputJson, CancellationToken cancellationToken) =>
-        ValueTask.FromResult(new ConformanceResult(checkId, "1", ConformanceOutcome.Pass, null, []));
-}
-
 file sealed class FixedClock(DateTimeOffset now) : IUtcClock
 {
     public DateTimeOffset UtcNow { get; } = now;
     public long MonotonicTimestamp => 0;
-}
-
-file sealed class FixedTimeProvider(DateTimeOffset value) : TimeProvider
-{
-    public override DateTimeOffset GetUtcNow() => value;
 }
 
 file static class TestAssert

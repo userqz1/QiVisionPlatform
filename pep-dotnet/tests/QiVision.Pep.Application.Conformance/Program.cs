@@ -1,0 +1,589 @@
+using System.Reflection;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using QiVision.Pep.Application;
+using QiVision.Pep.Catalog;
+using QiVision.Pep.Contracts.Application;
+using QiVision.Pep.Contracts.Errors;
+using QiVision.Pep.Contracts.Ports;
+using QiVision.Pep.Domain.Canonicalization;
+using QiVision.Pep.Domain.Identity;
+using QiVision.Pep.Domain.Operations;
+using QiVision.Pep.Materializer;
+using QiVision.Pep.Resolver;
+using QiVision.Pep.Validator;
+
+var tests = new (string Name, Func<Task> Run)[]
+{
+    ("host_lifecycle_is_repeatable_and_reopens_from_same_root", HostLifecycleIsRepeatableAndReopensFromSameRoot),
+    ("two_hosts_over_one_root_share_one_model", TwoHostsOverOneRootShareOneModel),
+    ("analysis_results_are_digest_bound_and_stale_detectable", AnalysisResultsAreDigestBoundAndStaleDetectable),
+    ("validation_findings_carry_closed_error_severity", ValidationFindingsCarryClosedErrorSeverity),
+    ("provenance_lookup_rejects_unknown_malformed_and_tampered", ProvenanceLookupRejectsUnknownMalformedAndTampered),
+    ("application_contract_vectors_are_executable", ApplicationContractVectorsAreExecutable),
+    ("host_public_surface_exposes_no_stores_or_modules", HostPublicSurfaceExposesNoStoresOrModules)
+};
+
+var failures = new List<string>();
+foreach (var (name, run) in tests)
+{
+    try
+    {
+        await run();
+        Console.WriteLine($"PASS {name}");
+    }
+    catch (Exception exception)
+    {
+        failures.Add($"FAIL {name}: {exception.GetType().Name}: {exception.Message}");
+        Console.Error.WriteLine(failures[^1]);
+        Console.Error.WriteLine(exception);
+    }
+}
+
+Console.WriteLine($"RESULT {tests.Length - failures.Count}/{tests.Length} PASS");
+return failures.Count == 0 ? 0 : 1;
+
+static async Task HostLifecycleIsRepeatableAndReopensFromSameRoot()
+{
+    await using var harness = await HostHarness.CreateAsync();
+    await harness.Host.StartAsync();
+    await harness.Host.StartAsync();
+    var first = RequireCompleted(await harness.Application.GetCatalogSnapshotAsync(new(), default));
+    await harness.Host.StopAsync();
+    await harness.Host.StopAsync();
+    await harness.Host.StartAsync();
+    await harness.Host.RecoverNowAsync();
+    await harness.Host.StopAsync();
+    await harness.Host.DisposeAsync();
+    await harness.Host.DisposeAsync();
+
+    await using var reopened = harness.Reopen();
+    await reopened.Host.StartAsync();
+    var after = RequireCompleted(await reopened.Application.GetCatalogSnapshotAsync(new(), default));
+    Assert(after.SnapshotId == first.SnapshotId &&
+           after.Projection.CanonicalBytes.Span.SequenceEqual(first.Projection.CanonicalBytes.Span),
+        "Reopened host over the same root did not observe the same Catalog Snapshot.");
+    var opened = RequireCompleted(await reopened.Application.OpenDefinitionAsync(
+        new(new DefinitionIdentity("mock.camera-viewer", "0.1.0")), default));
+    Assert(opened.Summary.ProductId == "mock.camera-viewer",
+        "Reopened host over the same root did not observe the seeded Definition.");
+}
+
+static async Task TwoHostsOverOneRootShareOneModel()
+{
+    await using var harness = await HostHarness.CreateAsync();
+    await harness.Host.StartAsync();
+    var accepted = RequireValue(await harness.Application.StartDerivationAsync(
+        HostHarness.StartCommand("two-hosts"), default));
+    _ = await HostHarness.WaitForTerminalAsync(harness.Application, accepted.OperationId, harness.BackgroundFailures);
+    var record = RequireCompleted(await harness.Application.GetBuildRecordAsync(new(accepted.BuildRecordId), default));
+    Assert(record.Outcome == "succeeded", "Derivation via the sole host did not succeed: " + record.Failure?.Message);
+    var candidateId = record.Candidate!.CandidateId;
+    var published = RequireCompleted(await harness.Application.PublishCandidateAsync(
+        HostHarness.PublishCommand(candidateId, "two-hosts-release", "two-hosts-publish"), default));
+    var binding = RequireCompleted(await harness.Application.GetPublishOperationAsync(
+        new(published.OperationId), default)).CommittedBinding!;
+
+    // A second frontend process with the same host configuration: same root, own host instance.
+    await using var second = harness.ReopenAsGuest("guest-host");
+    var guest = second.Application;
+    var hostSnapshot = RequireCompleted(await harness.Application.GetCatalogSnapshotAsync(new(), default));
+    var guestSnapshot = RequireCompleted(await guest.GetCatalogSnapshotAsync(new(), default));
+    Assert(guestSnapshot.SnapshotId == hostSnapshot.SnapshotId, "Two hosts over one root disagree on Catalog Snapshot.");
+    var guestOperation = RequireCompleted(await guest.GetOperationAsync(new(accepted.OperationId), default));
+    Assert(guestOperation.State == DerivationState.Succeeded && guestOperation.BuildRecordId == accepted.BuildRecordId,
+        "Two hosts over one root disagree on the Derivation Operation.");
+    var guestRecord = RequireCompleted(await guest.GetBuildRecordAsync(new(accepted.BuildRecordId), default));
+    Assert(guestRecord.RecordHash == record.RecordHash, "Two hosts over one root disagree on the Build Record hash.");
+    var guestDistributions = RequireCompleted(await guest.ListDistributionsAsync(new(null, null), default));
+    Assert(guestDistributions.Items.Count == 1 && guestDistributions.Items[0] == binding,
+        "Two hosts over one root disagree on the Publication binding.");
+    var guestLookup = RequireCompleted(await guest.LookupProvenanceAsync(new(binding.PublicationId.Value), default));
+    Assert(guestLookup.BuildRecordId == accepted.BuildRecordId,
+        "Second host could not reverse-lookup the shared publication.");
+}
+
+static async Task AnalysisResultsAreDigestBoundAndStaleDetectable()
+{
+    await using var harness = await HostHarness.CreateAsync();
+    var application = harness.Application;
+    var opened = RequireCompleted(await application.OpenDefinitionAsync(
+        new(new DefinitionIdentity("mock.camera-viewer", "0.1.0")), default));
+    var snapshot = RequireCompleted(await application.GetCatalogSnapshotAsync(new(), default));
+    var validation = RequireCompleted(await application.ValidateDefinitionAsync(new(opened), default));
+    var resolution = RequireCompleted(await application.ResolveDefinitionAsync(new(opened, snapshot.SnapshotId), default));
+    Assert(validation.InputSemanticDigest == opened.Summary.SemanticDigest &&
+           resolution.InputSemanticDigest == opened.Summary.SemanticDigest,
+        "Analysis results did not carry the exact analyzed semantic digest.");
+
+    var source = JsonNode.Parse(opened.SourceBytes.Span)!.AsObject();
+    source["identity"]!.AsObject()["display_name"] = "Renamed after analysis";
+    var saved = await application.SaveDefinitionAsync(new CommandEnvelope<SaveDefinitionCommand>(
+        "request-stale-save",
+        "pep4-a-conformance",
+        DateTimeOffset.UtcNow,
+        new SaveDefinitionCommand(
+            new DefinitionIdentity("mock.camera-viewer", "0.1.0"),
+            Encoding.UTF8.GetBytes(source.ToJsonString()),
+            opened.Summary.SourceRevision),
+        IdempotencyKey: "stale-save"), default);
+    Assert(saved.Disposition == ResponseDisposition.Completed, "Definition save via the public API failed.");
+
+    var reopenedDefinition = RequireCompleted(await application.OpenDefinitionAsync(
+        new(new DefinitionIdentity("mock.camera-viewer", "0.1.0")), default));
+    Assert(reopenedDefinition.Summary.SemanticDigest != validation.InputSemanticDigest,
+        "Saving a new revision did not change the semantic digest that stale analysis is detected by.");
+    var freshValidation = RequireCompleted(await application.ValidateDefinitionAsync(new(reopenedDefinition), default));
+    Assert(freshValidation.InputSemanticDigest == reopenedDefinition.Summary.SemanticDigest,
+        "Fresh analysis did not carry the new semantic digest.");
+}
+
+static async Task ValidationFindingsCarryClosedErrorSeverity()
+{
+    await using var harness = await HostHarness.CreateAsync();
+    var application = harness.Application;
+    var source = JsonNode.Parse(File.ReadAllBytes(HostHarness.DefinitionFixturePath))!.AsObject();
+    source["identity"]!.AsObject()["product_version"] = "0.2.0";
+    source["capabilities"]!.AsArray().Add("cap.missing");
+    var created = await application.CreateDefinitionAsync(new CommandEnvelope<CreateDefinitionCommand>(
+        "request-broken-definition",
+        "pep4-a-conformance",
+        DateTimeOffset.UtcNow,
+        new CreateDefinitionCommand(Encoding.UTF8.GetBytes(source.ToJsonString())),
+        IdempotencyKey: "broken-definition"), default);
+    Assert(created.Disposition == ResponseDisposition.Completed, "Broken-reference definition could not be created.");
+    var opened = RequireCompleted(await application.OpenDefinitionAsync(
+        new(new DefinitionIdentity("mock.camera-viewer", "0.2.0")), default));
+    var validation = RequireCompleted(await application.ValidateDefinitionAsync(new(opened), default));
+    Assert(validation.Findings.Count > 0, "Broken capability reference produced no findings.");
+    Assert(validation.Findings.All(finding => finding.Severity == ValidationSeverity.Error),
+        "First-phase Validator findings must all carry severity=error.");
+    Assert(validation.Findings.All(finding => Enum.IsDefined(finding.Severity)),
+        "Findings carried an undefined severity value.");
+}
+
+static async Task ProvenanceLookupRejectsUnknownMalformedAndTampered()
+{
+    await using var harness = await HostHarness.CreateAsync();
+    await harness.Host.StartAsync();
+    var application = harness.Application;
+    var accepted = RequireValue(await application.StartDerivationAsync(
+        HostHarness.StartCommand("lookup-negatives"), default));
+    _ = await HostHarness.WaitForTerminalAsync(application, accepted.OperationId, harness.BackgroundFailures);
+    var record = RequireCompleted(await application.GetBuildRecordAsync(new(accepted.BuildRecordId), default));
+    Assert(record.Outcome == "succeeded", "Derivation did not succeed: " + record.Failure?.Message);
+
+    var unknownRecord = await application.LookupProvenanceAsync(
+        new("br-sha256-" + new string('0', 64)), default);
+    Assert(unknownRecord is { Disposition: ResponseDisposition.Rejected, Error.Code: "PEP.RESOURCE.NOT_FOUND" },
+        "Unknown Build Record locator did not fail decidably as not-found.");
+    var unknownCandidate = await application.LookupProvenanceAsync(
+        new("candidate-sha256-" + new string('0', 64)), default);
+    Assert(unknownCandidate is { Disposition: ResponseDisposition.Rejected, Error.Code: "PEP.RESOURCE.NOT_FOUND" },
+        "Unknown Candidate locator did not fail decidably as not-found.");
+    var unknownDistribution = await application.LookupProvenanceAsync(
+        new("distribution-sha256-" + new string('0', 64)), default);
+    Assert(unknownDistribution is { Disposition: ResponseDisposition.Rejected, Error.Code: "PEP.RESOURCE.NOT_FOUND" },
+        "Unpublished distribution locator did not fail decidably as not-found.");
+    var malformed = await application.LookupProvenanceAsync(new("just-some-text"), default);
+    Assert(malformed is { Disposition: ResponseDisposition.Rejected, Error.Code: "PEP.SCHEMA.INVALID" },
+        "Unrecognized locator grammar was not rejected as a schema violation.");
+    var fuzzy = await application.LookupProvenanceAsync(new("pep://build-records/a/b"), default);
+    Assert(fuzzy is { Disposition: ResponseDisposition.Rejected, Error.Code: "PEP.SCHEMA.INVALID" },
+        "Multi-segment record locator was not rejected as malformed.");
+
+    // Tamper with the durable Record bytes: the typed view and every locator that chains to the
+    // Record must fail closed instead of returning partial facts.
+    var recordFile = Directory.GetFiles(Path.Combine(harness.Root, "records"), "*.json", SearchOption.AllDirectories)
+        .Single(file => !file.Contains("locks", StringComparison.OrdinalIgnoreCase));
+    var recordText = File.ReadAllText(recordFile);
+    File.WriteAllText(recordFile, recordText.Replace("succeeded", "succeedez", StringComparison.Ordinal));
+    var tamperedView = await application.GetBuildRecordAsync(new(accepted.BuildRecordId), default);
+    Assert(tamperedView is { Disposition: ResponseDisposition.Rejected, Error.Category: PepErrorCategory.Integrity },
+        "Tampered finalized Record did not fail closed for the typed view.");
+    var tamperedLookup = await application.LookupProvenanceAsync(new(accepted.BuildRecordId.Value), default);
+    Assert(tamperedLookup is { Disposition: ResponseDisposition.Rejected, Error.Category: PepErrorCategory.Integrity },
+        "Tampered finalized Record did not fail closed for the locator lookup.");
+    File.WriteAllText(recordFile, recordText);
+    var restored = await application.GetBuildRecordAsync(new(accepted.BuildRecordId), default);
+    Assert(restored.Disposition == ResponseDisposition.Completed,
+        "Restoring the Record bytes did not restore the typed view.");
+}
+
+static async Task ApplicationContractVectorsAreExecutable()
+{
+    var vectorRoot = Path.Combine(HostHarness.RepositoryRoot, "pep-dotnet", "contracts", "application", "v0.1", "vectors");
+    foreach (var file in Directory.GetFiles(Path.Combine(vectorRoot, "valid"), "*.json"))
+    {
+        Assert(ValidateApplicationVector(File.ReadAllBytes(file)), $"Valid application vector rejected: {Path.GetFileName(file)}");
+    }
+    foreach (var file in Directory.GetFiles(Path.Combine(vectorRoot, "invalid"), "*.json"))
+    {
+        Assert(!ValidateApplicationVector(File.ReadAllBytes(file)), $"Invalid application vector accepted: {Path.GetFileName(file)}");
+    }
+}
+
+static Task HostPublicSurfaceExposesNoStoresOrModules()
+{
+    string[] forbiddenNamespaces =
+    [
+        "QiVision.Pep.Storage",
+        "QiVision.Pep.Catalog",
+        "QiVision.Pep.Pipeline",
+        "QiVision.Pep.Publish",
+        "QiVision.Pep.Package",
+        "QiVision.Pep.Provenance",
+        "QiVision.Pep.Materializer",
+        "QiVision.Pep.Validator",
+        "QiVision.Pep.Resolver",
+        "QiVision.Pep.MockBuildExecutor",
+        "QiVision.Pep.Conformance"
+    ];
+    foreach (var type in new[] { typeof(ForgeHost), typeof(ForgeHostOptions) })
+    {
+        var exposed = new List<Type>();
+        foreach (var property in type.GetProperties(BindingFlags.Public | BindingFlags.Instance))
+        {
+            exposed.Add(property.PropertyType);
+        }
+        foreach (var method in type.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly))
+        {
+            exposed.Add(method.ReturnType);
+            exposed.AddRange(method.GetParameters().Select(parameter => parameter.ParameterType));
+        }
+        foreach (var constructor in type.GetConstructors())
+        {
+            exposed.AddRange(constructor.GetParameters().Select(parameter => parameter.ParameterType));
+        }
+        foreach (var exposedType in exposed.SelectMany(Expand))
+        {
+            var ns = exposedType.Namespace ?? string.Empty;
+            Assert(!forbiddenNamespaces.Any(forbidden => ns.StartsWith(forbidden, StringComparison.Ordinal)),
+                $"{type.Name} exposes {exposedType.FullName} from a Store/F-* module namespace.");
+        }
+    }
+    return Task.CompletedTask;
+
+    static IEnumerable<Type> Expand(Type type) =>
+        type.IsGenericType ? [type, .. type.GetGenericArguments().SelectMany(Expand)] : [type];
+}
+
+static bool ValidateApplicationVector(ReadOnlySpan<byte> json)
+{
+    try
+    {
+        using var document = JsonDocument.Parse(json.ToArray());
+        var root = document.RootElement;
+        if (root.GetProperty("schema").GetString() != "pep.application/v0.1")
+        {
+            return false;
+        }
+        var payload = root.GetProperty("payload");
+        return root.GetProperty("message_type").GetString() switch
+        {
+            "validation_result" => ValidateValidationResult(payload),
+            "resolution_result" => ValidateResolutionResult(payload),
+            "build_record_view" => ValidateBuildRecordView(payload),
+            "provenance_lookup_result" => ValidateProvenanceLookup(payload),
+            "lookup_provenance_query" => payload.TryGetProperty("locator", out var locator) &&
+                                          locator.ValueKind == JsonValueKind.String &&
+                                          locator.GetString()!.Length > 0,
+            _ => false
+        };
+    }
+    catch (Exception exception) when (exception is JsonException or KeyNotFoundException or InvalidOperationException)
+    {
+        return false;
+    }
+
+    static bool ValidateValidationResult(JsonElement payload) =>
+        IsTaggedSha256(payload, "input_semantic_digest") &&
+        payload.TryGetProperty("findings", out var findings) &&
+        findings.ValueKind == JsonValueKind.Array &&
+        findings.EnumerateArray().All(static finding =>
+            finding.TryGetProperty("rule_id", out _) &&
+            finding.TryGetProperty("location", out _) &&
+            finding.TryGetProperty("message", out _) &&
+            finding.TryGetProperty("severity", out var severity) &&
+            severity.ValueKind == JsonValueKind.String &&
+            severity.GetString() is "error" or "warning");
+
+    static bool ValidateResolutionResult(JsonElement payload)
+    {
+        if (!IsTaggedSha256(payload, "input_semantic_digest") ||
+            !payload.TryGetProperty("plan", out var plan) ||
+            !payload.TryGetProperty("minimal_conflict_set", out var conflicts) ||
+            conflicts.ValueKind != JsonValueKind.Array)
+        {
+            return false;
+        }
+        return plan.ValueKind == JsonValueKind.Null
+            ? conflicts.GetArrayLength() > 0
+            : plan.ValueKind == JsonValueKind.Object && conflicts.GetArrayLength() == 0;
+    }
+
+    static bool ValidateBuildRecordView(JsonElement payload)
+    {
+        if (!payload.TryGetProperty("record_state", out var state) || state.ValueKind != JsonValueKind.String ||
+            !payload.TryGetProperty("build_record_id", out _) ||
+            !payload.TryGetProperty("stages", out var stages) || stages.ValueKind != JsonValueKind.Array ||
+            !payload.TryGetProperty("outputs", out var outputs) || outputs.ValueKind != JsonValueKind.Array)
+        {
+            return false;
+        }
+        var outcomeKind = payload.TryGetProperty("outcome", out var outcome) ? outcome.ValueKind : JsonValueKind.Null;
+        return state.GetString() switch
+        {
+            "draft" => outcomeKind == JsonValueKind.Null,
+            "finalized" => outcomeKind == JsonValueKind.String &&
+                           outcome.GetString() is "succeeded" or "failed" or "canceled" &&
+                           IsTaggedSha256(payload, "record_hash"),
+            _ => false
+        };
+    }
+
+    static bool ValidateProvenanceLookup(JsonElement payload) =>
+        payload.TryGetProperty("locator_kind", out var kind) &&
+        kind.ValueKind == JsonValueKind.String &&
+        kind.GetString() is "build_record_id" or "build_record_locator" or "candidate_id" or "distribution_id" or "publication_id" &&
+        payload.TryGetProperty("build_record_id", out _) &&
+        payload.TryGetProperty("record", out var record) &&
+        ValidateBuildRecordView(record);
+
+    static bool IsTaggedSha256(JsonElement payload, string property) =>
+        payload.TryGetProperty(property, out var value) &&
+        value.ValueKind == JsonValueKind.String &&
+        value.GetString() is { } text &&
+        text.StartsWith("sha256:", StringComparison.Ordinal) &&
+        text.Length == "sha256:".Length + 64 &&
+        text.Skip("sha256:".Length).All(static character => character is >= '0' and <= '9' or >= 'a' and <= 'f');
+}
+
+static T RequireValue<T>(ResponseEnvelope<T> response) =>
+    response.Value ?? throw new InvalidOperationException(
+        $"Expected a value, got {response.Disposition}: {response.Error?.Code} {response.Error?.Message}");
+
+static T RequireCompleted<T>(ResponseEnvelope<T> response)
+{
+    if (response.Disposition != ResponseDisposition.Completed || response.Value is null)
+    {
+        throw new InvalidOperationException($"Expected completed response, got {response.Disposition}: {response.Error?.Code} {response.Error?.Message}");
+    }
+    return response.Value;
+}
+
+static void Assert(bool condition, string message)
+{
+    if (!condition) throw new InvalidOperationException(message);
+}
+
+file sealed class HostHarness : IAsyncDisposable
+{
+    private readonly bool _ownsRoot;
+
+    private HostHarness(string root, ForgeHost host, List<string> backgroundFailures, bool ownsRoot)
+    {
+        Root = root;
+        Host = host;
+        BackgroundFailures = backgroundFailures;
+        _ownsRoot = ownsRoot;
+    }
+
+    public string Root { get; }
+    public ForgeHost Host { get; }
+    public IForgeApplication Application => Host.Application;
+    public List<string> BackgroundFailures { get; }
+
+    public static string DefinitionFixturePath => Path.Combine(AppContext.BaseDirectory, "fixtures", "product-definition.json");
+
+    public static string RepositoryRoot { get; } = LocateRepositoryRoot();
+
+    public static async Task<HostHarness> CreateAsync()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "qivision-pep4-host", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(root);
+        var assets = new FileAssetRepository(Path.Combine(root, "assets"));
+        await SeedAssetsAsync(assets);
+        var harness = Open(root, "pep4-a-host", ownsRoot: true);
+        var created = await harness.Application.CreateDefinitionAsync(new CommandEnvelope<CreateDefinitionCommand>(
+            "request-seed-definition",
+            "pep4-a-conformance",
+            DateTimeOffset.UtcNow,
+            new CreateDefinitionCommand(File.ReadAllBytes(DefinitionFixturePath)),
+            IdempotencyKey: "seed-definition"), default);
+        if (created.Disposition != ResponseDisposition.Completed)
+        {
+            throw new InvalidOperationException("Definition seed via the public API failed: " + created.Error?.Message);
+        }
+        return harness;
+    }
+
+    public HostHarness Reopen() => Open(Root, "pep4-a-host", ownsRoot: false);
+
+    public HostHarness ReopenAsGuest(string ownerIdentity) => Open(Root, ownerIdentity, ownsRoot: false);
+
+    public static CommandEnvelope<StartDerivationCommand> StartCommand(string key) => new(
+        "request-" + key,
+        "pep4-a-conformance",
+        DateTimeOffset.UtcNow,
+        new StartDerivationCommand(
+            new DefinitionIdentity("mock.camera-viewer", "0.1.0"),
+            DefinitionCatalog.CreateSnapshot(File.ReadAllBytes(DefinitionFixturePath)).Summary.SourceRevision,
+            "windows-x64"),
+        IdempotencyKey: key);
+
+    public static CommandEnvelope<PublishCandidateCommand> PublishCommand(CandidateId candidateId, string releaseKey, string key) => new(
+        "request-" + key,
+        "pep4-a-conformance",
+        DateTimeOffset.UtcNow,
+        new PublishCandidateCommand(candidateId, releaseKey),
+        IdempotencyKey: key);
+
+    public static async Task<DerivationOperationSnapshot> WaitForTerminalAsync(
+        IForgeApplication application,
+        OperationId operationId,
+        IReadOnlyList<string> backgroundFailures)
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        try
+        {
+            while (true)
+            {
+                var response = await application.GetOperationAsync(new(operationId), timeout.Token);
+                var operation = response.Value ?? throw new InvalidOperationException("Operation disappeared.");
+                if (operation.State.IsTerminal()) return operation;
+                await Task.Delay(TimeSpan.FromMilliseconds(20), timeout.Token);
+            }
+        }
+        catch (OperationCanceledException) when (timeout.IsCancellationRequested)
+        {
+            throw new InvalidOperationException(
+                "Derivation timed out; background failures: " + string.Join(" | ", backgroundFailures));
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        await Host.DisposeAsync();
+        if (_ownsRoot && Directory.Exists(Root))
+        {
+            Directory.Delete(Root, recursive: true);
+        }
+    }
+
+    private static HostHarness Open(string root, string ownerIdentity, bool ownsRoot)
+    {
+        var backgroundFailures = new List<string>();
+        var host = new ForgeHost(new ForgeHostOptions(
+            rootPath: root,
+            ownerIdentity: ownerIdentity,
+            maxConcurrency: 2,
+            signalQueueCapacity: 16,
+            executionPollInterval: TimeSpan.FromMilliseconds(10),
+            recoveryPageSize: 32,
+            ownerLeaseDuration: TimeSpan.FromSeconds(10),
+            releaseWriterLeaseDuration: TimeSpan.FromSeconds(10),
+            cooperativeCancelWindow: TimeSpan.FromSeconds(2),
+            shutdownGracePeriod: TimeSpan.FromSeconds(5))
+        {
+            DerivationFailureObserver = (operationId, exception) => backgroundFailures.Add(operationId + ":" + exception.Message),
+            RecoveryFailureObserver = exception => backgroundFailures.Add("recovery-scan:" + exception.Message)
+        });
+        return new HostHarness(root, host, backgroundFailures, ownsRoot);
+    }
+
+    private static string LocateRepositoryRoot()
+    {
+        var current = new DirectoryInfo(AppContext.BaseDirectory);
+        while (current is not null)
+        {
+            if (File.Exists(Path.Combine(current.FullName, "QiVisionPlatform.sln")))
+            {
+                return current.FullName;
+            }
+            current = current.Parent;
+        }
+        throw new InvalidOperationException("Repository root with QiVisionPlatform.sln was not found.");
+    }
+
+    private static async Task SeedAssetsAsync(FileAssetRepository repository)
+    {
+        var capabilities = new[]
+        {
+            Capability("cap.device.acquisition.core"),
+            Capability("cap.studio.shell"),
+            Capability("cap.viewer.2d.basic")
+        };
+        await Put(repository, ValidatorAssetKinds.PlatformRelease, "pep-mock-release-1.0.0+mock.1", "1.0.0+mock.1",
+            new PlatformReleaseAsset { PlatformReleaseId = "pep-mock-release-1.0.0+mock.1", ConstraintModelVersion = 1, Capabilities = capabilities });
+        foreach (var capability in capabilities)
+        {
+            await Put(repository, ValidatorAssetKinds.Capability, capability.CapabilityId, capability.Version, capability);
+        }
+        await Put(repository, ValidatorAssetKinds.Extension, "ext.mock.devices-panel", "0.1.0", new ExtensionAsset
+        {
+            ExtensionId = "ext.mock.devices-panel",
+            Version = "0.1.0",
+            CompatibleProducts = ["mock.camera-viewer"],
+            PlatformReleaseRange = ">=1.0.0 <2.0.0",
+            RequiresCapabilities = ["cap.studio.shell"],
+            Artifacts = []
+        });
+        await Put(repository, ValidatorAssetKinds.Template, "tpl.mock.viewer-workspace", "1.0.0", new
+        {
+            template_id = "tpl.mock.viewer-workspace",
+            template_kind = "workspace",
+            version = "1.0.0",
+            hash = "mock-sha256-tpl-viewerws-1000",
+            content = new
+            {
+                schema = "pep.materializer-template/v1",
+                template_id = "tpl.mock.viewer-workspace",
+                version = "1.0.0",
+                template_kind = "workspace",
+                artifact_type = MaterializedArtifactTypes.DefaultWorkspace,
+                workspace = new { layout_id = "workspace.mock.default", panels = Array.Empty<object>() },
+                brand = (object?)null
+            }
+        });
+        await Put(repository, ValidatorAssetKinds.Template, "brand.mock.default", "1.0.0", new
+        {
+            template_id = "brand.mock.default",
+            template_kind = "brand",
+            version = "1.0.0",
+            hash = "mock-sha256-brand-default-0001",
+            content = new
+            {
+                schema = "pep.materializer-template/v1",
+                template_id = "brand.mock.default",
+                version = "1.0.0",
+                template_kind = "brand",
+                artifact_type = MaterializedArtifactTypes.BrandIndex,
+                workspace = (object?)null,
+                brand = new { display_name = "Mock Camera Viewer", resources = Array.Empty<object>() }
+            }
+        });
+        await Put(repository, ValidatorAssetKinds.Feature, "feature.mock.camera-basic", "1.0.0", new { feature_id = "feature.mock.camera-basic" });
+    }
+
+    private static CapabilityAsset Capability(string id) => new()
+    {
+        CapabilityId = id,
+        Version = "1.0.0",
+        Artifacts = [],
+        Requires = [],
+        Excludes = [],
+        Contributions = []
+    };
+
+    private static async Task Put<T>(FileAssetRepository repository, string kind, string id, string version, T value)
+    {
+        var bytes = CanonicalJson.Serialize(value);
+        var identity = new AssetIdentity(kind, id, version, Sha256Digest.Compute(bytes));
+        if (!await repository.PutImmutableAsync(new AssetSnapshot(identity, bytes), default))
+        {
+            throw new InvalidOperationException($"Asset seed failed for {kind}:{id}.");
+        }
+    }
+}

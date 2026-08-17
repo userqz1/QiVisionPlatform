@@ -1,0 +1,217 @@
+using System.Diagnostics;
+using QiVision.Pep.Catalog;
+using QiVision.Pep.Conformance;
+using QiVision.Pep.Contracts.Application;
+using QiVision.Pep.Contracts.Ports;
+using QiVision.Pep.Materializer;
+using QiVision.Pep.MockBuildExecutor;
+using QiVision.Pep.Package;
+using QiVision.Pep.Pipeline;
+using QiVision.Pep.Provenance;
+using QiVision.Pep.Publish;
+using QiVision.Pep.Resolver;
+using QiVision.Pep.Storage;
+using QiVision.Pep.Validator;
+
+namespace QiVision.Pep.Application;
+
+/// <summary>
+/// The sole production Forge Host / composition root (DR-PEP-009 / PEP4-A).
+///
+/// It assembles the approved file-backed repositories and stores, the approved modules
+/// (Validator, Resolver, Materializer, Provenance, Mock Build Executor, F-CONFORMANCE,
+/// F-PACKAGE with the Mock Signer, F-PIPELINE, F-PUBLISH) and the single
+/// <see cref="ForgeApplication"/> from one explicit <see cref="ForgeHostOptions"/>.
+///
+/// CLI and Workbench frontends compose exactly this Host. They never re-assemble modules, never
+/// copy the PEP-3 integration harness, and only consume <see cref="Application"/>: the Host's
+/// public surface deliberately exposes no Store, no F-* module and no staging layout.
+///
+/// Lifecycle: <see cref="StartAsync"/> launches the background processor, whose startup sequence
+/// completes the durable non-terminal recovery scan before opening signal workers.
+/// <see cref="StopAsync"/> requests cancellation and waits for the processor's bounded, persisted
+/// shutdown. <see cref="DisposeAsync"/> is repeatable and additionally tears down Mock Executor
+/// child process trees.
+/// </summary>
+public sealed class ForgeHost : IAsyncDisposable
+{
+    private readonly ForgeHostOptions _options;
+    private readonly FixedFixtureBuildExecutor _executor;
+    private readonly DerivationBackgroundProcessor _processor;
+    private readonly ForgeApplication _application;
+    private readonly SemaphoreSlim _lifecycle = new(1, 1);
+    private CancellationTokenSource? _shutdown;
+    private Task? _run;
+    private bool _disposed;
+
+    public ForgeHost(ForgeHostOptions options)
+    {
+        _options = options ?? throw new ArgumentNullException(nameof(options));
+        var clock = options.Clock ?? SystemUtcClock.Instance;
+        Func<DateTimeOffset> utcNow = () => clock.UtcNow;
+
+        var definitions = new FileDefinitionRepository(Sub("definitions"));
+        var assets = new FileAssetRepository(Sub("assets"));
+        var operations = new FileOperationStore(Sub("operations"), utcNow, options.OwnerLeaseDuration);
+        var plans = new FilePlanBlobStore(Sub("plans"));
+        var staging = new FileStagingArtifactStore(Sub("staging"));
+        var records = new FileRecordStore(Sub("records"));
+        var candidates = new FileCandidateStore(Sub("candidates"));
+        var idempotency = new FileIdempotencyStore(Sub("idempotency"));
+        var events = new FileEventStore(Sub("events"));
+        var publishOperations = new FilePublishOperationStore(Sub("publish-operations"));
+        var releases = new FileReleaseRepository(Sub("releases"), utcNow, options.ReleaseWriterLeaseDuration);
+
+        _executor = new FixedFixtureBuildExecutor(
+            staging,
+            new MockBuildExecutorOptions(options.CooperativeCancelWindow));
+        var provenance = new BuildRecordProvenance(records);
+        var coordinator = new DerivationCoordinator(
+            definitions,
+            new ProductDefinitionValidator(assets),
+            new ProductResolver(assets, new ClockTimeProvider(clock)),
+            new CompositionMaterializer(),
+            new CatalogMaterializationInputAdapter(assets),
+            _executor,
+            CreateFirstPhaseEvaluator(),
+            new MockConformanceProvider(),
+            new DistributionPackager(staging, new MockSha256Signer()),
+            provenance,
+            operations,
+            plans,
+            staging,
+            candidates,
+            idempotency,
+            events,
+            clock,
+            new DerivationPipelineOptions(options.ExecutionPollInterval, options.RecoveryPageSize));
+        _processor = new DerivationBackgroundProcessor(
+            coordinator,
+            options.OwnerIdentity,
+            new DerivationBackgroundOptions(
+                options.SignalQueueCapacity,
+                options.MaxConcurrency,
+                options.ShutdownGracePeriod),
+            options.DerivationFailureObserver,
+            options.RecoveryFailureObserver);
+        var publisher = new CandidatePublisher(
+            candidates,
+            records,
+            releases,
+            publishOperations,
+            idempotency,
+            events,
+            clock);
+        _application = new ForgeApplication(
+            definitions,
+            assets,
+            new ProductDefinitionValidator(assets),
+            new ProductResolver(assets, new ClockTimeProvider(clock)),
+            coordinator,
+            _processor.TrySignal,
+            operations,
+            events,
+            provenance,
+            candidates,
+            publisher,
+            publishOperations,
+            releases);
+    }
+
+    /// <summary>The single public application entry point for every frontend.</summary>
+    public IForgeApplication Application => _application;
+
+    public async ValueTask StartAsync(CancellationToken cancellationToken = default)
+    {
+        await _lifecycle.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            if (_run is not null)
+            {
+                return;
+            }
+            _shutdown = new CancellationTokenSource();
+            _run = _processor.RunAsync(_shutdown.Token);
+        }
+        finally
+        {
+            _lifecycle.Release();
+        }
+    }
+
+    public async ValueTask StopAsync(CancellationToken cancellationToken = default)
+    {
+        await _lifecycle.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            if (_run is null)
+            {
+                return;
+            }
+            _shutdown!.Cancel();
+            await _run.WaitAsync(cancellationToken).ConfigureAwait(false);
+            _shutdown.Dispose();
+            _shutdown = null;
+            _run = null;
+        }
+        finally
+        {
+            _lifecycle.Release();
+        }
+    }
+
+    /// <summary>
+    /// Runs one durable non-terminal recovery scan on the host's cadence. The module never invents
+    /// a polling interval; when and how often to call this stays a hosting decision.
+    /// </summary>
+    public async ValueTask RecoverNowAsync(CancellationToken cancellationToken = default)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        _ = await _processor.RecoverNowAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+        _disposed = true;
+        try
+        {
+            await StopAsync(CancellationToken.None).ConfigureAwait(false);
+        }
+        catch (Exception)
+        {
+            // Disposal must complete even when the processor's shutdown wait faults; the durable
+            // stores stay authoritative and the next start recovers any non-terminal work.
+        }
+        await _executor.DisposeAsync().ConfigureAwait(false);
+        _shutdown?.Dispose();
+        _lifecycle.Dispose();
+    }
+
+    private string Sub(string name) => Path.Combine(_options.RootPath, name);
+
+    // The first-phase check matrix is the approved PEP-3 conformance vocabulary; the provider
+    // executing it is explicitly the Mock provider until a real product toolchain is approved.
+    private static ConformanceEvaluator CreateFirstPhaseEvaluator() => new([
+        new(MockConformanceProvider.ContractVectors, "1", ConformanceLayer.ContractVectors),
+        new(MockConformanceProvider.ExtensionEnvelope, "1", ConformanceLayer.ExtensionEnvelope, requiresExtension: true),
+        new(MockConformanceProvider.PayloadOwner, "1", ConformanceLayer.PayloadOwner),
+        new(MockConformanceProvider.ProductSmoke, "1", ConformanceLayer.ProductSmoke)
+    ]);
+
+    private sealed class SystemUtcClock : IUtcClock
+    {
+        public static SystemUtcClock Instance { get; } = new();
+        public DateTimeOffset UtcNow => DateTimeOffset.UtcNow;
+        public long MonotonicTimestamp => Stopwatch.GetTimestamp();
+    }
+
+    private sealed class ClockTimeProvider(IUtcClock clock) : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => clock.UtcNow;
+    }
+}

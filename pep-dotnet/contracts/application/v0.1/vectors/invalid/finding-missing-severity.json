@@ -1,0 +1,14 @@
+{
+  "schema": "pep.application/v0.1",
+  "message_type": "validation_result",
+  "payload": {
+    "input_semantic_digest": "sha256:db7efd712325f379f31788938feb3ab161eb80dab27a1b0029660cc0a53fd595",
+    "findings": [
+      {
+        "rule_id": "PEP-VAL-101",
+        "location": "$.capabilities[0]",
+        "message": "No capability asset resolves reference 'cap.missing'."
+      }
+    ]
+  }
+}

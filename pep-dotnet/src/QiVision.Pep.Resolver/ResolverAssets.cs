@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Text.Json.Serialization;
 
 namespace QiVision.Pep.Resolver;
@@ -76,6 +77,13 @@ public sealed record TemplateAsset
 
     [JsonPropertyName("hash")]
     public required string Hash { get; init; }
+
+    // Optional nested materializer-template payload (PEP4-A). The Resolver never reads it:
+    // resolution and Plan Core bindings continue to use only the metadata properties above,
+    // so Plan bytes for existing metadata-only assets are unchanged. The production
+    // CatalogMaterializationInputAdapter extracts and verifies this node.
+    [JsonPropertyName("content")]
+    public JsonElement? Content { get; init; }
 }
 
 public sealed record ResolverArtifact
