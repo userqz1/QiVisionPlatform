@@ -1,0 +1,1160 @@
+using System.IO;
+using System.Reflection;
+using System.Reflection.Metadata;
+using System.Reflection.PortableExecutable;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
+using QiVision.Pep.Contracts.Application;
+using QiVision.Pep.Contracts.Errors;
+using QiVision.Pep.Domain.Canonicalization;
+using QiVision.Pep.Domain.Identity;
+using QiVision.Pep.Domain.Operations;
+using QiVision.Pep.Workbench;
+using QiVision.Pep.Workbench.Conformance;
+using QiVision.Pep.Workbench.Gateway;
+using QiVision.Pep.Workbench.Presentation;
+using QiVision.Pep.Workbench.UiModels;
+using QiVision.Pep.Workbench.ViewModels;
+
+Console.OutputEncoding = Encoding.UTF8;
+
+var scenarios = new (string Name, Func<Task> Run)[]
+{
+    // --- boundary -------------------------------------------------------------------------
+    ("workbench_reference_graph_has_no_store_module_or_spike", ReferenceGraphAsync),
+    ("gateway_operations_map_one_to_one_onto_the_application_api", GatewayMappingAsync),
+    ("operation_history_is_never_reconstructed_by_scanning", NoHistoryScanAsync),
+
+    // --- state model / errors -------------------------------------------------------------
+    ("eight_states_are_exclusive_and_modifiers_are_orthogonal", StateModelAsync),
+    ("validation_severity_comes_from_the_contract_field_not_the_text", SeverityAsync),
+    ("unknown_error_code_degrades_conservatively", UnknownErrorAsync),
+    ("retryability_alone_decides_whether_retry_is_offered", RetryProjectionAsync),
+    ("offline_is_reported_from_host_availability_not_from_a_message", OfflineAsync),
+
+    // --- analysis / staleness / conflicts --------------------------------------------------
+    ("saving_a_new_revision_makes_prior_analysis_stale_without_recomputing", StaleAnalysisAsync),
+    ("catalog_snapshot_mismatch_presents_as_stale_and_never_refetches_current", SnapshotMismatchAsync),
+    ("conflict_view_shows_only_the_resolver_minimal_conflict_set", MinimalConflictSetAsync),
+
+    // --- async / lifecycle -----------------------------------------------------------------
+    ("three_overlapping_loads_only_the_newest_publishes_status", OverlappingLoadsAsync),
+    ("stale_dispatcher_callback_cannot_repaint_a_newer_generation", StaleDispatcherCallbackAsync),
+    ("all_status_writes_are_marshalled_to_the_dispatcher", MarshallingAsync),
+    ("host_stop_then_start_still_processes_new_work", HostRestartAsync),
+
+    // --- pipeline / publish ----------------------------------------------------------------
+    ("pipeline_shows_all_nine_contract_stages_exactly_once", NineStagesAsync),
+    ("event_stream_is_deduplicated_and_the_cursor_is_monotonic", EventDedupAsync),
+    ("successful_build_does_not_publish", NoAutoPublishAsync),
+    ("publish_happens_only_on_the_explicit_user_command", ExplicitPublishAsync),
+    ("identities_are_stable_across_page_reload_and_host_restart", IdentityStabilityAsync),
+    ("provenance_lookup_accepts_five_locators_and_fails_decidably", ProvenanceAsync),
+
+    // --- visual / accessibility ------------------------------------------------------------
+    ("both_theme_dictionaries_declare_the_same_keys_and_hold_no_stray_literals", TokenHygieneAsync),
+    ("used_foreground_background_pairs_clear_wcag_contrast_in_both_themes", ContrastGateAsync),
+    ("render_virtualization_and_keyboard_gates_pass_with_negative_controls", RenderGatesAsync)
+};
+
+var failures = new List<string>();
+foreach (var (name, run) in scenarios)
+{
+    try
+    {
+        await run();
+        Console.WriteLine($"PASS {name}");
+    }
+    catch (Exception exception)
+    {
+        failures.Add($"FAIL {name}: {exception.GetType().Name}: {exception.Message}");
+        Console.Error.WriteLine(failures[^1]);
+        Console.Error.WriteLine(exception);
+    }
+}
+
+Console.WriteLine($"RESULT {scenarios.Length - failures.Count}/{scenarios.Length} PASS");
+return failures.Count == 0 ? 0 : 1;
+
+// =================================================================================================
+// Boundary
+// =================================================================================================
+
+/// <summary>
+/// Reads the PRODUCT assembly's own metadata. TypeReferences cover every type the IL touches —
+/// including method bodies — so a store/module/spike dependency cannot hide inside an
+/// implementation detail. Assembly references are checked separately.
+/// </summary>
+static Task ReferenceGraphAsync()
+{
+    var assemblyPath = typeof(RenderGates).Assembly.Location;
+    Check.True(File.Exists(assemblyPath), "The Workbench assembly must exist to be inspected.");
+
+    string[] forbiddenAssemblies =
+    [
+        "QiVision.Pep.Storage", "QiVision.Pep.Catalog", "QiVision.Pep.Pipeline", "QiVision.Pep.Publish",
+        "QiVision.Pep.Package", "QiVision.Pep.Provenance", "QiVision.Pep.Materializer",
+        "QiVision.Pep.Validator", "QiVision.Pep.Resolver", "QiVision.Pep.MockBuildExecutor",
+        "QiVision.Pep.MockBuildRunner", "QiVision.Pep.Conformance", "QiVision.Pep.WorkbenchUi"
+    ];
+
+    using var stream = File.OpenRead(assemblyPath);
+    using var peReader = new PEReader(stream);
+    var reader = peReader.GetMetadataReader();
+
+    foreach (var handle in reader.AssemblyReferences)
+    {
+        var name = reader.GetString(reader.GetAssemblyReference(handle).Name);
+        Check.True(
+            !forbiddenAssemblies.Any(forbidden => name.StartsWith(forbidden, StringComparison.Ordinal)),
+            $"Workbench directly references forbidden assembly '{name}'.");
+    }
+
+    foreach (var handle in reader.TypeReferences)
+    {
+        var typeReference = reader.GetTypeReference(handle);
+        var ns = reader.GetString(typeReference.Namespace);
+        Check.True(
+            !forbiddenAssemblies.Any(forbidden => ns.StartsWith(forbidden, StringComparison.Ordinal)),
+            $"Workbench IL references type '{ns}.{reader.GetString(typeReference.Name)}' from a forbidden module.");
+        Check.True(
+            !ns.Contains("WorkbenchUi", StringComparison.Ordinal),
+            $"Workbench IL references the Spike namespace '{ns}'.");
+    }
+
+    // The project file must not reach into spikes/** either.
+    var projectPath = Path.Combine(
+        WorkbenchHarness.RepositoryRoot, "pep-dotnet", "src", "QiVision.Pep.Workbench",
+        "QiVision.Pep.Workbench.csproj");
+    var projectText = File.ReadAllText(projectPath);
+    // Only actual reference PATHS matter here; the word may legitimately appear in a comment
+    // explaining why the spike is not referenced.
+    var spikePath = new Regex("(Include|Source|HintPath)\\s*=\\s*\"[^\"]*spikes", RegexOptions.IgnoreCase);
+    Check.True(!spikePath.IsMatch(projectText), "The Workbench project file references a path under spikes/**.");
+    Check.Equal(1, Regex.Matches(projectText, "<ProjectReference").Count,
+        "The Workbench must have exactly one ProjectReference (the Application composition root).");
+
+    return Task.CompletedTask;
+}
+
+/// <summary>Every gateway member calls exactly its one Application counterpart, and nothing else.</summary>
+static async Task GatewayMappingAsync()
+{
+    await using var harness = await WorkbenchHarness.CreateAsync();
+    var recorder = new RecordingForgeApplication(harness.Controller.Application);
+    var gateway = new WorkbenchForgeGateway(recorder, harness.Controller, actor: "mapping");
+    var definition = await harness.OpenDefinitionAsync();
+    var digest = definition.Summary.SourceRevision;
+    var identity = new AssetIdentity("capability", "cap.studio.shell", "1.0.0", digest);
+
+    (string Expected, Func<Task> Invoke)[] cases =
+    [
+        (nameof(IForgeApplication.ListDefinitionsAsync), async () => await gateway.ListDefinitionsAsync(null, null, default)),
+        (nameof(IForgeApplication.OpenDefinitionAsync), async () => await gateway.OpenDefinitionAsync(WorkbenchHarness.ProductId, WorkbenchHarness.ProductVersion, default)),
+        (nameof(IForgeApplication.CreateDefinitionAsync), async () => await gateway.CreateDefinitionAsync(definition.SourceBytes, "map-create", default)),
+        (nameof(IForgeApplication.SaveDefinitionAsync), async () => await gateway.SaveDefinitionAsync(new DefinitionIdentity(WorkbenchHarness.ProductId, WorkbenchHarness.ProductVersion), definition.SourceBytes, digest, "map-save", default)),
+        (nameof(IForgeApplication.ListAssetsAsync), async () => await gateway.ListAssetsAsync("capability", null, null, default)),
+        (nameof(IForgeApplication.GetAssetAsync), async () => await gateway.GetAssetAsync(identity, default)),
+        (nameof(IForgeApplication.GetCatalogSnapshotAsync), async () => await gateway.GetCatalogSnapshotAsync(default)),
+        (nameof(IForgeApplication.ValidateDefinitionAsync), async () => await gateway.ValidateDefinitionAsync(definition, default)),
+        (nameof(IForgeApplication.ResolveDefinitionAsync), async () => await gateway.ResolveDefinitionAsync(definition, "catalog-sha256-" + new string('0', 64), default)),
+        (nameof(IForgeApplication.StartDerivationAsync), async () => await gateway.StartDerivationAsync(new DefinitionIdentity(WorkbenchHarness.ProductId, WorkbenchHarness.ProductVersion), digest, WorkbenchHarness.Target, "map-derive", default)),
+        (nameof(IForgeApplication.CancelDerivationAsync), async () => await gateway.CancelDerivationAsync(OperationId.New(), default)),
+        (nameof(IForgeApplication.GetOperationAsync), async () => await gateway.GetOperationAsync(OperationId.New(), default)),
+        (nameof(IForgeApplication.GetOperationEventsAsync), async () => await gateway.GetOperationEventsAsync(OperationKind.Derivation, OperationId.New().ToString(), 0, 8, default)),
+        (nameof(IForgeApplication.GetBuildRecordAsync), async () => await gateway.GetBuildRecordAsync(new BuildRecordId("br-sha256-" + new string('0', 64)), default)),
+        (nameof(IForgeApplication.LookupProvenanceAsync), async () => await gateway.LookupProvenanceAsync("br-sha256-" + new string('0', 64), default)),
+        (nameof(IForgeApplication.ListOperationArtifactsAsync), async () => await gateway.ListOperationArtifactsAsync(OperationId.New(), null, null, default)),
+        (nameof(IForgeApplication.GetCandidateAsync), async () => await gateway.GetCandidateAsync(new CandidateId("candidate-sha256-" + new string('0', 64)), default)),
+        (nameof(IForgeApplication.PreviewManifestAsync), async () => await gateway.PreviewManifestAsync(new CandidateId("candidate-sha256-" + new string('0', 64)), default)),
+        (nameof(IForgeApplication.PublishCandidateAsync), async () => await gateway.PublishCandidateAsync(new CandidateId("candidate-sha256-" + new string('0', 64)), "map-release", "map-publish", default)),
+        (nameof(IForgeApplication.GetPublishOperationAsync), async () => await gateway.GetPublishOperationAsync(PublishOperationId.New(), default)),
+        (nameof(IForgeApplication.ListDistributionsAsync), async () => await gateway.ListDistributionsAsync(null, null, default))
+    ];
+
+    var apiMembers = typeof(IForgeApplication).GetMethods().Select(method => method.Name).ToHashSet(StringComparer.Ordinal);
+    Check.Equal(21, apiMembers.Count, "The Application contract must still expose exactly 21 operations.");
+    Check.Equal(21, cases.Length, "Every Application operation must be covered by a gateway case.");
+    Check.Equal(21, typeof(IWorkbenchGateway).GetMethods().Length, "The gateway must expose exactly 21 operations.");
+
+    foreach (var (expected, invoke) in cases)
+    {
+        recorder.Reset();
+        await invoke();
+        var calls = recorder.Calls;
+        Check.Equal(1, calls.Count, $"Gateway.{expected} must make exactly one Application call (made {calls.Count}: {string.Join(",", calls)}).");
+        Check.Equal(expected, calls[0], $"Gateway.{expected} called the wrong Application operation.");
+    }
+}
+
+/// <summary>
+/// A new session over a root that already holds a completed Operation must know nothing about it:
+/// the Workbench never reconstructs history by scanning the Store. The assembly is also checked for
+/// directory-enumeration APIs, which it must not use at all.
+/// </summary>
+static async Task NoHistoryScanAsync()
+{
+    await using var harness = await WorkbenchHarness.CreateAsync();
+    await harness.Controller.StartAsync();
+    var terminal = await harness.RunDerivationAsync("history-seed");
+    Check.Equal(DerivationState.Succeeded, terminal.State, "The seeding derivation must succeed.");
+
+    // A fresh session over the same durable root.
+    var session = new WorkbenchSession();
+    var dispatcher = new RecordingDispatcher();
+    var dashboard = new HomeDashboardViewModel(harness.Gateway, dispatcher, session);
+    await dashboard.LoadAsync();
+    Check.Equal(0, session.KnownOperations.Count, "A new session must not discover past Operations.");
+
+    var pipeline = new PipelineViewModel(harness.Gateway, dispatcher, session);
+    await pipeline.LoadAsync();
+    Check.Equal(WorkbenchSurfaceState.Empty, pipeline.Status.State,
+        "With no session-known Operation the pipeline must be Empty, not populated from a scan.");
+    Check.Equal(0, pipeline.SessionOperations.Count, "The session ledger must stay empty.");
+
+    // The user supplying an explicit id is the only other way in.
+    var attached = new PipelineViewModel(harness.Gateway, dispatcher, session) { AttachText = terminal.OperationId.ToString() };
+    await attached.AttachCommand.ExecuteAsync();
+    Check.Equal(1, session.KnownOperations.Count, "An explicitly supplied Operation id must be remembered.");
+    Check.Equal(terminal.OperationId, session.KnownOperations[0].OperationId, "The remembered Operation must be the one supplied.");
+    Check.Equal("user-attach", session.KnownOperations[0].Source, "The ledger must record how the Operation became known.");
+
+    // No enumeration API anywhere in the product assembly.
+    string[] forbiddenMembers =
+    [
+        "EnumerateFiles", "GetFiles", "EnumerateDirectories", "GetDirectories", "EnumerateFileSystemEntries", "GetFileSystemEntries"
+    ];
+    using var stream = File.OpenRead(typeof(RenderGates).Assembly.Location);
+    using var peReader = new PEReader(stream);
+    var reader = peReader.GetMetadataReader();
+    foreach (var handle in reader.MemberReferences)
+    {
+        var member = reader.GetMemberReference(handle);
+        var name = reader.GetString(member.Name);
+        if (!forbiddenMembers.Contains(name, StringComparer.Ordinal))
+        {
+            continue;
+        }
+
+        var parent = member.Parent;
+        var owner = parent.Kind == HandleKind.TypeReference
+            ? reader.GetString(reader.GetTypeReference((TypeReferenceHandle)parent).Name)
+            : parent.Kind.ToString();
+        Check.True(owner is not ("Directory" or "DirectoryInfo"),
+            $"Workbench uses a directory-enumeration API ({owner}.{name}); history must never come from a scan.");
+    }
+}
+
+// =================================================================================================
+// State model / errors
+// =================================================================================================
+
+static Task StateModelAsync()
+{
+    Check.Equal(8, Enum.GetValues<WorkbenchSurfaceState>().Length, "Exactly eight presentation states.");
+
+    // Read-only and disabled compose with any state; they are not states themselves.
+    var conflict = new SurfaceStatus(WorkbenchSurfaceState.Conflict);
+    var readOnlyConflict = conflict.With(isReadOnly: true);
+    Check.Equal(WorkbenchSurfaceState.Conflict, readOnlyConflict.State, "Read-only must not change the state.");
+    Check.True(readOnlyConflict.IsReadOnly, "Read-only modifier applied.");
+    Check.True(!readOnlyConflict.AllowsDomainWrite, "Read-only must block domain writes.");
+    Check.True(!new SurfaceStatus(WorkbenchSurfaceState.Ready, isDisabled: true).AllowsDomainWrite,
+        "Disabled must block writes even when Ready.");
+
+    Check.True(new SurfaceStatus(WorkbenchSurfaceState.Ready).AllowsDomainWrite, "Ready allows writes.");
+    foreach (var state in Enum.GetValues<WorkbenchSurfaceState>().Where(value => value != WorkbenchSurfaceState.Ready))
+    {
+        Check.True(!new SurfaceStatus(state).AllowsDomainWrite, $"{state} must not permit a domain write.");
+    }
+
+    // Content visibility: only ExecutionError hides content outright.
+    Check.True(!new SurfaceStatus(WorkbenchSurfaceState.ExecutionError).HasUsableContent, "Failed content is untrustworthy.");
+    Check.True(new SurfaceStatus(WorkbenchSurfaceState.Conflict).HasUsableContent, "Conflict keeps content visible.");
+    Check.True(new SurfaceStatus(WorkbenchSurfaceState.Stale).HasUsableContent, "Stale keeps content visible.");
+    Check.True(new SurfaceStatus(WorkbenchSurfaceState.Offline).HasUsableContent, "Offline keeps last-known content visible.");
+
+    return Task.CompletedTask;
+}
+
+/// <summary>
+/// Error vs warning comes from the contract Severity field alone. A warning whose MESSAGE reads
+/// like an error must not push the surface into ValidationError, and an error whose message reads
+/// benign must.
+/// </summary>
+static Task SeverityAsync()
+{
+    var warningWithScaryText = new ValidationFinding("rule.a", "/x", "ERROR: 严重错误，构建将失败", ValidationSeverity.Warning);
+    var errorWithBenignText = new ValidationFinding("rule.b", "/y", "note: looks harmless", ValidationSeverity.Error);
+
+    var warningOnly = WorkbenchErrorPresenter.ToValidationStatus([warningWithScaryText]);
+    Check.Equal(WorkbenchSurfaceState.Ready, warningOnly.State, "Warning-only findings must not block the surface.");
+    Check.Equal(1, warningOnly.Errors.Count, "The warning must still be surfaced.");
+    Check.Equal(UiSeverity.Warning, warningOnly.Errors[0].Severity, "Severity must come from the field, not the text.");
+
+    var withError = WorkbenchErrorPresenter.ToValidationStatus([warningWithScaryText, errorWithBenignText]);
+    Check.Equal(WorkbenchSurfaceState.ValidationError, withError.State, "Any error-severity finding blocks the surface.");
+    Check.Equal(2, withError.Errors.Count, "Validation must not short-circuit on the first finding.");
+    Check.Equal(UiSeverity.Error, withError.Errors[1].Severity, "The error finding keeps error severity.");
+
+    var undefined = new ValidationFinding("rule.c", "/z", "unknown severity", (ValidationSeverity)9999);
+    Check.Equal(WorkbenchSurfaceState.ValidationError, WorkbenchErrorPresenter.ToValidationStatus([undefined]).State,
+        "An undefined severity must degrade conservatively to error, never to warning.");
+
+    Check.Equal(WorkbenchSurfaceState.Ready, WorkbenchErrorPresenter.ToValidationStatus([]).State, "No findings means Ready.");
+    return Task.CompletedTask;
+}
+
+static Task UnknownErrorAsync()
+{
+    var future = new PepError(
+        "PEP.FUTURE.UNSEEN_CODE",
+        (PepErrorCategory)9999,
+        "F-UNKNOWN",
+        "future.rule",
+        "Some message that must NOT be parsed for a business branch.",
+        (PepRetryability)9999,
+        []);
+
+    Check.Equal(WorkbenchSurfaceState.ExecutionError, WorkbenchErrorPresenter.MapState(future),
+        "An unknown category must degrade to ExecutionError.");
+    Check.Equal(WorkbenchRetryAffordance.None, WorkbenchErrorPresenter.MapRetry(future),
+        "An unknown retryability must offer no retry.");
+
+    var status = WorkbenchErrorPresenter.ToStatus(future);
+    Check.Equal(1, status.Errors.Count, "The unknown error is still surfaced.");
+    Check.Equal("PEP.FUTURE.UNSEEN_CODE", status.Errors[0].Code, "The raw code stays visible verbatim.");
+    Check.Equal(future.Message, status.Errors[0].Message, "The message is passed through unchanged.");
+
+    // Every code in the real registry must map without throwing, and never invent a retry.
+    var registryPath = Path.Combine(WorkbenchHarness.RepositoryRoot, "pep-dotnet", "contracts", "registries", "error-registry.json");
+    Check.True(File.Exists(registryPath), "NOT_VERIFIED: error-registry.json was not found.");
+    using var document = JsonDocument.Parse(File.ReadAllBytes(registryPath));
+    var entries = document.RootElement.GetProperty("errors").EnumerateArray().ToArray();
+    Check.True(entries.Length > 0, "The registry must not be empty.");
+
+    foreach (var entry in entries)
+    {
+        var code = entry.GetProperty("code").GetString()!;
+        var category = ParseCategory(entry.GetProperty("category").GetString()!);
+        var retryability = ParseRetryability(entry.GetProperty("retryability").GetString()!);
+        var error = new PepError(code, category, entry.GetProperty("owner_module").GetString()!, code, "message", retryability, []);
+
+        Check.True(Enum.IsDefined(WorkbenchErrorPresenter.MapState(error)), $"{code} must map to a defined state.");
+        Check.True(Enum.IsDefined(WorkbenchErrorPresenter.MapRetry(error)), $"{code} must map to a defined retry affordance.");
+        if (retryability == PepRetryability.Never)
+        {
+            Check.Equal(WorkbenchRetryAffordance.None, WorkbenchErrorPresenter.MapRetry(error),
+                $"{code} is retryability=never; no retry may be offered.");
+        }
+
+        Check.Equal(code, WorkbenchErrorPresenter.ToLine(error).Code, $"{code} must be displayed verbatim.");
+    }
+
+    return Task.CompletedTask;
+}
+
+static Task RetryProjectionAsync()
+{
+    Check.Equal(WorkbenchRetryAffordance.None,
+        WorkbenchErrorPresenter.MapRetry(Errors.Make("X", PepErrorCategory.Integrity, PepRetryability.Never)), "never -> None");
+    Check.Equal(WorkbenchRetryAffordance.RetrySameRequest,
+        WorkbenchErrorPresenter.MapRetry(Errors.Make("X", PepErrorCategory.Internal, PepRetryability.SameRequest)), "same_request -> retry");
+    Check.Equal(WorkbenchRetryAffordance.StartNewOperation,
+        WorkbenchErrorPresenter.MapRetry(Errors.Make("X", PepErrorCategory.Execution, PepRetryability.NewOperation)), "new_operation -> new operation");
+    Check.Equal(WorkbenchRetryAffordance.ReloadThenRetry,
+        WorkbenchErrorPresenter.MapRetry(Errors.Make("X", PepErrorCategory.Concurrency, PepRetryability.AfterExternalChange)), "after_external_change -> reload");
+
+    // The affordance follows retryability even when the CATEGORY would suggest otherwise.
+    Check.Equal(WorkbenchRetryAffordance.None,
+        WorkbenchErrorPresenter.MapRetry(Errors.Make("X", PepErrorCategory.Execution, PepRetryability.Never)),
+        "An execution failure marked never-retryable must not offer a retry.");
+
+    return Task.CompletedTask;
+}
+
+static async Task OfflineAsync()
+{
+    await using var harness = await WorkbenchHarness.CreateAsync();
+    var availability = new SwitchableAvailability();
+    var gateway = new WorkbenchForgeGateway(harness.Controller.Application, availability, actor: "offline");
+
+    var online = await gateway.ListDefinitionsAsync(null, null, default);
+    Check.True(online.IsCompleted, "While available the gateway completes normally.");
+
+    availability.IsAvailable = false;
+    var offline = await gateway.ListDefinitionsAsync(null, null, default);
+    Check.Equal(GatewayOutcome.Offline, offline.Outcome, "An unavailable host yields Offline.");
+    Check.True(offline.Error is null, "Offline is a lifecycle fact, not a contract error.");
+
+    var page = new ProbePageViewModel(gateway, new RecordingDispatcher(), (_, _) =>
+        Task.FromResult(WorkbenchErrorPresenter.OfflineStatus()));
+    await page.LoadAsync();
+    Check.Equal(WorkbenchSurfaceState.Offline, page.Status.State, "The offline projection reaches the surface.");
+    Check.True(page.Status.HasUsableContent, "Offline keeps last-known content visible.");
+    Check.True(!page.Status.AllowsDomainWrite, "Offline must forbid domain writes.");
+}
+
+// =================================================================================================
+// Analysis / staleness / conflicts
+// =================================================================================================
+
+static async Task StaleAnalysisAsync()
+{
+    await using var harness = await WorkbenchHarness.CreateAsync();
+    var recorder = new RecordingForgeApplication(harness.Controller.Application);
+    var gateway = new WorkbenchForgeGateway(recorder, harness.Controller, actor: "stale");
+    var session = new WorkbenchSession();
+    var designer = new ProductDesignerViewModel(gateway, new RecordingDispatcher(), session);
+    designer.SelectDefinition(WorkbenchHarness.ProductId, WorkbenchHarness.ProductVersion);
+
+    await designer.LoadAsync();
+    Check.Equal(WorkbenchSurfaceState.Ready, designer.Status.State, "A successful open is Ready.");
+
+    await designer.ValidateCommand.ExecuteAsync();
+    await designer.ResolveCommand.ExecuteAsync();
+    Check.True(designer.Validation is not null, "Validation produced a result.");
+    Check.True(session.LastResolution is not null, "Resolution produced a result.");
+    Check.True(!designer.IsValidationStale, "A fresh analysis is not stale.");
+    Check.True(!designer.IsResolutionStale, "A fresh resolution is not stale.");
+
+    // Edit + conditional save produces a new revision through the public API.
+    var source = JsonNode.Parse(designer.SourceText)!.AsObject();
+    source["identity"]!.AsObject()["display_name"] = "Renamed after analysis";
+    designer.SourceText = source.ToJsonString();
+    Check.True(designer.IsDirty, "The editor reports unsaved changes.");
+    Check.True(!designer.ValidateCommand.CanExecute(null), "Analysis is disabled while local edits are unsaved.");
+
+    recorder.Reset();
+    await designer.SaveCommand.ExecuteAsync();
+
+    Check.True(designer.IsValidationStale, "After a new revision the prior validation must be stale.");
+    Check.True(designer.IsResolutionStale, "After a new revision the prior resolution must be stale.");
+    Check.True(designer.Validation is not null, "A stale analysis stays visible rather than being dropped.");
+
+    var calls = recorder.Calls;
+    Check.Equal(0, calls.Count(call => call == nameof(IForgeApplication.ValidateDefinitionAsync)),
+        "Saving must not silently re-run validation.");
+    Check.Equal(0, calls.Count(call => call == nameof(IForgeApplication.ResolveDefinitionAsync)),
+        "Saving must not silently re-run resolution.");
+    Check.True(calls.Contains(nameof(IForgeApplication.SaveDefinitionAsync)), "The save went through the public API.");
+    Check.True(calls.Contains(nameof(IForgeApplication.OpenDefinitionAsync)), "The page reopened through the public API.");
+}
+
+/// <summary>
+/// A resolve bound to a stale Catalog Snapshot must present as Stale — and the page must NOT
+/// silently fetch the current snapshot and retry.
+/// </summary>
+static async Task SnapshotMismatchAsync()
+{
+    await using var harness = await WorkbenchHarness.CreateAsync();
+    var definition = await harness.OpenDefinitionAsync();
+
+    var rejected = await harness.Gateway.ResolveDefinitionAsync(definition, "catalog-sha256-" + new string('0', 64), default);
+    Check.True(rejected.IsRejected, "A snapshot mismatch must be rejected, not silently accepted.");
+    Check.Equal("PEP.RESOLVER.INPUT_INTEGRITY", rejected.Error!.Code, "The stable code identifies the mismatch.");
+    Check.Equal(WorkbenchSurfaceState.Stale, WorkbenchErrorPresenter.MapState(rejected.Error),
+        "A Catalog Snapshot mismatch presents as Stale, never as an implicit upgrade to current.");
+    Check.Equal(WorkbenchRetryAffordance.ReloadThenRetry, WorkbenchErrorPresenter.MapRetry(rejected.Error),
+        "The user must reload inputs before retrying.");
+
+    var recorder = new RecordingForgeApplication(harness.Controller.Application);
+    var gateway = new WorkbenchForgeGateway(recorder, harness.Controller, actor: "snapshot");
+    var designer = new ProductDesignerViewModel(gateway, new RecordingDispatcher(), new WorkbenchSession());
+    designer.SelectDefinition(WorkbenchHarness.ProductId, WorkbenchHarness.ProductVersion);
+    await designer.LoadAsync();
+
+    recorder.Reset();
+    await designer.ResolveCommand.ExecuteAsync();
+    Check.Equal(1, recorder.Calls.Count(call => call == nameof(IForgeApplication.ResolveDefinitionAsync)),
+        "One resolve command performs exactly one resolve call — never a retry loop.");
+    Check.Equal(0, recorder.Calls.Count(call => call == nameof(IForgeApplication.GetCatalogSnapshotAsync)),
+        "Resolving must not implicitly refetch the Catalog Snapshot behind the user's back.");
+}
+
+static async Task MinimalConflictSetAsync()
+{
+    await using var harness = await WorkbenchHarness.CreateAsync();
+
+    // A definition rooted on a capability that exists in the Catalog but not in the Release.
+    var source = JsonNode.Parse(File.ReadAllBytes(WorkbenchHarness.DefinitionFixturePath))!.AsObject();
+    source["identity"]!.AsObject()["product_version"] = "0.3.0";
+    source["capabilities"]!.AsArray().Add("cap.synthetic.sample0000");
+    var created = await harness.Gateway.CreateDefinitionAsync(
+        Encoding.UTF8.GetBytes(source.ToJsonString()), "conflict-definition", default);
+    Check.True(created.IsCompleted, "The conflicting definition was created: " + created.Error?.Message);
+
+    var opened = await harness.Gateway.OpenDefinitionAsync(WorkbenchHarness.ProductId, "0.3.0", default);
+    var snapshot = await harness.Gateway.GetCatalogSnapshotAsync(default);
+    var resolution = await harness.Gateway.ResolveDefinitionAsync(opened.Value!, snapshot.Value!.SnapshotId, default);
+    Check.True(resolution.IsCompleted, "An unsatisfiable input is a completed result carrying a conflict set.");
+    Check.True(resolution.Value!.Plan is null, "No plan is produced for an unsatisfiable input.");
+    Check.True(resolution.Value.MinimalConflictSet.Count > 0, "The Resolver returned a non-empty conflict set.");
+
+    var session = new WorkbenchSession
+    {
+        CurrentDefinition = opened.Value,
+        LastResolution = resolution.Value,
+        LastResolutionCatalogSnapshotId = snapshot.Value.SnapshotId
+    };
+    var viewer = new DependencyConflictViewModel(harness.Gateway, new RecordingDispatcher(), session);
+    await viewer.LoadAsync();
+
+    Check.Equal(WorkbenchSurfaceState.Conflict, viewer.Status.State, "A non-empty conflict set puts the page in Conflict.");
+    Check.True(viewer.Conflicts.SequenceEqual(resolution.Value.MinimalConflictSet, StringComparer.Ordinal),
+        "The viewer must show exactly the Resolver's conflict set, verbatim and in order.");
+    Check.Equal(0, viewer.Closure.Count, "No plan closure is shown for an unsatisfiable input.");
+
+    // Determinism: the same input resolves to the same set.
+    var again = await harness.Gateway.ResolveDefinitionAsync(opened.Value!, snapshot.Value.SnapshotId, default);
+    Check.True(again.Value!.MinimalConflictSet.SequenceEqual(resolution.Value.MinimalConflictSet, StringComparer.Ordinal),
+        "The conflict set must be stable across identical resolves.");
+}
+
+// =================================================================================================
+// Async / lifecycle
+// =================================================================================================
+
+/// <summary>
+/// Three overlapping loads where an OLDER load is still inside the install window when a NEWER one
+/// starts, completing out of order. Only the newest generation may publish.
+/// </summary>
+static async Task OverlappingLoadsAsync()
+{
+    await using var harness = await WorkbenchHarness.CreateAsync();
+    using var enteredWindow = new ManualResetEventSlim(false);
+    using var releaseWindow = new ManualResetEventSlim(false);
+
+    var gates = new[]
+    {
+        new TaskCompletionSource<SurfaceStatus>(TaskCreationOptions.RunContinuationsAsynchronously),
+        new TaskCompletionSource<SurfaceStatus>(TaskCreationOptions.RunContinuationsAsynchronously),
+        new TaskCompletionSource<SurfaceStatus>(TaskCreationOptions.RunContinuationsAsynchronously)
+    };
+
+    var page = new ProbePageViewModel(harness.Gateway, new RecordingDispatcher(), (call, token) =>
+    {
+        if (call == 1)
+        {
+            // Runs when a later load cancels load 1's source, holding that load inside the window.
+            token.Register(() =>
+            {
+                enteredWindow.Set();
+                releaseWindow.Wait(TimeSpan.FromSeconds(5));
+            });
+        }
+
+        return gates[call - 1].Task;
+    });
+
+    var load1 = page.LoadAsync();
+    Check.Equal(1, page.CallCount, "Load 1 reached LoadCoreAsync.");
+
+    var load2 = Task.Run(() => page.LoadAsync());
+    Check.True(enteredWindow.Wait(TimeSpan.FromSeconds(5)), "Load 2 must reach the install window.");
+    Check.Equal(1, page.CallCount, "Load 2 is still in the window and has not reached LoadCoreAsync.");
+
+    var load3 = page.LoadAsync();
+    Check.Equal(2, page.CallCount, "Load 3 reached LoadCoreAsync while load 2 was still parked.");
+
+    releaseWindow.Set();
+    Check.True(SpinWait.SpinUntil(() => page.CallCount == 3, TimeSpan.FromSeconds(5)),
+        "Load 2 must resume and reach LoadCoreAsync.");
+
+    // Out-of-order completion: the newest request settles first, the older ones after.
+    gates[1].SetResult(new SurfaceStatus(WorkbenchSurfaceState.Ready, "load-3"));
+    await load3;
+    gates[2].SetResult(new SurfaceStatus(WorkbenchSurfaceState.Conflict, "load-2"));
+    await load2;
+    gates[0].SetResult(new SurfaceStatus(WorkbenchSurfaceState.Stale, "load-1"));
+    await load1;
+
+    Check.Equal("load-3", page.Status.Headline, "Only the newest load may publish the final status.");
+    Check.Equal(WorkbenchSurfaceState.Ready, page.Status.State, "A stale result must not repaint the page.");
+    Check.True(load1.IsCompletedSuccessfully && load2.IsCompletedSuccessfully && load3.IsCompletedSuccessfully,
+        "Superseded loads must unwind cleanly.");
+
+    // A superseded load that FAULTS must not repaint either.
+    var older = new TaskCompletionSource<SurfaceStatus>(TaskCreationOptions.RunContinuationsAsynchronously);
+    var newer = new TaskCompletionSource<SurfaceStatus>(TaskCreationOptions.RunContinuationsAsynchronously);
+    var faultPage = new ProbePageViewModel(harness.Gateway, new RecordingDispatcher(),
+        (call, _) => call == 1 ? older.Task : newer.Task);
+
+    var first = faultPage.LoadAsync();
+    var second = faultPage.LoadAsync();
+    newer.SetResult(new SurfaceStatus(WorkbenchSurfaceState.Ready, "winner"));
+    await second;
+    older.SetException(new InvalidOperationException("stale load blew up"));
+    await first;
+
+    Check.Equal("winner", faultPage.Status.Headline, "A superseded fault must not repaint the page.");
+    Check.True(first.IsCompletedSuccessfully, "The fault is absorbed, not rethrown to the caller.");
+}
+
+/// <summary>
+/// A load's result is queued on the dispatcher, a NEWER load then publishes, and only afterwards
+/// does the older callback run. The real WPF dispatcher always lands later, so this is the ordering
+/// production actually sees.
+/// </summary>
+static async Task StaleDispatcherCallbackAsync()
+{
+    await using var harness = await WorkbenchHarness.CreateAsync();
+    var dispatcher = new QueuedDispatcher();
+    var older = new TaskCompletionSource<SurfaceStatus>(TaskCreationOptions.RunContinuationsAsynchronously);
+    var newer = new TaskCompletionSource<SurfaceStatus>(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    var page = new ProbePageViewModel(harness.Gateway, dispatcher, (call, _) => call == 1 ? older.Task : newer.Task);
+
+    var load1 = page.LoadAsync();
+    older.SetResult(new SurfaceStatus(WorkbenchSurfaceState.Conflict, "stale-load-1"));
+    await load1;
+
+    var load2 = page.LoadAsync();
+    newer.SetResult(new SurfaceStatus(WorkbenchSurfaceState.Ready, "winner-load-2"));
+    await load2;
+
+    Check.Equal(4, dispatcher.Count, "Two loads queued a Loading callback and a result callback each.");
+    Check.Equal(WorkbenchSurfaceState.Loading, page.Status.State, "No callback has run yet, so the page is untouched.");
+
+    dispatcher.Run(2);
+    dispatcher.Run(3);
+    Check.Equal("winner-load-2", page.Status.Headline, "The newest generation published.");
+
+    dispatcher.RunAllRemaining();
+    Check.Equal("winner-load-2", page.Status.Headline, "A stale queued callback must not repaint the page.");
+    Check.Equal(WorkbenchSurfaceState.Ready, page.Status.State, "A stale queued Loading must not reset the state.");
+    Check.Equal(0, dispatcher.PendingCount, "Every queued callback ran.");
+}
+
+static async Task MarshallingAsync()
+{
+    await using var harness = await WorkbenchHarness.CreateAsync();
+    var dispatcher = new AlwaysOffThreadDispatcher();
+    var designer = new ProductDesignerViewModel(harness.Gateway, dispatcher, new WorkbenchSession());
+    designer.SelectDefinition(WorkbenchHarness.ProductId, WorkbenchHarness.ProductVersion);
+
+    await designer.LoadAsync();
+    await designer.ValidateCommand.ExecuteAsync();
+
+    Check.True(dispatcher.PostedCount > 0, "State changes were marshalled rather than written directly.");
+    Check.Equal(WorkbenchSurfaceState.Ready, designer.Status.State, "Marshalled writes still land.");
+}
+
+static async Task HostRestartAsync()
+{
+    await using var harness = await WorkbenchHarness.CreateAsync();
+    await harness.Controller.StartAsync();
+    await harness.Controller.StopAsync();
+    Check.True(!harness.Controller.IsProcessorRunning, "The processor is stopped.");
+    Check.True(harness.Controller.IsAvailable, "A stopped host is still available for queries and acceptance.");
+
+    await harness.Controller.StartAsync();
+    Check.True(harness.Controller.IsProcessorRunning, "The processor restarted.");
+
+    var terminal = await harness.RunDerivationAsync("post-restart");
+    Check.Equal(DerivationState.Succeeded, terminal.State,
+        $"Work accepted after a restart must reach a terminal state through the processor alone (got {terminal.State}).");
+
+    // The Workbench keeps submitting and observing after the restart.
+    var session = new WorkbenchSession();
+    var pipeline = new PipelineViewModel(harness.Gateway, new RecordingDispatcher(), session)
+    {
+        AttachText = terminal.OperationId.ToString()
+    };
+    await pipeline.AttachCommand.ExecuteAsync();
+    Check.True(SpinWait.SpinUntil(() => pipeline.IsTerminal, TimeSpan.FromSeconds(30)),
+        "The reattached page observes the terminal Operation.");
+}
+
+// =================================================================================================
+// Pipeline / publish
+// =================================================================================================
+
+static Task NineStagesAsync()
+{
+    var rows = PipelineStageRows.Create();
+    var contractStages = Enum.GetValues<DerivationStage>();
+
+    Check.Equal(9, contractStages.Length, "The contract defines nine derivation stages.");
+    Check.Equal(9, rows.Count, "The timeline shows one row per contract stage.");
+    Check.Equal(9, rows.Select(row => row.Stage).Distinct().Count(), "No stage appears twice.");
+
+    foreach (var stage in contractStages)
+    {
+        Check.Equal(1, rows.Count(row => row.Stage == stage), $"Stage {stage} must have exactly one row.");
+    }
+
+    for (var index = 0; index < rows.Count; index++)
+    {
+        Check.Equal(contractStages[index], rows[index].Stage, "Rows follow contract stage order.");
+        Check.Equal(index + 1, rows[index].Ordinal, "Row ordinals are 1..9 in order.");
+    }
+
+    // Mechanical projection: earlier stages passed, current carries the state, later not run.
+    PipelineStageRows.Apply(rows, DerivationState.Running, DerivationStage.Package);
+    Check.Equal(StageRowOutcome.Passed, rows[0].Outcome, "Stages before the current one are passed.");
+    Check.Equal(StageRowOutcome.Running, rows[6].Outcome, "The current stage is running.");
+    Check.Equal(StageRowOutcome.NotRun, rows[8].Outcome, "Later stages have not run.");
+
+    PipelineStageRows.Apply(rows, DerivationState.Succeeded, DerivationStage.FinalizeRecord);
+    Check.True(rows.All(row => row.Outcome == StageRowOutcome.Passed), "A succeeded derivation passes every stage.");
+
+    PipelineStageRows.Apply(rows, DerivationState.Failed, DerivationStage.Build);
+    Check.Equal(StageRowOutcome.Failed, rows[4].Outcome, "A failure marks the stage it failed on.");
+    Check.Equal(StageRowOutcome.NotRun, rows[5].Outcome, "Stages after a failure did not run.");
+
+    return Task.CompletedTask;
+}
+
+static async Task EventDedupAsync()
+{
+    await using var harness = await WorkbenchHarness.CreateAsync();
+    await harness.Controller.StartAsync();
+    var terminal = await harness.RunDerivationAsync("event-dedup");
+
+    var session = new WorkbenchSession();
+    var pipeline = new PipelineViewModel(harness.Gateway, new RecordingDispatcher(), session)
+    {
+        AttachText = terminal.OperationId.ToString()
+    };
+    await pipeline.AttachCommand.ExecuteAsync();
+    Check.True(SpinWait.SpinUntil(() => pipeline.IsTerminal && pipeline.Log.Count > 0, TimeSpan.FromSeconds(30)),
+        "The page drained the event stream.");
+
+    var appliedBefore = pipeline.AppliedEventCount;
+    var sequenceBefore = pipeline.LastSequence;
+    var logBefore = pipeline.Log.Count;
+
+    // At-least-once delivery: re-read the whole stream from the beginning.
+    var replay = await harness.Gateway.GetOperationEventsAsync(
+        OperationKind.Derivation, terminal.OperationId.ToString(), 0, 256, default);
+    foreach (var operationEvent in replay.Value!.Items)
+    {
+        pipeline.ApplyEvent(operationEvent);
+    }
+
+    Check.Equal(appliedBefore, pipeline.AppliedEventCount, "Re-read events are de-duplicated on event id.");
+    Check.Equal(sequenceBefore, pipeline.LastSequence, "The cursor is monotonic.");
+    Check.Equal(logBefore, pipeline.Log.Count, "A replay must not duplicate log lines.");
+
+    var sequences = replay.Value.Items.Select(item => item.Sequence).ToArray();
+    for (var index = 1; index < sequences.Length; index++)
+    {
+        Check.True(sequences[index] > sequences[index - 1], "Sequences increase strictly.");
+    }
+}
+
+static async Task NoAutoPublishAsync()
+{
+    await using var harness = await WorkbenchHarness.CreateAsync();
+    await harness.Controller.StartAsync();
+
+    var recorder = new RecordingForgeApplication(harness.Controller.Application);
+    var gateway = new WorkbenchForgeGateway(recorder, harness.Controller, actor: "no-auto-publish");
+    var session = new WorkbenchSession();
+    var dispatcher = new RecordingDispatcher();
+
+    var designer = new ProductDesignerViewModel(gateway, dispatcher, session);
+    designer.SelectDefinition(WorkbenchHarness.ProductId, WorkbenchHarness.ProductVersion);
+    await designer.LoadAsync();
+
+    var pipeline = new PipelineViewModel(gateway, dispatcher, session);
+    recorder.Reset();
+    await pipeline.StartCommand.ExecuteAsync();
+    Check.True(pipeline.AttachedOperationId is not null, "The derivation was accepted and attached.");
+    Check.True(!pipeline.IsTerminal, "accepted is not a terminal state.");
+
+    Check.True(SpinWait.SpinUntil(() => pipeline.IsTerminal, TimeSpan.FromSeconds(60)),
+        "The derivation reached a terminal state.");
+    Check.Equal(DerivationState.Succeeded, pipeline.State, "The derivation succeeded.");
+    Check.True(!string.IsNullOrEmpty(pipeline.CandidateIdText), "A sealed Candidate is visible after success.");
+
+    // Give any (illegitimate) follow-up call a chance to appear before asserting.
+    await Task.Delay(TimeSpan.FromMilliseconds(300));
+
+    Check.Equal(0, recorder.Calls.Count(call => call == nameof(IForgeApplication.PublishCandidateAsync)),
+        "A successful build must never publish by itself.");
+
+    var distributions = await harness.Gateway.ListDistributionsAsync(null, null, default);
+    Check.Equal(0, distributions.Value!.Items.Count, "No Release binding may exist without an explicit publish.");
+}
+
+static async Task ExplicitPublishAsync()
+{
+    await using var harness = await WorkbenchHarness.CreateAsync();
+    await harness.Controller.StartAsync();
+    var terminal = await harness.RunDerivationAsync("explicit-publish");
+    var record = await harness.Gateway.GetBuildRecordAsync(terminal.BuildRecordId, default);
+    var candidateId = record.Value!.Candidate!.CandidateId;
+
+    var recorder = new RecordingForgeApplication(harness.Controller.Application);
+    var gateway = new WorkbenchForgeGateway(recorder, harness.Controller, actor: "explicit-publish");
+    var packaging = new PackagingPublishingViewModel(gateway, new RecordingDispatcher(), new WorkbenchSession());
+
+    packaging.PrefillCandidate(candidateId.Value);
+    recorder.Reset();
+    await packaging.InspectCommand.ExecuteAsync();
+    Check.True(packaging.Candidate is not null, "Inspecting the Candidate succeeded.");
+    Check.True(!string.IsNullOrEmpty(packaging.ManifestPreview), "Previewing the Manifest succeeded.");
+    Check.Equal(0, recorder.Calls.Count(call => call == nameof(IForgeApplication.PublishCandidateAsync)),
+        "Inspecting and previewing must never publish.");
+
+    // Publish requires an explicit release key AND the explicit command.
+    Check.True(!packaging.PublishCommand.CanExecute(null), "Publish stays unavailable without a release key.");
+    packaging.ReleaseKey = "explicit-release";
+    Check.True(packaging.PublishCommand.CanExecute(null), "Publish becomes available once the user supplies a key.");
+
+    recorder.Reset();
+    await packaging.PublishCommand.ExecuteAsync();
+    Check.Equal(1, recorder.Calls.Count(call => call == nameof(IForgeApplication.PublishCandidateAsync)),
+        "The explicit command publishes exactly once.");
+    Check.Equal(PublishState.Succeeded, packaging.PublishOperation!.State, "The publish operation succeeded.");
+    Check.True(packaging.CommittedBinding is not null, "A committed binding is visible.");
+    Check.Equal("explicit-release", packaging.CommittedBinding!.ReleaseKey, "The binding carries the user's release key.");
+}
+
+static async Task IdentityStabilityAsync()
+{
+    await using var harness = await WorkbenchHarness.CreateAsync();
+    await harness.Controller.StartAsync();
+    var terminal = await harness.RunDerivationAsync("identity-stability");
+    var record = await harness.Gateway.GetBuildRecordAsync(terminal.BuildRecordId, default);
+    var candidateId = record.Value!.Candidate!.CandidateId;
+
+    var published = await harness.Gateway.PublishCandidateAsync(candidateId, "identity-release", "identity-publish", default);
+    var publishOperation = await harness.Gateway.GetPublishOperationAsync(published.Value!.OperationId, default);
+    var binding = publishOperation.Value!.CommittedBinding!;
+
+    // Page reload: the same identities come back.
+    var releaseCenter = new ReleaseCenterViewModel(harness.Gateway, new RecordingDispatcher());
+    await releaseCenter.LoadAsync();
+    await releaseCenter.LoadAsync();
+    Check.Equal(1, releaseCenter.Bindings.Count, "A reload must not duplicate the binding.");
+    Check.Equal(binding, releaseCenter.Bindings[0], "The binding is identical after a page reload.");
+
+    // Host restart: a second Workbench over the same root observes the same identities.
+    await using var restarted = harness.Reopen("restarted-workbench");
+    await restarted.Controller.StartAsync();
+
+    var operationAfter = await restarted.Gateway.GetOperationAsync(terminal.OperationId, default);
+    Check.Equal(terminal.OperationId, operationAfter.Value!.OperationId, "Operation identity survives a host restart.");
+    Check.Equal(terminal.BuildRecordId, operationAfter.Value.BuildRecordId, "Build Record identity survives a host restart.");
+
+    var recordAfter = await restarted.Gateway.GetBuildRecordAsync(terminal.BuildRecordId, default);
+    Check.Equal(record.Value.RecordHash, recordAfter.Value!.RecordHash, "The Record hash is unchanged after a restart.");
+    Check.Equal(candidateId, recordAfter.Value.Candidate!.CandidateId, "Candidate identity survives a host restart.");
+
+    var distributionsAfter = await restarted.Gateway.ListDistributionsAsync(null, null, default);
+    Check.Equal(1, distributionsAfter.Value!.Items.Count, "The publication binding survives a host restart.");
+    Check.Equal(binding, distributionsAfter.Value.Items[0], "The binding is field-for-field identical after a restart.");
+}
+
+static async Task ProvenanceAsync()
+{
+    await using var harness = await WorkbenchHarness.CreateAsync();
+    await harness.Controller.StartAsync();
+    var terminal = await harness.RunDerivationAsync("provenance");
+    var record = await harness.Gateway.GetBuildRecordAsync(terminal.BuildRecordId, default);
+    var candidate = record.Value!.Candidate!;
+    var published = await harness.Gateway.PublishCandidateAsync(candidate.CandidateId, "provenance-release", "provenance-publish", default);
+    var binding = (await harness.Gateway.GetPublishOperationAsync(published.Value!.OperationId, default)).Value!.CommittedBinding!;
+
+    var page = new ProvenanceViewModel(harness.Gateway, new RecordingDispatcher());
+
+    (string Locator, string ExpectedKind)[] locators =
+    [
+        (terminal.BuildRecordId.Value, "build_record_id"),
+        ("pep://build-records/" + terminal.BuildRecordId.Value, "build_record_locator"),
+        (candidate.CandidateId.Value, "candidate_id"),
+        (candidate.DistributionId.Value, "distribution_id"),
+        (binding.PublicationId.Value, "publication_id")
+    ];
+
+    foreach (var (locator, expectedKind) in locators)
+    {
+        page.Locator = locator;
+        await page.LookupCommand.ExecuteAsync();
+        Check.Equal(WorkbenchSurfaceState.Ready, page.Status.State, $"Locator '{locator}' resolved.");
+        Check.Equal(expectedKind, page.Result!.LocatorKind, $"Locator '{locator}' matched the wrong grammar.");
+        Check.Equal(terminal.BuildRecordId, page.Result.BuildRecordId, "Every locator chains to the same Build Record.");
+        Check.True(page.Trace.Count > 0, "The provenance trace is populated from the typed view.");
+    }
+
+    // Unknown and malformed locators fail decidably, with their stable codes.
+    page.Locator = "br-sha256-" + new string('0', 64);
+    await page.LookupCommand.ExecuteAsync();
+    Check.Equal(WorkbenchSurfaceState.ExecutionError, page.Status.State, "An unknown Record fails, not-found.");
+    Check.Equal("PEP.RESOURCE.NOT_FOUND", page.Status.Errors[0].Code, "The stable not-found code is displayed.");
+    Check.True(page.Result is null, "A failed lookup shows no partial facts.");
+
+    page.Locator = "just-some-text";
+    await page.LookupCommand.ExecuteAsync();
+    Check.Equal(WorkbenchSurfaceState.ValidationError, page.Status.State, "An unrecognised grammar is a schema violation.");
+    Check.Equal("PEP.SCHEMA.INVALID", page.Status.Errors[0].Code, "The stable schema code is displayed.");
+}
+
+// =================================================================================================
+// Visual / accessibility
+// =================================================================================================
+
+static Task TokenHygieneAsync()
+{
+    var themes = ThemesDirectory();
+    var dark = ExtractKeys(Path.Combine(themes, "Tokens.Dark.xaml"));
+    var light = ExtractKeys(Path.Combine(themes, "Tokens.Light.xaml"));
+
+    Check.True(dark.Count > 30, "The dark theme declares a substantial token set.");
+    var missingInLight = dark.Except(light, StringComparer.Ordinal).ToArray();
+    var missingInDark = light.Except(dark, StringComparer.Ordinal).ToArray();
+    Check.True(missingInLight.Length == 0, $"Light theme is missing: {string.Join(", ", missingInLight)}");
+    Check.True(missingInDark.Length == 0, $"Dark theme is missing: {string.Join(", ", missingInDark)}");
+
+    // Only the two token dictionaries may contain a colour literal.
+    var workbenchRoot = Path.Combine(WorkbenchHarness.RepositoryRoot, "pep-dotnet", "src", "QiVision.Pep.Workbench");
+    var exempt = new[] { "Tokens.Dark.xaml", "Tokens.Light.xaml" };
+    var hexColour = new Regex("\"#[0-9A-Fa-f]{3,8}\"", RegexOptions.Compiled);
+    var violations = new List<string>();
+
+    foreach (var file in Directory.EnumerateFiles(workbenchRoot, "*.xaml", SearchOption.AllDirectories))
+    {
+        var name = Path.GetFileName(file);
+        if (exempt.Contains(name, StringComparer.Ordinal) ||
+            file.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal) ||
+            file.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
+        {
+            continue;
+        }
+
+        var lines = File.ReadAllLines(file);
+        for (var index = 0; index < lines.Length; index++)
+        {
+            if (hexColour.IsMatch(lines[index]))
+            {
+                violations.Add($"{name}:{index + 1}: {lines[index].Trim()}");
+            }
+        }
+    }
+
+    Check.True(violations.Count == 0,
+        $"Colour literals must live only in the token dictionaries. Found:{Environment.NewLine}{string.Join(Environment.NewLine, violations)}");
+
+    return Task.CompletedTask;
+}
+
+static Task ContrastGateAsync()
+{
+    var themes = ThemesDirectory();
+    var failures = new List<string>();
+    foreach (var themeFile in new[] { "Tokens.Light.xaml", "Tokens.Dark.xaml" })
+    {
+        failures.AddRange(EvaluateContrast(themeFile, ExtractColors(Path.Combine(themes, themeFile))));
+    }
+
+    Check.True(failures.Count == 0, $"Contrast gate failed:{Environment.NewLine}{string.Join(Environment.NewLine, failures)}");
+
+    // Controlled mutation: the gate is only evidence if it can fail. Re-evaluating with a known-bad
+    // tertiary value must produce violations that name the mutated token.
+    var mutated = ExtractColors(Path.Combine(themes, "Tokens.Light.xaml"));
+    mutated["Color.Text.Tertiary"] = "#79828F";
+    var mutationFailures = EvaluateContrast("Tokens.Light.xaml(mutated)", mutated);
+    Check.True(mutationFailures.Count > 0 && mutationFailures.All(line => line.Contains("Tertiary", StringComparison.Ordinal)),
+        "The contrast gate did not fail under a known-bad tertiary value; its matrix no longer covers the real combinations.");
+
+    return Task.CompletedTask;
+}
+
+/// <summary>
+/// Renders every page against the real gateway in both themes, measures realized container counts
+/// on a 1000-row list, and runs the declared keyboard gate plus its two negative controls.
+/// </summary>
+static async Task RenderGatesAsync()
+{
+    await using var harness = await WorkbenchHarness.CreateAsync(syntheticCapabilities: 1000);
+    var assets = await harness.Gateway.ListAssetsAsync("capability", null, null, default);
+    Check.True(assets.IsCompleted, "The seeded capability catalog is readable.");
+
+    var output = Path.Combine(Path.GetTempPath(), "qivision-pep4-workbench-gates", Guid.NewGuid().ToString("N"));
+    RenderGateResult? result = null;
+    Exception? failure = null;
+
+    var thread = new Thread(() =>
+    {
+        try
+        {
+            result = RenderGates.Measure(output, "both", harness.Root);
+        }
+        catch (Exception exception)
+        {
+            failure = exception;
+        }
+    });
+    thread.SetApartmentState(ApartmentState.STA);
+    thread.Start();
+    thread.Join();
+
+    if (failure is not null)
+    {
+        throw new InvalidOperationException("The render gate harness threw: " + failure);
+    }
+
+    Check.True(result is not null, "The render gates produced a result.");
+    foreach (var line in result!.Log)
+    {
+        Console.WriteLine("    " + line);
+    }
+
+    Check.Equal(0, result.Failures, "Render / virtualization / keyboard gates must report zero failures.");
+    Check.Equal(20, result.PagesRendered, "Ten pages must render in each of the two themes.");
+    Check.Equal(10, result.KeyboardChecks, "Every page must be keyboard-gated once.");
+    Check.True(result.VirtualizationChecks >= 1,
+        "At least one large list must have been measured; the 1000-row capability catalog is the probe.");
+    Check.Equal(2, result.NegativeControls, "Both keyboard negative controls must have run.");
+
+    // The negative controls must be visible as failures in the log, or the gate proves nothing.
+    Check.True(result.Log.Any(line => line.Contains("negative-control: disabling the page host makes the probe fail", StringComparison.Ordinal)),
+        "The severed-host negative control did not demonstrate a failure.");
+    Check.True(result.Log.Any(line => line.Contains("degraded-control:", StringComparison.Ordinal) && line.StartsWith("PASS", StringComparison.Ordinal)),
+        "The degraded-mark negative control did not demonstrate a failure.");
+
+    var pngs = Directory.GetFiles(output, "*.png");
+    Check.Equal(20, pngs.Length, "One PNG per page per theme was written.");
+}
+
+// =================================================================================================
+// Helpers
+// =================================================================================================
+
+static string ThemesDirectory() =>
+    Path.Combine(WorkbenchHarness.RepositoryRoot, "pep-dotnet", "src", "QiVision.Pep.Workbench", "Themes");
+
+static PepErrorCategory ParseCategory(string value) => value switch
+{
+    "validation" => PepErrorCategory.Validation,
+    "conflict" => PepErrorCategory.Conflict,
+    "concurrency" => PepErrorCategory.Concurrency,
+    "not_found" => PepErrorCategory.NotFound,
+    "integrity" => PepErrorCategory.Integrity,
+    "execution" => PepErrorCategory.Execution,
+    "canceled" => PepErrorCategory.Canceled,
+    "publication" => PepErrorCategory.Publication,
+    "internal" => PepErrorCategory.Internal,
+    _ => throw new InvalidOperationException($"Registry declares an unmapped category '{value}'.")
+};
+
+static PepRetryability ParseRetryability(string value) => value switch
+{
+    "never" => PepRetryability.Never,
+    "same_request" => PepRetryability.SameRequest,
+    "new_operation" => PepRetryability.NewOperation,
+    "after_external_change" => PepRetryability.AfterExternalChange,
+    _ => throw new InvalidOperationException($"Registry declares an unmapped retryability '{value}'.")
+};
+
+/// <summary>
+/// The pair matrix mirrors combinations components actually render, not just token adjacency:
+/// tertiary captions sit on Surface, on the Canvas between cards, and inside SurfaceSunken wells;
+/// secondary captions appear on all three as well. WCAG 2.x AA, computed — all gated text renders
+/// at caption/micro sizes, so text pairs must clear 4.5:1; the focus ring is non-text (1.4.11) and
+/// must clear 3:1. Disabled text is exempt by the standard and is deliberately absent.
+/// </summary>
+static List<string> EvaluateContrast(string label, Dictionary<string, string> colors)
+{
+    var pairs = new (string Fg, string Bg, double Minimum)[]
+    {
+        ("Color.Text.Primary", "Color.Background.Canvas", 4.5),
+        ("Color.Text.Primary", "Color.Background.Surface", 4.5),
+        ("Color.Text.Primary", "Color.Background.SurfaceSunken", 4.5),
+        ("Color.Text.Secondary", "Color.Background.Surface", 4.5),
+        ("Color.Text.Secondary", "Color.Background.Canvas", 4.5),
+        ("Color.Text.Secondary", "Color.Background.SurfaceSunken", 4.5),
+        ("Color.Text.Tertiary", "Color.Background.Surface", 4.5),
+        ("Color.Text.Tertiary", "Color.Background.Canvas", 4.5),
+        ("Color.Text.Tertiary", "Color.Background.SurfaceSunken", 4.5),
+        ("Color.Text.OnAccent", "Color.Accent.Default", 4.5),
+        ("Color.Text.Primary", "Color.State.Hover", 4.5),
+        ("Color.Text.Primary", "Color.State.Selected", 4.5),
+        ("Color.Text.Primary", "Color.State.ReadOnly", 4.5),
+        ("Color.Status.Success", "Color.Status.SuccessSubtle", 4.5),
+        ("Color.Status.Warning", "Color.Status.WarningSubtle", 4.5),
+        ("Color.Status.Error", "Color.Status.ErrorSubtle", 4.5),
+        ("Color.Status.Info", "Color.Status.InfoSubtle", 4.5),
+        ("Color.Status.Neutral", "Color.Status.NeutralSubtle", 4.5),
+        ("Color.Status.Canceled", "Color.Status.CanceledSubtle", 4.5),
+        ("Color.Status.Offline", "Color.Status.OfflineSubtle", 4.5),
+        ("Color.Accent.Default", "Color.Accent.Subtle", 4.5),
+        ("Color.Border.Focus", "Color.Background.Canvas", 3.0),
+        ("Color.Border.Focus", "Color.Background.Surface", 3.0)
+    };
+
+    var failures = new List<string>();
+    foreach (var (fg, bg, minimum) in pairs)
+    {
+        if (!colors.TryGetValue(fg, out var fgHex) || !colors.TryGetValue(bg, out var bgHex))
+        {
+            failures.Add($"{label}: token missing for pair {fg} on {bg}");
+            continue;
+        }
+
+        var ratio = ContrastRatio(fgHex, bgHex);
+        if (ratio < minimum)
+        {
+            failures.Add($"{label}: {fg} ({fgHex}) on {bg} ({bgHex}) = {ratio:F2}:1 < {minimum:F1}:1");
+        }
+    }
+
+    return failures;
+}
+
+static Dictionary<string, string> ExtractColors(string path)
+{
+    var colors = new Dictionary<string, string>(StringComparer.Ordinal);
+    var pattern = new Regex("<Color x:Key=\"([^\"]+)\">(#[0-9A-Fa-f]{6,8})</Color>");
+    foreach (Match match in pattern.Matches(File.ReadAllText(path)))
+    {
+        colors[match.Groups[1].Value] = match.Groups[2].Value;
+    }
+
+    return colors;
+}
+
+static HashSet<string> ExtractKeys(string path)
+{
+    var keys = new HashSet<string>(StringComparer.Ordinal);
+    var pattern = new Regex("x:Key=\"([^\"]+)\"");
+    foreach (var line in File.ReadAllLines(path))
+    {
+        var match = pattern.Match(line);
+        if (match.Success)
+        {
+            keys.Add(match.Groups[1].Value);
+        }
+    }
+
+    return keys;
+}
+
+static double ContrastRatio(string fgHex, string bgHex)
+{
+    var lighter = Math.Max(RelativeLuminance(fgHex), RelativeLuminance(bgHex));
+    var darker = Math.Min(RelativeLuminance(fgHex), RelativeLuminance(bgHex));
+    return (lighter + 0.05) / (darker + 0.05);
+}
+
+static double RelativeLuminance(string hex)
+{
+    // #RRGGBB or #AARRGGBB; alpha (if any) is ignored because the gate pairs are opaque fills.
+    var digits = hex.TrimStart('#');
+    var offset = digits.Length == 8 ? 2 : 0;
+    var r = Channel(Convert.ToInt32(digits.Substring(offset, 2), 16));
+    var g = Channel(Convert.ToInt32(digits.Substring(offset + 2, 2), 16));
+    var b = Channel(Convert.ToInt32(digits.Substring(offset + 4, 2), 16));
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+
+    static double Channel(int value)
+    {
+        var c = value / 255.0;
+        return c <= 0.04045 ? c / 12.92 : Math.Pow((c + 0.055) / 1.055, 2.4);
+    }
+}

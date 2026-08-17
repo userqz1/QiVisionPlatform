@@ -1,0 +1,34 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Conformance suite for the production PEP Workbench (PEP4-C).
+
+    It is a WPF-capable console Exe because three of its gates must run against the REAL visual
+    tree (render, virtualization, keyboard traversal) on an STA thread. The remaining gates are
+    head-less and drive the ViewModels through the real gateway over a seeded Forge Host root.
+
+    This project may reach for file-backed repositories to SEED a fixture root (exactly as
+    QiVision.Pep.Application.Conformance does). That is a test-harness concern; the gate
+    "workbench_reference_graph_has_no_store_module_or_spike" asserts the PRODUCT assembly's own
+    metadata is clean.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>$(QiVisionWindowsDevelopmentTargetFramework)</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <RootNamespace>QiVision.Pep.Workbench.Conformance</RootNamespace>
+    <AssemblyName>QiVision.Pep.Workbench.Conformance</AssemblyName>
+    <PlatformTarget>x64</PlatformTarget>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\QiVision.Pep.Workbench\QiVision.Pep.Workbench.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="..\..\contracts\product-definition\v0.1\vectors\valid\minimal.json"
+          Link="fixtures\product-definition.json"
+          CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

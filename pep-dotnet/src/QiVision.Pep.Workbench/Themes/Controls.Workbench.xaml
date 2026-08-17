@@ -1,0 +1,440 @@
+<!--
+    Default templates for the lookless controls in Controls/PrimitiveControls.cs.
+
+    These are the QiVision-owned components: an eight-state host, an error banner that speaks in
+    stable error codes, and a badge whose tone is a token AND a shape. Everything they are built
+    from (Border, TextBlock, ItemsControl, ProgressBar) is stock WPF.
+-->
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:controls="clr-namespace:QiVision.Pep.Workbench.Controls"
+                    xmlns:presentation="clr-namespace:QiVision.Pep.Workbench.Presentation">
+
+    <controls:BoolToVisibilityConverter x:Key="BoolToVisibility" />
+    <controls:InverseBooleanConverter x:Key="InvertBool" />
+    <controls:NullToVisibilityConverter x:Key="NullToVisibility" />
+    <controls:ToneConverter x:Key="ToTone" />
+    <controls:ToneToBrushConverter x:Key="ToneToBrush" />
+    <controls:IsSameReferenceConverter x:Key="IsSameReference" />
+    <controls:StageGlyphConverter x:Key="StageGlyph" />
+    <controls:DigestConverter x:Key="ShortDigest" />
+    <controls:NavShortcutConverter x:Key="NavShortcut" />
+
+    <!-- ===================================================================================
+         StatusBadge — colour AND shape; state never depends on colour alone.
+         =================================================================================== -->
+    <Style TargetType="controls:StatusBadge">
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="controls:StatusBadge">
+                    <Border Background="{Binding Tone, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource ToneToBrush}, ConverterParameter=bg}"
+                            CornerRadius="{DynamicResource Radius.Small}"
+                            Padding="6,2,6,2"
+                            SnapsToDevicePixels="True">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="{Binding EffectiveGlyph, RelativeSource={RelativeSource TemplatedParent}}"
+                                       Margin="0,0,4,0"
+                                       VerticalAlignment="Center"
+                                       FontSize="{DynamicResource Font.Size.Micro}"
+                                       Foreground="{Binding Tone, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource ToneToBrush}}" />
+                            <TextBlock Text="{TemplateBinding Text}"
+                                       VerticalAlignment="Center"
+                                       FontFamily="{DynamicResource Font.Family.Ui}"
+                                       FontSize="{DynamicResource Font.Size.Micro}"
+                                       FontWeight="SemiBold"
+                                       Foreground="{Binding Tone, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource ToneToBrush}}" />
+                        </StackPanel>
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- ===================================================================================
+         Card
+         =================================================================================== -->
+    <Style TargetType="controls:Card">
+        <Setter Property="Margin" Value="{DynamicResource Thickness.Stack.300}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="controls:Card">
+                    <Border Background="{DynamicResource Brush.Background.Surface}"
+                            BorderBrush="{DynamicResource Brush.Border.Default}"
+                            BorderThickness="1"
+                            CornerRadius="{DynamicResource Radius.Large}"
+                            SnapsToDevicePixels="True">
+                        <Grid Margin="{DynamicResource Thickness.Inset.400}">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="*" />
+                            </Grid.RowDefinitions>
+
+                            <Grid Grid.Row="0"
+                                  Visibility="{Binding Header, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource NullToVisibility}}">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Grid.Column="0"
+                                           Text="{TemplateBinding Header}"
+                                           Style="{StaticResource Text.Subtitle}"
+                                           TextTrimming="CharacterEllipsis" />
+                                <ContentPresenter Grid.Column="1"
+                                                  Content="{TemplateBinding HeaderActions}"
+                                                  VerticalAlignment="Center" />
+                            </Grid>
+
+                            <TextBlock Grid.Row="1"
+                                       Text="{TemplateBinding Description}"
+                                       Style="{StaticResource Text.Caption}"
+                                       TextWrapping="Wrap"
+                                       Margin="{DynamicResource Thickness.Stack.300}"
+                                       Visibility="{Binding Description, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource NullToVisibility}}" />
+
+                            <ContentPresenter Grid.Row="2" Margin="0,4,0,0" />
+                        </Grid>
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- ===================================================================================
+         PageHeader
+         =================================================================================== -->
+    <Style TargetType="controls:PageHeader">
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="controls:PageHeader">
+                    <Border Background="{DynamicResource Brush.Background.Canvas}"
+                            BorderBrush="{DynamicResource Brush.Border.Default}"
+                            BorderThickness="0,0,0,1"
+                            Padding="24,16,24,14">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+
+                            <StackPanel Grid.Column="0" VerticalAlignment="Center">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="{TemplateBinding Title}" Style="{StaticResource Text.Title}" />
+                                    <controls:StatusBadge Margin="10,0,0,0" VerticalAlignment="Center"
+                                                          Text="{Binding Status.State, RelativeSource={RelativeSource TemplatedParent}}"
+                                                          Tone="{Binding Status.State, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource ToTone}}"
+                                                          Visibility="{Binding Status, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource NullToVisibility}}" />
+                                    <controls:StatusBadge Margin="6,0,0,0" VerticalAlignment="Center"
+                                                          Text="只读" Tone="Neutral" Glyph="▪"
+                                                          Visibility="{Binding Status.IsReadOnly, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource BoolToVisibility}}" />
+                                    <controls:StatusBadge Margin="6,0,0,0" VerticalAlignment="Center"
+                                                          Text="禁用" Tone="Neutral" Glyph="⊝"
+                                                          Visibility="{Binding Status.IsDisabled, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource BoolToVisibility}}" />
+                                </StackPanel>
+                                <TextBlock Text="{TemplateBinding Subtitle}"
+                                           Style="{StaticResource Text.Caption}"
+                                           Margin="0,4,0,0"
+                                           TextWrapping="Wrap"
+                                           Visibility="{Binding Subtitle, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource NullToVisibility}}" />
+                            </StackPanel>
+
+                            <ContentPresenter Grid.Column="1" Content="{TemplateBinding Commands}"
+                                              VerticalAlignment="Center" Margin="16,0,0,0" />
+                        </Grid>
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- ===================================================================================
+         ErrorBanner — stable codes verbatim, retry affordance projected from retryability.
+         =================================================================================== -->
+    <Style TargetType="controls:ErrorBanner">
+        <Setter Property="Margin" Value="{DynamicResource Thickness.Stack.300}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="controls:ErrorBanner">
+                    <Border Background="{Binding Status.State, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource ToneToBrush}, ConverterParameter=bg}"
+                            CornerRadius="{DynamicResource Radius.Medium}"
+                            ClipToBounds="True"
+                            SnapsToDevicePixels="True">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+
+                            <Rectangle Grid.Column="0" Width="3"
+                                       Fill="{Binding Status.State, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource ToneToBrush}, ConverterParameter=fg}" />
+
+                            <StackPanel Grid.Column="1" Margin="{DynamicResource Thickness.Inset.300}">
+                                <TextBlock Text="{Binding Status.Headline, RelativeSource={RelativeSource TemplatedParent}}"
+                                           Style="{StaticResource Text.BodyStrong}"
+                                           TextWrapping="Wrap" />
+
+                                <TextBlock Text="{Binding Status.Detail, RelativeSource={RelativeSource TemplatedParent}}"
+                                           Style="{StaticResource Text.Caption}"
+                                           Margin="0,4,0,0"
+                                           TextWrapping="Wrap"
+                                           Visibility="{Binding Status.Detail, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource NullToVisibility}}" />
+
+                                <ItemsControl ItemsSource="{Binding Status.Errors, RelativeSource={RelativeSource TemplatedParent}}"
+                                              Margin="0,8,0,0"
+                                              Visibility="{Binding Status.Errors, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource NullToVisibility}}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate DataType="{x:Type presentation:UiErrorLine}">
+                                            <Grid Margin="0,0,0,5">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="Auto" />
+                                                    <ColumnDefinition Width="*" />
+                                                </Grid.ColumnDefinitions>
+                                                <controls:StatusBadge Grid.Column="0"
+                                                                      Text="{Binding Code}"
+                                                                      Tone="{Binding Severity, Converter={StaticResource ToTone}}"
+                                                                      VerticalAlignment="Top"
+                                                                      Margin="0,1,8,0" />
+                                                <StackPanel Grid.Column="1">
+                                                    <TextBlock Text="{Binding Message}" Style="{StaticResource Text.Caption}"
+                                                               TextWrapping="Wrap" />
+                                                    <TextBlock Text="{Binding Location}" Style="{StaticResource Text.Code}"
+                                                               Foreground="{DynamicResource Brush.Text.Tertiary}"
+                                                               Visibility="{Binding Location, Converter={StaticResource NullToVisibility}}" />
+                                                </StackPanel>
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+
+                                <!-- Retry affordance is projected from retryability; None renders nothing. -->
+                                <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
+                                    <StackPanel.Style>
+                                        <Style TargetType="StackPanel">
+                                            <Setter Property="Visibility" Value="Visible" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding Status.Retry, RelativeSource={RelativeSource AncestorType=controls:ErrorBanner}}"
+                                                             Value="{x:Static presentation:WorkbenchRetryAffordance.None}">
+                                                    <Setter Property="Visibility" Value="Collapsed" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </StackPanel.Style>
+                                    <TextBlock Style="{StaticResource Text.Tertiary}" VerticalAlignment="Center"
+                                               Text="可重试性：" />
+                                    <TextBlock Style="{StaticResource Text.Code}" VerticalAlignment="Center"
+                                               Text="{Binding Status.Retry, RelativeSource={RelativeSource TemplatedParent}}" />
+                                </StackPanel>
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- ===================================================================================
+         EmptyState / LoadingState
+         =================================================================================== -->
+    <Style TargetType="controls:EmptyState">
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="controls:EmptyState">
+                    <Border Background="{DynamicResource Brush.Background.SurfaceSunken}"
+                            BorderBrush="{DynamicResource Brush.Border.Default}"
+                            BorderThickness="1"
+                            CornerRadius="{DynamicResource Radius.Large}"
+                            Padding="32"
+                            SnapsToDevicePixels="True">
+                        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                            <TextBlock Text="{TemplateBinding Glyph}"
+                                       FontSize="30"
+                                       HorizontalAlignment="Center"
+                                       Foreground="{DynamicResource Brush.Text.Tertiary}" />
+                            <TextBlock Text="{TemplateBinding Title}"
+                                       Style="{StaticResource Text.Subtitle}"
+                                       HorizontalAlignment="Center"
+                                       Margin="0,10,0,0" />
+                            <TextBlock Text="{TemplateBinding Description}"
+                                       Style="{StaticResource Text.Caption}"
+                                       HorizontalAlignment="Center"
+                                       TextAlignment="Center"
+                                       MaxWidth="440"
+                                       TextWrapping="Wrap"
+                                       Margin="0,6,0,0"
+                                       Visibility="{Binding Description, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource NullToVisibility}}" />
+                        </StackPanel>
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style TargetType="controls:LoadingState">
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="controls:LoadingState">
+                    <Border Background="{DynamicResource Brush.Background.SurfaceSunken}"
+                            BorderBrush="{DynamicResource Brush.Border.Default}"
+                            BorderThickness="1"
+                            CornerRadius="{DynamicResource Radius.Large}"
+                            Padding="32">
+                        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" MinWidth="260">
+                            <TextBlock Text="{TemplateBinding Message}"
+                                       Style="{StaticResource Text.Body}"
+                                       HorizontalAlignment="Center"
+                                       Margin="{DynamicResource Thickness.Stack.300}" />
+                            <ProgressBar Style="{StaticResource ProgressState}" IsIndeterminate="True" Width="220" />
+                        </StackPanel>
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- ===================================================================================
+         SurfaceStateHost — the eight-state contract, implemented once.
+         =================================================================================== -->
+    <Style TargetType="controls:SurfaceStateHost">
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="controls:SurfaceStateHost">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+
+                        <!-- Banner sits ABOVE content for ValidationError/Conflict/Stale/Offline,
+                             and is the only thing shown for ExecutionError. -->
+                        <controls:ErrorBanner Grid.Row="0"
+                                              Status="{TemplateBinding Status}"
+                                              Visibility="{Binding ShowBanner, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource BoolToVisibility}}" />
+
+                        <Grid Grid.Row="1">
+                            <controls:LoadingState Message="{Binding Status.Headline, RelativeSource={RelativeSource TemplatedParent}}"
+                                                   Visibility="{Binding ShowLoading, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource BoolToVisibility}}" />
+
+                            <controls:EmptyState Title="{Binding Status.Headline, RelativeSource={RelativeSource TemplatedParent}}"
+                                                 Description="{Binding Status.Detail, RelativeSource={RelativeSource TemplatedParent}}"
+                                                 Visibility="{Binding ShowEmpty, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource BoolToVisibility}}" />
+
+                            <ContentPresenter x:Name="ContentHost"
+                                              Visibility="{Binding ShowContent, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource BoolToVisibility}}" />
+                        </Grid>
+                    </Grid>
+
+                    <ControlTemplate.Triggers>
+                        <!-- Disabled modifier: the whole subtree goes inert and dim, regardless of
+                             which of the eight states is active. -->
+                        <DataTrigger Binding="{Binding Status.IsDisabled, RelativeSource={RelativeSource Self}}" Value="True">
+                            <Setter TargetName="ContentHost" Property="IsEnabled" Value="False" />
+                            <Setter TargetName="ContentHost" Property="Opacity" Value="0.5" />
+                        </DataTrigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- ===================================================================================
+         SearchBox
+         =================================================================================== -->
+    <Style TargetType="controls:SearchBox">
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="controls:SearchBox">
+                    <Border x:Name="Root"
+                            Background="{DynamicResource Brush.Background.SurfaceSunken}"
+                            BorderBrush="{DynamicResource Brush.Border.Default}"
+                            BorderThickness="1"
+                            CornerRadius="{DynamicResource Radius.Medium}"
+                            MinHeight="{DynamicResource Size.Control.Height}"
+                            SnapsToDevicePixels="True">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+
+                            <TextBlock Grid.Column="0" Text="⌕" Margin="9,0,0,0"
+                                       VerticalAlignment="Center"
+                                       FontSize="{DynamicResource Font.Size.Caption}"
+                                       Foreground="{DynamicResource Brush.Text.Tertiary}" />
+
+                            <Grid Grid.Column="1">
+                                <TextBlock Text="{TemplateBinding Placeholder}"
+                                           Margin="8,0,10,0" VerticalAlignment="Center"
+                                           IsHitTestVisible="False">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock" BasedOn="{StaticResource Text.Tertiary}">
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding Text, RelativeSource={RelativeSource AncestorType=controls:SearchBox}}" Value="">
+                                                    <Setter Property="Visibility" Value="Visible" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+
+                                <TextBox x:Name="PART_Editor"
+                                         Background="Transparent"
+                                         BorderThickness="0"
+                                         Padding="8,0,10,0"
+                                         VerticalContentAlignment="Center"
+                                         FontFamily="{DynamicResource Font.Family.Ui}"
+                                         FontSize="{DynamicResource Font.Size.Body}"
+                                         Foreground="{DynamicResource Brush.Text.Primary}"
+                                         CaretBrush="{DynamicResource Brush.Text.Primary}"
+                                         SelectionBrush="{DynamicResource Brush.Accent.Default}"
+                                         FocusVisualStyle="{x:Null}"
+                                         Text="{Binding Text, RelativeSource={RelativeSource TemplatedParent}, UpdateSourceTrigger=PropertyChanged, Mode=TwoWay}" />
+                            </Grid>
+                        </Grid>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger SourceName="PART_Editor" Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="Root" Property="BorderBrush" Value="{DynamicResource Brush.Border.Focus}" />
+                            <Setter TargetName="Root" Property="BorderThickness" Value="2" />
+                            <Setter TargetName="Root" Property="Margin" Value="-1" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- ===================================================================================
+         PropertyRow
+         =================================================================================== -->
+    <Style TargetType="controls:PropertyRow">
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="controls:PropertyRow">
+                    <Grid Margin="0,0,0,7">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="188" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Grid.Column="0" Text="{TemplateBinding Label}"
+                                   Style="{StaticResource Text.Caption}"
+                                   VerticalAlignment="Top"
+                                   Margin="0,0,12,0"
+                                   TextWrapping="Wrap" />
+                        <TextBlock x:Name="Value" Grid.Column="1" Text="{TemplateBinding Value}"
+                                   Style="{StaticResource Text.Body}"
+                                   TextWrapping="Wrap"
+                                   ToolTip="{TemplateBinding Value}" />
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMonospace" Value="True">
+                            <Setter TargetName="Value" Property="Style" Value="{StaticResource Text.Code}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+</ResourceDictionary>
