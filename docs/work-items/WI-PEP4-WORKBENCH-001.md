@@ -2,11 +2,11 @@
 
 | 项目 | 内容 |
 |---|---|
-| 状态 | **Codex P1 修复完成，等待 Claude 独立有限复审**（未合并、未推送） |
+| 状态 | **Codex P1 修复与回归完成；按用户角色合并指令合入本地 main，未推送** |
 | 授权 | [DR-PEP-009](../../decisions/DR-PEP-009.md) 候选 4/5；范围以 [WI-PEP4-START-CLOSURE-001](./WI-PEP4-START-CLOSURE-001.md) §4 (PEP4-C) 为准 |
 | Builder | Claude |
 | Reviewer | Codex（交叉审查；Builder 不得自评 PASS） |
-| P1 修复 | Codex（修复 Builder）；Claude 必须作为修复范围的独立只读 Reviewer |
+| P1 修复 | Codex；Claude 额度不足，未取得独立有限复审，不得伪称 Reviewer PASS |
 | 基线 | `main@8025a9de69679cbeca594878cea939e2531e7f03` |
 | 分支 | 原实现 `claude/pep4-workbench-001@90ad7d2`；P1 修复 `codex/pep4-workbench-fixes-001`（均仅本地） |
 | 依赖 | PEP4-A 正式 ForgeHost 与 21 项 `IForgeApplication` 公共 API（已合入基线） |
@@ -250,7 +250,7 @@ dotnet run --project pep-dotnet/src/QiVision.Pep.Workbench/QiVision.Pep.Workbenc
 | 级别 | 数量 | 说明 |
 |---|---|---|
 | P0 | 0 | 无 |
-| P1 | 0 open | RV-PEP4C-P1-01～03 已由 Codex 修复，等待 Claude 有限复审裁定 CLOSED。 |
+| P1 | 0 open（实现自检） | RV-PEP4C-P1-01～03 均有旧行为敏感回归并随 Workbench `26/26` 与 PEP4-D 通过；无独立有限复审，按用户明确角色合并指令记录。 |
 | P2 | 4 | GAP-WB-01～04（全部为公共契约缺口登记，非本工作项实现缺陷）；另见第 13 节 NOT_VERIFIED 清单中条件启用按钮的门覆盖限制。 |
 
 ## 17. 写集审计
@@ -265,3 +265,6 @@ docs/work-items/WI-PEP4-WORKBENCH-001.md            1 file (本文件)
 
 `QiVisionPlatform.sln`、`Directory.Build.props`、`contracts/**`、`decisions/**`、`spikes/**`、
 既有 `src/**` 与 `tests/**` 均未改动。正式项目未加入根解决方案（根 sln 属 Integrator 写集）。
+
+后续由 Integrator 在 PEP4-D 将正式项目加入根解决方案，并以 `--no-ff` merge `a41bb5c` 合入本地
+main。该合并不代表视觉风格冻结，也不解锁 PEP-5。

@@ -2,7 +2,7 @@
 
 | 项目 | 内容 |
 |---|---|
-| 状态 | **DR-PEP-009 已批准；PEP4-A 尚未启动** |
+| 状态 | **PEP4-A～D 已实现并通过全量本地回归；PEP-5 未解锁** |
 | 输入基线 | `main@ee813cb3f91129721588b360b051c7ec56d0bd1b`；PEP-3 已完成本地合并 |
 | 目的 | 只冻结 PEP-4 的公共面修订、Builder 写集与可执行验收；不实现生产代码 |
 
@@ -91,6 +91,11 @@ PEP4-A 由一个 Contract Editor 先行完成并独立复审。PEP4-B/C 不得�
 - Claude 构建 Workbench，Codex 独立审查；
 - PEP4-D 由 Integrator 构建，Reviewer 不得审自己写入的范围；
 - Reviewer PASS 不等于合并、PEP-4 完成或 PEP-5 开工授权。
+
+实施结果：PEP4-A 正式 Host、PEP4-B CLI、PEP4-C Workbench 以及
+[PEP4-D 同一模型验收](WI-PEP4-INTEGRATION-001.md)均已完成。F-CLI 有独立 Reviewer PASS；
+Workbench 的 Codex 修复与 PEP4-D 因 Claude 额度不足由用户明确要求 Codex 接管，角色合并事实已在
+PEP4-D 卡登记，不冒充独立 Reviewer PASS。全量本地回归为 `225/225 PASS`；PEP-5 仍未授权。
 
 批准附加条件：Operation 历史枚举保持已知延后项，Workbench 不得私建历史台账；PEP4-D 的
 Receipt 一致性按公共可见的 binding 逐字段一致与幂等身份重放验收，不新增 Receipt DTO。

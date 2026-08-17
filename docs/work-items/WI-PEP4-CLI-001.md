@@ -2,7 +2,7 @@
 
 | 项目 | 内容 |
 |---|---|
-| 状态 | **Builder 完成；待 Claude 独立审查，未合并** |
+| 状态 | **Claude 独立审查 PASS；已合入本地 main，未推送** |
 | Builder | Codex（本卡唯一写者） |
 | 基线 | `main@8025a9de69679cbeca594878cea939e2531e7f03` |
 | 分支 | `codex/pep4-cli-001` |
@@ -60,6 +60,9 @@ protected:
    与持久公共模型，而非只在命令代理上自洽。
 
 Builder 完成不等于 Reviewer PASS、合并授权、PEP4-D 或 PEP-5 开工授权。
+
+后续状态：Claude 对精确差异完成独立只读审查，Verdict=`PASS`；随后以 `--no-ff` 合入本地
+main（merge `a54043f`）。该结论不解锁 PEP-5。
 
 ## 4. Builder 验证记录
 

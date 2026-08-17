@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>$(QiVisionWindowsDevelopmentTargetFramework)</TargetFramework>
+    <RootNamespace>QiVision.Pep.Pep4.Integration</RootNamespace>
+    <AssemblyName>QiVision.Pep.Pep4.Integration</AssemblyName>
+    <PlatformTarget>x64</PlatformTarget>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\QiVision.Pep.Cli\QiVision.Pep.Cli.csproj" />
+    <ProjectReference Include="..\..\src\QiVision.Pep.Workbench\QiVision.Pep.Workbench.csproj" />
+    <ProjectReference Include="..\..\src\QiVision.Pep.Catalog\QiVision.Pep.Catalog.csproj" />
+    <ProjectReference Include="..\..\src\QiVision.Pep.Storage\QiVision.Pep.Storage.csproj" />
+    <ProjectReference Include="..\..\src\QiVision.Pep.Resolver\QiVision.Pep.Resolver.csproj" />
+    <ProjectReference Include="..\..\src\QiVision.Pep.Materializer\QiVision.Pep.Materializer.csproj" />
+    <ProjectReference Include="..\..\src\QiVision.Pep.Validator\QiVision.Pep.Validator.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="..\..\contracts\product-definition\v0.1\vectors\valid\minimal.json"
+          Link="fixtures\product-definition.json"
+          CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>
