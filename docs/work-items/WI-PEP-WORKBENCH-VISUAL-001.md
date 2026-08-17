@@ -2,7 +2,7 @@
 
 | 项目 | 内容 |
 |---|---|
-| 状态 | Builder 完成，待 Codex 做 UI 架构、工程语义与视觉一致性审核 |
+| 状态 | Codex 有限复审 PASS；`RV-PEPUIVIS-P1-01/02` 已关闭；已作为 UI Spike 证据合入 `main@257952c` |
 | Builder | Claude（本卡唯一写者，独立于 PEP3-D 生产编排） |
 | 基线 | `main@02695c8ff418545207d398d642f04f5826070764` |
 | 分支 | `claude/pep-workbench-visual-001` |
