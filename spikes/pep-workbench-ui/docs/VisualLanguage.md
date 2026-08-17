@@ -71,11 +71,18 @@ read-only / disabled 保持修饰语义（与任意面状态叠加），未改�
 
 - 快捷键 `Ctrl+1..9` 的提示**印在导航栏上**（等宽微字号，展开态可见），不再只藏在 ToolTip；
 - 焦点环：既有 2px 高对比环（仅键盘焦点触发）保持，并入对比度门（≥3:1 双底色）；
-- 遍历实测（复审 RV-PEPUIVIS-P1-01 后重写为**页面主体门**）：探针以 `PageHost` 命名锚点
-  为界，从页面主体内启动真实 `TraversalRequest` 环路，逐站验证不逃逸出主体（导航栏/页头
-  焦点一律不计入）；统计主体内可见、启用、可聚焦的关键操作控件并要求**全部**落在访问集
-  （如 Designer 6/6、组件画廊 13/13）；只读列表页显式豁免并注明。每次运行附带受控负向
-  验证：禁用 PageHost 后探针必须失败，否则整体 FAIL。命中测试与真实屏幕行为仍 NOT_VERIFIED。
+- 遍历实测（复审 RV-PEPUIVIS-P1-01 两轮后定稿为**声明式页面主体门**）：必要键盘操作由页面
+  XAML 以 `KeyboardAudit.IsRequired` **独立声明**（9 页 27 处标记；Packaging/ReleaseCenter
+  以 `KeyboardAudit.DeclaresNoActions` 显式声明零操作）——期望集不再从 IsEnabled/Focusable/
+  IsTabStop 推导（那是自证循环：控件退化时期望集静默缩小仍 PASS），运行时空集合不构成豁免，
+  标记与零声明并存判 FAIL。探针以 `PageHost` 命名锚点为界启动真实 `TraversalRequest` 环路，
+  逃逸即 FAIL（导航栏/页头焦点不计入）；对每个可见标记控件断言 IsEnabled 且键盘入口真实
+  成立：自身即 Tab 站（Focusable+IsTabStop）且落在访问集，或对 WPF 框架元数据默认
+  IsTabStop=False 的容器类控件（ListBox/DataGrid——整组一站、获焦条目即入口）要求访问集内
+  有站点落在其**内部**（旧推导集恰恰因此从未覆盖过这些列表，本轮起实测覆盖）。每次运行两个
+  受控负向验证：(a) 禁用 PageHost、(b) 将一个已标记控件临时 Focusable=False——探针都必须
+  失败，否则整体 FAIL。实测 Designer 6/6、组件画廊 8/8、状态画廊 6/6、其余各页全过。
+  命中测试与真实屏幕行为仍 NOT_VERIFIED。
 
 ## 6. 虚拟化（实测，非属性声明）
 

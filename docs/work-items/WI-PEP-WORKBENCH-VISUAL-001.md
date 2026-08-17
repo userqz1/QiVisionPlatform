@@ -42,11 +42,17 @@ protected:
 4. **虚拟化实测**：渲染自测新增 `MeasureVirtualization`——对 ≥500 项列表数已实现容器
    （顶部 + 程序化滚动至中段），上限 200，任一越界即 FAIL。实测：1000 项列表仅实现
    10–24 个容器。
-5. **键盘页面主体门**（经复审 RV-PEPUIVIS-P1-01 重写）：`MeasurePageKeyboardReachability`
-   以 `PageHost` 命名锚点为界——主体内启动真实 `TraversalRequest`、逃逸即 FAIL、导航栏
-   焦点不计入；主体内全部启用的关键操作控件必须落在访问集（缺一即 FAIL 并点名）；只读
-   列表页显式豁免。每次运行执行受控负向验证 `RunKeyboardNegativeControl`：禁用 PageHost
-   后探针必须失败，否则整卡 FAIL。
+5. **键盘页面主体门**（经复审 RV-PEPUIVIS-P1-01 两轮重写，第二轮改为**声明式**）：必要
+   键盘操作由页面 XAML 以附加属性 `KeyboardAudit.IsRequired` 独立声明（9 页 27 处），
+   Packaging/ReleaseCenter 以 `KeyboardAudit.DeclaresNoActions` 显式声明零操作；期望集
+   不从被审属性（IsEnabled/Focusable/IsTabStop）推导——消除自证循环，空集不豁免、标记
+   与零声明并存判 FAIL。`MeasurePageKeyboardReachability` 以 `PageHost` 锚点启动真实
+   `TraversalRequest`，逃逸即 FAIL；逐标记控件断言 IsEnabled 且键盘入口真实成立：自身
+   Tab 站（Focusable+IsTabStop）落在访问集，或（ListBox/DataGrid 框架元数据默认
+   IsTabStop=False，获焦条目即入口）访问集内有站点落在其内部——旧推导集从未真正覆盖这些
+   列表，本轮起实测覆盖。每次运行两个受控负向验证：`RunKeyboardNegativeControl`（禁用
+   PageHost 探针必须失败）与 `RunMarkedDegradationNegativeControl`（已标记控件临时
+   Focusable=False 探针必须失败，即复审演示的退化场景），任一不失败则整卡 FAIL。
 6. **快捷键可发现**：导航栏展开态直接渲染 `Ctrl+1..9` 提示（`NavShortcutConverter` +
    AlternationIndex；≥10 的条目不发明死和弦）；导航条目布局 StackPanel→DockPanel。
 7. **组件画廊**：StatusBadge 卡扩为完整状态词汇展示（含 Canceled/Offline 及语义说明）。

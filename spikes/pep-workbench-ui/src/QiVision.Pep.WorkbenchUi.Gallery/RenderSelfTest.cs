@@ -30,8 +30,9 @@ namespace QiVision.Pep.WorkbenchUi.Gallery;
 /// runs the real layout and focus engines:
 ///   * virtualization — realized item containers are counted against the bound item count, before
 ///     and after a programmatic scroll (see MeasureVirtualization);
-///   * keyboard traversal — focus is moved with real TraversalRequests and the distinct visited
-///     elements are counted (see MeasureKeyboardTraversal).
+///   * keyboard traversal — the required actions DECLARED in page XAML (KeyboardAudit.IsRequired)
+///     are each asserted enabled/focusable/tab-stop and present in a real TraversalRequest visited
+///     set (see MeasurePageKeyboardReachability).
 /// On-screen appearance and pointer interaction remain NOT_VERIFIED until run on a display.
 /// </summary>
 public static class RenderSelfTest
@@ -150,11 +151,13 @@ public static class RenderSelfTest
                     }
                 }
 
-                // Controlled negative: the keyboard gate is only trustworthy if severing the page
-                // host provably fails it. Run once, on a page known to carry enabled actions.
+                // Controlled negatives: the keyboard gate is only trustworthy if it provably fails
+                // (a) with the page host severed and (b) with one declared required action
+                // degraded. Run once, on a page known to carry marked actions.
                 if (theme == AppTheme.Light)
                 {
                     failures += RunKeyboardNegativeControl(window, shell);
+                    failures += RunMarkedDegradationNegativeControl(window, shell);
                 }
 
                 window.Close();
@@ -241,9 +244,22 @@ public static class RenderSelfTest
     ///
     /// The traversal is anchored INSIDE the named PageHost and every visited element is verified to
     /// stay inside it, so shell chrome (navigation rail, page header, status strip) can never
-    /// satisfy the claim. The pass condition is not a stop count: every tab-reachable interactive
-    /// control in the page body — the page's key actions — must be in the visited set.
-    /// Sensitivity is proven each run by <see cref="RunKeyboardNegativeControl"/>.
+    /// satisfy the claim.
+    ///
+    /// The required set is DECLARED, not derived: page XAML marks each must-reach control with
+    /// <c>KeyboardAudit.IsRequired</c>, and genuinely read-only pages state that fact with
+    /// <c>KeyboardAudit.DeclaresNoActions</c> on the template root. Deriving expectations from
+    /// IsEnabled/Focusable/IsTabStop would let the gate prove itself — degrading a control would
+    /// silently shrink the expected set and still pass. An empty runtime set is never an exemption.
+    ///
+    /// Per marked control the gate asserts: IsEnabled holds, and the control's keyboard entry is
+    /// real — either the control is its own tab stop (Focusable + IsTabStop) and appears in the
+    /// TraversalRequest visited set, or (for item-hosting controls whose WPF framework metadata
+    /// deliberately defaults IsTabStop=false: ListBox, DataGrid — one tab group, the focused
+    /// ITEM is the entry) a visited stop lies strictly inside it. Either way a degraded control
+    /// fails loudly: it stops being reachable, it never shrinks the expectation.
+    /// Sensitivity is proven each run by <see cref="RunKeyboardNegativeControl"/> (severed host)
+    /// and <see cref="RunMarkedDegradationNegativeControl"/> (degraded marked control).
     /// </summary>
     private static int MeasurePageKeyboardReachability(Window window, string slug)
     {
@@ -253,15 +269,33 @@ public static class RenderSelfTest
             return 1;
         }
 
-        var interactive = InteractiveDescendants(host);
-        var expected = interactive.Where(IsTabReachable).ToList();
-        if (interactive.Count == 0)
+        var bodyElements = Descendants(host).OfType<FrameworkElement>().ToList();
+        var required = bodyElements
+            .Where(element => element.IsVisible)
+            .Where(Controls.KeyboardAudit.GetIsRequired)
+            .ToList();
+        var declaresNone = bodyElements.Any(Controls.KeyboardAudit.GetDeclaresNoActions);
+
+        if (declaresNone && required.Count > 0)
         {
-            // A read-only listing page legitimately has nothing to Tab to. This exemption cannot
-            // hide a disabled page body: disabling keeps the interactive-typed elements in the
-            // tree, takes the expected-set path below, and fails on entry.
-            Console.WriteLine($"PASS keyboard {slug}: page body declares no tab-interactive controls (read-only listing)");
-            return 0;
+            Console.WriteLine(
+                $"FAIL keyboard {slug}: page declares zero required actions but marks " +
+                $"{required.Count} control(s) as required — the declarations contradict");
+            return 1;
+        }
+
+        if (required.Count == 0)
+        {
+            if (declaresNone)
+            {
+                Console.WriteLine($"PASS keyboard {slug}: page explicitly declares zero required keyboard actions");
+                return 0;
+            }
+
+            Console.WriteLine(
+                $"FAIL keyboard {slug}: no KeyboardAudit.IsRequired marks and no explicit " +
+                "KeyboardAudit.DeclaresNoActions declaration — an empty runtime set is not an exemption");
+            return 1;
         }
 
         if (!host.MoveFocus(new TraversalRequest(FocusNavigationDirection.First)) ||
@@ -270,7 +304,7 @@ public static class RenderSelfTest
         {
             Console.WriteLine(
                 $"FAIL keyboard {slug}: focus cannot enter the page body " +
-                $"({interactive.Count} interactive controls present, {expected.Count} expected reachable)");
+                $"({required.Count} required action(s) declared)");
             return 1;
         }
 
@@ -298,18 +332,52 @@ public static class RenderSelfTest
             current = Keyboard.FocusedElement;
         }
 
-        var missing = expected.Where(element => !visited.Contains(element)).ToList();
-        if (missing.Count > 0)
+        // Assertions against the DECLARED set: any degradation is a loud failure here — it can
+        // never shrink the expectation, because the expectation came from the XAML marks.
+        var unsatisfied = new List<string>();
+        foreach (var element in required)
+        {
+            if (!element.IsEnabled)
+            {
+                unsatisfied.Add($"{DescribeElement(element)}[IsEnabled=False]");
+                continue;
+            }
+
+            if (element.Focusable && KeyboardNavigation.GetIsTabStop(element))
+            {
+                if (!visited.Contains(element))
+                {
+                    unsatisfied.Add($"{DescribeElement(element)}[own tab stop, not in visited set]");
+                }
+
+                continue;
+            }
+
+            // Item-hosting controls: WPF metadata defaults ListBox/DataGrid to IsTabStop=false —
+            // the whole control is one tab group and the focused ITEM is the keyboard entry. The
+            // entry must still be real: a visited stop strictly inside the marked control.
+            var entered = visited
+                .OfType<DependencyObject>()
+                .Any(stop => !ReferenceEquals(stop, element) && IsInside(stop, element));
+            if (!entered)
+            {
+                unsatisfied.Add(
+                    $"{DescribeElement(element)}[Focusable={element.Focusable}," +
+                    $"IsTabStop={KeyboardNavigation.GetIsTabStop(element)},no visited stop inside]");
+            }
+        }
+
+        if (unsatisfied.Count > 0)
         {
             Console.WriteLine(
-                $"FAIL keyboard {slug}: {missing.Count} key action(s) unreachable by Tab: " +
-                string.Join(", ", missing.Take(5).Select(DescribeElement)));
+                $"FAIL keyboard {slug}: {unsatisfied.Count} of {required.Count} required action(s) " +
+                $"not keyboard-reachable: {string.Join(", ", unsatisfied.Take(6))}");
             return 1;
         }
 
         Console.WriteLine(
-            $"PASS keyboard {slug}: {visited.Count} in-page stops; key actions {expected.Count}/{expected.Count} reached " +
-            $"({interactive.Count} interactive controls in body)");
+            $"PASS keyboard {slug}: {required.Count}/{required.Count} declared required action(s) " +
+            $"enabled and keyboard-entered by real traversal ({visited.Count} in-page stops)");
         return 0;
     }
 
@@ -357,40 +425,59 @@ public static class RenderSelfTest
     }
 
     /// <summary>
-    /// Interactive-typed elements in the page body, visible, and not inside an item container
-    /// (list rows are arrow-key territory; Tab treats the list itself as one stop).
-    /// The set deliberately ignores IsEnabled so that a disabled page body still reports its
-    /// interactive controls — that is what lets the entry check fail instead of passing vacuously.
+    /// Second controlled negative: degrading ONE marked required action (Focusable=false) must fail
+    /// the gate. This is exactly the regression the derived expected set could not see — the control
+    /// dropped out of the expectation and the probe still passed. Against the declared set it must
+    /// be a loud failure.
     /// </summary>
-    private static List<FrameworkElement> InteractiveDescendants(DependencyObject host) =>
-        Descendants(host)
-            .OfType<FrameworkElement>()
-            .Where(element => element.IsVisible)
-            .Where(element => element is System.Windows.Controls.Primitives.ButtonBase
-                or TextBox or ComboBox or PasswordBox
-                or ListBox or DataGrid or TreeView
-                or Controls.SearchBox)
-            .Where(element => !HasItemContainerAncestor(element, host))
-            .ToList();
-
-    private static bool IsTabReachable(FrameworkElement element) =>
-        element.IsEnabled &&
-        element.Focusable &&
-        KeyboardNavigation.GetIsTabStop(element);
-
-    private static bool HasItemContainerAncestor(DependencyObject element, DependencyObject host)
+    private static int RunMarkedDegradationNegativeControl(Window window, ShellViewModel shell)
     {
-        for (var current = VisualTreeHelper.GetParent(element);
-             current is not null && current != host;
-             current = VisualTreeHelper.GetParent(current))
+        if (window.FindName("PageHost") is not ContentControl host)
         {
-            if (current is ListBoxItem or DataGridRow or TreeViewItem or ComboBoxItem)
-            {
-                return true;
-            }
+            Console.WriteLine("FAIL keyboard degraded-control: PageHost anchor is missing");
+            return 1;
         }
 
-        return false;
+        var designer = shell.Pages.OfType<ProductDesignerViewModel>().FirstOrDefault();
+        if (designer is null)
+        {
+            Console.WriteLine("FAIL keyboard degraded-control: no Product Designer page to manipulate");
+            return 1;
+        }
+
+        shell.CurrentPage = designer;
+        window.UpdateLayout();
+
+        var marked = Descendants(host)
+            .OfType<FrameworkElement>()
+            .FirstOrDefault(element => element.IsVisible && Controls.KeyboardAudit.GetIsRequired(element));
+        if (marked is null)
+        {
+            Console.WriteLine("FAIL keyboard degraded-control: no marked required action found on the Designer page");
+            return 1;
+        }
+
+        marked.Focusable = false;
+        try
+        {
+            window.UpdateLayout();
+            var probeResult = MeasurePageKeyboardReachability(window, "negative-control(degraded-marked)");
+            if (probeResult == 0)
+            {
+                Console.WriteLine(
+                    $"FAIL keyboard degraded-control: probe still passes with {DescribeElement(marked)} Focusable=False");
+                return 1;
+            }
+
+            Console.WriteLine(
+                $"PASS keyboard degraded-control: {DescribeElement(marked)} Focusable=False makes the probe fail");
+            return 0;
+        }
+        finally
+        {
+            marked.ClearValue(UIElement.FocusableProperty);
+            window.UpdateLayout();
+        }
     }
 
     private static bool IsInside(DependencyObject element, DependencyObject host)
