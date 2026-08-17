@@ -214,7 +214,7 @@ public sealed class FileAssetRepository : IAssetRepository
     {
         try
         {
-            var bytes = File.ReadAllBytes(path);
+            var bytes = CatalogFileOperations.ReadSnapshotBytes(path);
             if (Sha256Digest.Compute(bytes) != expectedDigest)
             {
                 throw new CatalogException(
@@ -238,7 +238,7 @@ public sealed class FileAssetRepository : IAssetRepository
     {
         try
         {
-            var matches = Sha256Digest.Compute(File.ReadAllBytes(path)) == expectedDigest;
+            var matches = Sha256Digest.Compute(CatalogFileOperations.ReadSnapshotBytes(path)) == expectedDigest;
             if (!matches && throwOnMismatch)
             {
                 throw new CatalogException(

@@ -2,6 +2,7 @@
   "registry": "pep.projections/v1",
   "projections": [
     "pep.build-record/v1",
+    "pep.catalog-snapshot/v1",
     "pep.candidate/v1",
     "pep.definition-semantic/v1",
     "pep.definition-source/v1",

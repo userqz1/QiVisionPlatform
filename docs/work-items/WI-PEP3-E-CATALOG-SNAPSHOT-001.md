@@ -2,7 +2,7 @@
 
 | 项目 | 内容 |
 |---|---|
-| 状态 | **候选；待独立 Reviewer 与 Human Architecture Owner 批准** |
+| 状态 | **Human Architecture Owner 已批准；Contract Editor 实施完成，待独立有限复审** |
 | Builder | Codex（本卡唯一写者） |
 | 基线 | `main@51d158dd9b59dd16eaf5ff17806073b4ab9f0415` |
 | 性质 | PEP3-E 组合根实现中发现的最小 additive 公共面缺口；本提交不修改代码 |
@@ -91,4 +91,3 @@ GetCatalogSnapshot(GetCatalogSnapshotQuery) -> CatalogSnapshot
 - 不新增 Catalog 写入、数据库、服务或长期库存储选择；
 - 不修改 Resolver、Plan Core、Manifest、身份 Golden；
 - 不解锁 PEP-4、Workbench 正式实现或 PEP-5 子产品。
-

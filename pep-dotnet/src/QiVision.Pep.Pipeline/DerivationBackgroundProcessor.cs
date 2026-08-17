@@ -9,18 +9,24 @@ public sealed class DerivationBackgroundProcessor
     private readonly DerivationCoordinator _coordinator;
     private readonly string _ownerIdentity;
     private readonly DerivationBackgroundOptions _options;
+    private readonly Action<OperationId, Exception>? _failureObserver;
+    private readonly Action<Exception>? _recoveryFailureObserver;
     private readonly Channel<OperationId> _signals;
     private readonly ConcurrentDictionary<OperationId, byte> _active = new();
 
     public DerivationBackgroundProcessor(
         DerivationCoordinator coordinator,
         string ownerIdentity,
-        DerivationBackgroundOptions options)
+        DerivationBackgroundOptions options,
+        Action<OperationId, Exception>? failureObserver = null,
+        Action<Exception>? recoveryFailureObserver = null)
     {
         _coordinator = coordinator ?? throw new ArgumentNullException(nameof(coordinator));
         ArgumentException.ThrowIfNullOrWhiteSpace(ownerIdentity);
         _ownerIdentity = ownerIdentity;
         _options = options ?? throw new ArgumentNullException(nameof(options));
+        _failureObserver = failureObserver;
+        _recoveryFailureObserver = recoveryFailureObserver;
         _signals = Channel.CreateBounded<OperationId>(new BoundedChannelOptions(options.Capacity)
         {
             FullMode = BoundedChannelFullMode.Wait,
@@ -34,14 +40,36 @@ public sealed class DerivationBackgroundProcessor
     // authority and the next startup scan will recover the work.
     public bool TrySignal(OperationId operationId) => _signals.Writer.TryWrite(operationId);
 
+    // Host policy may call this on its own measured cadence. The processor
+    // deliberately does not invent a polling interval in the module.
+    public ValueTask<IReadOnlyList<DerivationRunResult>> RecoverNowAsync(CancellationToken cancellationToken = default) =>
+        _coordinator.RecoverNonTerminalAsync(_ownerIdentity, cancellationToken);
+
     public async Task RunAsync(CancellationToken shutdownToken)
     {
-        var workers = Enumerable.Range(0, _options.MaxConcurrency)
-            .Select(_ => WorkerAsync())
-            .ToArray();
+        Task[] workers = [];
         try
         {
-            _ = await _coordinator.RecoverNonTerminalAsync(_ownerIdentity, shutdownToken).ConfigureAwait(false);
+            try
+            {
+                _ = await _coordinator.RecoverNonTerminalAsync(_ownerIdentity, shutdownToken).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (shutdownToken.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (Exception exception)
+            {
+                // One corrupt or concurrently changing recovery candidate is
+                // observable, but cannot stop workers serving other durable work.
+                ObserveRecoveryFailure(exception);
+            }
+            // Recovery and signal-driven execution must not race each other for
+            // the same durable Operation during host startup. Signals can queue
+            // while recovery runs; workers are opened only after that scan ends.
+            workers = Enumerable.Range(0, _options.MaxConcurrency)
+                .Select(_ => WorkerAsync())
+                .ToArray();
             await Task.Delay(Timeout.InfiniteTimeSpan, shutdownToken).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (shutdownToken.IsCancellationRequested)
@@ -70,6 +98,18 @@ public sealed class DerivationBackgroundProcessor
         }
     }
 
+    private void ObserveRecoveryFailure(Exception exception)
+    {
+        try
+        {
+            _recoveryFailureObserver?.Invoke(exception);
+        }
+        catch
+        {
+            // Diagnostics are not allowed to terminate the processor.
+        }
+    }
+
     private async Task WorkerAsync()
     {
         await foreach (var operationId in _signals.Reader.ReadAllAsync())
@@ -78,6 +118,20 @@ public sealed class DerivationBackgroundProcessor
             try
             {
                 _ = await _coordinator.ExecuteAsync(operationId, _ownerIdentity, CancellationToken.None).ConfigureAwait(false);
+            }
+            catch (Exception exception)
+            {
+                // The Operation and outbox remain authoritative and recoverable.
+                // One malformed or transiently unreadable Operation must not
+                // permanently remove this worker from the bounded pool.
+                try
+                {
+                    _failureObserver?.Invoke(operationId, exception);
+                }
+                catch
+                {
+                    // Diagnostics are not allowed to kill a processing worker.
+                }
             }
             finally
             {

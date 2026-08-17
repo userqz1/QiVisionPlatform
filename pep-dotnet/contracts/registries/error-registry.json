@@ -27,6 +27,7 @@
     { "code": "PEP.RESOLVER.INPUT_INTEGRITY", "category": "integrity", "owner_module": "F-RESOLVER", "retryability": "after_external_change" },
     { "code": "PEP.RESOLVER.INVALID_CONSTRAINT", "category": "validation", "owner_module": "F-RESOLVER", "retryability": "never" },
     { "code": "PEP.RESOLVER.UNSATISFIABLE", "category": "conflict", "owner_module": "F-RESOLVER", "retryability": "after_external_change" },
+    { "code": "PEP.RESOURCE.NOT_FOUND", "category": "not_found", "owner_module": "PEP3-APP", "retryability": "after_external_change" },
     { "code": "PEP.SCHEMA.CAPABILITIES", "category": "validation", "owner_module": "F-MODEL", "retryability": "never" },
     { "code": "PEP.SCHEMA.EMPTY", "category": "validation", "owner_module": "F-MODEL", "retryability": "never" },
     { "code": "PEP.SCHEMA.EXTENSION_RANGE", "category": "validation", "owner_module": "F-MODEL", "retryability": "never" },

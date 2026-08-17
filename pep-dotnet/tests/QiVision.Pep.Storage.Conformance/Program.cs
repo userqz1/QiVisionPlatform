@@ -17,6 +17,7 @@ var tests = new (string Name, Func<Task> Run)[]
     ("release_writer_fence_and_binding_survive_restart", ReleaseWriterFenceAndBindingSurviveRestart),
     ("concurrent_file_infrastructure_has_single_winners", ConcurrentFileInfrastructureHasSingleWinners),
     ("operation_outbox_survives_restart", OperationOutboxSurvivesRestart),
+    ("atomic_replace_retries_transient_windows_sharing_conflicts", AtomicReplaceRetriesTransientWindowsSharingConflicts),
     ("derivation_stage_progress_and_cancel_survive_restart", DerivationStageProgressAndCancelSurviveRestart),
     ("cancel_and_owner_progress_race_preserves_cancellation", CancelAndOwnerProgressRacePreservesCancellation),
     ("success_commit_and_cancellation_have_one_durable_winner", SuccessCommitAndCancellationHaveOneDurableWinner),
@@ -382,6 +383,34 @@ static async Task OperationOutboxSurvivesRestart()
         Assert((await reopened.ReadPendingOutboxAsync(operation.OperationId, default)).Single().EventId == outbox.EventId, "Outbox did not persist.");
         Assert(await reopened.AcknowledgeOutboxAsync(operation.OperationId, outbox.EventId, default), "Outbox ack failed.");
         Assert((await new FileOperationStore(root).ReadPendingOutboxAsync(operation.OperationId, default)).Count == 0, "Outbox ack did not persist.");
+    });
+}
+
+static async Task AtomicReplaceRetriesTransientWindowsSharingConflicts()
+{
+    await InTemporaryRoot(async root =>
+    {
+        var operation = CreateOperation(DerivationState.Queued, DerivationStage.Resolve);
+        var store = new FileOperationStore(root);
+        await store.CreateIfAbsentAsync(operation, default);
+        var lease = await store.TryAcquireOwnerAsync(operation.OperationId, "host-a", default)
+            ?? throw new InvalidOperationException("Owner acquire failed.");
+        var path = Path.Combine(root, "operations", operation.OperationId.Value.ToString("D") + ".json");
+
+        Task<OwnerLeaseChangeResult> renew;
+        using (var blocker = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            renew = store.RenewOwnerAsync(operation.OperationId, OwnerFence.FromLease(lease), default).AsTask();
+            await Task.Delay(50);
+            if (OperatingSystem.IsWindows())
+            {
+                Assert(!renew.IsCompleted, "Windows atomic replace did not encounter the controlled sharing conflict.");
+            }
+        }
+
+        var renewed = await renew;
+        Assert(renewed.Outcome == OwnerLeaseChangeOutcome.Succeeded,
+            "Atomic replace did not recover after the transient sharing conflict cleared.");
     });
 }
 

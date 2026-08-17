@@ -2,6 +2,21 @@ namespace QiVision.Pep.Catalog;
 
 internal static class CatalogFileOperations
 {
+    private const int ReplaceRetryLimit = 100;
+    private static readonly TimeSpan ReplaceRetryDelay = TimeSpan.FromMilliseconds(10);
+
+    public static byte[] ReadSnapshotBytes(string path)
+    {
+        using var stream = new FileStream(
+            path,
+            FileMode.Open,
+            FileAccess.Read,
+            FileShare.ReadWrite | FileShare.Delete);
+        using var buffer = new MemoryStream();
+        stream.CopyTo(buffer);
+        return buffer.ToArray();
+    }
+
     public static async ValueTask<FileStream> AcquireLockAsync(string lockPath, CancellationToken cancellationToken)
     {
         while (true)
@@ -51,11 +66,35 @@ internal static class CatalogFileOperations
         try
         {
             await WriteTemporaryAsync(temporary, bytes, cancellationToken).ConfigureAwait(false);
-            File.Move(temporary, destination, overwrite: true);
+            await ReplaceWithTransientSharingRetryAsync(temporary, destination, cancellationToken).ConfigureAwait(false);
         }
         finally
         {
             File.Delete(temporary);
+        }
+    }
+
+    private static async ValueTask ReplaceWithTransientSharingRetryAsync(
+        string temporary,
+        string destination,
+        CancellationToken cancellationToken)
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            try
+            {
+                File.Move(temporary, destination, overwrite: true);
+                return;
+            }
+            catch (IOException exception) when (attempt < ReplaceRetryLimit && IsLockContention(exception))
+            {
+                await Task.Delay(ReplaceRetryDelay, cancellationToken).ConfigureAwait(false);
+            }
+            catch (UnauthorizedAccessException) when (OperatingSystem.IsWindows() && attempt < ReplaceRetryLimit)
+            {
+                await Task.Delay(ReplaceRetryDelay, cancellationToken).ConfigureAwait(false);
+            }
         }
     }
 

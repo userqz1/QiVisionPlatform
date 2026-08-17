@@ -315,7 +315,7 @@ flowchart LR
 | 类别 | 最小操作 | 关键输入/输出 |
 |---|---|---|
 | Definition | `List/Open/Create/SaveDefinition` | 打开返回 semantic digest + source revision；保存必须携带 `expected_source_revision`，成功返回新 Revision；冲突不覆盖 |
-| Catalog | `List/GetPlatformRelease/Capability/Extension/Template` | 返回精确身份、版本、摘要和兼容信息 |
+| Catalog | `List/GetPlatformRelease/Capability/Extension/Template`、`GetCatalogSnapshot` | 返回精确身份、版本、摘要和兼容信息；snapshot 通过唯一公共查询取得且可复算 |
 | Analysis | `ValidateDefinition`、`ResolveDefinition` | 完整错误清单；Plan 或稳定的 subset-minimal 冲突集 |
 | Derivation | `StartDerivation`、`GetOperation`、`CancelOperation` | 第一阶段只接受单一 target；立即返回 `operation_id/build_record_id`；长操作异步执行 |
 | Observation | `GetOperationEvents`、`GetArtifacts`、`GetBuildRecord` | 以游标查询进度；断线重连不丢终态 |

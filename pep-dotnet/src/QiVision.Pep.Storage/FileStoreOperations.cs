@@ -6,6 +6,9 @@ namespace QiVision.Pep.Storage;
 
 internal static class FileStoreOperations
 {
+    private const int ReplaceRetryLimit = 100;
+    private static readonly TimeSpan ReplaceRetryDelay = TimeSpan.FromMilliseconds(10);
+
     internal static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
     {
         WriteIndented = false
@@ -77,12 +80,44 @@ internal static class FileStoreOperations
         try
         {
             await WriteTemporaryAsync(temporary, bytes, cancellationToken).ConfigureAwait(false);
-            File.Move(temporary, path, overwrite: true);
+            await ReplaceWithTransientSharingRetryAsync(temporary, path, cancellationToken).ConfigureAwait(false);
         }
         finally
         {
             File.Delete(temporary);
         }
+    }
+
+    private static async ValueTask ReplaceWithTransientSharingRetryAsync(
+        string temporary,
+        string destination,
+        CancellationToken cancellationToken)
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            try
+            {
+                File.Move(temporary, destination, overwrite: true);
+                return;
+            }
+            catch (IOException exception) when (attempt < ReplaceRetryLimit && IsTransientSharingFailure(exception))
+            {
+                await Task.Delay(ReplaceRetryDelay, cancellationToken).ConfigureAwait(false);
+            }
+            catch (UnauthorizedAccessException) when (OperatingSystem.IsWindows() && attempt < ReplaceRetryLimit)
+            {
+                // MoveFileEx reports a short-lived destination sharing conflict
+                // as ERROR_ACCESS_DENIED on some Windows file-system stacks.
+                await Task.Delay(ReplaceRetryDelay, cancellationToken).ConfigureAwait(false);
+            }
+        }
+    }
+
+    private static bool IsTransientSharingFailure(IOException exception)
+    {
+        var nativeCode = exception.HResult & 0xFFFF;
+        return nativeCode is 11 or 13 or 32 or 33;
     }
 
     private static async ValueTask WriteTemporaryAsync(
@@ -110,7 +145,7 @@ internal static class FileStoreOperations
         RejectReparsePoint(path);
         try
         {
-            return JsonSerializer.Deserialize<T>(File.ReadAllBytes(path), JsonOptions)
+            return JsonSerializer.Deserialize<T>(ReadSnapshotBytes(path), JsonOptions)
                 ?? throw new InvalidDataException($"Storage document is empty: {path}");
         }
         catch (JsonException exception)
@@ -122,7 +157,19 @@ internal static class FileStoreOperations
     public static byte[] ReadBytes(string path)
     {
         RejectReparsePoint(path);
-        return File.ReadAllBytes(path);
+        return ReadSnapshotBytes(path);
+    }
+
+    private static byte[] ReadSnapshotBytes(string path)
+    {
+        using var stream = new FileStream(
+            path,
+            FileMode.Open,
+            FileAccess.Read,
+            FileShare.ReadWrite | FileShare.Delete);
+        using var buffer = new MemoryStream();
+        stream.CopyTo(buffer);
+        return buffer.ToArray();
     }
 
     public static void RejectReparsePoint(string path)

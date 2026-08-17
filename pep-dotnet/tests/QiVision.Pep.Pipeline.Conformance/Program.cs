@@ -26,7 +26,9 @@ var tests = new (string Name, Func<Task> Run)[]
     ("success_commit_wins_cancellation_and_replays_original_result", SuccessCommitWinsCancellationAndReplaysOriginalResult),
     ("crash_after_succeeded_record_recovers_same_success", CrashAfterSucceededRecordRecoversSameSuccess),
     ("crash_before_succeeded_record_quarantines_and_closes_process_lost", CrashBeforeSucceededRecordQuarantinesAndClosesProcessLost),
-    ("background_signal_is_bounded_and_not_durable_authority", BackgroundSignalIsBoundedAndNotDurableAuthority)
+    ("background_signal_is_bounded_and_not_durable_authority", BackgroundSignalIsBoundedAndNotDurableAuthority),
+    ("background_worker_survives_one_operation_failure", BackgroundWorkerSurvivesOneOperationFailure),
+    ("background_processor_survives_startup_recovery_failure", BackgroundProcessorSurvivesStartupRecoveryFailure)
 };
 
 var failures = new List<string>();
@@ -201,6 +203,56 @@ static async Task BackgroundSignalIsBoundedAndNotDurableAuthority()
         new DerivationBackgroundOptions(1, 1, TimeSpan.FromSeconds(1)));
     Assert(processor.TrySignal(OperationId.New()), "First bounded wake-up signal was rejected.");
     Assert(!processor.TrySignal(OperationId.New()), "Full wake-up queue applied hidden backpressure instead of returning false.");
+}
+
+static async Task BackgroundWorkerSurvivesOneOperationFailure()
+{
+    await using var harness = await PipelineHarness.CreateAsync();
+    var observed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+    var processor = new DerivationBackgroundProcessor(
+        harness.Coordinator,
+        "background-survival-host",
+        new DerivationBackgroundOptions(2, 1, TimeSpan.FromSeconds(2)),
+        (_, _) => observed.TrySetResult());
+    Assert(processor.TrySignal(OperationId.New()), "Unknown Operation signal was not queued for the negative control.");
+    using var stop = new CancellationTokenSource();
+    var running = processor.RunAsync(stop.Token);
+    await observed.Task.WaitAsync(TimeSpan.FromSeconds(10));
+
+    var accepted = await harness.StartAsync("background-survival");
+    Assert(processor.TrySignal(accepted.OperationId), "Valid Operation was not queued after the worker observed a failure.");
+    using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+    while ((await harness.Operations.GetAsync(accepted.OperationId, timeout.Token))?.Value.State is not DerivationState.Succeeded)
+    {
+        await Task.Delay(TimeSpan.FromMilliseconds(10), timeout.Token);
+    }
+    stop.Cancel();
+    await running.WaitAsync(TimeSpan.FromSeconds(5));
+}
+
+static async Task BackgroundProcessorSurvivesStartupRecoveryFailure()
+{
+    var operations = new FailFirstListOperationStore(new InMemoryOperationStore());
+    await using var harness = await PipelineHarness.CreateAsync(operations: operations);
+    var observed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+    var processor = new DerivationBackgroundProcessor(
+        harness.Coordinator,
+        "background-recovery-survival-host",
+        new DerivationBackgroundOptions(2, 1, TimeSpan.FromSeconds(2)),
+        recoveryFailureObserver: _ => observed.TrySetResult());
+    using var stop = new CancellationTokenSource();
+    var running = processor.RunAsync(stop.Token);
+    await observed.Task.WaitAsync(TimeSpan.FromSeconds(10));
+
+    var accepted = await harness.StartAsync("background-after-recovery-failure");
+    Assert(processor.TrySignal(accepted.OperationId), "Valid Operation was not queued after startup recovery failed.");
+    using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+    while ((await harness.Operations.GetAsync(accepted.OperationId, timeout.Token))?.Value.State is not DerivationState.Succeeded)
+    {
+        await Task.Delay(TimeSpan.FromMilliseconds(10), timeout.Token);
+    }
+    stop.Cancel();
+    await running.WaitAsync(TimeSpan.FromSeconds(5));
 }
 
 static async Task ExpectAsync<TException>(Func<Task> action) where TException : Exception
@@ -532,7 +584,7 @@ file class DelegatingOperationStore(IOperationStore inner) : IOperationStore
     protected IOperationStore Inner { get; } = inner;
     public ValueTask<bool> CreateIfAbsentAsync(DerivationOperationSnapshot operation, CancellationToken cancellationToken) => Inner.CreateIfAbsentAsync(operation, cancellationToken);
     public ValueTask<Versioned<DerivationOperationSnapshot>?> GetAsync(OperationId operationId, CancellationToken cancellationToken) => Inner.GetAsync(operationId, cancellationToken);
-    public ValueTask<Page<Versioned<DerivationOperationSnapshot>>> ListNonTerminalAsync(string? cursor, int pageSize, CancellationToken cancellationToken) => Inner.ListNonTerminalAsync(cursor, pageSize, cancellationToken);
+    public virtual ValueTask<Page<Versioned<DerivationOperationSnapshot>>> ListNonTerminalAsync(string? cursor, int pageSize, CancellationToken cancellationToken) => Inner.ListNonTerminalAsync(cursor, pageSize, cancellationToken);
     public ValueTask<DerivationCancelRequestResult> RequestCancellationAsync(OperationId operationId, EventId eventId, DateTimeOffset requestedUtc, CancellationToken cancellationToken) => Inner.RequestCancellationAsync(operationId, eventId, requestedUtc, cancellationToken);
     public virtual ValueTask<bool> CompareExchangeWithOutboxAsync(OperationId operationId, long expectedVersion, DerivationOperationSnapshot replacement, OutboxEvent outboxEvent, OwnerFence? ownerFence, CancellationToken cancellationToken) => Inner.CompareExchangeWithOutboxAsync(operationId, expectedVersion, replacement, outboxEvent, ownerFence, cancellationToken);
     public ValueTask<OwnerLeaseObservation?> GetOwnerAsync(OperationId operationId, CancellationToken cancellationToken) => Inner.GetOwnerAsync(operationId, cancellationToken);
@@ -542,6 +594,20 @@ file class DelegatingOperationStore(IOperationStore inner) : IOperationStore
     public ValueTask<OwnerLeaseChangeResult> ReleaseOwnerAsync(OperationId operationId, OwnerFence ownerFence, CancellationToken cancellationToken) => Inner.ReleaseOwnerAsync(operationId, ownerFence, cancellationToken);
     public ValueTask<IReadOnlyList<OutboxEvent>> ReadPendingOutboxAsync(OperationId operationId, CancellationToken cancellationToken) => Inner.ReadPendingOutboxAsync(operationId, cancellationToken);
     public ValueTask<bool> AcknowledgeOutboxAsync(OperationId operationId, EventId eventId, CancellationToken cancellationToken) => Inner.AcknowledgeOutboxAsync(operationId, eventId, cancellationToken);
+}
+
+file sealed class FailFirstListOperationStore(IOperationStore inner) : DelegatingOperationStore(inner)
+{
+    private int _fail = 1;
+
+    public override ValueTask<Page<Versioned<DerivationOperationSnapshot>>> ListNonTerminalAsync(
+        string? cursor,
+        int pageSize,
+        CancellationToken cancellationToken) =>
+        Interlocked.Exchange(ref _fail, 0) == 1
+            ? ValueTask.FromException<Page<Versioned<DerivationOperationSnapshot>>>(
+                new IOException("Injected startup recovery scan failure."))
+            : base.ListNonTerminalAsync(cursor, pageSize, cancellationToken);
 }
 
 file sealed class FinalizeCommitGateOperationStore(IOperationStore inner) : DelegatingOperationStore(inner)
