@@ -192,8 +192,11 @@
                 </controls:PageHeader.Commands>
             </controls:PageHeader>
 
-            <!-- Page content: selected purely by DataTemplate on the page ViewModel type. -->
-            <ContentControl Grid.Row="1"
+            <!-- Page content: selected purely by DataTemplate on the page ViewModel type.
+                 x:Name is the render self-test's anchor: the keyboard gate traverses INSIDE this
+                 host only, so shell chrome can never satisfy a page-body reachability claim. -->
+            <ContentControl x:Name="PageHost"
+                            Grid.Row="1"
                             Content="{Binding CurrentPage}"
                             Margin="{DynamicResource Thickness.Inset.600}"
                             KeyboardNavigation.TabNavigation="Cycle" />

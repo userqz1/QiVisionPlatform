@@ -23,9 +23,11 @@
     <!-- ===== Text ===== -->
     <Color x:Key="Color.Text.Primary">#14181F</Color>
     <Color x:Key="Color.Text.Secondary">#4B5563</Color>
-    <!-- Darkened from #79828F: captions are 11.5px "small text" under WCAG, so tertiary must still
-         clear 4.5:1 on Surface. The gate test computes this; do not lighten without re-running it. -->
-    <Color x:Key="Color.Text.Tertiary">#6A7280</Color>
+    <!-- Darkened twice (from #79828F, then from #6A7280): captions are 11.5px "small text" under
+         WCAG, and tertiary text really is placed on SurfaceSunken wells and the Canvas — the gate
+         computes those actual combinations, and #6A7280 only cleared white. Do not lighten without
+         re-running the gate. -->
+    <Color x:Key="Color.Text.Tertiary">#5D646F</Color>
     <Color x:Key="Color.Text.Disabled">#A9B0B9</Color>
     <Color x:Key="Color.Text.OnAccent">#FFFFFF</Color>
 

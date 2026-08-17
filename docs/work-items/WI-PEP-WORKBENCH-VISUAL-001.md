@@ -32,16 +32,21 @@ protected:
    词汇——八态面状态模型（Core）**一行未动**，Offline 语义仍经 Failed + 错误类别表达。
 2. **形状双编码**：`StatusBadge` 新增只读 `EffectiveGlyph`（显式 Glyph 优先，否则按 Tone 取
    默认形状 ✓▲✕ℹ◆⊘⏻●），模板改用它且不再折叠——状态不可能只靠颜色编码。
-3. **对比度机器门**：测试新增 `every_text_and_status_pair_clears_wcag_contrast_in_both_themes`
-   （21 对 × 2 主题，文本 4.5:1 / 非文字 3:1），据此修正 7 处存量违规（Light Tertiary/
-   Success/Warning/Info/Neutral/Accent 加深；Dark Tertiary 提亮；Dark 主按钮改浅底深字，
-   `Text.OnAccent=#10141B`）。取值与比值表见
-   [VisualLanguage.md](../../spikes/pep-workbench-ui/docs/VisualLanguage.md)。
+3. **对比度机器门**（经复审 RV-PEPUIVIS-P1-02 重写）：测试
+   `used_foreground_background_pairs_clear_wcag_contrast_in_both_themes` 覆盖 **23 组组件
+   实际使用**的前景/背景组合 × 2 主题（含 Tertiary/Secondary 在 Canvas 与 SurfaceSunken
+   的真实落点），文本 4.5:1 / 非文字 3:1；内置受控变异（旧 Tertiary #79828F 必须致门失败）。
+   累计修正 8 处存量违规（Light Tertiary 两次加深至 #5D646F；Success/Warning/Info/Neutral/
+   Accent 加深；Dark Tertiary 提亮；Dark 主按钮改浅底深字 `Text.OnAccent=#10141B`）。
+   取值与比值表见 [VisualLanguage.md](../../spikes/pep-workbench-ui/docs/VisualLanguage.md)。
 4. **虚拟化实测**：渲染自测新增 `MeasureVirtualization`——对 ≥500 项列表数已实现容器
    （顶部 + 程序化滚动至中段），上限 200，任一越界即 FAIL。实测：1000 项列表仅实现
    10–24 个容器。
-5. **键盘遍历实测**：渲染自测新增 `MeasureKeyboardTraversal`——真实 `TraversalRequest`
-   逐页走焦点，11 页各 23–71 个不重复焦点站，<10 即 FAIL。
+5. **键盘页面主体门**（经复审 RV-PEPUIVIS-P1-01 重写）：`MeasurePageKeyboardReachability`
+   以 `PageHost` 命名锚点为界——主体内启动真实 `TraversalRequest`、逃逸即 FAIL、导航栏
+   焦点不计入；主体内全部启用的关键操作控件必须落在访问集（缺一即 FAIL 并点名）；只读
+   列表页显式豁免。每次运行执行受控负向验证 `RunKeyboardNegativeControl`：禁用 PageHost
+   后探针必须失败，否则整卡 FAIL。
 6. **快捷键可发现**：导航栏展开态直接渲染 `Ctrl+1..9` 提示（`NavShortcutConverter` +
    AlternationIndex；≥10 的条目不发明死和弦）；导航条目布局 StackPanel→DockPanel。
 7. **组件画廊**：StatusBadge 卡扩为完整状态词汇展示（含 Canceled/Offline 及语义说明）。

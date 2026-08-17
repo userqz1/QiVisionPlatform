@@ -27,13 +27,16 @@
 
 ## 3. 对比度：机器门，不是承诺
 
-测试 `every_text_and_status_pair_clears_wcag_contrast_in_both_themes` 解析两份令牌字典，
-对 21 组前景/背景实测 WCAG 2.x 比值：文本对 ≥ 4.5:1（全部界面文字为小字号）、
-焦点环等非文字对象 ≥ 3:1。本轮该门修正了 **7 处**存量违规：
+测试 `used_foreground_background_pairs_clear_wcag_contrast_in_both_themes` 解析两份令牌字典，
+对 **23 组**组件实际使用的前景/背景组合实测 WCAG 2.x 比值（矩阵覆盖 Tertiary/Secondary 在
+Surface、Canvas、SurfaceSunken 三种真实落点）：文本对 ≥ 4.5:1（全部界面文字为小字号）、
+焦点环等非文字对象 ≥ 3:1。该门自带**受控变异**：每次运行都用已知不合格的旧 Tertiary 值
+（#79828F）重算一遍，若门不报错即整体失败——门必须证明自己能失败。本轮累计修正 **8 处**
+存量违规（首轮 7 处 + 复审补 1 处）：
 
 | 令牌 | 原值 | 新值 | 原比值 → 新比值 |
 |---|---|---|---|
-| Light Text.Tertiary | `#79828F` | `#6A7280` | 3.90 → 4.85 |
+| Light Text.Tertiary | `#79828F` | `#5D646F` | 3.90（on Surface）/ 4.13（on Sunken）→ 全组合 ≥4.5（复审 RV-PEPUIVIS-P1-02 后再降一档：#6A7280 只清了白底，实际还坐在 Canvas 与 SurfaceSunken 上） |
 | Light Status.Success | `#1A7F37` | `#17742F` | 4.48 → ≥4.5 |
 | Light Status.Warning | `#9A6700` | `#8F5F00` | 4.37 → ≥4.5 |
 | Light Status.Info | `#0969DA` | `#0861C9` | 4.41 → ≥4.5 |
@@ -68,8 +71,11 @@ read-only / disabled 保持修饰语义（与任意面状态叠加），未改�
 
 - 快捷键 `Ctrl+1..9` 的提示**印在导航栏上**（等宽微字号，展开态可见），不再只藏在 ToolTip；
 - 焦点环：既有 2px 高对比环（仅键盘焦点触发）保持，并入对比度门（≥3:1 双底色）；
-- 遍历实测：渲染自测用真实 `TraversalRequest` 逐页走焦点环路，11 页各访问 **23–71 个**
-  不重复焦点站（明细见 evidence 渲染日志）。命中测试与真实屏幕行为仍 NOT_VERIFIED。
+- 遍历实测（复审 RV-PEPUIVIS-P1-01 后重写为**页面主体门**）：探针以 `PageHost` 命名锚点
+  为界，从页面主体内启动真实 `TraversalRequest` 环路，逐站验证不逃逸出主体（导航栏/页头
+  焦点一律不计入）；统计主体内可见、启用、可聚焦的关键操作控件并要求**全部**落在访问集
+  （如 Designer 6/6、组件画廊 13/13）；只读列表页显式豁免并注明。每次运行附带受控负向
+  验证：禁用 PageHost 后探针必须失败，否则整体 FAIL。命中测试与真实屏幕行为仍 NOT_VERIFIED。
 
 ## 6. 虚拟化（实测，非属性声明）
 

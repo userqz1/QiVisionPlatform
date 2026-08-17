@@ -1,5 +1,6 @@
 using System.IO;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
@@ -139,7 +140,7 @@ public static class RenderSelfTest
                         if (theme == AppTheme.Light)
                         {
                             failures += MeasureVirtualization(root, slug);
-                            failures += MeasureKeyboardTraversal(window, root, slug);
+                            failures += MeasurePageKeyboardReachability(window, slug);
                         }
                     }
                     catch (Exception exception)
@@ -147,6 +148,13 @@ public static class RenderSelfTest
                         failures++;
                         Console.Error.WriteLine($"FAIL render {theme}/{page.GetType().Name}: {exception}");
                     }
+                }
+
+                // Controlled negative: the keyboard gate is only trustworthy if severing the page
+                // host provably fails it. Run once, on a page known to carry enabled actions.
+                if (theme == AppTheme.Light)
+                {
+                    failures += RunKeyboardNegativeControl(window, shell);
                 }
 
                 window.Close();
@@ -229,27 +237,56 @@ public static class RenderSelfTest
     }
 
     /// <summary>
-    /// Walks keyboard focus with real TraversalRequests — the same engine Tab uses — and counts the
-    /// distinct elements visited before the cycle closes. A page whose interactive controls cannot
-    /// be reached this way is keyboard-broken no matter what its styles promise.
+    /// Page-body keyboard reachability gate.
+    ///
+    /// The traversal is anchored INSIDE the named PageHost and every visited element is verified to
+    /// stay inside it, so shell chrome (navigation rail, page header, status strip) can never
+    /// satisfy the claim. The pass condition is not a stop count: every tab-reachable interactive
+    /// control in the page body — the page's key actions — must be in the visited set.
+    /// Sensitivity is proven each run by <see cref="RunKeyboardNegativeControl"/>.
     /// </summary>
-    private static int MeasureKeyboardTraversal(Window window, FrameworkElement root, string slug)
+    private static int MeasurePageKeyboardReachability(Window window, string slug)
     {
-        var moved = root.MoveFocus(new TraversalRequest(FocusNavigationDirection.First));
-        if (!moved)
+        if (window.FindName("PageHost") is not ContentControl host)
         {
-            Console.WriteLine($"FAIL keyboard {slug}: no element accepts initial keyboard focus");
+            Console.WriteLine($"FAIL keyboard {slug}: PageHost anchor is missing from the shell");
+            return 1;
+        }
+
+        var interactive = InteractiveDescendants(host);
+        var expected = interactive.Where(IsTabReachable).ToList();
+        if (interactive.Count == 0)
+        {
+            // A read-only listing page legitimately has nothing to Tab to. This exemption cannot
+            // hide a disabled page body: disabling keeps the interactive-typed elements in the
+            // tree, takes the expected-set path below, and fails on entry.
+            Console.WriteLine($"PASS keyboard {slug}: page body declares no tab-interactive controls (read-only listing)");
+            return 0;
+        }
+
+        if (!host.MoveFocus(new TraversalRequest(FocusNavigationDirection.First)) ||
+            Keyboard.FocusedElement is not DependencyObject first ||
+            !IsInside(first, host))
+        {
+            Console.WriteLine(
+                $"FAIL keyboard {slug}: focus cannot enter the page body " +
+                $"({interactive.Count} interactive controls present, {expected.Count} expected reachable)");
             return 1;
         }
 
         var visited = new HashSet<IInputElement>();
-        var first = Keyboard.FocusedElement;
-        var current = first;
-        for (var step = 0; step < 128 && current is not null; step++)
+        var current = Keyboard.FocusedElement;
+        for (var step = 0; step < 512 && current is not null; step++)
         {
+            if (current is DependencyObject dependency && !IsInside(dependency, host))
+            {
+                Console.WriteLine($"FAIL keyboard {slug}: traversal escaped the page body at {current.GetType().Name}");
+                return 1;
+            }
+
             if (!visited.Add(current))
             {
-                break; // cycle closed
+                break; // the PageHost tab cycle closed
             }
 
             if (current is FrameworkElement element &&
@@ -261,14 +298,118 @@ public static class RenderSelfTest
             current = Keyboard.FocusedElement;
         }
 
-        // Every page carries at least the navigation rail (11 entries) plus its own controls, so a
-        // healthy traversal always visits a double-digit number of stops.
-        var pass = visited.Count >= 10;
+        var missing = expected.Where(element => !visited.Contains(element)).ToList();
+        if (missing.Count > 0)
+        {
+            Console.WriteLine(
+                $"FAIL keyboard {slug}: {missing.Count} key action(s) unreachable by Tab: " +
+                string.Join(", ", missing.Take(5).Select(DescribeElement)));
+            return 1;
+        }
+
         Console.WriteLine(
-            $"{(pass ? "PASS" : "FAIL")} keyboard {slug}: traversal visited {visited.Count} distinct stops " +
-            $"(first: {first?.GetType().Name})");
-        return pass ? 0 : 1;
+            $"PASS keyboard {slug}: {visited.Count} in-page stops; key actions {expected.Count}/{expected.Count} reached " +
+            $"({interactive.Count} interactive controls in body)");
+        return 0;
     }
+
+    /// <summary>
+    /// Proves the gate can fail: with the page host disabled, the same probe must report a failure.
+    /// A gate that cannot fail under a severed page body measures nothing.
+    /// </summary>
+    private static int RunKeyboardNegativeControl(Window window, ShellViewModel shell)
+    {
+        if (window.FindName("PageHost") is not ContentControl host)
+        {
+            Console.WriteLine("FAIL keyboard negative-control: PageHost anchor is missing");
+            return 1;
+        }
+
+        var designer = shell.Pages.OfType<ProductDesignerViewModel>().FirstOrDefault();
+        if (designer is null)
+        {
+            Console.WriteLine("FAIL keyboard negative-control: no Product Designer page to manipulate");
+            return 1;
+        }
+
+        shell.CurrentPage = designer;
+        window.UpdateLayout();
+
+        host.IsEnabled = false;
+        try
+        {
+            window.UpdateLayout();
+            var probeResult = MeasurePageKeyboardReachability(window, "negative-control(disabled-host)");
+            if (probeResult == 0)
+            {
+                Console.WriteLine("FAIL keyboard negative-control: probe still passes with the page host disabled");
+                return 1;
+            }
+
+            Console.WriteLine("PASS keyboard negative-control: disabling the page host makes the probe fail");
+            return 0;
+        }
+        finally
+        {
+            host.IsEnabled = true;
+            window.UpdateLayout();
+        }
+    }
+
+    /// <summary>
+    /// Interactive-typed elements in the page body, visible, and not inside an item container
+    /// (list rows are arrow-key territory; Tab treats the list itself as one stop).
+    /// The set deliberately ignores IsEnabled so that a disabled page body still reports its
+    /// interactive controls — that is what lets the entry check fail instead of passing vacuously.
+    /// </summary>
+    private static List<FrameworkElement> InteractiveDescendants(DependencyObject host) =>
+        Descendants(host)
+            .OfType<FrameworkElement>()
+            .Where(element => element.IsVisible)
+            .Where(element => element is System.Windows.Controls.Primitives.ButtonBase
+                or TextBox or ComboBox or PasswordBox
+                or ListBox or DataGrid or TreeView
+                or Controls.SearchBox)
+            .Where(element => !HasItemContainerAncestor(element, host))
+            .ToList();
+
+    private static bool IsTabReachable(FrameworkElement element) =>
+        element.IsEnabled &&
+        element.Focusable &&
+        KeyboardNavigation.GetIsTabStop(element);
+
+    private static bool HasItemContainerAncestor(DependencyObject element, DependencyObject host)
+    {
+        for (var current = VisualTreeHelper.GetParent(element);
+             current is not null && current != host;
+             current = VisualTreeHelper.GetParent(current))
+        {
+            if (current is ListBoxItem or DataGridRow or TreeViewItem or ComboBoxItem)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static bool IsInside(DependencyObject element, DependencyObject host)
+    {
+        for (var current = element; current is not null; current = VisualTreeHelper.GetParent(current))
+        {
+            if (current == host)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static string DescribeElement(FrameworkElement element) =>
+        string.IsNullOrEmpty(AutomationProperties.GetName(element))
+            ? element.GetType().Name
+            : $"{element.GetType().Name}({AutomationProperties.GetName(element)})";
 
     private static IEnumerable<DependencyObject> Descendants(DependencyObject parent)
     {
