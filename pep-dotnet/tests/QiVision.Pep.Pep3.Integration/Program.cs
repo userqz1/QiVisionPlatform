@@ -4,6 +4,7 @@ using QiVision.Pep.Catalog;
 using QiVision.Pep.Contracts.Application;
 using QiVision.Pep.Contracts.Errors;
 using QiVision.Pep.Contracts.Ports;
+using QiVision.Pep.Contracts.Serialization;
 using QiVision.Pep.Domain.Canonicalization;
 using QiVision.Pep.Domain.Identity;
 using QiVision.Pep.Domain.Operations;
@@ -150,6 +151,14 @@ static async Task SingleApplicationCompletesDerivationAndExplicitPublish()
         new(accepted.OperationId, DerivationStage.Package, null), default));
     Assert(materializeArtifacts.Items.Count == 5 && packageArtifacts.Items.Count == 2,
         "Stage-filtered managed Artifact refs were not projected through IForgeApplication.");
+    var publicArtifactBytes = JsonSerializer.SerializeToUtf8Bytes(materializeArtifacts, PepContractJson.Options);
+    var publicArtifactRoundTrip = JsonSerializer.Deserialize<Page<ArtifactRef>>(
+        publicArtifactBytes,
+        PepContractJson.Options);
+    Assert(publicArtifactRoundTrip is not null &&
+           publicArtifactRoundTrip.Items.Count == materializeArtifacts.Items.Count &&
+           publicArtifactRoundTrip.Items.All(artifact => artifact.Digest.Hex.Length == 64),
+        "Persisted public Artifact refs do not round-trip with valid machine digests.");
 
     var publishCommand = PublishCommand(candidateId, "pep3-e-release", "pep3-e-publish");
     var published = await application.PublishCandidateAsync(publishCommand, default);
