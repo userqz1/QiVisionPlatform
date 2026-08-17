@@ -2,7 +2,7 @@
 
 | 项目 | 内容 |
 |---|---|
-| 状态 | **候选；待独立 Reviewer 与 Human Architecture Owner 批准** |
+| 状态 | **DR-PEP-009 已批准；PEP4-A 尚未启动** |
 | 输入基线 | `main@ee813cb3f91129721588b360b051c7ec56d0bd1b`；PEP-3 已完成本地合并 |
 | 目的 | 只冻结 PEP-4 的公共面修订、Builder 写集与可执行验收；不实现生产代码 |
 
@@ -91,3 +91,6 @@ PEP4-A 由一个 Contract Editor 先行完成并独立复审。PEP4-B/C 不得�
 - Claude 构建 Workbench，Codex 独立审查；
 - PEP4-D 由 Integrator 构建，Reviewer 不得审自己写入的范围；
 - Reviewer PASS 不等于合并、PEP-4 完成或 PEP-5 开工授权。
+
+批准附加条件：Operation 历史枚举保持已知延后项，Workbench 不得私建历史台账；PEP4-D 的
+Receipt 一致性按公共可见的 binding 逐字段一致与幂等身份重放验收，不新增 Receipt DTO。
