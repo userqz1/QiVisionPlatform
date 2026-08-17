@@ -100,27 +100,44 @@
 
                 <!-- Navigation entries -->
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="8,0,8,0">
-                    <ItemsControl ItemsSource="{Binding Pages}" KeyboardNavigation.TabNavigation="Continue">
+                    <ItemsControl ItemsSource="{Binding Pages}" KeyboardNavigation.TabNavigation="Continue"
+                                  AlternationCount="99">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate DataType="{x:Type vm:PageViewModel}">
-                                <Button HorizontalContentAlignment="Left"
+                                <Button HorizontalContentAlignment="Stretch"
                                         Margin="0,0,0,2"
                                         Padding="10,7,10,7"
                                         Command="{Binding DataContext.NavigateCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                                         CommandParameter="{Binding}"
                                         AutomationProperties.Name="{Binding Title}"
                                         ToolTip="{Binding Title}">
-                                    <StackPanel Orientation="Horizontal">
-                                        <TextBlock Text="{Binding NavigationGlyph}"
+                                    <DockPanel LastChildFill="True">
+                                        <TextBlock DockPanel.Dock="Left"
+                                                   Text="{Binding NavigationGlyph}"
                                                    Width="18"
                                                    FontSize="{DynamicResource Font.Size.Body}"
                                                    VerticalAlignment="Center" />
+                                        <!-- Discoverable shortcut: printed in the rail itself, not
+                                             hidden in a tooltip. Docked before the title so a long
+                                             title ellipsizes rather than pushing the chord out. -->
+                                        <!-- AncestorLevel=2: level 1 is the Button template's own
+                                             ContentPresenter (always alternation 0); level 2 is the
+                                             ItemsControl-generated item container that actually
+                                             carries the alternation index. -->
+                                        <TextBlock DockPanel.Dock="Right"
+                                                   Text="{Binding Path=(ItemsControl.AlternationIndex), RelativeSource={RelativeSource FindAncestor, AncestorType=ContentPresenter, AncestorLevel=2}, Converter={StaticResource NavShortcut}}"
+                                                   Margin="10,0,0,0"
+                                                   VerticalAlignment="Center"
+                                                   FontFamily="{DynamicResource Font.Family.Mono}"
+                                                   FontSize="{DynamicResource Font.Size.Micro}"
+                                                   Foreground="{DynamicResource Brush.Text.Tertiary}"
+                                                   Visibility="{Binding DataContext.IsNavigationExpanded, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BoolToVisibility}}" />
                                         <TextBlock Text="{Binding Title}"
                                                    Margin="8,0,0,0"
                                                    VerticalAlignment="Center"
                                                    TextTrimming="CharacterEllipsis"
                                                    Visibility="{Binding DataContext.IsNavigationExpanded, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BoolToVisibility}}" />
-                                    </StackPanel>
+                                    </DockPanel>
                                     <Button.Style>
                                         <Style TargetType="Button" BasedOn="{StaticResource Button.Subtle}">
                                             <Style.Triggers>

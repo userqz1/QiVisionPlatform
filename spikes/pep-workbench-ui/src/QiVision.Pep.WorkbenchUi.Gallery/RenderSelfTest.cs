@@ -1,5 +1,7 @@
 using System.IO;
 using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
@@ -21,9 +23,15 @@ namespace QiVision.Pep.WorkbenchUi.Gallery;
 /// WHAT IT DOES NOT PROVE, and must not be reported as proving:
 ///   * on-screen appearance on real hardware (DPI, ClearType, GPU compositing all differ);
 ///   * interactive behaviour: hit-testing, focus traversal, scrolling, hover;
-///   * that virtualization is active — an off-screen arrange at a fixed size realizes a different
-///     number of containers than a live scroll would.
-/// Those remain NOT_VERIFIED until someone runs the app on a display.
+///   * hit-testing, hover and real-hardware scrolling feel.
+///
+/// Two things HAVE been promoted from NOT_VERIFIED to measured, because a shown (off-screen) window
+/// runs the real layout and focus engines:
+///   * virtualization — realized item containers are counted against the bound item count, before
+///     and after a programmatic scroll (see MeasureVirtualization);
+///   * keyboard traversal — focus is moved with real TraversalRequests and the distinct visited
+///     elements are counted (see MeasureKeyboardTraversal).
+/// On-screen appearance and pointer interaction remain NOT_VERIFIED until run on a display.
 /// </summary>
 public static class RenderSelfTest
 {
@@ -125,6 +133,14 @@ public static class RenderSelfTest
                         Capture(root, path);
 
                         Console.WriteLine($"PASS render {theme}/{slug} -> {fileName} (state={page.Status.State})");
+
+                        // Measured evidence runs once, on the light pass: the layout and focus
+                        // engines are theme-independent, and double-logging would only pad the log.
+                        if (theme == AppTheme.Light)
+                        {
+                            failures += MeasureVirtualization(root, slug);
+                            failures += MeasureKeyboardTraversal(window, root, slug);
+                        }
                     }
                     catch (Exception exception)
                     {
@@ -147,6 +163,125 @@ public static class RenderSelfTest
             : $"Render self-test: {failures} page(s) failed.");
 
         return failures == 0 ? 0 : 1;
+    }
+
+    /// <summary>
+    /// Counts realized item containers against the bound item count for every large ItemsControl on
+    /// the page, then scrolls to the middle and re-counts. Virtualization is only real if both
+    /// counts stay far below the data size; "the property is set" proves nothing, so this measures.
+    /// </summary>
+    private static int MeasureVirtualization(FrameworkElement root, string slug)
+    {
+        var failures = 0;
+        foreach (var itemsControl in Descendants(root).OfType<ItemsControl>())
+        {
+            var total = itemsControl.Items.Count;
+            if (total < 500)
+            {
+                continue;
+            }
+
+            var kind = itemsControl.GetType().Name;
+            var realizedAtTop = CountRealized(itemsControl);
+
+            var scroller = Descendants(itemsControl).OfType<ScrollViewer>().FirstOrDefault();
+            var realizedAtMiddle = realizedAtTop;
+            if (scroller is not null && scroller.ScrollableHeight > 0)
+            {
+                scroller.ScrollToVerticalOffset(scroller.ScrollableHeight / 2);
+                itemsControl.UpdateLayout();
+                realizedAtMiddle = CountRealized(itemsControl);
+                scroller.ScrollToVerticalOffset(0);
+                itemsControl.UpdateLayout();
+            }
+
+            // A realistic viewport shows a few dozen rows; 200 leaves generous slack for the
+            // recycling buffer while still failing loudly if a panel silently de-virtualizes
+            // (the classic causes: a Stack-panelled parent ScrollViewer or CanContentScroll=false).
+            const int bound = 200;
+            var pass = realizedAtTop is > 0 and <= bound && realizedAtMiddle <= bound;
+            if (!pass)
+            {
+                failures++;
+            }
+
+            Console.WriteLine(
+                $"{(pass ? "PASS" : "FAIL")} virtualization {slug}/{kind}: realized {realizedAtTop} (top) / " +
+                $"{realizedAtMiddle} (mid-scroll) of {total} items (bound {bound})");
+        }
+
+        return failures;
+    }
+
+    private static int CountRealized(ItemsControl itemsControl)
+    {
+        var generator = itemsControl.ItemContainerGenerator;
+        var realized = 0;
+        for (var index = 0; index < itemsControl.Items.Count; index++)
+        {
+            if (generator.ContainerFromIndex(index) is not null)
+            {
+                realized++;
+            }
+        }
+
+        return realized;
+    }
+
+    /// <summary>
+    /// Walks keyboard focus with real TraversalRequests — the same engine Tab uses — and counts the
+    /// distinct elements visited before the cycle closes. A page whose interactive controls cannot
+    /// be reached this way is keyboard-broken no matter what its styles promise.
+    /// </summary>
+    private static int MeasureKeyboardTraversal(Window window, FrameworkElement root, string slug)
+    {
+        var moved = root.MoveFocus(new TraversalRequest(FocusNavigationDirection.First));
+        if (!moved)
+        {
+            Console.WriteLine($"FAIL keyboard {slug}: no element accepts initial keyboard focus");
+            return 1;
+        }
+
+        var visited = new HashSet<IInputElement>();
+        var first = Keyboard.FocusedElement;
+        var current = first;
+        for (var step = 0; step < 128 && current is not null; step++)
+        {
+            if (!visited.Add(current))
+            {
+                break; // cycle closed
+            }
+
+            if (current is FrameworkElement element &&
+                !element.MoveFocus(new TraversalRequest(FocusNavigationDirection.Next)))
+            {
+                break;
+            }
+
+            current = Keyboard.FocusedElement;
+        }
+
+        // Every page carries at least the navigation rail (11 entries) plus its own controls, so a
+        // healthy traversal always visits a double-digit number of stops.
+        var pass = visited.Count >= 10;
+        Console.WriteLine(
+            $"{(pass ? "PASS" : "FAIL")} keyboard {slug}: traversal visited {visited.Count} distinct stops " +
+            $"(first: {first?.GetType().Name})");
+        return pass ? 0 : 1;
+    }
+
+    private static IEnumerable<DependencyObject> Descendants(DependencyObject parent)
+    {
+        var count = VisualTreeHelper.GetChildrenCount(parent);
+        for (var index = 0; index < count; index++)
+        {
+            var child = VisualTreeHelper.GetChild(parent, index);
+            yield return child;
+            foreach (var descendant in Descendants(child))
+            {
+                yield return descendant;
+            }
+        }
     }
 
     /// <summary>

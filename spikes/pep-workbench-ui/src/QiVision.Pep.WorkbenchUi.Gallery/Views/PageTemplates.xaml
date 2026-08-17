@@ -492,7 +492,8 @@
                             </StackPanel>
                         </controls:Card>
 
-                        <controls:Card Header="StatusBadge">
+                        <controls:Card Header="StatusBadge — 完整状态词汇"
+                                       Description="每个色调都自带形状默认值：状态从不只靠颜色编码。Canceled 是操作者意图，Offline 是网关不可达——都不与 Warning/Error 混用。">
                             <WrapPanel>
                                 <controls:StatusBadge Text="Neutral" Tone="Neutral" Margin="0,0,6,6" />
                                 <controls:StatusBadge Text="Accent" Tone="Accent" Margin="0,0,6,6" />
@@ -500,6 +501,10 @@
                                 <controls:StatusBadge Text="Warning" Tone="Warning" Margin="0,0,6,6" />
                                 <controls:StatusBadge Text="Error" Tone="Error" Margin="0,0,6,6" />
                                 <controls:StatusBadge Text="Info" Tone="Info" Margin="0,0,6,6" />
+                                <controls:StatusBadge Text="Canceled" Tone="Canceled" Margin="0,0,6,6"
+                                                      ToolTip="操作者明确取消：不是警告也不是错误。" />
+                                <controls:StatusBadge Text="Offline" Tone="Offline" Margin="0,0,6,6"
+                                                      ToolTip="网关不可达：屏上数据可能过时，但不是错误数据。" />
                             </WrapPanel>
                         </controls:Card>
 

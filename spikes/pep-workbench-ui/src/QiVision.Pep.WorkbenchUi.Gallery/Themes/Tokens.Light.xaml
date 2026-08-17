@@ -23,27 +23,36 @@
     <!-- ===== Text ===== -->
     <Color x:Key="Color.Text.Primary">#14181F</Color>
     <Color x:Key="Color.Text.Secondary">#4B5563</Color>
-    <Color x:Key="Color.Text.Tertiary">#79828F</Color>
+    <!-- Darkened from #79828F: captions are 11.5px "small text" under WCAG, so tertiary must still
+         clear 4.5:1 on Surface. The gate test computes this; do not lighten without re-running it. -->
+    <Color x:Key="Color.Text.Tertiary">#6A7280</Color>
     <Color x:Key="Color.Text.Disabled">#A9B0B9</Color>
     <Color x:Key="Color.Text.OnAccent">#FFFFFF</Color>
 
     <!-- ===== Accent ===== -->
-    <Color x:Key="Color.Accent.Default">#1F6FEB</Color>
+    <Color x:Key="Color.Accent.Default">#1A5FD0</Color>
     <Color x:Key="Color.Accent.Hover">#3B82F6</Color>
     <Color x:Key="Color.Accent.Pressed">#1857BF</Color>
     <Color x:Key="Color.Accent.Subtle">#E4EDFD</Color>
 
     <!-- ===== Status ===== -->
-    <Color x:Key="Color.Status.Success">#1A7F37</Color>
+    <Color x:Key="Color.Status.Success">#17742F</Color>
     <Color x:Key="Color.Status.SuccessSubtle">#E4F5E8</Color>
-    <Color x:Key="Color.Status.Warning">#9A6700</Color>
+    <Color x:Key="Color.Status.Warning">#8F5F00</Color>
     <Color x:Key="Color.Status.WarningSubtle">#FBF2DC</Color>
     <Color x:Key="Color.Status.Error">#CF222E</Color>
     <Color x:Key="Color.Status.ErrorSubtle">#FBE7E9</Color>
-    <Color x:Key="Color.Status.Info">#0969DA</Color>
+    <Color x:Key="Color.Status.Info">#0861C9</Color>
     <Color x:Key="Color.Status.InfoSubtle">#E4EDFD</Color>
-    <Color x:Key="Color.Status.Neutral">#6B7280</Color>
+    <Color x:Key="Color.Status.Neutral">#5F6772</Color>
     <Color x:Key="Color.Status.NeutralSubtle">#EDEFF2</Color>
+    <!-- Canceled is deliberate operator intent — neither a warning nor an error. Slate-violet keeps
+         it separable from every other status family for the common forms of color-blindness. -->
+    <Color x:Key="Color.Status.Canceled">#6D5BAA</Color>
+    <Color x:Key="Color.Status.CanceledSubtle">#EEEAF9</Color>
+    <!-- Offline is "the gateway is unreachable", not "your data is wrong": teal-grey, calmer than error. -->
+    <Color x:Key="Color.Status.Offline">#0E6E6E</Color>
+    <Color x:Key="Color.Status.OfflineSubtle">#E0F1F1</Color>
 
     <!-- ===== State ===== -->
     <Color x:Key="Color.State.Disabled">#EEF0F3</Color>
@@ -83,6 +92,10 @@
     <SolidColorBrush x:Key="Brush.Status.InfoSubtle" Color="{StaticResource Color.Status.InfoSubtle}" />
     <SolidColorBrush x:Key="Brush.Status.Neutral" Color="{StaticResource Color.Status.Neutral}" />
     <SolidColorBrush x:Key="Brush.Status.NeutralSubtle" Color="{StaticResource Color.Status.NeutralSubtle}" />
+    <SolidColorBrush x:Key="Brush.Status.Canceled" Color="{StaticResource Color.Status.Canceled}" />
+    <SolidColorBrush x:Key="Brush.Status.CanceledSubtle" Color="{StaticResource Color.Status.CanceledSubtle}" />
+    <SolidColorBrush x:Key="Brush.Status.Offline" Color="{StaticResource Color.Status.Offline}" />
+    <SolidColorBrush x:Key="Brush.Status.OfflineSubtle" Color="{StaticResource Color.Status.OfflineSubtle}" />
 
     <SolidColorBrush x:Key="Brush.State.Disabled" Color="{StaticResource Color.State.Disabled}" />
     <SolidColorBrush x:Key="Brush.State.Hover" Color="{StaticResource Color.State.Hover}" />

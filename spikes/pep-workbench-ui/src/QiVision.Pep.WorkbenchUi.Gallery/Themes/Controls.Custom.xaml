@@ -20,6 +20,7 @@
     <controls:IsSameReferenceConverter x:Key="IsSameReference" />
     <controls:StageGlyphConverter x:Key="StageGlyph" />
     <controls:DigestConverter x:Key="ShortDigest" />
+    <controls:NavShortcutConverter x:Key="NavShortcut" />
 
     <!-- ===================================================================================
          StatusBadge
@@ -34,12 +35,13 @@
                             Padding="6,2,6,2"
                             SnapsToDevicePixels="True">
                         <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="{TemplateBinding Glyph}"
+                            <!-- EffectiveGlyph never collapses: every badge carries a per-tone shape
+                                 in addition to its colour, so state survives grayscale and CVD. -->
+                            <TextBlock Text="{Binding EffectiveGlyph, RelativeSource={RelativeSource TemplatedParent}}"
                                        Margin="0,0,4,0"
                                        VerticalAlignment="Center"
                                        FontSize="{DynamicResource Font.Size.Micro}"
-                                       Foreground="{Binding Tone, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource ToneToBrush}}"
-                                       Visibility="{Binding Glyph, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource NullToVisibility}}" />
+                                       Foreground="{Binding Tone, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource ToneToBrush}}" />
                             <TextBlock Text="{TemplateBinding Text}"
                                        VerticalAlignment="Center"
                                        FontFamily="{DynamicResource Font.Family.Ui}"
