@@ -17,6 +17,7 @@ using QiVision.Pep.Validator;
 var tests = new (string Name, Func<Task> Run)[]
 {
     ("host_lifecycle_is_repeatable_and_reopens_from_same_root", HostLifecycleIsRepeatableAndReopensFromSameRoot),
+    ("restarted_host_processes_new_work_without_manual_recovery", RestartedHostProcessesNewWorkWithoutManualRecovery),
     ("two_hosts_over_one_root_share_one_model", TwoHostsOverOneRootShareOneModel),
     ("analysis_results_are_digest_bound_and_stale_detectable", AnalysisResultsAreDigestBoundAndStaleDetectable),
     ("validation_findings_carry_closed_error_severity", ValidationFindingsCarryClosedErrorSeverity),
@@ -68,6 +69,23 @@ static async Task HostLifecycleIsRepeatableAndReopensFromSameRoot()
         new(new DefinitionIdentity("mock.camera-viewer", "0.1.0")), default));
     Assert(opened.Summary.ProductId == "mock.camera-viewer",
         "Reopened host over the same root did not observe the seeded Definition.");
+}
+
+// RV-PEP4A-P1-01 regression: after Start -> Stop -> Start on ONE host instance, newly accepted
+// work must reach a terminal state through the background processor alone. RecoverNowAsync must
+// NOT be called here — the defect was an accepted-but-never-signaled derivation parked in Queued.
+static async Task RestartedHostProcessesNewWorkWithoutManualRecovery()
+{
+    await using var harness = await HostHarness.CreateAsync();
+    await harness.Host.StartAsync();
+    await harness.Host.StopAsync();
+    await harness.Host.StartAsync();
+    var accepted = RequireValue(await harness.Application.StartDerivationAsync(
+        HostHarness.StartCommand("post-restart"), default));
+    var operation = await HostHarness.WaitForTerminalAsync(harness.Application, accepted.OperationId, harness.BackgroundFailures);
+    Assert(operation.State == DerivationState.Succeeded,
+        $"Derivation accepted after a host restart ended as {operation.State} instead of succeeded.");
+    await harness.Host.StopAsync();
 }
 
 static async Task TwoHostsOverOneRootShareOneModel()

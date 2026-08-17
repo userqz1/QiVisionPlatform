@@ -111,14 +111,26 @@ evidence/logs）；PRODUCT.SMOKE 要求 `bin/*.exe` 入口与 composition manife
 
 - 根解决方案 Release：0 warning / 0 error；`dotnet format QiVisionPlatform.sln
   --verify-no-changes --no-restore`：PASS；
-- **16 个测试程序 184/184 PASS**：Catalog 11、PEP-0 55、ConformanceEngine 9、Materializer 9、
+- **16 个测试程序 185/185 PASS**：Catalog 11、PEP-0 55、ConformanceEngine 9、Materializer 9、
   MockExecutor 8、Package 11、PEP-1 集成 3、PEP-2 集成 2、PEP-3 集成 4（已迁 Host）、
   Pipeline 9、Provenance 10、Publish 12、Resolver 8、Storage 19、Validator 7、
-  **Application（新）7**；
-- 新套件覆盖：Host 启停/重复 Dispose/同根重开、双 Host 同根同模型（快照/Operation/Record
+  **Application（新）8**；
+- 新套件覆盖：Host 启停/重复 Dispose/同根重开、**Start→Stop→Start 后新派生不经手动恢复自行
+  达终态（RV-PEP4A-P1-01 回归，修复前证实失败）**、双 Host 同根同模型（快照/Operation/Record
   hash/binding/反查一致）、分析摘要与 stale 机械判定、severity 封闭词汇、五类定位符正反向
   （未知/语法/多段/篡改 Record 失败关闭 + 复原后恢复）、应用契约正负向量、Host 公共面反射
   纯度；PEP-3 集成在 Host + 真实 Adapter + Mock Provider 下完成全链 + 五类定位符正向反查 +
   重启身份稳定。
+
+## 6. 复审修复记录
+
+**RV-PEP4A-P1-01（Codex，P1）**：Processor 的有界信号 Channel 在停机时永久 Complete，而 Host
+二次 `StartAsync` 复用同一 Processor 实例，重启后接受的派生停在 `queued` 不再被执行。修复：
+每个生命周期启动在 `StartAsync` 内新建 Processor（其启动序列先扫描持久 Store，顺带收养停机
+期间接受的任务）；`ForgeApplication` 的信号入口改为指向**当前**生命周期 Processor 的委托
+（停机时返回 false，持久 Store 保持唯一权威）；`RecoverNowAsync` 改为直接经 Coordinator 执行，
+启停状态均可用。Pipeline 模块零改动。回归测试
+`restarted_host_processes_new_work_without_manual_recovery`（不调用 RecoverNowAsync）在修复前
+实测失败、修复后通过。
 
 Builder 完成不等于 Reviewer PASS、合并授权或 PEP4-B/C 开工授权。

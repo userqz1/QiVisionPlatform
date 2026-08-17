@@ -3,6 +3,7 @@ using QiVision.Pep.Catalog;
 using QiVision.Pep.Conformance;
 using QiVision.Pep.Contracts.Application;
 using QiVision.Pep.Contracts.Ports;
+using QiVision.Pep.Domain.Identity;
 using QiVision.Pep.Materializer;
 using QiVision.Pep.MockBuildExecutor;
 using QiVision.Pep.Package;
@@ -37,9 +38,15 @@ public sealed class ForgeHost : IAsyncDisposable
 {
     private readonly ForgeHostOptions _options;
     private readonly FixedFixtureBuildExecutor _executor;
-    private readonly DerivationBackgroundProcessor _processor;
+    private readonly DerivationCoordinator _coordinator;
     private readonly ForgeApplication _application;
     private readonly SemaphoreSlim _lifecycle = new(1, 1);
+    // The processor of the CURRENT started lifecycle (RV-PEP4A-P1-01). A processor's signal
+    // channel completes permanently on shutdown, so every StartAsync creates a fresh instance and
+    // the application's signal entry always targets this field. While the host is stopped it is
+    // null: TrySignal reports false and the durable store stays the sole authority — the next
+    // start's recovery scan picks up anything accepted in between.
+    private volatile DerivationBackgroundProcessor? _processor;
     private CancellationTokenSource? _shutdown;
     private Task? _run;
     private bool _disposed;
@@ -66,7 +73,7 @@ public sealed class ForgeHost : IAsyncDisposable
             staging,
             new MockBuildExecutorOptions(options.CooperativeCancelWindow));
         var provenance = new BuildRecordProvenance(records);
-        var coordinator = new DerivationCoordinator(
+        _coordinator = new DerivationCoordinator(
             definitions,
             new ProductDefinitionValidator(assets),
             new ProductResolver(assets, new ClockTimeProvider(clock)),
@@ -85,15 +92,6 @@ public sealed class ForgeHost : IAsyncDisposable
             events,
             clock,
             new DerivationPipelineOptions(options.ExecutionPollInterval, options.RecoveryPageSize));
-        _processor = new DerivationBackgroundProcessor(
-            coordinator,
-            options.OwnerIdentity,
-            new DerivationBackgroundOptions(
-                options.SignalQueueCapacity,
-                options.MaxConcurrency,
-                options.ShutdownGracePeriod),
-            options.DerivationFailureObserver,
-            options.RecoveryFailureObserver);
         var publisher = new CandidatePublisher(
             candidates,
             records,
@@ -107,8 +105,8 @@ public sealed class ForgeHost : IAsyncDisposable
             assets,
             new ProductDefinitionValidator(assets),
             new ProductResolver(assets, new ClockTimeProvider(clock)),
-            coordinator,
-            _processor.TrySignal,
+            _coordinator,
+            SignalCurrentProcessor,
             operations,
             events,
             provenance,
@@ -131,8 +129,22 @@ public sealed class ForgeHost : IAsyncDisposable
             {
                 return;
             }
+            // A processor's bounded signal channel completes permanently at shutdown, so each
+            // started lifecycle gets a fresh processor (RV-PEP4A-P1-01). Its startup sequence
+            // rescans the durable stores before opening workers, which also adopts any operation
+            // accepted while the host was stopped.
+            var processor = new DerivationBackgroundProcessor(
+                _coordinator,
+                _options.OwnerIdentity,
+                new DerivationBackgroundOptions(
+                    _options.SignalQueueCapacity,
+                    _options.MaxConcurrency,
+                    _options.ShutdownGracePeriod),
+                _options.DerivationFailureObserver,
+                _options.RecoveryFailureObserver);
             _shutdown = new CancellationTokenSource();
-            _run = _processor.RunAsync(_shutdown.Token);
+            _processor = processor;
+            _run = processor.RunAsync(_shutdown.Token);
         }
         finally
         {
@@ -149,6 +161,7 @@ public sealed class ForgeHost : IAsyncDisposable
             {
                 return;
             }
+            _processor = null;
             _shutdown!.Cancel();
             await _run.WaitAsync(cancellationToken).ConfigureAwait(false);
             _shutdown.Dispose();
@@ -163,13 +176,17 @@ public sealed class ForgeHost : IAsyncDisposable
 
     /// <summary>
     /// Runs one durable non-terminal recovery scan on the host's cadence. The module never invents
-    /// a polling interval; when and how often to call this stays a hosting decision.
+    /// a polling interval; when and how often to call this stays a hosting decision. Works whether
+    /// or not the background processor is currently started.
     /// </summary>
     public async ValueTask RecoverNowAsync(CancellationToken cancellationToken = default)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
-        _ = await _processor.RecoverNowAsync(cancellationToken).ConfigureAwait(false);
+        _ = await _coordinator.RecoverNonTerminalAsync(_options.OwnerIdentity, cancellationToken).ConfigureAwait(false);
     }
+
+    private bool SignalCurrentProcessor(OperationId operationId) =>
+        _processor?.TrySignal(operationId) ?? false;
 
     public async ValueTask DisposeAsync()
     {
