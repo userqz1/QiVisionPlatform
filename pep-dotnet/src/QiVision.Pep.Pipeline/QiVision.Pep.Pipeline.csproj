@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\QiVision.Pep.Contracts\QiVision.Pep.Contracts.csproj" />
+    <ProjectReference Include="..\QiVision.Pep.Domain\QiVision.Pep.Domain.csproj" />
+    <ProjectReference Include="..\QiVision.Pep.Validator\QiVision.Pep.Validator.csproj" />
+    <ProjectReference Include="..\QiVision.Pep.Resolver\QiVision.Pep.Resolver.csproj" />
+    <ProjectReference Include="..\QiVision.Pep.Materializer\QiVision.Pep.Materializer.csproj" />
+    <ProjectReference Include="..\QiVision.Pep.Conformance\QiVision.Pep.Conformance.csproj" />
+    <ProjectReference Include="..\QiVision.Pep.Package\QiVision.Pep.Package.csproj" />
+    <ProjectReference Include="..\QiVision.Pep.Provenance\QiVision.Pep.Provenance.csproj" />
+  </ItemGroup>
+</Project>
