@@ -49,7 +49,8 @@ var scenarios = new (string Name, Func<Task> Run)[]
 
     // --- design tokens -------------------------------------------------------------------
     ("light_and_dark_token_dictionaries_declare_the_same_keys", TokenParityAsync),
-    ("no_colour_literal_escapes_the_token_dictionaries", TokenHygieneAsync)
+    ("no_colour_literal_escapes_the_token_dictionaries", TokenHygieneAsync),
+    ("used_foreground_background_pairs_clear_wcag_contrast_in_both_themes", ContrastGateAsync)
 };
 
 var failures = 0;
@@ -856,6 +857,128 @@ static Task TokenHygieneAsync()
         $"Colour literals must live only in the token dictionaries. Found:{Environment.NewLine}{string.Join(Environment.NewLine, violations)}");
 
     return Task.CompletedTask;
+}
+
+static Task ContrastGateAsync()
+{
+    var themesRoot = LocateSpikeDirectory("src/QiVision.Pep.WorkbenchUi.Gallery/Themes");
+    if (themesRoot is null)
+    {
+        throw new DirectoryNotFoundException("NOT_VERIFIED: theme directory not found; contrast unchecked.");
+    }
+
+    var failures = new List<string>();
+    foreach (var themeFile in new[] { "Tokens.Light.xaml", "Tokens.Dark.xaml" })
+    {
+        failures.AddRange(EvaluateContrast(themeFile, ExtractColors(Path.Combine(themesRoot, themeFile))));
+    }
+
+    Check.True(failures.Count == 0,
+        $"Contrast gate failed:{Environment.NewLine}{string.Join(Environment.NewLine, failures)}");
+
+    // Controlled mutation: the gate is only evidence if it can fail. Re-evaluating with the
+    // pre-fix tertiary value (#79828F, RV-PEPUIVIS-P1-02) must produce violations that name the
+    // mutated token; a silent pass here means the matrix stopped covering the real combinations.
+    var mutated = ExtractColors(Path.Combine(themesRoot, "Tokens.Light.xaml"));
+    mutated["Color.Text.Tertiary"] = "#79828F";
+    var mutationFailures = EvaluateContrast("Tokens.Light.xaml(mutated)", mutated);
+    Check.True(mutationFailures.Count > 0 && mutationFailures.All(f => f.Contains("Tertiary", StringComparison.Ordinal)),
+        "The contrast gate did not fail under a known-bad tertiary value; its matrix no longer covers the real combinations.");
+
+    return Task.CompletedTask;
+}
+
+/// <summary>
+/// The pair matrix mirrors combinations components actually render, not just token adjacency:
+/// tertiary captions sit on Surface, on the Canvas between cards, and inside SurfaceSunken wells
+/// (state gallery, log wells); secondary captions appear on all three as well. WCAG 2.x AA,
+/// computed — all gated text renders at caption/micro sizes, so text pairs must clear 4.5:1;
+/// the focus ring is non-text (1.4.11) and must clear 3:1. Disabled text is exempt by the
+/// standard itself and is deliberately absent.
+/// </summary>
+static List<string> EvaluateContrast(string label, Dictionary<string, string> colors)
+{
+    var pairs = new (string Fg, string Bg, double Minimum)[]
+    {
+        ("Color.Text.Primary", "Color.Background.Canvas", 4.5),
+        ("Color.Text.Primary", "Color.Background.Surface", 4.5),
+        ("Color.Text.Primary", "Color.Background.SurfaceSunken", 4.5),
+        ("Color.Text.Secondary", "Color.Background.Surface", 4.5),
+        ("Color.Text.Secondary", "Color.Background.Canvas", 4.5),
+        ("Color.Text.Secondary", "Color.Background.SurfaceSunken", 4.5),
+        ("Color.Text.Tertiary", "Color.Background.Surface", 4.5),
+        ("Color.Text.Tertiary", "Color.Background.Canvas", 4.5),
+        ("Color.Text.Tertiary", "Color.Background.SurfaceSunken", 4.5),
+        ("Color.Text.OnAccent", "Color.Accent.Default", 4.5),
+        ("Color.Text.Primary", "Color.State.Hover", 4.5),
+        ("Color.Text.Primary", "Color.State.Selected", 4.5),
+        ("Color.Text.Primary", "Color.State.ReadOnly", 4.5),
+        ("Color.Status.Success", "Color.Status.SuccessSubtle", 4.5),
+        ("Color.Status.Warning", "Color.Status.WarningSubtle", 4.5),
+        ("Color.Status.Error", "Color.Status.ErrorSubtle", 4.5),
+        ("Color.Status.Info", "Color.Status.InfoSubtle", 4.5),
+        ("Color.Status.Neutral", "Color.Status.NeutralSubtle", 4.5),
+        ("Color.Status.Canceled", "Color.Status.CanceledSubtle", 4.5),
+        ("Color.Status.Offline", "Color.Status.OfflineSubtle", 4.5),
+        ("Color.Accent.Default", "Color.Accent.Subtle", 4.5),
+        ("Color.Border.Focus", "Color.Background.Canvas", 3.0),
+        ("Color.Border.Focus", "Color.Background.Surface", 3.0)
+    };
+
+    var failures = new List<string>();
+    foreach (var (fg, bg, minimum) in pairs)
+    {
+        if (!colors.TryGetValue(fg, out var fgHex) || !colors.TryGetValue(bg, out var bgHex))
+        {
+            failures.Add($"{label}: token missing for pair {fg} on {bg}");
+            continue;
+        }
+
+        var ratio = ContrastRatio(fgHex, bgHex);
+        if (ratio < minimum)
+        {
+            failures.Add($"{label}: {fg} ({fgHex}) on {bg} ({bgHex}) = {ratio:F2}:1 < {minimum:F1}:1");
+        }
+    }
+
+    return failures;
+}
+
+static Dictionary<string, string> ExtractColors(string path)
+{
+    var colors = new Dictionary<string, string>(StringComparer.Ordinal);
+    var pattern = new System.Text.RegularExpressions.Regex(
+        "<Color x:Key=\"([^\"]+)\">(#[0-9A-Fa-f]{6,8})</Color>");
+    foreach (System.Text.RegularExpressions.Match match in pattern.Matches(File.ReadAllText(path)))
+    {
+        colors[match.Groups[1].Value] = match.Groups[2].Value;
+    }
+
+    return colors;
+}
+
+static double ContrastRatio(string fgHex, string bgHex)
+{
+    var lighter = Math.Max(RelativeLuminance(fgHex), RelativeLuminance(bgHex));
+    var darker = Math.Min(RelativeLuminance(fgHex), RelativeLuminance(bgHex));
+    return (lighter + 0.05) / (darker + 0.05);
+}
+
+static double RelativeLuminance(string hex)
+{
+    // #RRGGBB or #AARRGGBB; alpha (if any) is ignored because the gate pairs are opaque fills.
+    var digits = hex.TrimStart('#');
+    var offset = digits.Length == 8 ? 2 : 0;
+    var r = Channel(Convert.ToInt32(digits.Substring(offset, 2), 16));
+    var g = Channel(Convert.ToInt32(digits.Substring(offset + 2, 2), 16));
+    var b = Channel(Convert.ToInt32(digits.Substring(offset + 4, 2), 16));
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+
+    static double Channel(int value)
+    {
+        var c = value / 255.0;
+        return c <= 0.04045 ? c / 12.92 : Math.Pow((c + 0.055) / 1.055, 2.4);
+    }
 }
 
 // =================================================================================================

@@ -30,9 +30,9 @@
     <!-- ===== Text ===== -->
     <Color x:Key="Color.Text.Primary">#E8EAED</Color>
     <Color x:Key="Color.Text.Secondary">#A8AEB8</Color>
-    <Color x:Key="Color.Text.Tertiary">#757C88</Color>
+    <Color x:Key="Color.Text.Tertiary">#8A93A1</Color>
     <Color x:Key="Color.Text.Disabled">#4E545E</Color>
-    <Color x:Key="Color.Text.OnAccent">#FFFFFF</Color>
+    <Color x:Key="Color.Text.OnAccent">#10141B</Color>
 
     <!-- ===== Accent ===== -->
     <Color x:Key="Color.Accent.Default">#4C8DFF</Color>
@@ -51,6 +51,12 @@
     <Color x:Key="Color.Status.InfoSubtle">#16202D</Color>
     <Color x:Key="Color.Status.Neutral">#8B949E</Color>
     <Color x:Key="Color.Status.NeutralSubtle">#1F232A</Color>
+    <!-- Canceled: deliberate operator intent. Lifted violet for dark surfaces. -->
+    <Color x:Key="Color.Status.Canceled">#A99BE0</Color>
+    <Color x:Key="Color.Status.CanceledSubtle">#221E33</Color>
+    <!-- Offline: gateway unreachable, calmer than error. -->
+    <Color x:Key="Color.Status.Offline">#5AC8C8</Color>
+    <Color x:Key="Color.Status.OfflineSubtle">#122626</Color>
 
     <!-- ===== State ===== -->
     <Color x:Key="Color.State.Disabled">#232830</Color>
@@ -90,6 +96,10 @@
     <SolidColorBrush x:Key="Brush.Status.InfoSubtle" Color="{StaticResource Color.Status.InfoSubtle}" />
     <SolidColorBrush x:Key="Brush.Status.Neutral" Color="{StaticResource Color.Status.Neutral}" />
     <SolidColorBrush x:Key="Brush.Status.NeutralSubtle" Color="{StaticResource Color.Status.NeutralSubtle}" />
+    <SolidColorBrush x:Key="Brush.Status.Canceled" Color="{StaticResource Color.Status.Canceled}" />
+    <SolidColorBrush x:Key="Brush.Status.CanceledSubtle" Color="{StaticResource Color.Status.CanceledSubtle}" />
+    <SolidColorBrush x:Key="Brush.Status.Offline" Color="{StaticResource Color.Status.Offline}" />
+    <SolidColorBrush x:Key="Brush.Status.OfflineSubtle" Color="{StaticResource Color.Status.OfflineSubtle}" />
 
     <SolidColorBrush x:Key="Brush.State.Disabled" Color="{StaticResource Color.State.Disabled}" />
     <SolidColorBrush x:Key="Brush.State.Hover" Color="{StaticResource Color.State.Hover}" />

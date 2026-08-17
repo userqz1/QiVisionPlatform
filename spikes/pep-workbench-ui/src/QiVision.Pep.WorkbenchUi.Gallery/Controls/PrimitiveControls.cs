@@ -12,7 +12,13 @@ public enum BadgeTone
     Success,
     Warning,
     Error,
-    Info
+    Info,
+
+    /// <summary>Deliberate operator intent — neither a warning nor an error.</summary>
+    Canceled,
+
+    /// <summary>The gateway/backend is unreachable; the data on screen may be stale, not wrong.</summary>
+    Offline
 }
 
 /// <summary>
@@ -36,11 +42,23 @@ public sealed class StatusBadge : Control
 
     public static readonly DependencyProperty ToneProperty =
         DependencyProperty.Register(nameof(Tone), typeof(BadgeTone), typeof(StatusBadge),
-            new PropertyMetadata(BadgeTone.Neutral));
+            new PropertyMetadata(BadgeTone.Neutral, OnGlyphInputsChanged));
 
     public static readonly DependencyProperty GlyphProperty =
         DependencyProperty.Register(nameof(Glyph), typeof(string), typeof(StatusBadge),
-            new PropertyMetadata(null));
+            new PropertyMetadata(null, OnGlyphInputsChanged));
+
+    /// <summary>
+    /// The glyph the template actually renders: the explicit <see cref="Glyph"/> when the caller set
+    /// one, otherwise a per-tone default shape. The fallback exists so that state is never encoded by
+    /// colour alone — the shape channel survives grayscale rendering and every common form of
+    /// colour-vision deficiency.
+    /// </summary>
+    private static readonly DependencyPropertyKey EffectiveGlyphPropertyKey =
+        DependencyProperty.RegisterReadOnly(nameof(EffectiveGlyph), typeof(string), typeof(StatusBadge),
+            new PropertyMetadata("●"));
+
+    public static readonly DependencyProperty EffectiveGlyphProperty = EffectiveGlyphPropertyKey.DependencyProperty;
 
     public string Text
     {
@@ -59,6 +77,27 @@ public sealed class StatusBadge : Control
         get => (string?)GetValue(GlyphProperty);
         set => SetValue(GlyphProperty, value);
     }
+
+    public string EffectiveGlyph => (string)GetValue(EffectiveGlyphProperty);
+
+    private static void OnGlyphInputsChanged(DependencyObject sender, DependencyPropertyChangedEventArgs args)
+    {
+        var badge = (StatusBadge)sender;
+        badge.SetValue(EffectiveGlyphPropertyKey, badge.Glyph ?? DefaultGlyph(badge.Tone));
+    }
+
+    /// <summary>One shape per tone family. Text glyphs, not an icon font, so they render everywhere.</summary>
+    internal static string DefaultGlyph(BadgeTone tone) => tone switch
+    {
+        BadgeTone.Success => "✓",
+        BadgeTone.Warning => "▲",
+        BadgeTone.Error => "✕",
+        BadgeTone.Info => "ℹ",
+        BadgeTone.Accent => "◆",
+        BadgeTone.Canceled => "⊘",
+        BadgeTone.Offline => "⏻",
+        _ => "●"
+    };
 }
 
 /// <summary>Card / Section container with an optional header, description and action slot.</summary>

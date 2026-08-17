@@ -28,6 +28,7 @@
 
                     <controls:Card Header="最近产品" Description="来自 docs/pep/examples 的只读夹具；不读写真实仓库。">
                         <ListBox Style="{StaticResource List.Virtualized}"
+                                 controls:KeyboardAudit.IsRequired="True"
                                  ItemsSource="{Binding RecentProducts}"
                                  ItemTemplate="{StaticResource Template.ProductRow}"
                                  MaxHeight="220" />
@@ -46,12 +47,15 @@
                 <controls:Card.HeaderActions>
                     <StackPanel Orientation="Horizontal">
                         <controls:SearchBox Width="260" Text="{Binding Filter, Mode=TwoWay}"
+                                            controls:KeyboardAudit.IsRequired="True"
                                             Placeholder="按 product_id 或名称筛选…" />
                         <Button Style="{StaticResource Button.Default}" Margin="8,0,0,0"
+                                controls:KeyboardAudit.IsRequired="True"
                                 Content="搜索" Command="{Binding SearchCommand}" />
                     </StackPanel>
                 </controls:Card.HeaderActions>
                 <ListBox Style="{StaticResource List.Virtualized}"
+                         controls:KeyboardAudit.IsRequired="True"
                          ItemsSource="{Binding Products}"
                          ItemTemplate="{StaticResource Template.ProductRow}" />
             </controls:Card>
@@ -142,13 +146,17 @@
                             Margin="{DynamicResource Thickness.Stack.300}">
                         <StackPanel Orientation="Horizontal">
                             <Button Style="{StaticResource Button.Default}" Content="校验"
+                                    controls:KeyboardAudit.IsRequired="True"
                                     Command="{Binding ValidateCommand}" AutomationProperties.Name="校验定义" />
                             <Button Style="{StaticResource Button.Default}" Content="求解" Margin="8,0,0,0"
+                                    controls:KeyboardAudit.IsRequired="True"
                                     Command="{Binding ResolveCommand}" AutomationProperties.Name="求解定义" />
                             <Button Style="{StaticResource Button.Primary}" Content="条件保存" Margin="8,0,0,0"
+                                    controls:KeyboardAudit.IsRequired="True"
                                     Command="{Binding SaveCommand}" AutomationProperties.Name="按源修订条件保存" />
                             <Rectangle Width="1" Margin="12,2,12,2" Fill="{DynamicResource Brush.Border.Default}" />
                             <ToggleButton Style="{StaticResource ToggleButton.Segment}" Content="只读模式"
+                                          controls:KeyboardAudit.IsRequired="True"
                                           IsChecked="{Binding IsReadOnly, Mode=TwoWay}"
                                           AutomationProperties.Name="切换只读修饰" />
                             <TextBlock Style="{StaticResource Text.Caption}" VerticalAlignment="Center" Margin="14,0,0,0"
@@ -161,9 +169,11 @@
                                    Description="1000 项目录，UI 与数据双重虚拟化；requires 闭包成员标注为自动引入，不是冲突。">
                         <controls:Card.HeaderActions>
                             <controls:SearchBox Width="240" Text="{Binding CapabilityFilter, Mode=TwoWay}"
+                                                controls:KeyboardAudit.IsRequired="True"
                                                 Placeholder="筛选 capability_id…" />
                         </controls:Card.HeaderActions>
                         <ListBox Style="{StaticResource List.Virtualized}"
+                                 controls:KeyboardAudit.IsRequired="True"
                                  ItemsSource="{Binding FilteredCapabilities}"
                                  ItemTemplate="{StaticResource Template.CapabilitySelection}"
                                  IsEnabled="{Binding IsReadOnly, Converter={StaticResource InvertBool}}"
@@ -198,6 +208,7 @@
                         <TextBlock Style="{StaticResource Text.Code}" VerticalAlignment="Center"
                                    Text="{Binding PlatformReleaseId}" Margin="0,0,12,0" />
                         <controls:SearchBox Width="240" Text="{Binding Filter, Mode=TwoWay}"
+                                            controls:KeyboardAudit.IsRequired="True"
                                             Placeholder="筛选 capability_id…" />
                     </StackPanel>
                 </controls:Card.HeaderActions>
@@ -209,6 +220,7 @@
                     <TextBlock Grid.Row="0" Style="{StaticResource Text.Caption}" Margin="0,0,0,8"
                                Text="{Binding FilteredCount, StringFormat=匹配 {0} 项（虚拟化列表，滚动不构造全部行）}" />
                     <ListBox Grid.Row="1" Style="{StaticResource List.Virtualized}"
+                             controls:KeyboardAudit.IsRequired="True"
                              ItemsSource="{Binding FilteredCapabilities}"
                              ItemTemplate="{StaticResource Template.CapabilityRow}"
                              SelectedItem="{Binding Selected, Mode=TwoWay}"
@@ -232,6 +244,7 @@
                 <controls:Card Grid.Column="0" Header="CapabilityDependencyTree" Margin="0,0,7,0"
                                Description="requires 闭包自动引入的能力标注为闭包成员——不是冲突。">
                     <TreeView Style="{StaticResource Tree.Virtualized}"
+                              controls:KeyboardAudit.IsRequired="True"
                               ItemsSource="{Binding Closure}"
                               ItemTemplate="{StaticResource Template.CapabilityTree}"
                               AutomationProperties.Name="能力依赖树" />
@@ -273,6 +286,7 @@
                         </Grid.ColumnDefinitions>
                         <StackPanel Grid.Column="0" Orientation="Horizontal">
                             <Button Style="{StaticResource Button.Primary}" Content="发起派生 (Mock)"
+                                    controls:KeyboardAudit.IsRequired="True"
                                     Command="{Binding StartCommand}" AutomationProperties.Name="发起派生" />
                             <Button Style="{StaticResource Button.Danger}" Content="取消派生" Margin="8,0,0,0"
                                     Command="{Binding CancelCommand}" AutomationProperties.Name="请求取消派生"
@@ -305,6 +319,7 @@
                     <controls:Card Grid.Column="0" Header="LogViewer" Margin="0,0,7,0"
                                    Description="事件按 after_sequence 续读、按 event_id 去重；进度只作展示。">
                         <ListBox Style="{StaticResource Log.Virtualized}"
+                                 controls:KeyboardAudit.IsRequired="True"
                                  ItemsSource="{Binding Log}"
                                  ItemTemplate="{StaticResource Template.LogLine}"
                                  AutomationProperties.Name="流水线日志" />
@@ -325,7 +340,7 @@
          Packaging / Publishing
          =================================================================================== -->
     <DataTemplate DataType="{x:Type vm:PackagingViewModel}">
-        <controls:SurfaceStateHost Status="{Binding Status}">
+        <controls:SurfaceStateHost Status="{Binding Status}" controls:KeyboardAudit.DeclaresNoActions="True">
             <controls:Card Header="Manifest 预览与签名状态"
                            Description="预览不发布、不重新签名；发布是与派生分离的显式动作。">
                 <StackPanel>
@@ -343,7 +358,7 @@
          Release Center
          =================================================================================== -->
     <DataTemplate DataType="{x:Type vm:ReleaseCenterViewModel}">
-        <controls:SurfaceStateHost Status="{Binding Status}">
+        <controls:SurfaceStateHost Status="{Binding Status}" controls:KeyboardAudit.DeclaresNoActions="True">
             <controls:Card Header="ReleaseBindingCard" Description="release_key → candidate + distribution + publication 的一次可见绑定。">
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
                     <ItemsControl ItemsSource="{Binding Distributions}"
@@ -368,9 +383,11 @@
                                Description="GAP-UI-05：已批准的 Application 投影没有“按定位符反查 Record”的查询，本页按 UI 所需形状构建。">
                     <StackPanel Orientation="Horizontal">
                         <TextBox Style="{StaticResource TextField.Code}" Width="520"
+                                 controls:KeyboardAudit.IsRequired="True"
                                  Text="{Binding Locator, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                  AutomationProperties.Name="Manifest 定位符" />
                         <Button Style="{StaticResource Button.Primary}" Content="反查" Margin="8,0,0,0"
+                                controls:KeyboardAudit.IsRequired="True"
                                 Command="{Binding LookupCommand}" />
                     </StackPanel>
                 </controls:Card>
@@ -402,6 +419,7 @@
                     <controls:Card Grid.Column="1" Header="输出与哈希" Margin="7,0,0,0"
                                    Description="Build Record 不出厂；Manifest 只携带内部定位符。">
                         <ListBox Style="{StaticResource List.Virtualized}"
+                                 controls:KeyboardAudit.IsRequired="True"
                                  ItemsSource="{Binding Outputs}"
                                  ItemTemplate="{StaticResource Template.BuildOutput}" />
                     </controls:Card>
@@ -428,7 +446,7 @@
                                             <TextBlock Style="{StaticResource Text.Caption}"
                                                        Text="（此处为该状态下的正常内容区；Failed / Loading / Empty 状态下不显示。）" />
                                             <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
-                                                <Button Style="{StaticResource Button.Default}" Content="示例动作" />
+                                                <Button Style="{StaticResource Button.Default}" Content="示例动作" controls:KeyboardAudit.IsRequired="True" />
                                                 <Button Style="{StaticResource Button.Subtle}" Content="次要动作" Margin="8,0,0,0" />
                                             </StackPanel>
                                         </StackPanel>
@@ -458,6 +476,7 @@
                         <controls:Card Header="Button / IconButton / SplitButton">
                             <WrapPanel>
                                 <Button Style="{StaticResource Button.Primary}" Content="主要" Margin="0,0,8,8"
+                                        controls:KeyboardAudit.IsRequired="True"
                                         IsEnabled="{Binding DemoDisabled, Converter={StaticResource InvertBool}}" />
                                 <Button Style="{StaticResource Button.Default}" Content="默认" Margin="0,0,8,8"
                                         IsEnabled="{Binding DemoDisabled, Converter={StaticResource InvertBool}}" />
@@ -473,6 +492,7 @@
                         <controls:Card Header="TextField / NumberField / EnumSelector / SearchBox">
                             <StackPanel>
                                 <TextBox Style="{StaticResource TextField}" Margin="{DynamicResource Thickness.Stack.200}"
+                                         controls:KeyboardAudit.IsRequired="True"
                                          Text="{Binding TextFieldValue, Mode=TwoWay}"
                                          IsReadOnly="{Binding DemoReadOnly}"
                                          IsEnabled="{Binding DemoDisabled, Converter={StaticResource InvertBool}}"
@@ -483,16 +503,19 @@
                                          IsEnabled="{Binding DemoDisabled, Converter={StaticResource InvertBool}}"
                                          AutomationProperties.Name="数值字段" />
                                 <ComboBox Style="{StaticResource EnumSelector}" Margin="{DynamicResource Thickness.Stack.200}"
+                                          controls:KeyboardAudit.IsRequired="True"
                                           ItemsSource="{Binding TargetOptions}"
                                           SelectedItem="{Binding SelectedEnumValue, Mode=TwoWay}"
                                           IsEnabled="{Binding DemoDisabled, Converter={StaticResource InvertBool}}"
                                           AutomationProperties.Name="目标平台选择" />
                                 <controls:SearchBox Text="{Binding SearchText, Mode=TwoWay}"
+                                                    controls:KeyboardAudit.IsRequired="True"
                                                     Placeholder="SearchBox：筛选 1000 项列表…" />
                             </StackPanel>
                         </controls:Card>
 
-                        <controls:Card Header="StatusBadge">
+                        <controls:Card Header="StatusBadge — 完整状态词汇"
+                                       Description="每个色调都自带形状默认值：状态从不只靠颜色编码。Canceled 是操作者意图，Offline 是网关不可达——都不与 Warning/Error 混用。">
                             <WrapPanel>
                                 <controls:StatusBadge Text="Neutral" Tone="Neutral" Margin="0,0,6,6" />
                                 <controls:StatusBadge Text="Accent" Tone="Accent" Margin="0,0,6,6" />
@@ -500,6 +523,10 @@
                                 <controls:StatusBadge Text="Warning" Tone="Warning" Margin="0,0,6,6" />
                                 <controls:StatusBadge Text="Error" Tone="Error" Margin="0,0,6,6" />
                                 <controls:StatusBadge Text="Info" Tone="Info" Margin="0,0,6,6" />
+                                <controls:StatusBadge Text="Canceled" Tone="Canceled" Margin="0,0,6,6"
+                                                      ToolTip="操作者明确取消：不是警告也不是错误。" />
+                                <controls:StatusBadge Text="Offline" Tone="Offline" Margin="0,0,6,6"
+                                                      ToolTip="网关不可达：屏上数据可能过时，但不是错误数据。" />
                             </WrapPanel>
                         </controls:Card>
 
@@ -508,11 +535,14 @@
                             <StackPanel>
                                 <StackPanel Orientation="Horizontal" Margin="{DynamicResource Thickness.Stack.200}">
                                     <ToggleButton Style="{StaticResource ToggleButton.Segment}" Content="只读"
+                                                  controls:KeyboardAudit.IsRequired="True"
                                                   IsChecked="{Binding DemoReadOnly, Mode=TwoWay}" />
                                     <ToggleButton Style="{StaticResource ToggleButton.Segment}" Content="禁用" Margin="8,0,0,0"
+                                                  controls:KeyboardAudit.IsRequired="True"
                                                   IsChecked="{Binding DemoDisabled, Mode=TwoWay}" />
                                 </StackPanel>
                                 <Button Style="{StaticResource Button.Default}" HorizontalAlignment="Left"
+                                        controls:KeyboardAudit.IsRequired="True"
                                         Content="运行 3 秒长任务（UI 不应卡住）"
                                         Command="{Binding SlowOperationCommand}" />
                             </StackPanel>
@@ -533,6 +563,7 @@
                                        Text="{Binding FilteredCount, StringFormat=匹配 {0} 行}" />
                         </controls:Card.HeaderActions>
                         <DataGrid Style="{StaticResource DataGrid.Virtualized}"
+                                  controls:KeyboardAudit.IsRequired="True"
                                   ItemsSource="{Binding FilteredLargeList}"
                                   AutomationProperties.Name="能力数据网格">
                             <DataGrid.Columns>

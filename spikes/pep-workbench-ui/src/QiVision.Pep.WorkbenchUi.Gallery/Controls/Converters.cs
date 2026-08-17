@@ -103,7 +103,9 @@ public sealed class ToneConverter : IValueConverter
             PipelineStageOutcome.Passed => BadgeTone.Success,
             PipelineStageOutcome.Running => BadgeTone.Accent,
             PipelineStageOutcome.Failed => BadgeTone.Error,
-            PipelineStageOutcome.Canceled => BadgeTone.Warning,
+            // Canceled is deliberate operator intent, not a degraded warning: it has its own status
+            // family so a timeline never confuses "I stopped this" with "something needs attention".
+            PipelineStageOutcome.Canceled => BadgeTone.Canceled,
             PipelineStageOutcome.Skipped => BadgeTone.Warning,
             _ => BadgeTone.Neutral
         },
@@ -166,6 +168,8 @@ public sealed class ToneToBrushConverter : IValueConverter
             BadgeTone.Error => wantsBackground ? "Brush.Status.ErrorSubtle" : "Brush.Status.Error",
             BadgeTone.Info => wantsBackground ? "Brush.Status.InfoSubtle" : "Brush.Status.Info",
             BadgeTone.Accent => wantsBackground ? "Brush.Accent.Subtle" : "Brush.Accent.Default",
+            BadgeTone.Canceled => wantsBackground ? "Brush.Status.CanceledSubtle" : "Brush.Status.Canceled",
+            BadgeTone.Offline => wantsBackground ? "Brush.Status.OfflineSubtle" : "Brush.Status.Offline",
             _ => wantsBackground ? "Brush.Status.NeutralSubtle" : "Brush.Status.Neutral"
         };
 
@@ -217,6 +221,21 @@ public sealed class StageGlyphConverter : IValueConverter
             PipelineStageOutcome.NotApplicable => "○",
             _ => "○"
         };
+
+    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) =>
+        throw new NotSupportedException("One-way only.");
+}
+
+/// <summary>
+/// Maps a navigation entry's alternation index to its visible shortcut hint ("Ctrl+1" … "Ctrl+9").
+/// A shortcut a user cannot discover does not exist: the tooltip alone is not discovery, so the
+/// hint is rendered directly in the expanded rail. Entries beyond nine get no hint — the window's
+/// InputBindings stop at Ctrl+9 and inventing "Ctrl+10" would advertise a dead chord.
+/// </summary>
+public sealed class NavShortcutConverter : IValueConverter
+{
+    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture) =>
+        value is int index and >= 0 and < 9 ? $"Ctrl+{index + 1}" : string.Empty;
 
     public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) =>
         throw new NotSupportedException("One-way only.");
