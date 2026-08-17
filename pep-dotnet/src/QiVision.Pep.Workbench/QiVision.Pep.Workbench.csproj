@@ -1,0 +1,37 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    QiVision PEP Workbench — the production GUI of the PEP mother product (DR-PEP-009 / PEP4-C).
+
+    Dependency discipline (WI-PEP4-START-CLOSURE-001 §4):
+      * The ONLY project reference is QiVision.Pep.Application: the sole production composition
+        root. Contracts and Domain types arrive transitively through its public surface.
+      * No reference to QiVision.Pep.Storage, Resolver, Validator, Pipeline, Package, Publish,
+        Catalog, Provenance, Materializer, MockBuildExecutor, Conformance — and none to spikes/**.
+        The conformance suite asserts this against the compiled assembly's reference metadata.
+      * Not referenced by QiVisionPlatform.sln (the root solution is Integrator-owned).
+        Build directly: dotnet build pep-dotnet/src/QiVision.Pep.Workbench/QiVision.Pep.Workbench.csproj
+  -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>$(QiVisionWindowsDevelopmentTargetFramework)</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <RootNamespace>QiVision.Pep.Workbench</RootNamespace>
+    <AssemblyName>QiVision.Pep.Workbench</AssemblyName>
+    <PlatformTarget>x64</PlatformTarget>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\QiVision.Pep.Application\QiVision.Pep.Application.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!--
+      The conformance suite drives internal test seams (the pipeline event cursor and the
+      single-event apply entry point) so it can exercise the event protocol deterministically
+      instead of racing the poll loop. Nothing else is exposed.
+    -->
+    <InternalsVisibleTo Include="QiVision.Pep.Workbench.Conformance" />
+  </ItemGroup>
+
+</Project>

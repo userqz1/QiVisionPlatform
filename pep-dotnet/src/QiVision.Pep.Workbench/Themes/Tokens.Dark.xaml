@@ -1,0 +1,116 @@
+<!--
+    Dark colour tokens for the production Workbench.
+
+    THIS FILE AND Tokens.Light.xaml ARE THE ONLY PLACES A COLOUR LITERAL MAY APPEAR. Every other
+    XAML file references these keys through DynamicResource, which is also what makes live theme
+    switching work: swapping this dictionary re-resolves every consumer.
+
+    The two theme files MUST declare an identical key set; the conformance suite asserts it so a key
+    added here and forgotten there fails the gate rather than throwing when a user toggles.
+
+    Naming: Color.<role>.<variant> for raw colours, Brush.<role>.<variant> for the brush a control
+    binds to. Controls bind to brushes only.
+
+    Visual style is a CANDIDATE, not frozen.
+-->
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!-- ===== Backgrounds ===== -->
+    <Color x:Key="Color.Background.Canvas">#14161A</Color>
+    <Color x:Key="Color.Background.Surface">#1B1E24</Color>
+    <Color x:Key="Color.Background.SurfaceRaised">#22262E</Color>
+    <Color x:Key="Color.Background.SurfaceSunken">#101216</Color>
+    <Color x:Key="Color.Background.Overlay">#0A0B0D</Color>
+
+    <!-- ===== Borders ===== -->
+    <Color x:Key="Color.Border.Default">#2E333C</Color>
+    <Color x:Key="Color.Border.Strong">#3D444F</Color>
+    <Color x:Key="Color.Border.Focus">#7AB4FF</Color>
+
+    <!-- ===== Text ===== -->
+    <Color x:Key="Color.Text.Primary">#E8EAED</Color>
+    <Color x:Key="Color.Text.Secondary">#A8AEB8</Color>
+    <Color x:Key="Color.Text.Tertiary">#8A93A1</Color>
+    <Color x:Key="Color.Text.Disabled">#4E545E</Color>
+    <Color x:Key="Color.Text.OnAccent">#10141B</Color>
+
+    <!-- ===== Accent ===== -->
+    <Color x:Key="Color.Accent.Default">#4C8DFF</Color>
+    <Color x:Key="Color.Accent.Hover">#6BA0FF</Color>
+    <Color x:Key="Color.Accent.Pressed">#3A79E0</Color>
+    <Color x:Key="Color.Accent.Subtle">#1E2A3D</Color>
+
+    <!-- ===== Status ===== -->
+    <Color x:Key="Color.Status.Success">#3FB950</Color>
+    <Color x:Key="Color.Status.SuccessSubtle">#14251A</Color>
+    <Color x:Key="Color.Status.Warning">#D29922</Color>
+    <Color x:Key="Color.Status.WarningSubtle">#2A2113</Color>
+    <Color x:Key="Color.Status.Error">#F85149</Color>
+    <Color x:Key="Color.Status.ErrorSubtle">#2D1618</Color>
+    <Color x:Key="Color.Status.Info">#58A6FF</Color>
+    <Color x:Key="Color.Status.InfoSubtle">#16202D</Color>
+    <Color x:Key="Color.Status.Neutral">#8B949E</Color>
+    <Color x:Key="Color.Status.NeutralSubtle">#1F232A</Color>
+    <!-- Canceled: deliberate operator intent. Lifted violet for dark surfaces. -->
+    <Color x:Key="Color.Status.Canceled">#A99BE0</Color>
+    <Color x:Key="Color.Status.CanceledSubtle">#221E33</Color>
+    <!-- Offline: host unreachable, calmer than error. -->
+    <Color x:Key="Color.Status.Offline">#5AC8C8</Color>
+    <Color x:Key="Color.Status.OfflineSubtle">#122626</Color>
+
+    <!-- ===== State ===== -->
+    <Color x:Key="Color.State.Disabled">#232830</Color>
+    <Color x:Key="Color.State.Hover">#262B34</Color>
+    <Color x:Key="Color.State.Selected">#1E2A3D</Color>
+    <Color x:Key="Color.State.ReadOnly">#1A1D23</Color>
+
+    <!-- ===== Brushes ===== -->
+    <SolidColorBrush x:Key="Brush.Background.Canvas" Color="{StaticResource Color.Background.Canvas}" />
+    <SolidColorBrush x:Key="Brush.Background.Surface" Color="{StaticResource Color.Background.Surface}" />
+    <SolidColorBrush x:Key="Brush.Background.SurfaceRaised" Color="{StaticResource Color.Background.SurfaceRaised}" />
+    <SolidColorBrush x:Key="Brush.Background.SurfaceSunken" Color="{StaticResource Color.Background.SurfaceSunken}" />
+    <SolidColorBrush x:Key="Brush.Background.Overlay" Color="{StaticResource Color.Background.Overlay}" Opacity="0.6" />
+
+    <SolidColorBrush x:Key="Brush.Border.Default" Color="{StaticResource Color.Border.Default}" />
+    <SolidColorBrush x:Key="Brush.Border.Strong" Color="{StaticResource Color.Border.Strong}" />
+    <SolidColorBrush x:Key="Brush.Border.Focus" Color="{StaticResource Color.Border.Focus}" />
+
+    <SolidColorBrush x:Key="Brush.Text.Primary" Color="{StaticResource Color.Text.Primary}" />
+    <SolidColorBrush x:Key="Brush.Text.Secondary" Color="{StaticResource Color.Text.Secondary}" />
+    <SolidColorBrush x:Key="Brush.Text.Tertiary" Color="{StaticResource Color.Text.Tertiary}" />
+    <SolidColorBrush x:Key="Brush.Text.Disabled" Color="{StaticResource Color.Text.Disabled}" />
+    <SolidColorBrush x:Key="Brush.Text.OnAccent" Color="{StaticResource Color.Text.OnAccent}" />
+
+    <SolidColorBrush x:Key="Brush.Accent.Default" Color="{StaticResource Color.Accent.Default}" />
+    <SolidColorBrush x:Key="Brush.Accent.Hover" Color="{StaticResource Color.Accent.Hover}" />
+    <SolidColorBrush x:Key="Brush.Accent.Pressed" Color="{StaticResource Color.Accent.Pressed}" />
+    <SolidColorBrush x:Key="Brush.Accent.Subtle" Color="{StaticResource Color.Accent.Subtle}" />
+
+    <SolidColorBrush x:Key="Brush.Status.Success" Color="{StaticResource Color.Status.Success}" />
+    <SolidColorBrush x:Key="Brush.Status.SuccessSubtle" Color="{StaticResource Color.Status.SuccessSubtle}" />
+    <SolidColorBrush x:Key="Brush.Status.Warning" Color="{StaticResource Color.Status.Warning}" />
+    <SolidColorBrush x:Key="Brush.Status.WarningSubtle" Color="{StaticResource Color.Status.WarningSubtle}" />
+    <SolidColorBrush x:Key="Brush.Status.Error" Color="{StaticResource Color.Status.Error}" />
+    <SolidColorBrush x:Key="Brush.Status.ErrorSubtle" Color="{StaticResource Color.Status.ErrorSubtle}" />
+    <SolidColorBrush x:Key="Brush.Status.Info" Color="{StaticResource Color.Status.Info}" />
+    <SolidColorBrush x:Key="Brush.Status.InfoSubtle" Color="{StaticResource Color.Status.InfoSubtle}" />
+    <SolidColorBrush x:Key="Brush.Status.Neutral" Color="{StaticResource Color.Status.Neutral}" />
+    <SolidColorBrush x:Key="Brush.Status.NeutralSubtle" Color="{StaticResource Color.Status.NeutralSubtle}" />
+    <SolidColorBrush x:Key="Brush.Status.Canceled" Color="{StaticResource Color.Status.Canceled}" />
+    <SolidColorBrush x:Key="Brush.Status.CanceledSubtle" Color="{StaticResource Color.Status.CanceledSubtle}" />
+    <SolidColorBrush x:Key="Brush.Status.Offline" Color="{StaticResource Color.Status.Offline}" />
+    <SolidColorBrush x:Key="Brush.Status.OfflineSubtle" Color="{StaticResource Color.Status.OfflineSubtle}" />
+
+    <SolidColorBrush x:Key="Brush.State.Disabled" Color="{StaticResource Color.State.Disabled}" />
+    <SolidColorBrush x:Key="Brush.State.Hover" Color="{StaticResource Color.State.Hover}" />
+    <SolidColorBrush x:Key="Brush.State.Selected" Color="{StaticResource Color.State.Selected}" />
+    <SolidColorBrush x:Key="Brush.State.ReadOnly" Color="{StaticResource Color.State.ReadOnly}" />
+
+    <!-- Elevation is a theme concern: a dark surface needs a darker, tighter shadow than a light one. -->
+    <DropShadowEffect x:Key="Effect.Elevation.Card" BlurRadius="12" ShadowDepth="2"
+                      Direction="270" Opacity="0.45" Color="#000000" />
+    <DropShadowEffect x:Key="Effect.Elevation.Dialog" BlurRadius="28" ShadowDepth="6"
+                      Direction="270" Opacity="0.6" Color="#000000" />
+
+</ResourceDictionary>
