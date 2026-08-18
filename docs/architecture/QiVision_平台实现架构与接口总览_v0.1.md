@@ -20,47 +20,57 @@ QiVision不是一个把UI、算法、相机和数据库编译进同一进程的�
 - **Platform SDK客户端**：C++/.NET/Python客户应用，经同一Platform Protocol访问Runtime；
 - **Viewer3D.Core**：宿主中立的原生渲染核心，WPF只负责承载，不绘制百万点点云。
 
-```mermaid
-flowchart LR
-    subgraph ENG["Windows工程机"]
-        STUDIO["Studio<br/>WPF Shell · Node Editor · Viewer Host"]
-        CLIENT["Platform Client"]
-        V3D["Viewer3D.Core"]
-        STUDIO --> CLIENT
-        STUDIO --> V3D
-    end
+```plantuml
+@startuml
+' UML 2.0 deployment diagram
+title 1. 总体结论
+skinparam shadowing false
+skinparam componentStyle uml2
+left to right direction
+node "Windows工程机" as ENG {
+  component "Studio\nWPF Shell · Node Editor · Viewer Host" as STUDIO
+  component "Platform Client" as CLIENT
+  component "Viewer3D.Core" as V3D
+  STUDIO --> CLIENT
+  STUDIO --> V3D
+}
 
-    subgraph PROD["Windows或Linux生产机"]
-        HOST["Runtime Host"]
-        PROTO["Protocol Server"]
-        GATEWAY["Operator Gateway"]
-        APP["Application Services"]
-        WF["Workflow Engine"]
-        BUFFER["Buffer Service"]
-        PREVIEW["Preview Service"]
-        DEVICE["Device Service"]
-        PLUGIN["Plugin Host Manager"]
-        STORE["RunRecord · Artifact · Recording"]
-        HOST --> PROTO
-        HOST --> GATEWAY
-        HOST --> APP
-        PROTO --> APP
-        GATEWAY --> APP
-        APP --> WF
-        WF -.->|运行事实| APP
-        WF --> BUFFER
-        WF --> DEVICE
-        WF --> PLUGIN
-        APP --> STORE
-        WF -.->|只发布事实| PREVIEW
-    end
+node "Windows或Linux生产机" as PROD {
+  component "Runtime Host" as HOST
+  component "Protocol Server" as PROTO
+  component "Operator Gateway" as GATEWAY
+  component "Application Services" as APP
+  component "Workflow Engine" as WF
+  component "Buffer Service" as BUFFER
+  component "Preview Service" as PREVIEW
+  component "Device Service" as DEVICE
+  component "Plugin Host Manager" as PLUGIN
+  component "RunRecord · Artifact · Recording" as STORE
+  HOST --> PROTO
+  HOST --> GATEWAY
+  HOST --> APP
+  PROTO --> APP
+  GATEWAY --> APP
+  APP --> WF
+  WF ..> APP : 运行事实
+  WF --> BUFFER
+  WF --> DEVICE
+  WF --> PLUGIN
+  APP --> STORE
+  WF ..> PREVIEW : 只发布事实
+}
 
-    CLIENT <-->|Platform Protocol<br/>控制与服务面| PROTO
-    PREVIEW -->|共享内存或远程LOD<br/>公开数据面| V3D
-    OP["Operator Web"] <-->|HTTPS/WebSocket| GATEWAY
-    SDK["客户HMI/SDK"] <-->|Platform Protocol| PROTO
-    HW["相机 · PLC · 机器人"] <--> DEVICE
-    ALG["QiVision C ABI/第三方算法"] <--> PLUGIN
+CLIENT <--> PROTO : Platform Protocol\n控制与服务面
+PREVIEW --> V3D : 共享内存或远程LOD\n公开数据面
+component "Operator Web" as OP
+OP <--> GATEWAY : HTTPS/WebSocket
+component "客户HMI/SDK" as SDK
+SDK <--> PROTO : Platform Protocol
+component "相机 · PLC · 机器人" as HW
+HW <--> DEVICE
+component "QiVision C ABI/第三方算法" as ALG
+ALG <--> PLUGIN
+@enduml
 ```
 
 图中箭头表示运行期调用或数据流，不表示CMake/.NET构建依赖；权威构建依赖仍以《模块边界与依赖规则》为准。Workflow只把运行事实交给应用端口和`DataPublicationPort`，不在调度线程直接执行磁盘I/O；持久化通过应用服务或独立Staging完成。

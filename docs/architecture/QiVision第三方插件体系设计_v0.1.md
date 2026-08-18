@@ -150,12 +150,22 @@ Production Runtime默认只允许Built-in和已签名Certified/Private插件。�
 
 ## 6. 执行隔离模型
 
-```mermaid
-flowchart LR
-    R["Production Runtime"] --> B["Built-in / Certified<br/>In-process Plugin"]
-    R <-->|"Plugin Protocol"| H["QiVisionPluginHost"]
-    H --> T["Third-party Plugin"]
-    R <-->|"Shared Buffers"| H
+```plantuml
+@startuml
+' UML 2.0 component diagram
+title 6. 执行隔离模型
+skinparam shadowing false
+skinparam componentStyle uml2
+left to right direction
+component "Production Runtime" as R
+component "Built-in / Certified\nIn-process Plugin" as B
+R --> B
+component "QiVisionPluginHost" as H
+R <--> H : Plugin Protocol
+component "Third-party Plugin" as T
+H --> T
+R <--> H : Shared Buffers
+@enduml
 ```
 
 ### 6.1 进程内插件
@@ -224,20 +234,25 @@ QVP_EXPORT qvp_status qvp_plugin_query(
 
 ## 8. 插件生命周期
 
-```mermaid
-stateDiagram-v2
-    [*] --> Discovered
-    Discovered --> Validated
-    Validated --> Loaded
-    Loaded --> Initialized
-    Initialized --> Ready
-    Ready --> Running
-    Running --> Ready
-    Ready --> Stopping
-    Stopping --> Unloaded
-    Running --> Faulted
-    Faulted --> Quarantined
-    Quarantined --> Loaded: operator reset / policy retry
+```plantuml
+@startuml
+' UML 2.0 state machine
+title 8. 插件生命周期
+hide empty description
+skinparam shadowing false
+[*] --> Discovered
+Discovered --> Validated
+Validated --> Loaded
+Loaded --> Initialized
+Initialized --> Ready
+Ready --> Running
+Running --> Ready
+Ready --> Stopping
+Stopping --> Unloaded
+Running --> Faulted
+Faulted --> Quarantined
+Quarantined --> Loaded: operator reset / policy retry
+@enduml
 ```
 
 插件必须支持：

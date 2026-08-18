@@ -51,76 +51,105 @@
 
 ### 2.1 母产品与子产品关系（图 1）
 
-```mermaid
-flowchart TB
-    subgraph MOTHER["母产品：QiVision PEP（内部）"]
-        WB["PEP Workbench（图形界面）"]
-        FE["Forge Engine（生成核心）"]
-        ASSETS["受管资产：Platform Releases · Capability Packages<br/>Product Extensions · Templates · Product Definitions"]
-        WB --> FE
-        ASSETS --> FE
-    end
-    FE -->|派生 · 签名 · 记录| D1["子产品：2D 视觉平台<br/>（未来）"]
-    FE --> D2["子产品：相机查看器<br/>（未来）"]
-    FE --> D3["子产品：DNN 平台<br/>（未来·目标形态）"]
-    FE --> D4["子产品：3D 视觉平台<br/>（未来）"]
-    D1 -.->|"OEM/行业定制 = 每条子产品线上的派生维度"| OEM["OEM 发行版"]
-    style MOTHER fill:#eef6ee,stroke:#3a7d3a
+```plantuml
+@startuml
+' UML 2.0 component diagram
+title 2.1 母产品与子产品关系（图 1）
+skinparam shadowing false
+skinparam componentStyle uml2
+package "母产品：QiVision PEP（内部）" as MOTHER {
+  component "PEP Workbench（图形界面）" as WB
+  component "Forge Engine（生成核心）" as FE
+  component "受管资产：Platform Releases · Capability Packages\nProduct Extensions · Templates · Product Definitions" as ASSETS
+  WB --> FE
+  ASSETS --> FE
+}
+component "子产品：2D 视觉平台\n（未来）" as D1
+FE --> D1 : 派生 · 签名 · 记录
+component "子产品：相机查看器\n（未来）" as D2
+FE --> D2
+component "子产品：DNN 平台\n（未来·目标形态）" as D3
+FE --> D3
+component "子产品：3D 视觉平台\n（未来）" as D4
+FE --> D4
+component "OEM 发行版" as OEM
+D1 ..> OEM : OEM/行业定制 = 每条子产品线上的派生维度
+' Presentation-only Mermaid style removed during UML migration
+@enduml
 ```
 
 第一阶段四条子产品线全部**不开发**；PEP 用 Mock 资产验证自身闭环（§9）。
 
 ## 3. 系统上下文（图 2）
 
-```mermaid
-flowchart LR
-    PE1["Platform Engineer"] --> PEP
-    PE2["Capability Developer"] --> PEP
-    PE3["Product Engineer"] --> PEP
-    PE4["Build/Release Engineer"] --> PEP
-    PE5["QA Engineer"] --> PEP
-    PE6["Support Engineer"] --> PEP
+```plantuml
+@startuml
+' UML 2.0 component diagram
+title 3. 系统上下文（图 2）
+skinparam shadowing false
+skinparam componentStyle uml2
+left to right direction
+component "Platform Engineer" as PE1
+PE1 --> PEP
+component "Capability Developer" as PE2
+PE2 --> PEP
+component "Product Engineer" as PE3
+PE3 --> PEP
+component "Build/Release Engineer" as PE4
+PE4 --> PEP
+component "QA Engineer" as PE5
+PE5 --> PEP
+component "Support Engineer" as PE6
+PE6 --> PEP
 
-    subgraph PEP["QiVision PEP（内部系统）"]
-        direction TB
-        X["Workbench · Forge Engine · 资产库 · 发布库"]
-    end
+package "QiVision PEP（内部系统）" as PEP {
+  component "Workbench · Forge Engine · 资产库 · 发布库" as X
+}
 
-    CI["平台 CI<br/>（构建 Platform Release）"] -->|入库 Release| PEP
-    GIT["Git 仓库<br/>（Definitions/Extensions 源）"] <--> PEP
-    PEP -->|Product Distribution + 发布说明| CUST["客户现场<br/>（只见产品，不见 PEP）"]
-    CUST -.->|支持请求 + Manifest 信息| PE6
+component "平台 CI\n（构建 Platform Release）" as CI
+CI --> PEP : 入库 Release
+component "Git 仓库\n（Definitions/Extensions 源）" as GIT
+GIT <--> PEP
+component "客户现场\n（只见产品，不见 PEP）" as CUST
+PEP --> CUST : Product Distribution + 发布说明
+CUST ..> PE6 : 支持请求 + Manifest 信息
+@enduml
 ```
 
 ## 4. 容器/子系统（图 3）
 
-```mermaid
-flowchart TB
-    subgraph PEP["QiVision PEP"]
-        WB["**PEP Workbench**<br/>图形界面：目录/设计器/流水线/发布/反查"]
-        SDK["**PEP SDK**<br/>程序化访问同一引擎 API（脚本/CI 用）"]
-        CLI["**Forge CLI（F-CLI）**<br/>命令行前端"]
-        subgraph ENGINE["**QiVision Forge Engine**"]
-            API["Forge Engine API（唯一模型入口）"]
-            MODS["F-MODEL · F-CATALOG · F-VALIDATOR · F-RESOLVER<br/>F-MATERIALIZER · F-PIPELINE · F-CONFORMANCE<br/>F-PACKAGE · F-PROVENANCE · F-PUBLISH"]
-            API --> MODS
-        end
-        LIB["**资产库（Asset Library）**<br/>Platform Releases · Capability Catalog<br/>Extensions · Templates（内容寻址）"]
-        DEFREP["**Product Definition Repository**<br/>Git 工作区 + 内容摘要并发检查"]
-        BN["**构建节点（Build Nodes）**<br/>执行构建/测试；第一阶段为 Mock 执行器"]
-        RECORDS["**Build Record Store**<br/>成功/失败/取消尝试的不可变事实"]
-        CAND["**Candidate Distribution Store**<br/>sealed 未发布产物 · staging/quarantine"]
-        REL["**发布库（Release Repository）**<br/>Published Distributions + 成功 Record 绑定<br/>原子可见性发布"]
-    end
-    WB --> API
-    CLI --> API
-    SDK --> API
-    MODS <--> LIB
-    API <--> DEFREP
-    MODS --> BN
-    MODS --> RECORDS
-    MODS --> CAND
-    MODS --> REL
+```plantuml
+@startuml
+' UML 2.0 deployment diagram
+title 4. 容器/子系统（图 3）
+skinparam shadowing false
+skinparam componentStyle uml2
+node "QiVision PEP" as PEP {
+  component "PEP Workbench\n图形界面：目录/设计器/流水线/发布/反查" as WB
+  component "PEP SDK\n程序化访问同一引擎 API（脚本/CI 用）" as SDK
+  component "Forge CLI（F-CLI）\n命令行前端" as CLI
+  node "QiVision Forge Engine" as ENGINE {
+    component "Forge Engine API（唯一模型入口）" as API
+    component "F-MODEL · F-CATALOG · F-VALIDATOR · F-RESOLVER\nF-MATERIALIZER · F-PIPELINE · F-CONFORMANCE\nF-PACKAGE · F-PROVENANCE · F-PUBLISH" as MODS
+    API --> MODS
+  }
+  component "资产库（Asset Library）\nPlatform Releases · Capability Catalog\nExtensions · Templates（内容寻址）" as LIB
+  component "Product Definition Repository\nGit 工作区 + 内容摘要并发检查" as DEFREP
+  component "构建节点（Build Nodes）\n执行构建/测试；第一阶段为 Mock 执行器" as BN
+  component "Build Record Store\n成功/失败/取消尝试的不可变事实" as RECORDS
+  component "Candidate Distribution Store\nsealed 未发布产物 · staging/quarantine" as CAND
+  component "发布库（Release Repository）\nPublished Distributions + 成功 Record 绑定\n原子可见性发布" as REL
+}
+WB --> API
+CLI --> API
+SDK --> API
+MODS <--> LIB
+API <--> DEFREP
+MODS --> BN
+MODS --> RECORDS
+MODS --> CAND
+MODS --> REL
+@enduml
 ```
 
 关系规则：**Workbench、CLI、SDK 都只经同一个 Forge Engine API 操作同一份模型**——不存在三套模型（禁止事项五）。四类不可变构建资产由资产库保存；Product Definition 原文由受管 Git 工作区保存并经 Repository Port 访问；发布库是 Distribution 的唯一出口；构建节点无状态、可替换。
@@ -154,21 +183,27 @@ Product Definition ──F-VALIDATOR──► 合法定义
 
 ## 6. 部署边界（图 4）：什么进客户安装包，什么永不进入
 
-```mermaid
-flowchart LR
-    subgraph INT["内部环境（PEP 的全部）"]
-        WB2["Workbench / CLI / SDK"]
-        FE2["Forge Engine + 构建节点"]
-        LIB2["资产库：Releases · Capabilities · Extensions 源 · Templates · Definitions"]
-        REC["Build Record Store（成功/失败/取消全部）"]
-        REL2["发布库"]
-    end
-    subgraph SITE["客户现场（只有子产品）"]
-        DIST["Product Distribution 安装物：<br/>Platform Release 产物子集 · 选定插件/扩展载荷<br/>模板 · 品牌 · License 映射"]
-        MAN["签名 Distribution Manifest<br/>（含 Build Record 内部定位符，不含正文）"]
-    end
-    REL2 -->|唯一出口| DIST
-    REL2 --> MAN
+```plantuml
+@startuml
+' UML 2.0 deployment diagram
+title 6. 部署边界（图 4）：什么进客户安装包，什么永不进入
+skinparam shadowing false
+skinparam componentStyle uml2
+left to right direction
+node "内部环境（PEP 的全部）" as INT {
+  component "Workbench / CLI / SDK" as WB2
+  component "Forge Engine + 构建节点" as FE2
+  component "资产库：Releases · Capabilities · Extensions 源 · Templates · Definitions" as LIB2
+  component "Build Record Store（成功/失败/取消全部）" as REC
+  component "发布库" as REL2
+}
+node "客户现场（只有子产品）" as SITE {
+  component "Product Distribution 安装物：\nPlatform Release 产物子集 · 选定插件/扩展载荷\n模板 · 品牌 · License 映射" as DIST
+  component "签名 Distribution Manifest\n（含 Build Record 内部定位符，不含正文）" as MAN
+}
+REL2 --> DIST : 唯一出口
+REL2 --> MAN
+@enduml
 ```
 
 | 进入客户安装包 | 永不进入客户现场 |
@@ -205,36 +240,57 @@ Manifest 携带 Build Record 的**内部定位符**供支持反查；子产品�
 
 ### 8.1 新功能、扩展与产品升级
 
-```mermaid
-flowchart LR
-    NEED["新功能需求"] --> EXIST{"已有 Capability?"}
-    EXIST -->|是| DEF["更新 Product Definition"]
-    EXIST -->|否，仅一个产品需要| EXT["在正常 IDE 中开发 Product Extension<br/>登记·测试·签名·入库"]
-    EXT --> DEF
-    EXT -->|多个产品验证后| PROMOTE["显式晋升为 Capability Package"]
-    PROMOTE --> RELEASE["新 Platform Release"]
-    RELEASE --> DEF
-    DEF --> RESOLVE["重新 Resolve/Build/Test/Package"]
-    RESOLVE --> NEWDIST["新的签名 Product Distribution"]
+```plantuml
+@startuml
+' UML 2.0 activity diagram
+title 8.1 新功能、扩展与产品升级
+skinparam shadowing false
+start
+:接收新功能需求;
+if (已有 Capability？) then (是)
+  :更新 Product Definition;
+else (否，仅一个产品需要)
+  :在正常 IDE 中开发 Product Extension;
+  :登记 · 测试 · 签名 · 入库;
+  if (已由多个产品验证？) then (是)
+    :显式晋升为 Capability Package;
+    :发布新的 Platform Release;
+  endif
+  :更新 Product Definition;
+endif
+:重新 Resolve / Build / Test / Package;
+:产生新的签名 Product Distribution;
+stop
+@enduml
 ```
 
 PEP 不要求扩展代码必须在 Workbench 内编写。工程师继续使用 Visual Studio、CMake、Python/DNN 工具和厂商 SDK；PEP 负责生成扩展骨架、登记公开依赖、执行 Conformance、绑定精确制品并统一发布。任何正式产品升级都产生新的 Plan、Build Record 和 Distribution，禁止人工修改旧 Distribution 目录充当新版本。
 
 ## 9. 分阶段（图 5：第一阶段范围）
 
-```mermaid
-flowchart LR
-    subgraph P1["第一阶段（DR-PEP-001 批准的开发主体）"]
-        A["最小 Workbench<br/>打开定义 · 选能力 · 显冲突<br/>执行 Forge · 看流水线 · 看输出"]
-        B["Forge Engine 全 DAG<br/>（构建/测试为 Mock 执行器）"]
-        C["文件系资产库 + 本地发布库"]
-        D["Mock Camera Viewer 示例闭环<br/>含可独立启动夹具（测试数据，非正式子产品）"]
-        A --> B --> C
-        B --> D
-    end
-    P1 -.->|不包含| X1["任何正式子产品开发"]
-    P1 -.->|不包含| X2["完整低代码 UI 设计器"]
-    P1 -.->|不包含| X3["分布式构建农场 · 在线服务化"]
+```plantuml
+@startuml
+' UML 2.0 component diagram
+title 9. 分阶段（图 5：第一阶段范围）
+skinparam shadowing false
+skinparam componentStyle uml2
+left to right direction
+package "第一阶段（DR-PEP-001 批准的开发主体）" as P1 {
+  component "最小 Workbench\n打开定义 · 选能力 · 显冲突\n执行 Forge · 看流水线 · 看输出" as A
+  component "Forge Engine 全 DAG\n（构建/测试为 Mock 执行器）" as B
+  component "文件系资产库 + 本地发布库" as C
+  component "Mock Camera Viewer 示例闭环\n含可独立启动夹具（测试数据，非正式子产品）" as D
+  A --> B
+  B --> C
+  B --> D
+}
+component "任何正式子产品开发" as X1
+P1 ..> X1 : 不包含
+component "完整低代码 UI 设计器" as X2
+P1 ..> X2 : 不包含
+component "分布式构建农场 · 在线服务化" as X3
+P1 ..> X3 : 不包含
+@enduml
 ```
 
 | 阶段 | 内容 | 完成判定 |

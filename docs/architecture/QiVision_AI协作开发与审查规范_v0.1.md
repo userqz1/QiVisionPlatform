@@ -94,22 +94,27 @@ Contract Editor 的输出永远是**待批准草案**。即使 Editor 是 Human 
 
 QiVision 的默认双 Agent 组合是 **Builder + Independent Reviewer**，不是两个 Builder 同时写一个模块。
 
-```mermaid
-sequenceDiagram
-    participant O as Orchestrator
-    participant B as Builder
-    participant C as CI/Test
-    participant R as Reviewer
-    participant H as Human Gate
-    O->>B: 契约快照 + 工作项 + 写集
-    B->>C: 实现并执行验证
-    C-->>B: 日志/报告
-    B->>R: Diff + Evidence Pack
-    R-->>B: PASS 或带证据的 BLOCK
-    B->>C: 修复并回归
-    C-->>R: 新证据
-    R-->>O: 最终审查结果
-    O->>H: Gate 证据（仅长期契约/发布）
+```plantuml
+@startuml
+' UML 2.0 sequence diagram
+title 4. Duo Agent 标准模式
+hide footbox
+skinparam shadowing false
+participant "Orchestrator" as O
+participant "Builder" as B
+participant "CI/Test" as C
+participant "Reviewer" as R
+participant "Human Gate" as H
+O->>B: 契约快照 + 工作项 + 写集
+B->>C: 实现并执行验证
+C-->>B: 日志/报告
+B->>R: Diff + Evidence Pack
+R-->>B: PASS 或带证据的 BLOCK
+B->>C: 修复并回归
+C-->>R: 新证据
+R-->>O: 最终审查结果
+O->>H: Gate 证据（仅长期契约/发布）
+@enduml
 ```
 
 ### 4.1 何时允许“双方案”

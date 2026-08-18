@@ -22,19 +22,34 @@
 
 ## 2. 信息架构
 
-```mermaid
-flowchart TB
-    HOME["Home / Dashboard"]
-    HOME --> CAT["Product Family 与 Product Catalog"]
-    CAT --> PD["Product Designer<br/>(编辑一份 Product Definition)"]
-    HOME --> CB["Capability Browser"]
-    HOME --> EXT["Product Extension 管理"]
-    PD --> DEP["Dependency / Conflict Viewer"]
-    PD --> PIPE["Build / Test Pipeline"]
-    PIPE --> PKG["Packaging / Signing / Publishing"]
-    PKG --> RC["Release Center"]
-    RC --> BR["Build Record 与现场版本反查"]
-    HOME --> SET["Settings / Security"]
+```plantuml
+@startuml
+' UML 2.0 component diagram
+title 2. 信息架构
+skinparam shadowing false
+skinparam componentStyle uml2
+component "Home / Dashboard" as HOME
+component "Product Family 与 Product Catalog" as CAT
+HOME --> CAT
+component "Product Designer\n(编辑一份 Product Definition)" as PD
+CAT --> PD
+component "Capability Browser" as CB
+HOME --> CB
+component "Product Extension 管理" as EXT
+HOME --> EXT
+component "Dependency / Conflict Viewer" as DEP
+PD --> DEP
+component "Build / Test Pipeline" as PIPE
+PD --> PIPE
+component "Packaging / Signing / Publishing" as PKG
+PIPE --> PKG
+component "Release Center" as RC
+PKG --> RC
+component "Build Record 与现场版本反查" as BR
+RC --> BR
+component "Settings / Security" as SET
+HOME --> SET
+@enduml
 ```
 
 ### 2.1 十一个功能区域
@@ -55,18 +70,33 @@ flowchart TB
 
 ## 3. 页面导航
 
-```mermaid
-flowchart LR
-    A["Dashboard"] -->|选产品| B["Product Catalog"]
-    B -->|打开定义| C["Product Designer"]
-    C -->|求解| D["Dependency/Conflict Viewer"]
-    D -->|无冲突 → 派生| E["Build/Test Pipeline"]
-    D -->|有冲突| C
-    E -->|全绿| F["Packaging/Signing/Publishing"]
-    F -->|显式发布| G["Release Center"]
-    G -->|任一版本| H["Build Record 反查"]
-    A -->|浏览能力| I["Capability Browser"]
-    I -->|从能力加入定义| C
+```plantuml
+@startuml
+' UML 2.0 state machine
+title 3. 页面导航
+skinparam shadowing false
+hide empty description
+left to right direction
+state "Dashboard" as A
+state "Product Catalog" as B
+A --> B : 选产品
+state "Product Designer" as C
+B --> C : 打开定义
+state "Dependency/Conflict Viewer" as D
+C --> D : 求解
+state "Build/Test Pipeline" as E
+D --> E : 无冲突 → 派生
+D --> C : 有冲突
+state "Packaging/Signing/Publishing" as F
+E --> F : 全绿
+state "Release Center" as G
+F --> G : 显式发布
+state "Build Record 反查" as H
+G --> H : 任一版本
+state "Capability Browser" as I
+A --> I : 浏览能力
+I --> C : 从能力加入定义
+@enduml
 ```
 
 ## 4. Product Designer 线框（第一版）
@@ -112,26 +142,31 @@ flowchart LR
 
 ## 6. 用户旅程：新建产品 → 发布
 
-```mermaid
-sequenceDiagram
-    autonumber
-    actor PE as Product Engineer
-    participant WB as Workbench
-    participant API as Forge Engine API
-    actor BE as Build/Release Engineer
-    PE->>WB: Catalog 中新建产品（从 Template 起步）
-    WB->>API: 生成初始 Definition（文件入 Git）
-    PE->>WB: Designer 中选能力/扩展/品牌/授权映射
-    WB->>API: validate → 错误清单实时回显
-    PE->>WB: 求解
-    WB->>API: resolve → Plan 或最小冲突集
-    PE->>WB: 处理冲突后再求解 → 通过
-    PE->>WB: 发起派生
-    WB->>API: derive(流水线, Record 草稿起建)
-    BE->>WB: Pipeline 页监控至全绿（Mock 构建+Conformance）
-    BE->>WB: Packaging 页核对 Manifest → 显式发布
-    WB->>API: publish → 原子可见
-    BE->>WB: Release Center 确认可见；QA/Support 可反查 Record
+```plantuml
+@startuml
+' UML 2.0 sequence diagram
+title 6. 用户旅程：新建产品 → 发布
+hide footbox
+skinparam shadowing false
+autonumber
+actor "Product Engineer" as PE
+participant "Workbench" as WB
+participant "Forge Engine API" as API
+actor "Build/Release Engineer" as BE
+PE->>WB: Catalog 中新建产品（从 Template 起步）
+WB->>API: 生成初始 Definition（文件入 Git）
+PE->>WB: Designer 中选能力/扩展/品牌/授权映射
+WB->>API: validate → 错误清单实时回显
+PE->>WB: 求解
+WB->>API: resolve → Plan 或最小冲突集
+PE->>WB: 处理冲突后再求解 → 通过
+PE->>WB: 发起派生
+WB->>API: derive(流水线, Record 草稿起建)
+BE->>WB: Pipeline 页监控至全绿（Mock 构建+Conformance）
+BE->>WB: Packaging 页核对 Manifest → 显式发布
+WB->>API: publish → 原子可见
+BE->>WB: Release Center 确认可见；QA/Support 可反查 Record
+@enduml
 ```
 
 ## 7. UI / CLI / SDK 单一模型规则

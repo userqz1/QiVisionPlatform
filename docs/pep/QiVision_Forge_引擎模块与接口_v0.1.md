@@ -11,34 +11,51 @@
 
 ## 1. 模块清单与依赖 DAG
 
-```mermaid
-flowchart BT
-    FMODEL["F-MODEL<br/>对象模型与规范化"]
-    FCATALOG["F-CATALOG<br/>资产库访问"] --> FMODEL
-    FVALID["F-VALIDATOR<br/>定义校验"] --> FMODEL
-    FVALID --> FCATALOG
-    FRESOLVE["F-RESOLVER<br/>求解与 Plan"] --> FMODEL
-    FRESOLVE --> FCATALOG
-    FMAT["F-MATERIALIZER<br/>有限组合物生成"] --> FMODEL
-    FCONF["F-CONFORMANCE<br/>一致性检查"] --> FMODEL
-    FPKG["F-PACKAGE<br/>打包与 Manifest"] --> FMODEL
-    FPROV["F-PROVENANCE<br/>Build Record"] --> FMODEL
-    FPIPE["F-PIPELINE<br/>流水线编排"] --> FVALID
-    FPIPE --> FRESOLVE
-    FPIPE --> FMAT
-    FPIPE --> FCONF
-    FPIPE --> FPKG
-    FPIPE --> FPROV
-    FPUB["F-PUBLISH<br/>原子发布"] --> FPKG
-    FPUB --> FPROV
-    FCLI["F-CLI<br/>命令行前端"] --> API["Forge Engine API（门面）"]
-    API --> FVALID
-    API --> FRESOLVE
-    API --> FPIPE
-    API --> FPROV
-    API --> FPKG
-    API --> FPUB
-    API --> FCATALOG
+```plantuml
+@startuml
+' UML 2.0 component diagram
+title 1. 模块清单与依赖 DAG
+skinparam shadowing false
+skinparam componentStyle uml2
+left to right direction
+component "F-MODEL\n对象模型与规范化" as FMODEL
+component "F-CATALOG\n资产库访问" as FCATALOG
+FCATALOG --> FMODEL
+component "F-VALIDATOR\n定义校验" as FVALID
+FVALID --> FMODEL
+FVALID --> FCATALOG
+component "F-RESOLVER\n求解与 Plan" as FRESOLVE
+FRESOLVE --> FMODEL
+FRESOLVE --> FCATALOG
+component "F-MATERIALIZER\n有限组合物生成" as FMAT
+FMAT --> FMODEL
+component "F-CONFORMANCE\n一致性检查" as FCONF
+FCONF --> FMODEL
+component "F-PACKAGE\n打包与 Manifest" as FPKG
+FPKG --> FMODEL
+component "F-PROVENANCE\nBuild Record" as FPROV
+FPROV --> FMODEL
+component "F-PIPELINE\n流水线编排" as FPIPE
+FPIPE --> FVALID
+FPIPE --> FRESOLVE
+FPIPE --> FMAT
+FPIPE --> FCONF
+FPIPE --> FPKG
+FPIPE --> FPROV
+component "F-PUBLISH\n原子发布" as FPUB
+FPUB --> FPKG
+FPUB --> FPROV
+component "F-CLI\n命令行前端" as FCLI
+component "Forge Engine API（门面）" as API
+FCLI --> API
+API --> FVALID
+API --> FRESOLVE
+API --> FPIPE
+API --> FPROV
+API --> FPKG
+API --> FPUB
+API --> FCATALOG
+@enduml
 ```
 
 规则：依赖只允许沿箭头方向；**F-MODEL 零 Forge 内部模块依赖**（序列化 Codec 属边界适配器，不把第三方表示类型泄漏进 Domain）；任何模块不依赖 Workbench/CLI；任何模块不依赖 Runtime/Studio 私有类型；Platform Protocol 不出现在任何模块（资产模型 §3.3）。这 11 项是**逻辑模块**，不要求第一版拆成 11 个程序集或进程。
@@ -230,80 +247,107 @@ DAG、此表与模块规格必须一致；实现只能以本表声明直接依�
 
 ## 3. 时序：Definition → Distribution
 
-```mermaid
-sequenceDiagram
-    autonumber
-    participant UI as Workbench / F-CLI
-    participant API as Forge Engine API
-    participant PIPE as F-PIPELINE / Coordinator
-    participant PROV as F-PROVENANCE
-    participant CAND as CandidateStore
-    UI->>API: derive(product_id@version, target)
-    API->>PIPE: 启动 Operation（单一 target）
-    PIPE->>PROV: 可恢复建立 Record 草稿与 Operation，双对象可读后 accepted
-    PIPE->>PIPE: F-VALIDATOR → F-RESOLVER(Plan+variant_id)
-    PIPE->>PROV: 先写并校验 Plan Blob，再追加 Record 引用；引用可读后推进
-    PIPE->>PIPE: F-MATERIALIZER → 构建节点(Mock) → F-CONFORMANCE → F-PACKAGE(签名 Manifest)
-    PIPE->>PROV: 各阶段事实累积
-    PIPE->>CAND: Seal candidate Distribution
-    CAND-->>PIPE: 不可变 candidate_id + candidate_ref + distribution_id
-    PIPE->>PROV: 追加 candidate identity 并 FinalizeSucceeded(产物/签名事实)
-    PIPE-->>API: Operation=succeeded（Candidate 已封存，Record 已引用并匹配定稿）
-    UI->>API: publish(candidate_id)   %% 显式动作
-    API->>API: F-PUBLISH 从 CandidateStore 原子提交可见指针
-    API-->>UI: 发布凭据(此刻起对外可见)
+```plantuml
+@startuml
+' UML 2.0 sequence diagram
+title 3. 时序：Definition → Distribution
+hide footbox
+skinparam shadowing false
+autonumber
+participant "Workbench / F-CLI" as UI
+participant "Forge Engine API" as API
+participant "F-PIPELINE / Coordinator" as PIPE
+participant "F-PROVENANCE" as PROV
+participant "CandidateStore" as CAND
+UI->>API: derive(product_id@version, target)
+API->>PIPE: 启动 Operation（单一 target）
+PIPE->>PROV: 可恢复建立 Record 草稿与 Operation，双对象可读后 accepted
+PIPE->>PIPE: F-VALIDATOR → F-RESOLVER(Plan+variant_id)
+PIPE->>PROV: 先写并校验 Plan Blob，再追加 Record 引用；引用可读后推进
+PIPE->>PIPE: F-MATERIALIZER → 构建节点(Mock) → F-CONFORMANCE → F-PACKAGE(签名 Manifest)
+PIPE->>PROV: 各阶段事实累积
+PIPE->>CAND: Seal candidate Distribution
+CAND-->>PIPE: 不可变 candidate_id + candidate_ref + distribution_id
+PIPE->>PROV: 追加 candidate identity 并 FinalizeSucceeded(产物/签名事实)
+PIPE-->>API: Operation=succeeded（Candidate 已封存，Record 已引用并匹配定稿）
+UI->>API: publish(candidate_id) ' 显式动作
+API->>API: F-PUBLISH 从 CandidateStore 原子提交可见指针
+API-->>UI: 发布凭据(此刻起对外可见)
+@enduml
 ```
 
 ## 4. 时序：构建失败与回滚
 
-```mermaid
-sequenceDiagram
-    autonumber
-    participant PIPE as F-PIPELINE
-    participant BN as 构建节点(Mock)
-    participant PROV as F-PROVENANCE
-    participant PUB as F-PUBLISH
-    PIPE->>BN: 阶段6 构建
-    BN-->>PIPE: 失败(错误详情)
-    PIPE->>PROV: 记录失败事实(阶段/原因/日志哈希)
-    PIPE->>PIPE: 短路：后续阶段不执行，进入 finalizing_failure
-    PIPE->>PROV: FinalizeFailed(终态事实) → 不可变失败 Record
-    Note over PROV: 失败记录同样定稿并保留全貌（内部可审计）
-    Note over PUB: 从未到达发布——无需回滚可见性：<br/>失败派生对外零痕迹
-    PIPE-->>PIPE: 终态 FAILED；重试=全新派生(新草稿新 Record)，无就地续跑
+```plantuml
+@startuml
+' UML 2.0 sequence diagram
+title 4. 时序：构建失败与回滚
+hide footbox
+skinparam shadowing false
+autonumber
+participant "F-PIPELINE" as PIPE
+participant "构建节点(Mock)" as BN
+participant "F-PROVENANCE" as PROV
+participant "F-PUBLISH" as PUB
+PIPE->>BN: 阶段6 构建
+BN-->>PIPE: 失败(错误详情)
+PIPE->>PROV: 记录失败事实(阶段/原因/日志哈希)
+PIPE->>PIPE: 短路：后续阶段不执行，进入 finalizing_failure
+PIPE->>PROV: FinalizeFailed(终态事实) → 不可变失败 Record
+note over PROV: 失败记录同样定稿并保留全貌（内部可审计）
+note over PUB: 从未到达发布——无需回滚可见性：\n失败派生对外零痕迹
+PIPE-->>PIPE: 终态 FAILED；重试=全新派生(新草稿新 Record)，无就地续跑
+@enduml
 ```
 
 进程丢失恢复使用相同收口顺序：恢复器发现 Coordinator owner lease 过期后，必须先确认对应 Build Executor 进程树不存在，再把 staging 移入 quarantine、写入 `failure.code=process_lost`、定稿 failed Record，最后把 Operation 置为 failed。第一阶段不恢复到中间阶段；仍存活或无法确认的执行器保持非终态并告警，禁止复用其 staging。
 
 ## 5. 时序：发布原子可见性
 
-```mermaid
-sequenceDiagram
-    autonumber
-    participant API as Forge Engine API
-    participant CAND as CandidateStore
-    participant REL as 发布库
-    participant Q as 任意查询方
-    API->>CAND: 读取 sealed Distribution + succeeded Record 引用
-    API->>REL: 取得跨进程单写者租约，准备不可变对象与发布指针
-    Q->>REL: 查询 distribution_id
-    REL-->>Q: 不可见（事务未提交）
-    API->>REL: 提交（发布指针前移）
-    Q->>REL: 再查询
-    REL-->>Q: 可见：Distribution + Manifest（Record 定位符有效）
-    Note over REL: 提交失败 ⇒ 指针不动 ⇒ 新 Distribution 不可见；<br/>持久化幂等台账阻止同 key 不同请求
+```plantuml
+@startuml
+' UML 2.0 sequence diagram
+title 5. 时序：发布原子可见性
+hide footbox
+skinparam shadowing false
+autonumber
+participant "Forge Engine API" as API
+participant "CandidateStore" as CAND
+participant "发布库" as REL
+participant "任意查询方" as Q
+API->>CAND: 读取 sealed Distribution + succeeded Record 引用
+API->>REL: 取得跨进程单写者租约，准备不可变对象与发布指针
+Q->>REL: 查询 distribution_id
+REL-->>Q: 不可见（事务未提交）
+API->>REL: 提交（发布指针前移）
+Q->>REL: 再查询
+REL-->>Q: 可见：Distribution + Manifest（Record 定位符有效）
+note over REL: 提交失败 ⇒ 指针不动 ⇒ 新 Distribution 不可见；\n持久化幂等台账阻止同 key 不同请求
+@enduml
 ```
 
 ## 6. Workbench / CLI / CI 与同一 Forge API
 
-```mermaid
-flowchart LR
-    WB["PEP Workbench<br/>(图形界面)"] --> API["Forge Engine API<br/>同一模型 · 同一错误语义 · 同一权限"]
-    CLI["F-CLI"] --> API
-    CI["CI 任务<br/>(经 F-CLI 或 PEP SDK)"] --> API
-    SDK["PEP SDK"] --> API
-    API --> ENG["F-* 模块 DAG"]
-    style API fill:#eef,stroke:#557
+```plantuml
+@startuml
+' UML 2.0 component diagram
+title 6. Workbench / CLI / CI 与同一 Forge API
+skinparam shadowing false
+skinparam componentStyle uml2
+left to right direction
+component "PEP Workbench\n(图形界面)" as WB
+component "Forge Engine API\n同一模型 · 同一错误语义 · 同一权限" as API
+WB --> API
+component "F-CLI" as CLI
+CLI --> API
+component "CI 任务\n(经 F-CLI 或 PEP SDK)" as CI
+CI --> API
+component "PEP SDK" as SDK
+SDK --> API
+component "F-* 模块 DAG" as ENG
+API --> ENG
+' Presentation-only Mermaid style removed during UML migration
+@enduml
 ```
 
 规则：三入口零私有状态、零旁路；任何"只有某入口能做"的操作都是架构违规（禁止事项五的机械化）。

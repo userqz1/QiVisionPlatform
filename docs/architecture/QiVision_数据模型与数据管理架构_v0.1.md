@@ -115,25 +115,30 @@ RunRecord 若要保证以后可以重新打开原始图像，不能只保存 `Da
 
 #### 3.3.1 三种身份关系导航图
 
-```mermaid
-flowchart LR
-    OCCUR["一次数据发生"]
-    DID["data_id：逻辑发生身份"]
-    BH["buffer_handle：有作用域的物理访问能力"]
-    AID["artifact_id：Artifact 语义身份<br/>由版本化 ArtifactIdentityDescriptor 派生"]
-    CH["content_hash：物理内容身份"]
-    RR["RunRecord / Catalog"]
-    STORE["Artifact Store"]
+```plantuml
+@startuml
+' UML 2.0 class diagram
+title 3.3.1 三种身份关系导航图
+skinparam shadowing false
+left to right direction
+class "一次数据发生" as OCCUR
+class "data_id：逻辑发生身份" as DID
+class "buffer_handle：有作用域的物理访问能力" as BH
+class "artifact_id：Artifact 语义身份\n由版本化 ArtifactIdentityDescriptor 派生" as AID
+class "content_hash：物理内容身份" as CH
+class "RunRecord / Catalog" as RR
+class "Artifact Store" as STORE
 
-    OCCUR --> DID
-    DID -->|"运行期，可能存在"| BH
-    DID -->|"按 Recording Policy，可能不存在"| AID
-    DID --> RR
-    AID --> STORE
-    AID --> RR
-    CH -->|"只用于底层载荷块物理去重"| STORE
-    BH -. "🔴 不可持久化到 RunRecord" .-> RR
-    CH -. "🔴 不得当作 Artifact 语义身份" .-> AID
+OCCUR --> DID
+DID --> BH : 运行期，可能存在
+DID --> AID : 按 Recording Policy，可能不存在
+DID --> RR
+AID --> STORE
+AID --> RR
+CH --> STORE : 只用于底层载荷块物理去重
+BH ..> RR : <<forbidden>> 🔴 不可持久化到 RunRecord
+CH ..> AID : <<forbidden>> 🔴 不得当作 Artifact 语义身份
+@enduml
 ```
 
 > **阅读说明**　本图是 §3.2 与 §3.3 两张表的导航摘要，只回答一件事：**逻辑发生身份、Artifact 语义身份与物理内容身份三者必须分开，互不替代**——这正是 §3.2 末段的原话。
@@ -182,24 +187,50 @@ ExecutionInputSet
 
 内存所有权与持久化是两条正交状态线：DataObject可以在消费者读取的同时进入录制队列，不能用一个互斥状态枚举表达全部情况。
 
-```mermaid
-flowchart LR
-    A["Allocated"] --> F["Filling · Producer可写"]
-    F --> S["Payload Sealed · 载荷只读"] --> P["DataObject Published · 逻辑不可变"]
-    S --> X["AbandonedBeforePublish · 未形成已发布输出"]
-    X --> R
-    P --> L["0..N只读Lease/View"] --> P
-    P --> R["Reclaimable · 无合法访问"]
-    R --> C["Recycled · generation推进"]
+```plantuml
+@startuml
+' UML 2.0 state machine
+title 4. 数据生命周期
+skinparam shadowing false
+left to right direction
+state "Allocated" as A
+state "Filling · Producer可写" as F
+A --> F
+state "Payload Sealed · 载荷只读" as S
+state "DataObject Published · 逻辑不可变" as P
+F --> S
+S --> P
+state "AbandonedBeforePublish · 未形成已发布输出" as X
+S --> X
+X --> R
+state "0..N只读Lease/View" as L
+P --> L
+L --> P
+state "Reclaimable · 无合法访问" as R
+P --> R
+state "Recycled · generation推进" as C
+R --> C
+@enduml
 ```
 
-```mermaid
-flowchart LR
-    D{"Recording Policy"} --> N["not-selected"]
-    D --> PENDING["pending"]
-    PENDING --> OK["committed · ArtifactRef有效"]
-    PENDING --> INCOMPLETE["incomplete · missing_scope已记录"]
-    PENDING --> FAIL["failed · 原因已记录"]
+```plantuml
+@startuml
+' UML 2.0 state machine
+title 4. 数据生命周期
+skinparam shadowing false
+left to right direction
+state "Recording Policy" as D <<decision>>
+state "not-selected" as N
+D --> N
+state "pending" as PENDING
+D --> PENDING
+state "committed · ArtifactRef有效" as OK
+PENDING --> OK
+state "incomplete · missing_scope已记录" as INCOMPLETE
+PENDING --> INCOMPLETE
+state "failed · 原因已记录" as FAIL
+PENDING --> FAIL
+@enduml
 ```
 
 规则：
@@ -221,16 +252,31 @@ flowchart LR
 
 ### 5.1 推荐拓扑
 
-```mermaid
-flowchart LR
-    P["Node Producer"] -->|"DataObject/Buffer Lease"| E["Bounded Workflow Edge"]
-    E --> C1["Node Consumer A"]
-    E --> C2["Node Consumer B"]
-    E -.->|"DataPublicationPort · best-effort"| PR["Preview Service"]
-    E -.->|"DataPublicationPort · recording policy"| RR["Recording Service"]
-    PR --> PP["Preview Pool"]
-    RR --> RP["Recording Staging Pool"]
-    RP --> AS["Artifact Store"]
+```plantuml
+@startuml
+' UML 2.0 component diagram
+title 5.1 推荐拓扑
+skinparam shadowing false
+skinparam componentStyle uml2
+left to right direction
+component "Node Producer" as P
+component "Bounded Workflow Edge" as E
+P --> E : DataObject/Buffer Lease
+component "Node Consumer A" as C1
+E --> C1
+component "Node Consumer B" as C2
+E --> C2
+component "Preview Service" as PR
+E ..> PR : DataPublicationPort · best-effort
+component "Recording Service" as RR
+E ..> RR : DataPublicationPort · recording policy
+component "Preview Pool" as PP
+PR --> PP
+component "Recording Staging Pool" as RP
+RR --> RP
+component "Artifact Store" as AS
+RP --> AS
+@enduml
 ```
 
 工作流热路径传递受控引用，不通过：
@@ -297,22 +343,27 @@ Preview Service完成字段裁剪/LOD后只依赖公开 `PreviewSink`：本机�
 
 #### 6.1.1 资源池隔离导航图
 
-```mermaid
-flowchart TB
-    ALLOC["同一底层分配器（允许）"]
-    PROD["Production Pool：采集 · 算法 · 热路径"]
-    PREV["Preview Pool：LOD · 缩略图 · 压缩前"]
-    REC["Recording Staging Pool：编码 · 分块 · 落盘前"]
-    PLUGEXP["Plugin / Export Session Pool：跨进程副本与会话映射"]
+```plantuml
+@startuml
+' UML 2.0 component diagram
+title 6.1.1 资源池隔离导航图
+skinparam shadowing false
+skinparam componentStyle uml2
+component "同一底层分配器（允许）" as ALLOC
+component "Production Pool：采集 · 算法 · 热路径" as PROD
+component "Preview Pool：LOD · 缩略图 · 压缩前" as PREV
+component "Recording Staging Pool：编码 · 分块 · 落盘前" as REC
+component "Plugin / Export Session Pool：跨进程副本与会话映射" as PLUGEXP
 
-    ALLOC --> PROD
-    ALLOC --> PREV
-    ALLOC --> REC
-    ALLOC --> PLUGEXP
+ALLOC --> PROD
+ALLOC --> PREV
+ALLOC --> REC
+ALLOC --> PLUGEXP
 
-    PREV -. "🔴 不得借用" .-> PROD
-    REC -. "🔴 不得借用" .-> PROD
-    PLUGEXP -. "🔴 不得借用" .-> PROD
+PREV ..> PROD : <<forbidden>> 🔴 不得借用
+REC ..> PROD : <<forbidden>> 🔴 不得借用
+PLUGEXP ..> PROD : <<forbidden>> 🔴 不得借用
+@enduml
 ```
 
 > **阅读说明**　本图是上表的导航摘要，只表达一条主干：**四类池可以共用底层分配器，但预算、队列、指标与所有权必须逻辑隔离**，Preview / Recording / 隔离插件都不得借用生产池。
@@ -373,26 +424,31 @@ CrossProcessLease
 
 #### 6.2.2 跨进程 Lease 安全回收判定导航图
 
-```mermaid
-flowchart TB
-    T["超时 / 心跳丢失 / 进程无响应"]
-    S["规则 1：标记为 suspect<br/>停止续租与新能力发放"]
-    Q1{"已确认持有进程退出或被终止<br/>且共享映射已由 OS / 宿主关闭？"}
-    Q2{"该内存本来就是<br/>可整体废弃的会话专属区域？"}
-    REUSE["规则 2：同一物理区域可以 reclaimed<br/>推进 generation 并复用"]
-    REPLACE["规则 3：创建不同 region / epoch 恢复服务<br/>旧区域仍 quarantined，不得称为 reclaimed 或复用"]
-    QUAR["规则 3：标记为 quarantined，不得复用<br/>按有界预算触发宿主终止 / 插件熔断 / 本次 Run 或 Job 明确失败"]
-    EVT["规则 4：作为故障恢复事件记录<br/>holder · 原因 · 时间 · 被隔离字节数 · 后续处置<br/>不得计为正常回收"]
-
-    T --> S
-    S --> Q1
-    Q1 -->|"是"| REUSE
-    Q1 -->|"否"| Q2
-    Q2 -->|"是"| REPLACE
-    Q2 -->|"否"| QUAR
-    REUSE --> EVT
-    REPLACE --> EVT
-    QUAR --> EVT
+```plantuml
+@startuml
+' UML 2.0 activity diagram
+title 6.2.2 跨进程 Lease 安全回收判定导航图
+skinparam shadowing false
+start
+:检测到超时 / 心跳丢失 / 进程无响应;
+:标记 suspect\n停止续租与新能力发放;
+if (已确认持有进程退出或被终止，\n且共享映射已由 OS / 宿主关闭？) then (是)
+  :reclaim 同一物理区域\n推进 generation 后复用;
+else (否)
+  if (该内存是可整体废弃的\n会话专属区域？) then (是)
+    :创建不同 region / epoch 恢复服务;
+    :旧区域保持 quarantined\n不得称为 reclaimed 或复用;
+  else (否)
+    :标记 quarantined，不得复用;
+    :按有界预算触发宿主终止 / 插件熔断 /\n本次 Run 或 Job 明确失败;
+  endif
+endif
+:记录故障恢复事件\nholder · 原因 · 时间 · 隔离字节数 · 后续处置;
+note right
+  不得计为正常回收。
+end note
+stop
+@enduml
 ```
 
 > **⚠️ 本图不是状态机。** 上方 §6.2.1 只定义了 `active | suspect | revoking | reclaimed | quarantined` **五个状态取值，并未定义状态迁移集合**。因此本图画的是**安全回收的判定条件**，不是状态迁移；图中除 `suspect`、`quarantined` 两个规则 1、3 直接命名的状态外，不把任何两个状态名用箭头连起来。**不得据此图实现状态机**；若要把迁移集合固定下来，必须作为独立决策登记。
@@ -496,30 +552,35 @@ ExternalEffectRecord
 
 ### 7.1 Actuation 与 Required Recording 交叉失败导航图
 
-```mermaid
-sequenceDiagram
-    autonumber
-    participant WF as Workflow（Runtime 侧）
-    participant EFF as ExternalEffectRecord（Runtime 拥有）
-    participant ACT as Actuation Sink（PLC 等外部目标）
-    participant REC as Recording Service
-    participant RUN as RunRecord / 事件面
+```plantuml
+@startuml
+' UML 2.0 sequence diagram
+title 7.1 Actuation 与 Required Recording 交叉失败导航图
+hide footbox
+skinparam shadowing false
+autonumber
+participant "Workflow（Runtime 侧）" as WF
+participant "ExternalEffectRecord（Runtime 拥有）" as EFF
+participant "Actuation Sink（PLC 等外部目标）" as ACT
+participant "Recording Service" as REC
+participant "RunRecord / 事件面" as RUN
 
-    Note over EFF: 初始 delivery_state = not_attempted
-    par 外部副作用路径 · 内存内有界 · 不等磁盘
-        WF->>EFF: 在投递边界先置 dispatching
-        WF->>ACT: 投递 OK/NG
-        ACT-->>WF: 确认，并声明 acknowledgement_semantics
-        WF->>EFF: 按所声明层级置 acknowledged 或 applied_confirmed
-        Note over EFF: 确认丢失或 Runtime 在发送窗口崩溃时置 unknown<br/>不得猜成成功或失败
-    and Required Recording 路径 · 不阻塞投递
-        WF->>REC: 提交 Required Recording
-        REC-->>RUN: committed，或最终失败
-    end
-    alt delivery_state 属于 dispatching / acknowledged / applied_confirmed / unknown 且 Required Recording 最终失败
-        RUN->>RUN: 产生 RequiredEvidenceGapAfterActuation
-        Note over RUN: 携带 Run、effect、Recording Policy、缺失范围<br/>按 Project/Job Policy 预先映射的处置执行
-    end
+note over EFF: 初始 delivery_state = not_attempted
+par 外部副作用路径 · 内存内有界 · 不等磁盘
+WF->>EFF: 在投递边界先置 dispatching
+WF->>ACT: 投递 OK/NG
+ACT-->>WF: 确认，并声明 acknowledgement_semantics
+WF->>EFF: 按所声明层级置 acknowledged 或 applied_confirmed
+note over EFF: 确认丢失或 Runtime 在发送窗口崩溃时置 unknown\n不得猜成成功或失败
+else Required Recording 路径 · 不阻塞投递
+WF->>REC: 提交 Required Recording
+REC-->>RUN: committed，或最终失败
+end
+alt delivery_state 属于 dispatching / acknowledged / applied_confirmed / unknown 且 Required Recording 最终失败
+RUN->>RUN: 产生 RequiredEvidenceGapAfterActuation
+note over RUN: 携带 Run、effect、Recording Policy、缺失范围\n按 Project/Job Policy 预先映射的处置执行
+end
+@enduml
 ```
 
 > **阅读说明**　本图是本节末尾若干条规则与 §10 RunRecord 模型的导航摘要，只表达一条主干：**Actuation 投递与结果持久化是两条并行路径**，二者交叉失败时必须产生独立事件，而不是退化成普通 `run_state=failed`。

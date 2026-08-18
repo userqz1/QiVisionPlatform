@@ -198,35 +198,41 @@ QiVisionPlatform/
 
 ### 7.1 进程级依赖导航图
 
-```mermaid
-flowchart LR
-    CONTRACTS["五项 Contracts（含 C-PROTOCOL · C-DATA）"]
-    subgraph STUDIOPROC["Studio 进程"]
-        SCLIENT["S-CLIENT"]
-        SDOMAIN["S-DOMAIN / S-SHELL / S-EDITOR"]
-        VHOST["S-VIEW3D-HOST"]
-    end
-    subgraph NEUTRAL["宿主中立模块"]
-        VTRANS["V3D-TRANSPORT"]
-        VCORE["V3D-CORE"]
-    end
-    subgraph RTPROC["Runtime 进程"]
-        RBASE["R-BASE"]
-        RBUFFER["R-BUFFER"]
-        PROTO["R-PROTOCOL"]
-        PREVIEW["R-PREVIEW"]
-    end
+```plantuml
+@startuml
+' UML 2.0 component diagram
+title 7.1 进程级依赖导航图
+skinparam shadowing false
+skinparam componentStyle uml2
+left to right direction
+component "五项 Contracts（含 C-PROTOCOL · C-DATA）" as CONTRACTS
+package "Studio 进程" as STUDIOPROC {
+  component "S-CLIENT" as SCLIENT
+  component "S-DOMAIN / S-SHELL / S-EDITOR" as SDOMAIN
+  component "S-VIEW3D-HOST" as VHOST
+}
+package "宿主中立模块" as NEUTRAL {
+  component "V3D-TRANSPORT" as VTRANS
+  component "V3D-CORE" as VCORE
+}
+package "Runtime 进程" as RTPROC {
+  component "R-BASE" as RBASE
+  component "R-BUFFER" as RBUFFER
+  component "R-PROTOCOL" as PROTO
+  component "R-PREVIEW" as PREVIEW
+}
 
-    CONTRACTS --> SCLIENT
-    CONTRACTS --> VTRANS
-    CONTRACTS --> PROTO
-    CONTRACTS --> PREVIEW
-    SCLIENT --> SDOMAIN
-    VTRANS --> VCORE
-    VCORE --> VHOST
-    RBASE --> PROTO
-    RBASE --> PREVIEW
-    RBUFFER --> PREVIEW
+CONTRACTS --> SCLIENT
+CONTRACTS --> VTRANS
+CONTRACTS --> PROTO
+CONTRACTS --> PREVIEW
+SCLIENT --> SDOMAIN
+VTRANS --> VCORE
+VCORE --> VHOST
+RBASE --> PROTO
+RBASE --> PREVIEW
+RBUFFER --> PREVIEW
+@enduml
 ```
 
 > **阅读说明**　**本图只表达构建期依赖，不表达运行期数据流。箭头方向与 §10 权威 DAG 一致，由「被依赖方」指向「依赖方」**——`A --> B` 读作「B 依赖 A」。每条边都逐条对应 §10 的一条边，**不使用聚合节点概括依赖集合不同的模块**：`CONTRACTS --> PCLIENT`、`PCLIENT --> STUDIO`、`CONTRACTS --> VTRANS`、`VTRANS --> VCORE`、`VCORE --> STUDIO`、`CONTRACTS --> PROTOCOL`、`CONTRACTS --> PREVIEW`、`BASE --> PROTOCOL`、`BASE --> PREVIEW`、`BUFFER --> PREVIEW`。
@@ -279,34 +285,39 @@ flowchart LR
 
 ### 9.1 插件与第三方 SDK 边界导航图
 
-```mermaid
-flowchart TB
-    subgraph CORESIDE["Runtime Core 侧：厂商类型与算法私有 C++ 类型不得进入"]
-        RBASE["R-BASE"]
-        RBUFFER["R-BUFFER"]
-        PLUGHOST["R-PLUGIN：发现 · 校验 · 装载 · 隔离 Host"]
-    end
-    PLUGSDK["Plugin SDK 边界：公开 SPI · Manifest · Buffer 访问<br/>不暴露 Runtime 私有类型"]
-    subgraph IMPLSIDE["实现方：公开 SDK 之上的同级实现，彼此不直接依赖"]
-        DEVADAPT["设备 / 通信适配（R-ADAPTER）"]
-        ALGOADAPT["QiVision 算法适配（R-ADAPTER）"]
-        CAPPLUG["第三方能力插件"]
-    end
-    subgraph PRIVSIDE["各自私有依赖：不得越过 Plugin SDK 边界上浮"]
-        VENDOR["厂商 SDK 与驱动"]
-        ALGOABI["Algorithm SDK：qivision_c"]
-        ENGINE["第三方私有引擎"]
-    end
+```plantuml
+@startuml
+' UML 2.0 component diagram
+title 9.1 插件与第三方 SDK 边界导航图
+skinparam shadowing false
+skinparam componentStyle uml2
+package "Runtime Core 侧：厂商类型与算法私有 C++ 类型不得进入" as CORESIDE {
+  component "R-BASE" as RBASE
+  component "R-BUFFER" as RBUFFER
+  component "R-PLUGIN：发现 · 校验 · 装载 · 隔离 Host" as PLUGHOST
+}
+component "Plugin SDK 边界：公开 SPI · Manifest · Buffer 访问\n不暴露 Runtime 私有类型" as PLUGSDK
+package "实现方：公开 SDK 之上的同级实现，彼此不直接依赖" as IMPLSIDE {
+  component "设备 / 通信适配（R-ADAPTER）" as DEVADAPT
+  component "QiVision 算法适配（R-ADAPTER）" as ALGOADAPT
+  component "第三方能力插件" as CAPPLUG
+}
+package "各自私有依赖：不得越过 Plugin SDK 边界上浮" as PRIVSIDE {
+  component "厂商 SDK 与驱动" as VENDOR
+  component "Algorithm SDK：qivision_c" as ALGOABI
+  component "第三方私有引擎" as ENGINE
+}
 
-    RBASE --> PLUGHOST
-    RBUFFER --> PLUGHOST
-    PLUGSDK --> PLUGHOST
-    PLUGSDK --> DEVADAPT
-    PLUGSDK --> ALGOADAPT
-    PLUGSDK --> CAPPLUG
-    VENDOR --> DEVADAPT
-    ALGOABI --> ALGOADAPT
-    ENGINE --> CAPPLUG
+RBASE --> PLUGHOST
+RBUFFER --> PLUGHOST
+PLUGSDK --> PLUGHOST
+PLUGSDK --> DEVADAPT
+PLUGSDK --> ALGOADAPT
+PLUGSDK --> CAPPLUG
+VENDOR --> DEVADAPT
+ALGOABI --> ALGOADAPT
+ENGINE --> CAPPLUG
+@enduml
 ```
 
 > **阅读说明**　**箭头方向与 §10 权威 DAG 一致，由「被依赖方」指向「依赖方」**——`A --> B` 读作「B 依赖 A」。**禁令在本图中由分组标题承载，不由箭头承载**，因此图中没有任何一条线代表被禁止的方向。图中不使用聚合节点：`R-PLUGIN` 的基础依赖按 §10 只有 `BASE --> PLUGINHOST` 与 `BUFFER --> PLUGINHOST` 两条，因此只画 `R-BASE` 与 `R-BUFFER`；`R-WORKFLOW`、`R-PROTOCOL` 与插件边界无关，不出现在本图，也不因此被暗示为 `R-PLUGIN` 的依赖。
@@ -319,66 +330,71 @@ flowchart TB
 
 ## 10. 允许依赖方向
 
-```mermaid
-flowchart TD
-    CONTRACTS["五项 Contracts"]
-    BASE["R-BASE"]
-    BUFFER["R-BUFFER"]
-    WORKFLOW["R-WORKFLOW"]
-    PLUGINHOST["R-PLUGIN"]
-    PROTOCOL["R-PROTOCOL"]
-    PREVIEW["R-PREVIEW"]
-    HOST["R-HOST 组合根"]
-    PCLIENT["S-CLIENT / Platform SDK"]
-    STUDIO["Studio Domain + Views"]
-    VTRANS["V3D-TRANSPORT"]
-    VCORE["V3D-CORE"]
-    DART["D-ARTIFACT"]
-    DRUN["D-RUNSTORE"]
-    DREC["D-RECORDING"]
-    DCAT["D-CATALOG"]
-    DRET["D-RETENTION"]
-    ADAPTERS["公开 SDK 上的插件/Adapters"]
+```plantuml
+@startuml
+' UML 2.0 component diagram
+title 10. 允许依赖方向
+skinparam shadowing false
+skinparam componentStyle uml2
+component "五项 Contracts" as CONTRACTS
+component "R-BASE" as BASE
+component "R-BUFFER" as BUFFER
+component "R-WORKFLOW" as WORKFLOW
+component "R-PLUGIN" as PLUGINHOST
+component "R-PROTOCOL" as PROTOCOL
+component "R-PREVIEW" as PREVIEW
+component "R-HOST 组合根" as HOST
+component "S-CLIENT / Platform SDK" as PCLIENT
+component "Studio Domain + Views" as STUDIO
+component "V3D-TRANSPORT" as VTRANS
+component "V3D-CORE" as VCORE
+component "D-ARTIFACT" as DART
+component "D-RUNSTORE" as DRUN
+component "D-RECORDING" as DREC
+component "D-CATALOG" as DCAT
+component "D-RETENTION" as DRET
+component "公开 SDK 上的插件/Adapters" as ADAPTERS
 
-    CONTRACTS --> BASE
-    CONTRACTS --> BUFFER
-    CONTRACTS --> WORKFLOW
-    CONTRACTS --> PLUGINHOST
-    CONTRACTS --> PROTOCOL
-    BASE --> BUFFER
-    BASE --> WORKFLOW
-    BUFFER --> WORKFLOW
-    BASE --> PLUGINHOST
-    BUFFER --> PLUGINHOST
-    BASE --> PROTOCOL
-    CONTRACTS --> PREVIEW
-    BASE --> PREVIEW
-    BUFFER --> PREVIEW
-    WORKFLOW --> HOST
-    PLUGINHOST --> HOST
-    PROTOCOL --> HOST
-    PREVIEW --> HOST
-    CONTRACTS --> PCLIENT
-    PCLIENT --> STUDIO
-    CONTRACTS --> VTRANS
-    VTRANS --> VCORE
-    VCORE --> STUDIO
-    CONTRACTS --> DART
-    CONTRACTS --> DRUN
-    CONTRACTS --> DREC
-    DART --> DREC
-    BUFFER --> DREC
-    DART --> DRUN
-    DART --> DCAT
-    DRUN --> DCAT
-    DART --> DRET
-    DRUN --> DRET
-    DCAT --> DRET
-    DART --> HOST
-    DRUN --> HOST
-    DREC --> HOST
-    CONTRACTS --> ADAPTERS
-    ADAPTERS --> PLUGINHOST
+CONTRACTS --> BASE
+CONTRACTS --> BUFFER
+CONTRACTS --> WORKFLOW
+CONTRACTS --> PLUGINHOST
+CONTRACTS --> PROTOCOL
+BASE --> BUFFER
+BASE --> WORKFLOW
+BUFFER --> WORKFLOW
+BASE --> PLUGINHOST
+BUFFER --> PLUGINHOST
+BASE --> PROTOCOL
+CONTRACTS --> PREVIEW
+BASE --> PREVIEW
+BUFFER --> PREVIEW
+WORKFLOW --> HOST
+PLUGINHOST --> HOST
+PROTOCOL --> HOST
+PREVIEW --> HOST
+CONTRACTS --> PCLIENT
+PCLIENT --> STUDIO
+CONTRACTS --> VTRANS
+VTRANS --> VCORE
+VCORE --> STUDIO
+CONTRACTS --> DART
+CONTRACTS --> DRUN
+CONTRACTS --> DREC
+DART --> DREC
+BUFFER --> DREC
+DART --> DRUN
+DART --> DCAT
+DRUN --> DCAT
+DART --> DRET
+DRUN --> DRET
+DCAT --> DRET
+DART --> HOST
+DRUN --> HOST
+DREC --> HOST
+CONTRACTS --> ADAPTERS
+ADAPTERS --> PLUGINHOST
+@enduml
 ```
 
 图表示依赖方向，不表示运行时数据流。构建系统必须拒绝以下反向依赖：
@@ -400,31 +416,37 @@ D-CATALOG/D-RETENTION → Artifact Store私有文件或私有数据库表
 
 ### 10.1 禁止依赖方向导航图
 
-```mermaid
-flowchart LR
-    CONTRACTS["五项 Contracts"]
-    RCORE["Runtime Core"]
-    STUDIO["Studio"]
-    PUBSDK["Public SDK"]
-    WPF["WPF / .NET"]
-    VENDOR["厂商设备 SDK 与驱动"]
-    ALGOLIB["具体算法库：qivision_c 等"]
-    PLUGINBIN["Plugin binary"]
-    RTPRIV["Runtime private headers"]
-    PLUGA["Plugin A"]
-    PLUGB["Plugin B"]
+```plantuml
+@startuml
+' UML 2.0 component diagram
+title 10.1 禁止依赖方向导航图
+skinparam shadowing false
+skinparam componentStyle uml2
+left to right direction
+component "五项 Contracts" as CONTRACTS
+component "Runtime Core" as RCORE
+component "Studio" as STUDIO
+component "Public SDK" as PUBSDK
+component "WPF / .NET" as WPF
+component "厂商设备 SDK 与驱动" as VENDOR
+component "具体算法库：qivision_c 等" as ALGOLIB
+component "Plugin binary" as PLUGINBIN
+component "Runtime private headers" as RTPRIV
+component "Plugin A" as PLUGA
+component "Plugin B" as PLUGB
 
-    CONTRACTS -. "🔴 不得依赖" .-> RCORE
-    CONTRACTS -. "🔴 不得依赖" .-> STUDIO
-    CONTRACTS -. "🔴 不得依赖" .-> VENDOR
-    RCORE -. "🔴 不得依赖" .-> WPF
-    RCORE -. "🔴 不得依赖" .-> VENDOR
-    RCORE -. "🔴 不得依赖" .-> ALGOLIB
-    STUDIO -. "🔴 不得依赖" .-> VENDOR
-    STUDIO -. "🔴 不得依赖" .-> ALGOLIB
-    STUDIO -. "🔴 不得依赖" .-> PLUGINBIN
-    PUBSDK -. "🔴 不得依赖" .-> RTPRIV
-    PLUGA -. "🔴 不得依赖" .-> PLUGB
+CONTRACTS ..> RCORE : <<forbidden>> 🔴 不得依赖
+CONTRACTS ..> STUDIO : <<forbidden>> 🔴 不得依赖
+CONTRACTS ..> VENDOR : <<forbidden>> 🔴 不得依赖
+RCORE ..> WPF : <<forbidden>> 🔴 不得依赖
+RCORE ..> VENDOR : <<forbidden>> 🔴 不得依赖
+RCORE ..> ALGOLIB : <<forbidden>> 🔴 不得依赖
+STUDIO ..> VENDOR : <<forbidden>> 🔴 不得依赖
+STUDIO ..> ALGOLIB : <<forbidden>> 🔴 不得依赖
+STUDIO ..> PLUGINBIN : <<forbidden>> 🔴 不得依赖
+PUBSDK ..> RTPRIV : <<forbidden>> 🔴 不得依赖
+PLUGA ..> PLUGB : <<forbidden>> 🔴 不得依赖
+@enduml
 ```
 
 > **⚠️ 箭头方向说明（与上方 DAG 相反，务必先读这一段）**
@@ -544,7 +566,7 @@ ADR 至少记录问题、候选方案、选择、代价、兼容影响、迁移�
 
 架构文档中的图只作导航用途，规范性结论以对应条款和表格为准。为避免读者靠猜测判断箭头含义，本仓库架构文档遵循以下约定。
 
-**强制规则：新增或实质重绘的依赖图、数据流图与禁止关系图，若箭头语义不能由标准图类型和边标签唯一确定，必须在图内或紧邻图前声明。** 这类图不得共用未声明的箭头，也不得在同一张图里混用两种未加标注的语义。标准 `sequenceDiagram` 的消息语义与 `stateDiagram` 的迁移语义已由图类型本身确定，无需重复说明。
+**强制规则：新增或实质重绘的依赖图、数据流图与禁止关系图，若箭头语义不能由标准图类型和边标签唯一确定，必须在图内或紧邻图前声明。** 这类图不得共用未声明的箭头，也不得在同一张图里混用两种未加标注的语义。标准 UML 2.0 时序图的消息语义与状态机的迁移语义已由图类型本身确定，无需重复说明；编码遵守[UML 2.0 图示规范](./QiVision_UML2_图示规范_v1.0.md)。
 
 **本规则不追溯。** 既有的无歧义图不因未附声明而判为缺陷；它们在后续实质修改时再逐步统一。
 

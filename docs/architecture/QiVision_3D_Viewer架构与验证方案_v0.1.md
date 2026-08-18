@@ -91,29 +91,37 @@ QiVision.Viewer3D.Transport        预览数据面与背压
 
 ## 4. 逻辑架构
 
-```mermaid
-flowchart LR
-    subgraph Runtime["QiVision Runtime · C++ · Headless"]
-        DATA["权威 DepthMap / PointCloud"]
-        PREVIEW["Preview Service<br/>字段选择 · LOD · 降采样 · 压缩"]
-        DATA --> PREVIEW
-    end
+```plantuml
+@startuml
+' UML 2.0 deployment diagram
+title 4. 逻辑架构
+skinparam shadowing false
+skinparam componentStyle uml2
+left to right direction
+node "QiVision Runtime · C++ · Headless" as Runtime {
+  component "权威 DepthMap / PointCloud" as DATA
+  component "Preview Service\n字段选择 · LOD · 降采样 · 压缩" as PREVIEW
+  DATA --> PREVIEW
+}
 
-    subgraph DataPlane["Viewer3D.Transport"]
-        LOCAL["本机共享内存 / Buffer Descriptor"]
-        REMOTE["远程分块 / 压缩 / LOD Stream"]
-    end
+node "Viewer3D.Transport" as DataPlane {
+  component "本机共享内存 / Buffer Descriptor" as LOCAL
+  component "远程分块 / 压缩 / LOD Stream" as REMOTE
+}
 
-    subgraph Studio["QiVision Studio"]
-        HOST["Viewer3DHost · WPF"]
-        CORE["Viewer3D.Core · Native C++"]
-        GPU["Persistent GPU Buffers"]
-        HOST <-->|"小命令与小事件"| CORE
-        CORE --> GPU
-    end
+node "QiVision Studio" as Studio {
+  component "Viewer3DHost · WPF" as HOST
+  component "Viewer3D.Core · Native C++" as CORE
+  component "Persistent GPU Buffers" as GPU
+  HOST <--> CORE : 小命令与小事件
+  CORE --> GPU
+}
 
-    PREVIEW --> LOCAL --> CORE
-    PREVIEW --> REMOTE --> CORE
+PREVIEW --> LOCAL
+LOCAL --> CORE
+PREVIEW --> REMOTE
+REMOTE --> CORE
+@enduml
 ```
 
 约束：

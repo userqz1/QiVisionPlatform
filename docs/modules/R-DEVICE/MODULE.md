@@ -76,18 +76,34 @@
 
 ### 4.3 允许依赖方向
 
-```mermaid
-flowchart LR
-    CONTRACTS["五项契约候选/快照"] --> DEVICE["R-DEVICE"]
-    BASE["R-BASE"] --> DEVICE
-    BUFFER["R-BUFFER public ingress"] --> DEVICE
-    CPLUGINPORT["C-PLUGIN ProviderHostPort"] --> DEVICE
-    DEVICE --> HOST["R-HOST 组合根"]
-    DEVICE --> PROTOCOL["R-PROTOCOL DTO映射"]
-    CPLUGINPORT --> PLUGIN["R-PLUGIN 实现"]
-    PLUGIN --> HOST
-    SDK["厂商 SDK"] --> ADAPTER["R-ADAPTER / Provider"]
-    CPLUGINPORT --> ADAPTER
+```plantuml
+@startuml
+' UML 2.0 component diagram
+title 4.3 允许依赖方向
+skinparam shadowing false
+skinparam componentStyle uml2
+left to right direction
+component "五项契约候选/快照" as CONTRACTS
+component "R-DEVICE" as DEVICE
+CONTRACTS --> DEVICE
+component "R-BASE" as BASE
+BASE --> DEVICE
+component "R-BUFFER public ingress" as BUFFER
+BUFFER --> DEVICE
+component "C-PLUGIN ProviderHostPort" as CPLUGINPORT
+CPLUGINPORT --> DEVICE
+component "R-HOST 组合根" as HOST
+DEVICE --> HOST
+component "R-PROTOCOL DTO映射" as PROTOCOL
+DEVICE --> PROTOCOL
+component "R-PLUGIN 实现" as PLUGIN
+CPLUGINPORT --> PLUGIN
+PLUGIN --> HOST
+component "厂商 SDK" as SDK
+component "R-ADAPTER / Provider" as ADAPTER
+SDK --> ADAPTER
+CPLUGINPORT --> ADAPTER
+@enduml
 ```
 
 图中箭头表示构建依赖的“被依赖者 → 消费者”，不是运行时调用方向。`R-DEVICE`本身不得链接厂商 SDK。
@@ -122,20 +138,25 @@ flowchart LR
 
 ### 6.2 设备基础状态
 
-```mermaid
-stateDiagram-v2
-    [*] --> Discovered
-    Discovered --> Opening
-    Opening --> Ready
-    Opening --> Faulted
-    Ready --> Suspect
-    Ready --> Closing
-    Suspect --> Recovering
-    Suspect --> Faulted
-    Recovering --> Ready: new session_epoch
-    Recovering --> Faulted
-    Faulted --> Opening: explicit policy or operator
-    Closing --> Discovered
+```plantuml
+@startuml
+' UML 2.0 state machine
+title 6.2 设备基础状态
+hide empty description
+skinparam shadowing false
+[*] --> Discovered
+Discovered --> Opening
+Opening --> Ready
+Opening --> Faulted
+Ready --> Suspect
+Ready --> Closing
+Suspect --> Recovering
+Suspect --> Faulted
+Recovering --> Ready: new session_epoch
+Recovering --> Faulted
+Faulted --> Opening: explicit policy or operator
+Closing --> Discovered
+@enduml
 ```
 
 - Streaming、Armed、Moving等是Capability子状态，不进入所有设备共有状态。

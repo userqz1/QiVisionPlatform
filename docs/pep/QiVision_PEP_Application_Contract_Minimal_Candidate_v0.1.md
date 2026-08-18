@@ -16,18 +16,32 @@
 
 PEP-0 是本契约的唯一公共写者，负责把本文投影为版本化 DTO、内部 JSON Schema、错误注册表和 Conformance 向量。PEP-0 合并前，PEP-1 及以后模块不得复制或自行补写公共 DTO。本文足以启动 PEP-0；本文本身不声称机器投影已经存在。
 
-```mermaid
-flowchart LR
-    WB["PEP Workbench"] --> API["PEP Application Contract"]
-    CLI["F-CLI / CI"] --> API
-    SDK["PEP SDK"] --> API
-    API --> CMD["Commands"]
-    API --> QRY["Queries"]
-    API --> EVT["Operation Events"]
-    CMD --> FORGE["Forge Application / F-* modules"]
-    QRY --> FORGE
-    EVT --> WB
-    EVT --> CLI
+```plantuml
+@startuml
+' UML 2.0 component diagram
+title 1. 契约位置与实现门槛
+skinparam shadowing false
+skinparam componentStyle uml2
+left to right direction
+component "PEP Workbench" as WB
+component "PEP Application Contract" as API
+WB --> API
+component "F-CLI / CI" as CLI
+CLI --> API
+component "PEP SDK" as SDK
+SDK --> API
+component "Commands" as CMD
+API --> CMD
+component "Queries" as QRY
+API --> QRY
+component "Operation Events" as EVT
+API --> EVT
+component "Forge Application / F-* modules" as FORGE
+CMD --> FORGE
+QRY --> FORGE
+EVT --> WB
+EVT --> CLI
+@enduml
 ```
 
 ## 2. 两类对象：产品资产与工程过程
@@ -132,17 +146,22 @@ template、feature 五类完整分页结果，按 `(kind,id,version,digest)` Ord
 
 ### 5.1 Derivation 状态
 
-```mermaid
-stateDiagram-v2
-    [*] --> initializing
-    initializing --> queued: Operation 与 Record 草稿均可恢复
-    queued --> running: Coordinator 取得 owner lease
-    running --> cancel_requested: 接受取消请求
-    running --> succeeded: Candidate sealed + succeeded Record finalized
-    running --> failed: failed Record finalized
-    cancel_requested --> canceled: executor stopped + canceled Record finalized
-    cancel_requested --> failed: 无法安全确认取消或 process_lost
-    initializing --> failed: start_incomplete 经恢复收口
+```plantuml
+@startuml
+' UML 2.0 state machine
+title 5.1 Derivation 状态
+hide empty description
+skinparam shadowing false
+[*] --> initializing
+initializing --> queued: Operation 与 Record 草稿均可恢复
+queued --> running: Coordinator 取得 owner lease
+running --> cancel_requested: 接受取消请求
+running --> succeeded: Candidate sealed + succeeded Record finalized
+running --> failed: failed Record finalized
+cancel_requested --> canceled: executor stopped + canceled Record finalized
+cancel_requested --> failed: 无法安全确认取消或 process_lost
+initializing --> failed: start_incomplete 经恢复收口
+@enduml
 ```
 
 终态为 `succeeded | failed | canceled`。终态不可逆；重试必须创建新 Operation。`process_lost` 是 `failed` 的原因，不是第四种终态。
