@@ -68,6 +68,7 @@ Module-candidate review establishes design readiness only. Implementation-period
 3. [`WI-PEP-MOTHER-PRODUCT-V1-001`](./WI-PEP-MOTHER-PRODUCT-V1-001.md) and [`WI-PEP-DOC-CLOSURE-001`](./WI-PEP-DOC-CLOSURE-001.md) — completed PEP mother-product architecture and semantic closure, approved by [`DR-PEP-001`](../../decisions/DR-PEP-001.md).
 4. [`WI-PEP-AUTHORITY-MIGRATION-001`](./WI-PEP-AUTHORITY-MIGRATION-001.md) — one-time authority/index migration after PEP approval; it does not change Platform Core contracts.
 5. [`WI-DOC-UML2-MIGRATION-001`](./WI-DOC-UML2-MIGRATION-001.md) — repository-wide migration of 60 active Mermaid diagram blocks to semantically typed UML 2.0/PlantUML; historical Mermaid delivery records remain unchanged.
+6. [`WI-PEP-UML2-4PLUS1-VIEWS-001`](./WI-PEP-UML2-4PLUS1-VIEWS-001.md) — PEP use-case-driven UML 2.0 4+1 navigation views and use-case-to-API/module/evidence traceability; it adds no product semantics or implementation scope.
 
 Diagrams only restate clauses and tables that already exist. This item changes no architecture semantics, approval state, decision id or product boundary, and authorizes no implementation.
 
