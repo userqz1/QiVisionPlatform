@@ -4,7 +4,7 @@
 |---|---|
 | 文档版本 | v0.1 |
 | 状态 | 开工准备基线 |
-| 日期 | 2026-08-11 |
+| 日期 | 2026-08-23 |
 | 适用范围 | QiVisionPlatform 的设计、实现、测试、审查与集成 |
 | 上游文档 | [总体架构设计 v0.4](./QiVision通用视觉平台_总体架构设计_v0.4.md) · [模块边界与依赖规则](./QiVision_模块边界与依赖规则_v0.1.md) |
 | 外部依据 | [OpenAI GPT-5.6 模型指南](https://developers.openai.com/api/docs/guides/latest-model) · [GPT-5.6 Sol](https://developers.openai.com/api/docs/models/gpt-5.6-sol) |
@@ -228,6 +228,56 @@ Builder 必须提交 Evidence Pack：
 
 普通模块变更通常止于 L2；触及受保护边界必须进入 L3；L4 不应成为每次小修改的形式审批。
 
+### 9.1 差异分级快速审查（Fast Review）
+
+快速审查的目标是**继承已经成立的证据，只审新增风险**，不是降低正确性标准。一次 `PASS` 只绑定精确的已审提交、审查范围和契约快照；后续候选若以该提交为直接或可证明等价的基线，可以按下表确定最小审查层级。
+
+| 等级 | 适用变化 | 必需检查 | 允许的结论 |
+|---|---|---|---|
+| `F0 · 自动复核` | 生成证据、截图、状态索引或机械防损坏修订；不改变规范正文、生产代码或机器输入 | 写集、解析、链接/编码、生成器与基线内容对账 | 自动门通过即可；不得宣称架构语义已重新审查 |
+| `F1 · 有限差异复审` | 已审基线上的单一 Finding 修复、局部非公共实现、测试补强，或有守恒证据的纯表达迁移 | 只读审候选差异、Finding 复现路径、直接调用者、相关回归和保护面零变化 | `PASS/BLOCK` 只覆盖该精确差异；继承基线其余 PASS |
+| `F2 · 模块完整审查` | 新模块、未审生产行为、跨多个私有模块的协作变化、缺少可继承基线 | 模块全文、直接依赖、适用契约、错误路径和模块 Conformance | 模块级 `PASS/BLOCK` |
+| `F3 · 契约/系统审查` | 公共 DTO/Port/API、Schema/IDL/ABI、身份/规范化、状态机、并发/租约/outbox、持久化原子性、签名/授权、安全、发布可见性、跨平台边界、Decision Record 或阶段解锁 | L3 系统审查；适用时再进入 L4 Human Approval | 系统级 `PASS/BLOCK`；Reviewer 不得代替人类批准 |
+
+#### 9.1.1 F1 准入条件
+
+有限复审必须同时满足：
+
+1. 明确给出 `reviewed_base`、`candidate_head` 和精确差异范围；
+2. 基线已经有可恢复的 Reviewer PASS 或人类批准记录；
+3. 差异只关闭列出的 Finding 或完成列出的局部目标，不夹带新功能；
+4. 受保护文件和非目标文件保持逐字节不变，或其变化属于同一修复不可分割的机器投影；
+5. 原复现路径必须由旧代码失败、新代码通过的回归测试锁定；
+6. 相关模块测试与直接受影响回归通过；未运行的检查标记 `NOT_VERIFIED`；
+7. 不触发 F3 任一升级条件。
+
+任一条件不满足即升级 F2/F3，不得靠 Reviewer 主观声明“改动很小”留在快速通道。
+
+#### 9.1.2 审查继承与停止重复审核
+
+- F1 Reviewer 只审 `reviewed_base..candidate_head`、原 Finding、直接调用者和相关回归；不得重新审查基线已通过且 blob 未变化的文件；
+- 合并提交的树与已审分支尖端逐字节一致时，只做合并身份、双亲、冲突、保护面和回归核实，不重新做模块语义审查；
+- P2、风格、排版、标题顺序、截图美观和 Evidence 包装不得触发 Builder/Reviewer 循环；自动修复或进入 backlog；
+- 修复引入新的公共语义、扩大写集、改变依赖方向或使旧 Golden 变化时，原有限复审资格立即失效；
+- 同一根因连续两次修复后仍 BLOCK，按停止条件升级 Owner 裁定，不开启无限审查回合。
+
+#### 9.1.3 最小交接封套
+
+每次快速审查只需要下面八项，禁止重复粘贴整份项目历史：
+
+```text
+reviewed_base: <commit>
+candidate_head: <commit>
+diff_scope: <base..head + file count>
+finding_or_goal: <IDs / one sentence>
+semantic_change: none | additive | corrective
+protected_surface: unchanged | exact listed projection changes
+tests: <new sensitive regression + affected suites>
+unverified: <none or explicit list>
+```
+
+`tools/governance/Test-ReviewFastPath.ps1` 只提供保守的路径风险分类，不产生 PASS。脚本判断与实际语义冲突时只能向更高等级升级，不能向下降级。
+
 ---
 
 ## 10. 模型与推理强度路由
@@ -429,3 +479,4 @@ Review Report回答“Reviewer认为证据是否足够”，Decision Record回�
 | v0.1 数据管理修订 | 数据模型/持久化纳入Sol XHigh和开工快照；Review Eval新增Preview反压、悬空DataRef、虚假Artifact成功、延迟on-ng录制与跨stream错误配对种子 |
 | v0.1 数据管理审查补充 | 接入DC-14/DM-16；Review Eval增加跨进程Lease超时误回收、Actuation等待磁盘、ExternalEffect确认等级/Evidence Gap/盲目重发、Artifact身份不稳定和未登记浮点容差种子 |
 | v0.1 AI并行治理修订 | 明确Contract Editor可由人或AI承担但只产出待批准草案；P-002起根构建由Integrator持续独占；同一根因两轮BLOCK后禁止第三次自动试错并升级 |
+| v0.1 快速审查修订 | 增加 F0～F3 风险分级、精确基线审查继承、Finding-only 有限复审、byte-identical merge 快速核实、最小交接封套与自动升级条件；禁止重复审查未变化 blob |

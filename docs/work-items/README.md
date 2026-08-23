@@ -44,6 +44,7 @@ Both tasks are read-only with respect to contract and architecture source docume
 2. [`WI-EVIDENCE-MANIFEST-V2-001`](./WI-EVIDENCE-MANIFEST-V2-001.md) — separates the audited subject commit from its strictly path-confined, tracked evidence-envelope HEAD without changing Evidence Manifest v1.
 3. [`WI-HW-ARCH-001`](./WI-HW-ARCH-001_Hardware_Integration_Candidate.md) — hardware integration architecture and Device/Industrial I/O Profile candidate.
 4. [`WI-RDEV-MOD-001`](./WI-RDEV-MOD-001_RDevice_Module_Candidate.md) — R-DEVICE existence and MODULE sections 1–4 approved by [`DR-RDEV-001`](../../decisions/DR-RDEV-001.md); no ABI or implementation approval.
+5. [`WI-GOV-FAST-REVIEW-001`](./WI-GOV-FAST-REVIEW-001.md) — F0～F3 risk-tiered review inheritance and a conservative local classifier; it never produces PASS or Human Approval.
 
 Both remain in Review until an independent Reviewer evaluates their evidence. Candidate architecture and profile text do not authorize A-2xx implementation.
 

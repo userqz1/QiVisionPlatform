@@ -58,6 +58,9 @@ Only the designated Contract Editor may modify an active contract write set. Bui
 - A mechanical issue may block only when it demonstrates actual loss/corruption, makes a required machine-consumed artifact unreadable or ambiguous, breaks the build/test path, violates security, or makes an approval/audit source unrecoverable. Otherwise it must not trigger repeated Builder/Reviewer cycles.
 - Missing evidence makes only the unsupported claim `NOT_VERIFIED`; it does not automatically block unrelated implementation. Evidence depth must be proportional to the Work Item's actual risk.
 - An isolated Spike ends when it answers its stated technical question and records unresolved production requirements. It is not polished into product code through repeated review.
+- Review inheritance is allowed only from an exact, recoverable reviewed base. A finding-only repair or proven no-semantic-change edit may use limited diff review: inspect the exact diff, original failure path, direct consumers, sensitive regression, and protected-surface conservation. Do not re-review unchanged blobs.
+- Automatically escalate to full contract/system review when a change touches public DTO/Port/API, Schema/IDL/ABI, identity/canonicalization, state machines, concurrency/lease/outbox, crash recovery, durable storage/atomic visibility, signing/licensing/security, release binding, cross-platform boundaries, Decision Records, or phase authorization.
+- A merge whose tree is byte-identical to an already reviewed branch tip needs only merge-identity, parent, conflict, protected-surface, and regression verification. P2 or presentation-only concerns must not start another Builder/Reviewer cycle.
 
 ## Architecture invariants
 
