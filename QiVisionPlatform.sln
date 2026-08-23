@@ -137,6 +137,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "qivision-product-launcher",
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "QiVision.ProductLifecycle.Conformance", "pep-dotnet\tests\QiVision.ProductLifecycle.Conformance\QiVision.ProductLifecycle.Conformance.csproj", "{59A9BAD0-ED93-43BD-A72F-28A7DAE0D71B}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "QiVision.Pep.Pep6.Integration", "pep-dotnet\tests\QiVision.Pep.Pep6.Integration\QiVision.Pep.Pep6.Integration.csproj", "{4DE36628-75C1-44B2-99B1-989FDC85275C}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -759,6 +761,18 @@ Global
 		{59A9BAD0-ED93-43BD-A72F-28A7DAE0D71B}.Release|x64.Build.0 = Release|Any CPU
 		{59A9BAD0-ED93-43BD-A72F-28A7DAE0D71B}.Release|x86.ActiveCfg = Release|Any CPU
 		{59A9BAD0-ED93-43BD-A72F-28A7DAE0D71B}.Release|x86.Build.0 = Release|Any CPU
+		{4DE36628-75C1-44B2-99B1-989FDC85275C}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{4DE36628-75C1-44B2-99B1-989FDC85275C}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{4DE36628-75C1-44B2-99B1-989FDC85275C}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{4DE36628-75C1-44B2-99B1-989FDC85275C}.Debug|x64.Build.0 = Debug|Any CPU
+		{4DE36628-75C1-44B2-99B1-989FDC85275C}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{4DE36628-75C1-44B2-99B1-989FDC85275C}.Debug|x86.Build.0 = Debug|Any CPU
+		{4DE36628-75C1-44B2-99B1-989FDC85275C}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{4DE36628-75C1-44B2-99B1-989FDC85275C}.Release|Any CPU.Build.0 = Release|Any CPU
+		{4DE36628-75C1-44B2-99B1-989FDC85275C}.Release|x64.ActiveCfg = Release|Any CPU
+		{4DE36628-75C1-44B2-99B1-989FDC85275C}.Release|x64.Build.0 = Release|Any CPU
+		{4DE36628-75C1-44B2-99B1-989FDC85275C}.Release|x86.ActiveCfg = Release|Any CPU
+		{4DE36628-75C1-44B2-99B1-989FDC85275C}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -828,5 +842,6 @@ Global
 		{9F138376-F424-477C-8934-66C1AB8FBBB6} = {A3756D27-94FF-301C-11FA-32A101B7C30E}
 		{7DEDBF34-C042-4049-84C0-66F73C181FE4} = {A3756D27-94FF-301C-11FA-32A101B7C30E}
 		{59A9BAD0-ED93-43BD-A72F-28A7DAE0D71B} = {60FEBDB5-1E9B-1C4F-E191-91DEE424358E}
+		{4DE36628-75C1-44B2-99B1-989FDC85275C} = {60FEBDB5-1E9B-1C4F-E191-91DEE424358E}
 	EndGlobalSection
 EndGlobal
