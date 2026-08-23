@@ -2,6 +2,8 @@ using QiVision.Pep.Contracts.Application;
 using QiVision.Pep.Contracts.Ports;
 using QiVision.Pep.Domain.Canonicalization;
 using QiVision.Pep.Package;
+using System.Text;
+using System.Text.Json.Nodes;
 
 namespace QiVision.Pep.Deployment;
 
@@ -15,6 +17,7 @@ namespace QiVision.Pep.Deployment;
 public sealed class FileDistributionExporter : IDistributionExporter
 {
     private const string ManifestPath = "distribution-manifest.json";
+    private const string PublicationSidecarPath = "publication-binding.json";
 
     public async ValueTask<DistributionExportResult> ExportAsync(
         DistributionExportRequest request,
@@ -29,7 +32,7 @@ public sealed class FileDistributionExporter : IDistributionExporter
             var destination = NormalizeDestination(request.DestinationDirectory);
             ValidateBinding(request.Binding, request.Candidate);
             var verified = ReadAndCrossCheck(request.Binding, request.Candidate);
-            var expected = BuildExpectedFiles(verified);
+            var expected = BuildExpectedFiles(request.Binding, verified);
 
             if (File.Exists(destination))
             {
@@ -148,12 +151,14 @@ public sealed class FileDistributionExporter : IDistributionExporter
     }
 
     private static IReadOnlyDictionary<string, ReadOnlyMemory<byte>> BuildExpectedFiles(
+        PublicationBinding binding,
         VerifiedPackagedDistribution verified)
     {
         var comparer = OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
         var expected = new Dictionary<string, ReadOnlyMemory<byte>>(comparer)
         {
-            [ManifestPath] = verified.DistributionManifest.CanonicalBytes
+            [ManifestPath] = verified.DistributionManifest.CanonicalBytes,
+            [PublicationSidecarPath] = WritePublicationSidecar(binding, verified.DistributionManifest.Digest)
         };
         foreach (var payload in verified.Payloads)
         {
@@ -164,6 +169,22 @@ public sealed class FileDistributionExporter : IDistributionExporter
             }
         }
         return expected;
+    }
+
+    private static byte[] WritePublicationSidecar(PublicationBinding binding, Sha256Digest manifestDigest)
+    {
+        var node = new JsonObject
+        {
+            ["schema"] = "qivision.publication-binding/v1",
+            ["release_key"] = binding.ReleaseKey,
+            ["candidate_id"] = binding.CandidateId.Value,
+            ["distribution_id"] = binding.DistributionId.Value,
+            ["publication_id"] = binding.PublicationId.Value,
+            ["published_utc"] = binding.PublishedUtc.UtcDateTime.ToString("O"),
+            ["binding_version"] = binding.BindingVersion,
+            ["distribution_manifest_digest"] = manifestDigest.Tagged
+        };
+        return CanonicalJson.Canonicalize(Encoding.UTF8.GetBytes(node.ToJsonString()));
     }
 
     private static async ValueTask WriteVerifiedAsync(

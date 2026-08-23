@@ -36,6 +36,7 @@ public sealed record VerifiedExport(
     string PublicationId,
     string ManifestDigest,
     string TreeDigest,
+    IReadOnlyList<string> ExecutablePaths,
     IReadOnlyDictionary<string, ReadOnlyMemory<byte>> Files);
 
 public enum InstallOperationState
@@ -62,6 +63,7 @@ public sealed record InstalledVersion(
     string ReleaseKey,
     string PublicationId,
     string TreeDigest,
+    IReadOnlyList<string> ExecutablePaths,
     string VersionDirectory);
 
 public sealed record InstallResult(
@@ -74,4 +76,40 @@ public enum InstallCrashPoint
     None,
     BeforeVersionVisible,
     AfterVersionVisible
+}
+
+public enum ActivationState
+{
+    Inactive,
+    Active,
+    Degraded
+}
+
+public sealed record ActiveProductVersion(
+    string ProductId,
+    string DistributionId,
+    string CandidateId,
+    string TreeDigest,
+    long Generation,
+    string OperationId,
+    DateTimeOffset ActivatedUtc,
+    InstalledVersion Version);
+
+public sealed record ProductActivationStatus(
+    string Schema,
+    string ProductId,
+    ActivationState State,
+    ActiveProductVersion? Active,
+    string? Warning);
+
+public sealed record ActivationResult(
+    string OperationId,
+    ActiveProductVersion Active,
+    bool Replayed);
+
+public enum ActivationCrashPoint
+{
+    None,
+    BeforePointerVisible,
+    AfterPointerVisible
 }
