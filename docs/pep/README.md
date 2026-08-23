@@ -8,7 +8,7 @@
 | 基线 | `main@097c53b`；输入资料 `claude/docs-product-platform-001@fd9dbb6`（冻结，只读，不合并） |
 | 权威地位 | 本目录为最高产品/架构文档层；Platform Core 及长期契约按各自领域继续权威 |
 | 实现进度 | **PEP 第一阶段（PEP-0～PEP-5）已在本地完成**；PEP-5 按 [DR-PEP-010](../../decisions/DR-PEP-010.md) 以 Human-approved role waiver + Builder self-verification 收口：根解决方案 0 警告/0 错误、20 套程序 `228/228 PASS`、双根离线启动通过；实现树以 `main@91becb9e74bfdc132ea9e1b0f48acbf622a2bf17` 合并，未推送远程 |
-| 下一阶段 | [PEP-6 首个派生产品试用就绪候选](../work-items/WI-PEP6-START-CLOSURE-001.md)与 [DR-PEP-011](../../decisions/DR-PEP-011.md) 均为 **DRAFT · NOT APPROVED**；已完成运维查询、存储故障和离线 Product Lifecycle Kit 的边界设计，PEP 只负责派生、发布与导出，生产代码未开工 |
+| 下一阶段 | [PEP-6 首个派生产品试用就绪边界](../work-items/WI-PEP6-START-CLOSURE-001.md)已由 [DR-PEP-011](../../decisions/DR-PEP-011.md) 批准；PEP 只负责派生、发布与导出，离线 Product Lifecycle Kit 负责安装、激活和回滚，A/C 波次已解锁 |
 
 ## 阅读顺序
 

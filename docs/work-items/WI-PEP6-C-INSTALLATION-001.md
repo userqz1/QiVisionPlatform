@@ -2,7 +2,7 @@
 
 | 项目 | 内容 |
 |---|---|
-| 状态 | **BLOCKED · DRAFT**；等待 DR-PEP-011、PEP6-A/B |
+| 状态 | **APPROVED · READY**；由 DR-PEP-011 解锁，可与 PEP6-A/B 保持写集互斥实施 |
 | Builder | Product Lifecycle Builder；Mock Fixture Builder 在后续接线波次唯一写入构建输出 |
 | Reviewer | 独立 Reviewer 或精确 Human Waiver |
 | 风险 | F3：安装根写入、崩溃恢复、原子激活、回滚 |

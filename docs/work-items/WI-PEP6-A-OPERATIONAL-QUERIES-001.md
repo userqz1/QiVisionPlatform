@@ -2,7 +2,7 @@
 
 | 项目 | 内容 |
 |---|---|
-| 状态 | **BLOCKED · DRAFT**；等待 DR-PEP-011 Human Approval |
+| 状态 | **APPROVED · READY**；由 DR-PEP-011 解锁，尚未实施 |
 | Builder | 单一 Contract Editor，待指派 |
 | Reviewer | 必须与 Builder 独立，除非另有精确 Human Waiver |
 | 依赖 | `main@9a19950`、DR-PEP-008/009、PEP-6 候选 §3.1 |

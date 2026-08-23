@@ -3,23 +3,23 @@
 | 项目 | 内容 |
 |---|---|
 | Decision Record ID | `DR-PEP-011` |
-| Status | **DRAFT · NOT APPROVED** |
-| Candidate input | 本 DRAFT 所在候选 commit；后续批准声明必须绑定其完整 SHA |
+| Status | **APPROVED** |
+| Candidate input | `857dcfa071e3130e3cc75cdfba96771add251292` |
 | Effective baseline | `main@9a1995098ecf6eb79840996d363363c846380cf8` |
-| Human Approver / role | 待 Human Architecture Owner 明确批准 |
-| Decided at | 待批准 |
-| Relation | 候选：在 DR-PEP-001/005～010 和已完成 PEP-5 之上 additive 定义试用就绪边界；其余决定不变 |
+| Human Approver / role | `zqfly` / QiVision Architecture Owner |
+| Decided at | `2026-08-23T17:26:20Z` |
+| Relation | 在 DR-PEP-001/005～010 和已完成 PEP-5 之上 additive 定义试用就绪边界；其余决定不变 |
 
 ## 1. 候选结果
 
 | # | 候选 | Outcome |
 |---|---|---|
-| 1 | 四组只读运维查询，关闭 Workbench 已登记的历史、发布反查、Plan 视图与 Release 能力索引缺口 | **PROPOSED** |
-| 2 | 文件锁只重试真实竞争，新增稳定 `PEP.STORAGE.IO_FAILURE` 与只读 Host 健康快照 | **PROPOSED** |
-| 3 | 零 PEP 依赖的 Product Lifecycle Kit：不可变并存版本、验证后激活、稳定 launcher 与显式回滚 | **PROPOSED** |
-| 4 | PEP 只负责派生/发布/导出带公开 binding 回声的交接包；PEP 离线后由 productctl 承担试用机安装、激活和回滚 | **PROPOSED** |
-| 5 | 双版本离线运行、四崩溃窗口、篡改与路径安全的端到端 Conformance | **PROPOSED** |
-| 6 | PEP6-A→B→C1/C2→D 的单写者顺序和 F3 审查纪律 | **PROPOSED** |
+| 1 | 四组只读运维查询，关闭 Workbench 已登记的历史、发布反查、Plan 视图与 Release 能力索引缺口 | **APPROVED** |
+| 2 | 文件锁只重试真实竞争，新增稳定 `PEP.STORAGE.IO_FAILURE` 与只读 Host 健康快照 | **APPROVED** |
+| 3 | 零 PEP 依赖的 Product Lifecycle Kit：不可变并存版本、验证后激活、稳定 launcher 与显式回滚 | **APPROVED** |
+| 4 | PEP 只负责派生/发布/导出带公开 binding 回声的交接包；PEP 离线后由 productctl 承担试用机安装、激活和回滚 | **APPROVED** |
+| 5 | 双版本离线运行、四崩溃窗口、篡改与路径安全的端到端 Conformance | **APPROVED** |
+| 6 | PEP6-A→B→C1/C2→D 的单写者顺序和 F3 审查纪律 | **APPROVED** |
 
 完整范围、接口方向、不变量、实施顺序和验收以
 [WI-PEP6-START-CLOSURE-001](../docs/work-items/WI-PEP6-START-CLOSURE-001.md)为准。
@@ -45,4 +45,8 @@ PEP-5 的目录导出证明了独立运行，但没有定义重启后的运维�
 
 ## 5. Human Approval
 
-尚未发生。不得预填批准人、时间或 `APPROVED`。批准必须绑定含本记录与对应 Work Item 的完整候选 commit。
+Human Architecture Owner 在 Builder 会话中发出以下明确批准消息，原文记录如下：
+
+> 我批准 DR-PEP-011，批准输入为 commit 857dcfa071e3130e3cc75cdfba96771add251292；批准范围、实施波次、Conformance、Product Lifecycle Kit 边界与不批准项，以 WI-PEP6-START-CLOSURE-001 和 DR-PEP-011 候选为准。批准人 zqfly，角色 QiVision Architecture Owner。
+
+本记录只批准上述候选范围，不授予 Builder、Integrator、Reviewer 角色合并 Waiver。实现仍须遵守 §4 的角色纪律。

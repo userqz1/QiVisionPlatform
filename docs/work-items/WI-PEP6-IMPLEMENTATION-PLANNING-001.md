@@ -2,10 +2,10 @@
 
 | 项目 | 内容 |
 |---|---|
-| 状态 | Done（文档任务）；所有生产卡仍 Blocked |
+| 状态 | Done（文档任务）；DR-PEP-011 已批准，A/C Ready，B/D 仍受前置波次约束 |
 | Builder | Codex |
 | 依赖 | PEP-6 候选 `deb6d58` 与安装生命周期 Spike `2dc4a64` |
-| 输出 | A/B/C/D 四张可执行工作项，不构成 DR-PEP-011 批准 |
+| 输出 | A/B/C/D 四张可执行工作项；本任务本身不构成批准，批准由 DR-PEP-011 单独记录 |
 
 ## 1. 目标
 
@@ -14,7 +14,8 @@
 
 ## 2. 非目标
 
-不选择 Builder/Reviewer，不填写批准记录，不创建公共 DTO、Schema 或生产代码。
+不选择 Builder/Reviewer，不创建公共 DTO、Schema 或生产代码。Human Approval 到达后可以只转录批准元数据，
+不得借转录改变候选规范性范围。
 
 ## 3. 输入
 
@@ -74,11 +75,11 @@ REQUIRED search proving all production cards remain BLOCKED
 
 ## 8. 完成证据
 
-四张卡与索引差异、链接检查、治理结果和 `BLOCKED · DRAFT` 状态扫描。
+四张卡与索引差异、链接检查、治理结果，以及批准前后的状态迁移审计。
 
 ## 9. 停止条件
 
-需要修改生产代码或已批准 Decision Record；任务之间产生公共文件多写者；实现卡暗示已批准或已开工。
+需要修改生产代码或改变已批准 Decision Record 的规范性范围；任务之间产生公共文件多写者；实现卡冒充已完成。
 
 ### 批准前语义自审修正
 
@@ -95,6 +96,6 @@ REQUIRED search proving all production cards remain BLOCKED
 
 - [x] A/B/C/D 四卡完成
 - [x] 依赖和唯一写者明确
-- [x] 全部生产卡保持 Blocked
+- [x] 批准前全部生产卡保持 Blocked；批准后只按依赖解锁 A/C
 - [x] 文档治理检查完成（结构 PASS；独立 Reviewer/Evidence Manifest 按事实保持 `NOT_VERIFIED`）
 - [x] 无远程推送
