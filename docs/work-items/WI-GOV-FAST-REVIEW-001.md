@@ -31,14 +31,34 @@
 7. PowerShell 5.1 与当前 PowerShell 均可解析执行；
 8. 文档链接、UTF-8 与 Git diff 检查通过。
 
-## 4. 非范围
+## 4. 写集（机器可读）
+
+```yaml
+write_set:
+  - AGENTS.md
+  - docs/architecture/QiVision_AI协作开发与审查规范_v0.1.md
+  - docs/work-items/WI-GOV-FAST-REVIEW-001.md
+  - docs/work-items/README.md
+  - tools/governance/Test-ReviewFastPath.ps1
+read_only:
+  - docs/pep/**
+  - docs/modules/**
+  - tools/governance/Invoke-QiVisionGovernanceCheck.ps1
+  - tools/governance/QiVision.Governance.psm1
+protected:
+  - decisions/**
+  - contracts/**
+  - pep-dotnet/**
+```
+
+## 5. 非范围
 
 - 不改变任何产品、模块、接口或批准语义；
 - 不取消独立 Reviewer 要求；角色合并只能由人类逐项批准；
 - 不减少 Work Item 的敏感回归、契约 Conformance 或崩溃/并发验证；
 - 不自动合并或推送。
 
-## 5. 验证结果
+## 6. 验证结果
 
 - `NO_CHANGE`：`main@d08e9a0` 对自身返回无差异；
 - `F0`：`e8e22cb^..e8e22cb` 的四个 evidence 文件被识别为自动复核；
