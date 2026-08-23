@@ -8,6 +8,7 @@ using QiVision.Pep.Contracts.Ports;
 using QiVision.Pep.Contracts.Serialization;
 using QiVision.Pep.Deployment;
 using QiVision.Pep.Domain.Canonicalization;
+using QiVision.Pep.Domain.Definitions;
 using QiVision.Pep.Domain.Identity;
 using QiVision.Pep.Package;
 using QiVision.Pep.Pipeline;
@@ -32,6 +33,8 @@ public sealed class ForgeApplication : IForgeApplication
     private readonly IOperationStore _operations;
     private readonly IEventStore _events;
     private readonly BuildRecordProvenance _provenance;
+    private readonly IPlanBlobStore _plans;
+    private readonly IResolvedPlanViewMetadataStore _planViews;
     private readonly ICandidateStore _candidates;
     private readonly CandidatePublisher _publisher;
     private readonly IPublishOperationStore _publishOperations;
@@ -49,6 +52,8 @@ public sealed class ForgeApplication : IForgeApplication
         IOperationStore operations,
         IEventStore events,
         BuildRecordProvenance provenance,
+        IPlanBlobStore plans,
+        IResolvedPlanViewMetadataStore planViews,
         ICandidateStore candidates,
         CandidatePublisher publisher,
         IPublishOperationStore publishOperations,
@@ -65,6 +70,8 @@ public sealed class ForgeApplication : IForgeApplication
         _operations = operations ?? throw new ArgumentNullException(nameof(operations));
         _events = events ?? throw new ArgumentNullException(nameof(events));
         _provenance = provenance ?? throw new ArgumentNullException(nameof(provenance));
+        _plans = plans ?? throw new ArgumentNullException(nameof(plans));
+        _planViews = planViews ?? throw new ArgumentNullException(nameof(planViews));
         _candidates = candidates ?? throw new ArgumentNullException(nameof(candidates));
         _publisher = publisher ?? throw new ArgumentNullException(nameof(publisher));
         _publishOperations = publishOperations ?? throw new ArgumentNullException(nameof(publishOperations));
@@ -231,6 +238,39 @@ public sealed class ForgeApplication : IForgeApplication
                 : ResponseEnvelope<DerivationOperationSnapshot>.Completed(value.Value);
         });
 
+    public ValueTask<ResponseEnvelope<Page<DerivationOperationView>>> ListDerivationOperationsAsync(
+        ListDerivationOperationsQuery query,
+        CancellationToken cancellationToken) =>
+        GuardAsync(async () =>
+        {
+            ValidatePageSize(query.PageSize);
+            var after = DecodeOperationalCursor(query.Cursor, "Derivation Operation");
+            var operations = await ReadAllDerivationOperationsAsync(cancellationToken).ConfigureAwait(false);
+            var projected = new List<DerivationOperationView>();
+            foreach (var operation in operations
+                         .Where(item => query.State is null || item.State == query.State)
+                         .Where(item => after is null || string.CompareOrdinal(item.OperationId.ToString(), after) > 0)
+                         .OrderBy(item => item.OperationId.ToString(), StringComparer.Ordinal))
+            {
+                var recovery = await _provenance.ReadRecoverySnapshotAsync(operation.BuildRecordId, cancellationToken).ConfigureAwait(false)
+                    ?? throw new InvalidDataException($"Derivation Operation '{operation.OperationId}' references a missing Build Record.");
+                var record = BuildRecordViewProjection.Project(recovery);
+                var derivation = record.Derivation
+                    ?? throw new InvalidDataException($"Build Record '{record.BuildRecordId}' has no derivation identity.");
+                projected.Add(new DerivationOperationView(
+                    operation.OperationId,
+                    operation.BuildRecordId,
+                    new DefinitionIdentity(derivation.ProductId, derivation.ProductVersion),
+                    derivation.DefinitionSemanticDigest,
+                    operation.State,
+                    operation.Stage,
+                    derivation.Target,
+                    operation.UpdatedUtc));
+            }
+            return ResponseEnvelope<Page<DerivationOperationView>>.Completed(
+                PageByIdentity(projected, query.PageSize, item => item.OperationId.ToString()));
+        });
+
     public ValueTask<ResponseEnvelope<Page<OperationEvent>>> GetOperationEventsAsync(
         GetOperationEventsQuery query,
         CancellationToken cancellationToken) =>
@@ -339,6 +379,92 @@ public sealed class ForgeApplication : IForgeApplication
             return value is null
                 ? ResponseEnvelope<PublishOperationSnapshot>.Rejected(NotFound("Publish Operation", query.OperationId.ToString()))
                 : ResponseEnvelope<PublishOperationSnapshot>.Completed(value.Value);
+        });
+
+    public ValueTask<ResponseEnvelope<Page<PublishOperationSnapshot>>> ListPublishOperationsAsync(
+        ListPublishOperationsQuery query,
+        CancellationToken cancellationToken) =>
+        GuardAsync(async () =>
+        {
+            ValidatePageSize(query.PageSize);
+            var after = DecodeOperationalCursor(query.Cursor, "Publish Operation");
+            var values = (await ReadAllPublishOperationsAsync(cancellationToken).ConfigureAwait(false))
+                .Where(item => query.PublicationId is null || item.PublicationId == query.PublicationId)
+                .Where(item => query.CandidateId is null || item.CandidateId == query.CandidateId)
+                .Where(item => query.ReleaseKey is null || string.Equals(item.ReleaseKey, query.ReleaseKey, StringComparison.Ordinal))
+                .Where(item => query.State is null || item.State == query.State)
+                .Where(item => after is null || string.CompareOrdinal(item.OperationId.ToString(), after) > 0)
+                .OrderBy(item => item.OperationId.ToString(), StringComparer.Ordinal)
+                .ToArray();
+            if (query.PublicationId is not null && values.Length > 1)
+            {
+                throw new InvalidDataException("A Publication identity is bound to more than one Publish Operation.");
+            }
+            return ResponseEnvelope<Page<PublishOperationSnapshot>>.Completed(
+                PageByIdentity(values, query.PageSize, item => item.OperationId.ToString()));
+        });
+
+    public ValueTask<ResponseEnvelope<ResolvedPlanView>> GetResolvedPlanViewAsync(
+        GetResolvedPlanViewQuery query,
+        CancellationToken cancellationToken) =>
+        GuardAsync(async () =>
+        {
+            var recovery = await _provenance.ReadRecoverySnapshotAsync(query.BuildRecordId, cancellationToken).ConfigureAwait(false);
+            if (recovery is null)
+            {
+                return ResponseEnvelope<ResolvedPlanView>.Rejected(NotFound("Build Record", query.BuildRecordId.Value));
+            }
+            var record = BuildRecordViewProjection.Project(recovery);
+            var planView = record.Plan
+                ?? throw new InvalidDataException($"Build Record '{record.BuildRecordId}' has no resolved Plan reference.");
+            var reference = ParsePlanReference(planView);
+            var plan = await _plans.GetAsync(reference, cancellationToken).ConfigureAwait(false)
+                ?? throw new InvalidDataException($"Build Record '{record.BuildRecordId}' references a missing Plan Blob.");
+            var metadata = await _planViews.GetAsync(plan.Digest, cancellationToken).ConfigureAwait(false);
+            if (metadata is null)
+            {
+                metadata = await RecoverLegacyPlanViewMetadataAsync(record, plan.Digest, cancellationToken).ConfigureAwait(false);
+            }
+            var view = ResolvedPlanViewProjection.Project(plan, metadata);
+            var derivation = record.Derivation
+                ?? throw new InvalidDataException($"Build Record '{record.BuildRecordId}' has no derivation identity.");
+            if (!string.Equals(view.Definition.ProductId, derivation.ProductId, StringComparison.Ordinal) ||
+                !string.Equals(view.Definition.ProductVersion, derivation.ProductVersion, StringComparison.Ordinal) ||
+                view.DefinitionSemanticDigest != derivation.DefinitionSemanticDigest)
+            {
+                throw new InvalidDataException("Resolved Plan identity disagrees with its Build Record derivation identity.");
+            }
+            return ResponseEnvelope<ResolvedPlanView>.Completed(view);
+        });
+
+    public ValueTask<ResponseEnvelope<ReleaseCapabilityIndexView>> GetReleaseCapabilityIndexAsync(
+        GetReleaseCapabilityIndexQuery query,
+        CancellationToken cancellationToken) =>
+        GuardAsync(async () =>
+        {
+            if (!string.Equals(query.PlatformRelease.Kind, ValidatorAssetKinds.PlatformRelease, StringComparison.Ordinal))
+            {
+                return ResponseEnvelope<ReleaseCapabilityIndexView>.Rejected(SchemaInvalid(
+                    "release_capability_index_kind",
+                    "Release capability index requires an exact platform-release Asset identity."));
+            }
+            var current = await ComputeCatalogSnapshotAsync(cancellationToken).ConfigureAwait(false);
+            if (!string.Equals(current.SnapshotId, query.CatalogSnapshotId, StringComparison.Ordinal))
+            {
+                return ResponseEnvelope<ReleaseCapabilityIndexView>.Rejected(new PepError(
+                    "PEP.RESOLVER.INPUT_INTEGRITY",
+                    PepErrorCategory.Integrity,
+                    "F-CATALOG",
+                    "catalog_snapshot_mismatch",
+                    "Release capability index request does not bind the current Catalog snapshot.",
+                    PepRetryability.AfterExternalChange,
+                    []));
+            }
+            var release = await _assets.GetAsync(query.PlatformRelease, cancellationToken).ConfigureAwait(false);
+            return release is null
+                ? ResponseEnvelope<ReleaseCapabilityIndexView>.Rejected(NotFound("Platform Release", FormatAsset(query.PlatformRelease)))
+                : ResponseEnvelope<ReleaseCapabilityIndexView>.Completed(
+                    ReleaseCapabilityIndexProjection.Project(current.SnapshotId, release));
         });
 
     public ValueTask<ResponseEnvelope<Page<PublicationBinding>>> ListDistributionsAsync(
@@ -674,6 +800,117 @@ public sealed class ForgeApplication : IForgeApplication
             }
         } while (cursor is not null);
         return bindings;
+    }
+
+    private async ValueTask<IReadOnlyList<DerivationOperationSnapshot>> ReadAllDerivationOperationsAsync(
+        CancellationToken cancellationToken)
+    {
+        var values = new List<DerivationOperationSnapshot>();
+        var cursors = new HashSet<string>(StringComparer.Ordinal);
+        string? cursor = null;
+        do
+        {
+            var page = await _operations.ListAsync(cursor, 256, cancellationToken).ConfigureAwait(false);
+            values.AddRange(page.Items.Select(item => item.Value));
+            cursor = page.NextCursor;
+            if (cursor is not null && !cursors.Add(cursor))
+            {
+                throw new InvalidDataException("Operation Store repeated a cursor while listing derivations.");
+            }
+        } while (cursor is not null);
+        if (values.Select(item => item.OperationId).Distinct().Count() != values.Count)
+        {
+            throw new InvalidDataException("Operation Store listed a duplicate Derivation identity.");
+        }
+        return values;
+    }
+
+    private async ValueTask<IReadOnlyList<PublishOperationSnapshot>> ReadAllPublishOperationsAsync(
+        CancellationToken cancellationToken)
+    {
+        var values = new List<PublishOperationSnapshot>();
+        var cursors = new HashSet<string>(StringComparer.Ordinal);
+        string? cursor = null;
+        do
+        {
+            var page = await _publishOperations.ListAsync(cursor, 256, cancellationToken).ConfigureAwait(false);
+            values.AddRange(page.Items.Select(item => item.Value));
+            cursor = page.NextCursor;
+            if (cursor is not null && !cursors.Add(cursor))
+            {
+                throw new InvalidDataException("Publish Operation Store repeated a cursor.");
+            }
+        } while (cursor is not null);
+        if (values.Select(item => item.OperationId).Distinct().Count() != values.Count)
+        {
+            throw new InvalidDataException("Publish Operation Store listed a duplicate identity.");
+        }
+        return values;
+    }
+
+    private async ValueTask<ResolvedPlanViewMetadata> RecoverLegacyPlanViewMetadataAsync(
+        BuildRecordView record,
+        Sha256Digest planDigest,
+        CancellationToken cancellationToken)
+    {
+        var derivation = record.Derivation
+            ?? throw new InvalidDataException($"Build Record '{record.BuildRecordId}' has no derivation identity.");
+        var opened = await _definitions.OpenAsync(derivation.ProductId, derivation.ProductVersion, cancellationToken).ConfigureAwait(false)
+            ?? throw new InvalidDataException("Legacy Plan view metadata is absent and the exact Product Definition is unavailable.");
+        if (opened.Summary.SemanticDigest != derivation.DefinitionSemanticDigest ||
+            opened.Summary.SourceRevision != derivation.DefinitionSourceRevision)
+        {
+            throw new InvalidDataException("Legacy Plan view metadata is absent and the Product Definition has changed.");
+        }
+        var definition = ProductDefinitionParser.Parse(opened.SourceBytes.Span);
+        return new ResolvedPlanViewMetadata(
+            planDigest,
+            opened.Summary.SemanticDigest,
+            definition.Capabilities.Order(StringComparer.Ordinal).ToArray());
+    }
+
+    private static PlanBlobRef ParsePlanReference(BuildRecordPlanView plan)
+    {
+        var expected = $"pep://plan-blobs/{ProjectionVersions.PlanCore}/sha256/{plan.PlanDigest.Hex}";
+        if (!string.Equals(plan.PlanProjection, ProjectionVersions.PlanCore, StringComparison.Ordinal) ||
+            !string.Equals(plan.VariantId, "variant-sha256-" + plan.PlanDigest.Hex, StringComparison.Ordinal) ||
+            !string.Equals(plan.PlanBlobRef, expected, StringComparison.Ordinal))
+        {
+            throw new InvalidDataException("Build Record Plan reference is not canonical or identity-consistent.");
+        }
+        return new PlanBlobRef(expected, ProjectionVersions.PlanCore, plan.PlanDigest);
+    }
+
+    private static Page<T> PageByIdentity<T>(
+        IReadOnlyList<T> sorted,
+        int pageSize,
+        Func<T, string> identity)
+    {
+        var page = sorted.Take(pageSize).ToArray();
+        var next = sorted.Count > pageSize && page.Length > 0
+            ? EncodeCursor(identity(page[^1]))
+            : null;
+        return new Page<T>(page, next);
+    }
+
+    private static void ValidatePageSize(int value)
+    {
+        if (value is < 1 or > 256)
+        {
+            throw new ArgumentOutOfRangeException(nameof(value), "Page size must be between 1 and 256.");
+        }
+    }
+
+    private static string? DecodeOperationalCursor(string? cursor, string name)
+    {
+        try
+        {
+            return DecodeCursor(cursor);
+        }
+        catch (ArgumentException exception)
+        {
+            throw new ArgumentException($"{name} cursor is malformed.", nameof(cursor), exception);
+        }
     }
 
     private async ValueTask<CatalogSnapshot> ComputeCatalogSnapshotAsync(CancellationToken cancellationToken)

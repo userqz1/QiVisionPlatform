@@ -6,6 +6,7 @@ using QiVision.Pep.Contracts.Application;
 using QiVision.Pep.Contracts.Errors;
 using QiVision.Pep.Contracts.Ports;
 using QiVision.Pep.Domain.Canonicalization;
+using QiVision.Pep.Domain.Definitions;
 using QiVision.Pep.Domain.Identity;
 using QiVision.Pep.Domain.Operations;
 using QiVision.Pep.Materializer;
@@ -30,6 +31,7 @@ public sealed class DerivationCoordinator
     private readonly BuildRecordProvenance _provenance;
     private readonly IOperationStore _operations;
     private readonly IPlanBlobStore _plans;
+    private readonly IResolvedPlanViewMetadataStore _planViews;
     private readonly IStagingArtifactStore _staging;
     private readonly ICandidateStore _candidates;
     private readonly IIdempotencyStore _idempotency;
@@ -51,6 +53,7 @@ public sealed class DerivationCoordinator
         BuildRecordProvenance provenance,
         IOperationStore operations,
         IPlanBlobStore plans,
+        IResolvedPlanViewMetadataStore planViews,
         IStagingArtifactStore staging,
         ICandidateStore candidates,
         IIdempotencyStore idempotency,
@@ -71,6 +74,7 @@ public sealed class DerivationCoordinator
         _provenance = provenance ?? throw new ArgumentNullException(nameof(provenance));
         _operations = operations ?? throw new ArgumentNullException(nameof(operations));
         _plans = plans ?? throw new ArgumentNullException(nameof(plans));
+        _planViews = planViews ?? throw new ArgumentNullException(nameof(planViews));
         _staging = staging ?? throw new ArgumentNullException(nameof(staging));
         _candidates = candidates ?? throw new ArgumentNullException(nameof(candidates));
         _idempotency = idempotency ?? throw new ArgumentNullException(nameof(idempotency));
@@ -412,6 +416,13 @@ public sealed class DerivationCoordinator
             {
                 throw new PipelineException(PipelineErrorCodes.StoreConflict, "Resolved Plan Blob is not durably readable.");
             }
+            var sourceDefinition = ProductDefinitionParser.Parse(definition.SourceBytes.Span);
+            _ = await _planViews.PutIfAbsentAsync(
+                new ResolvedPlanViewMetadata(
+                    envelope.PlanDigest,
+                    definition.Summary.SemanticDigest,
+                    sourceDefinition.Capabilities.Order(StringComparer.Ordinal).ToArray()),
+                cancellationToken).ConfigureAwait(false);
             await _provenance.AppendFactAsync(
                 context.Current.Value.BuildRecordId,
                 PipelineJson.Fact("pipeline.plan", "/resolved_product_plan", new

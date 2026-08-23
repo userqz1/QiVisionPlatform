@@ -46,7 +46,7 @@ public interface IHostAvailability
 /// (WI-PEP4-START-CLOSURE-001 §4: 唯一 Gateway 是 IForgeApplication adapter).
 ///
 /// Boundary rules this interface encodes:
-///   * One member per <c>IForgeApplication</c> operation — all 22, same names — and each
+///   * One member per <c>IForgeApplication</c> operation — all current members, same names — and each
 ///     implementation member calls exactly its counterpart, nothing else. The gateway does
 ///     invocation, cancellation, result projection and error-state mapping; it holds no business
 ///     judgement, re-computes no snapshot/plan/conflict/manifest identity, and reads no store.
@@ -70,6 +70,7 @@ public interface IWorkbenchGateway
     ValueTask<GatewayResult<DerivationAccepted>> StartDerivationAsync(DefinitionIdentity identity, Sha256Digest expectedSourceRevision, string target, string idempotencyKey, CancellationToken cancellationToken);
     ValueTask<GatewayResult<DerivationOperationSnapshot>> CancelDerivationAsync(OperationId operationId, CancellationToken cancellationToken);
     ValueTask<GatewayResult<DerivationOperationSnapshot>> GetOperationAsync(OperationId operationId, CancellationToken cancellationToken);
+    ValueTask<GatewayResult<Page<DerivationOperationView>>> ListDerivationOperationsAsync(DerivationState? state, string? cursor, int pageSize, CancellationToken cancellationToken);
     ValueTask<GatewayResult<Page<OperationEvent>>> GetOperationEventsAsync(OperationKind operationKind, string operationId, long afterSequence, int pageSize, CancellationToken cancellationToken);
     ValueTask<GatewayResult<BuildRecordView>> GetBuildRecordAsync(BuildRecordId buildRecordId, CancellationToken cancellationToken);
     ValueTask<GatewayResult<ProvenanceLookupResult>> LookupProvenanceAsync(string locator, CancellationToken cancellationToken);
@@ -78,6 +79,9 @@ public interface IWorkbenchGateway
     ValueTask<GatewayResult<string>> PreviewManifestAsync(CandidateId candidateId, CancellationToken cancellationToken);
     ValueTask<GatewayResult<PublishAccepted>> PublishCandidateAsync(CandidateId candidateId, string releaseKey, string idempotencyKey, CancellationToken cancellationToken);
     ValueTask<GatewayResult<PublishOperationSnapshot>> GetPublishOperationAsync(PublishOperationId operationId, CancellationToken cancellationToken);
+    ValueTask<GatewayResult<Page<PublishOperationSnapshot>>> ListPublishOperationsAsync(PublicationId? publicationId, CandidateId? candidateId, string? releaseKey, PublishState? state, string? cursor, int pageSize, CancellationToken cancellationToken);
+    ValueTask<GatewayResult<ResolvedPlanView>> GetResolvedPlanViewAsync(BuildRecordId buildRecordId, CancellationToken cancellationToken);
+    ValueTask<GatewayResult<ReleaseCapabilityIndexView>> GetReleaseCapabilityIndexAsync(string catalogSnapshotId, AssetIdentity platformRelease, CancellationToken cancellationToken);
     ValueTask<GatewayResult<Page<PublicationBinding>>> ListDistributionsAsync(string? filter, string? cursor, CancellationToken cancellationToken);
     ValueTask<GatewayResult<DistributionExportResult>> ExportDistributionAsync(string releaseKey, CandidateId expectedCandidateId, string destinationDirectory, string idempotencyKey, CancellationToken cancellationToken);
 }

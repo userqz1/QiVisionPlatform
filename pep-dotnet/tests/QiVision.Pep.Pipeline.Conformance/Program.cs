@@ -357,6 +357,7 @@ file sealed class PipelineHarness : IAsyncDisposable
             provenance,
             operations,
             new InMemoryPlanBlobStore(),
+            new InMemoryResolvedPlanViewMetadataStore(),
             staging,
             candidates,
             new InMemoryIdempotencyStore(),
@@ -584,6 +585,7 @@ file class DelegatingOperationStore(IOperationStore inner) : IOperationStore
     protected IOperationStore Inner { get; } = inner;
     public ValueTask<bool> CreateIfAbsentAsync(DerivationOperationSnapshot operation, CancellationToken cancellationToken) => Inner.CreateIfAbsentAsync(operation, cancellationToken);
     public ValueTask<Versioned<DerivationOperationSnapshot>?> GetAsync(OperationId operationId, CancellationToken cancellationToken) => Inner.GetAsync(operationId, cancellationToken);
+    public ValueTask<Page<Versioned<DerivationOperationSnapshot>>> ListAsync(string? cursor, int pageSize, CancellationToken cancellationToken) => Inner.ListAsync(cursor, pageSize, cancellationToken);
     public virtual ValueTask<Page<Versioned<DerivationOperationSnapshot>>> ListNonTerminalAsync(string? cursor, int pageSize, CancellationToken cancellationToken) => Inner.ListNonTerminalAsync(cursor, pageSize, cancellationToken);
     public ValueTask<DerivationCancelRequestResult> RequestCancellationAsync(OperationId operationId, EventId eventId, DateTimeOffset requestedUtc, CancellationToken cancellationToken) => Inner.RequestCancellationAsync(operationId, eventId, requestedUtc, cancellationToken);
     public virtual ValueTask<bool> CompareExchangeWithOutboxAsync(OperationId operationId, long expectedVersion, DerivationOperationSnapshot replacement, OutboxEvent outboxEvent, OwnerFence? ownerFence, CancellationToken cancellationToken) => Inner.CompareExchangeWithOutboxAsync(operationId, expectedVersion, replacement, outboxEvent, ownerFence, cancellationToken);

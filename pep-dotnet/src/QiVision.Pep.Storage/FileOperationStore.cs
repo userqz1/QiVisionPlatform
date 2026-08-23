@@ -80,6 +80,32 @@ public sealed class FileOperationStore : IOperationStore
         return ValueTask.FromResult(new Page<Versioned<DerivationOperationSnapshot>>(page, next));
     }
 
+    public ValueTask<Page<Versioned<DerivationOperationSnapshot>>> ListAsync(
+        string? cursor,
+        int pageSize,
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(pageSize);
+        var directory = FileStoreOperations.Resolve(_root, "operations");
+        if (!Directory.Exists(directory))
+        {
+            return ValueTask.FromResult(new Page<Versioned<DerivationOperationSnapshot>>([], null));
+        }
+
+        FileStoreOperations.RejectReparsePoint(directory);
+        var ordered = Directory.EnumerateFiles(directory, "*.json", SearchOption.TopDirectoryOnly)
+            .Select(ReadListedEnvelope)
+            .Select(envelope => new Versioned<DerivationOperationSnapshot>(envelope.Snapshot, envelope.Version))
+            .Where(item => cursor is null || string.CompareOrdinal(item.Value.OperationId.ToString(), cursor) > 0)
+            .OrderBy(item => item.Value.OperationId.ToString(), StringComparer.Ordinal)
+            .Take(checked(pageSize + 1))
+            .ToArray();
+        var page = ordered.Take(pageSize).ToArray();
+        var next = ordered.Length > pageSize ? page[^1].Value.OperationId.ToString() : null;
+        return ValueTask.FromResult(new Page<Versioned<DerivationOperationSnapshot>>(page, next));
+    }
+
     public async ValueTask<DerivationCancelRequestResult> RequestCancellationAsync(
         OperationId operationId,
         EventId eventId,

@@ -7,6 +7,10 @@ public interface IOperationStore
 {
     ValueTask<bool> CreateIfAbsentAsync(DerivationOperationSnapshot operation, CancellationToken cancellationToken);
     ValueTask<Versioned<DerivationOperationSnapshot>?> GetAsync(OperationId operationId, CancellationToken cancellationToken);
+    ValueTask<Page<Versioned<DerivationOperationSnapshot>>> ListAsync(
+        string? cursor,
+        int pageSize,
+        CancellationToken cancellationToken);
     ValueTask<Page<Versioned<DerivationOperationSnapshot>>> ListNonTerminalAsync(
         string? cursor,
         int pageSize,
@@ -41,6 +45,14 @@ public interface IPublishOperationStore
 {
     ValueTask<bool> CreateIfAbsentAsync(PublishOperationSnapshot operation, CancellationToken cancellationToken);
     ValueTask<Versioned<PublishOperationSnapshot>?> GetAsync(PublishOperationId operationId, CancellationToken cancellationToken);
+    ValueTask<Page<Versioned<PublishOperationSnapshot>>> ListAsync(
+        string? cursor,
+        int pageSize,
+        CancellationToken cancellationToken);
+    ValueTask<Page<Versioned<PublishOperationSnapshot>>> ListNonTerminalAsync(
+        string? cursor,
+        int pageSize,
+        CancellationToken cancellationToken);
     ValueTask<bool> CompareExchangeWithOutboxAsync(
         PublishOperationId operationId,
         long expectedVersion,

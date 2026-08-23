@@ -3,7 +3,7 @@
 | 项目 | 内容 |
 |---|---|
 | 文档 | `QiVision_PEP_Application_Contract_Minimal_Candidate_v0.1` |
-| 状态 | **Gate PEP-0 范围已批准**；Catalog Snapshot additive 查询由 [DR-PEP-008](../../decisions/DR-PEP-008.md) 批准；仍不等于完整长期 Application Contract v1.0 |
+| 状态 | **Gate PEP-0 范围已批准**；Catalog Snapshot 查询由 [DR-PEP-008](../../decisions/DR-PEP-008.md) 批准；PEP-6 运维只读查询由 [DR-PEP-011](../../decisions/DR-PEP-011.md) 批准；仍不等于完整长期 Application Contract v1.0 |
 | 目的 | 让 Workbench、CLI、测试替身和 Forge 模块对命令、查询、状态、错误、Port 与崩溃恢复只有一种解释 |
 | 上游 | [PEP 总体架构](./QiVision_PEP_总体架构_v1.0.md)、[Forge 模块与接口](./QiVision_Forge_引擎模块与接口_v0.1.md)、[身份与规范化契约](./QiVision_PEP_Identity_Canonicalization_Contract_v0.1.md) |
 | 非范围 | 不冻结 C# 方法名、网络协议、数据库、序列化库、正式插件 ABI、真实签名体系或子产品 Runtime 接口 |
@@ -107,6 +107,7 @@ PepError {
 | `SaveDefinition` | Definition bytes + expected source revision | 新 semantic digest + source revision | 条件写；只改注释也使旧 revision 冲突 |
 | `ListAssets` / `GetAsset` | kind、ID、范围/精确版本 | 稳定排序列表/精确对象 | 不返回“最近似”对象；摘要不符即失败 |
 | `GetCatalogSnapshot` | 无业务参数 | `catalog_snapshot_id` + 可复算规范投影 | 只读；客户端不得复制投影算法、使用隐式 current 或自动升级 stale snapshot |
+| `GetReleaseCapabilityIndex` | 精确 Catalog Snapshot + Platform Release 身份 | Release 能力成员与投影摘要 | F-CATALOG 唯一解析；Snapshot stale 拒绝，不自动升级 |
 
 ### 4.2 Analysis
 
@@ -127,10 +128,12 @@ template、feature 五类完整分页结果，按 `(kind,id,version,digest)` Ord
 | `StartDerivation` | product identity、expected source revision、单一 target、idempotency key | `operation_id + build_record_id` | 立即返回；Definition 已变化则拒绝；相同 key+request digest 返回原身份 |
 | `CancelDerivation` | operation_id、idempotency key | 当前 Operation snapshot | 只提出请求；终态须等待执行器停止与 canceled Record 定稿 |
 | `GetOperation` | operation_id | Operation snapshot | 查询不续租、不改变状态 |
+| `ListDerivationOperations` | state? + opaque cursor + page size | Operation/Record/Definition/target 只读视图页 | 稳定 Ordinal 分页；逐条验证 Operation 与 Record；损坏时整页失败 |
 | `GetOperationEvents` | operation_kind + operation_id + after_sequence | 有序事件页 + next cursor | 同时支持 Derivation/Publish；至少一次读取；按 event_id 去重；终态可重读 |
 | `GetBuildRecord` | build_record_id | 类型化只读 `build_record_view`（draft/finalized、outcome、record_hash、Definition 身份、target、Plan/Candidate 引用、各 stage 结果/产物、failure/cancellation） | 解析责任属 F-PROVENANCE/adapter；前端不见 Store 信封、不解析私有 JSON；draft 损坏或 finalized hash 不符即整体拒绝，不返回部分事实 |
 | `LookupProvenance` | 现场定位符（`build_record_id`、`pep://build-records/...`、`candidate_id`、`distribution_id`、`publication_id` 五类之一） | 定位符类别 + 权威 Build Record 视图 + 关联 Candidate/Distribution/Publication 身份 | 只经 Candidate、Release binding 与 Record 的既有权威关系解析；未知、歧义、损坏或跨身份重绑必须可判定失败；不做模糊搜索、不扫描 message 文本 |
 | `ListOperationArtifacts` | operation_id + stage? | ArtifactRef 列表 | 只返回受管引用，不返回裸临时路径句柄 |
+| `GetResolvedPlanView` | build_record_id | 类型化 Plan、显式/依赖闭包 Capability、Extension、Template | F-RESOLVER 唯一解析；不得把 target 写入 Plan；Plan/Record/Definition 交叉绑定 |
 
 ### 4.4 Candidate 与 Publish
 
@@ -140,6 +143,7 @@ template、feature 五类完整分页结果，按 `(kind,id,version,digest)` Ord
 | `PreviewManifest` | candidate_id | 只读 Manifest + signature status | 不发布、不重新签名 |
 | `PublishCandidate` | candidate_id、release key、idempotency key | publish_operation_id 或既有 Publication Receipt | 正式发布键绑定精确 Candidate；同 Distribution 的另一 Candidate 也冲突 |
 | `GetPublishOperation` | publish_operation_id | Publish snapshot | 终态不可逆 |
+| `ListPublishOperations` | publication/candidate/release/state 过滤 + opaque cursor | 完整 Publish Operation 页 | Publication 至多一项；Candidate/release 可返回多项且不得任意挑选 |
 | `ListDistributions` | filter + cursor | Published Binding 列表 | 返回 release key、candidate_id、distribution_id、publication_id 与 receipt |
 | `ExportDistribution` | release_key + expected_candidate_id + destination_directory | Distribution Export Result | 只导出精确公开 binding；显式调用、幂等、不得覆盖非匹配目录 |
 
@@ -336,3 +340,4 @@ PEP-0 完成定义是以下制品同时存在且互相引用，而不是“写�
 |---|---|
 | v0.1 Candidate | 首版：定义 Application 命令/查询、过程对象、状态、事件、错误、Port 操作、跨存储可恢复提交、Conformance 与 AI 实现门槛 |
 | DR-PEP-007 | 增补 Derivation 成功提交与取消线性化；`running/finalize_record` 为不可逆成功提交意图，提交先赢时取消返回 `SuccessCommitStarted` 且零写入 |
+| DR-PEP-011 / PEP6-A | 增补四项运维只读查询：Derivation/Publish 历史、类型化 Plan 视图与 Release Capability 索引；查询不取租约、不触发恢复、不复制 Owner 算法 |

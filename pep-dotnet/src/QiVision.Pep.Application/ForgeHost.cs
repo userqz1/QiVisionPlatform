@@ -62,6 +62,7 @@ public sealed class ForgeHost : IAsyncDisposable
         var assets = new FileAssetRepository(Sub("assets"));
         var operations = new FileOperationStore(Sub("operations"), utcNow, options.OwnerLeaseDuration);
         var plans = new FilePlanBlobStore(Sub("plans"));
+        var planViews = new FileResolvedPlanViewMetadataStore(Sub("plan-views"));
         var staging = new FileStagingArtifactStore(Sub("staging"));
         var records = new FileRecordStore(Sub("records"));
         var candidates = new FileCandidateStore(Sub("candidates"));
@@ -87,6 +88,7 @@ public sealed class ForgeHost : IAsyncDisposable
             provenance,
             operations,
             plans,
+            planViews,
             staging,
             candidates,
             idempotency,
@@ -111,6 +113,8 @@ public sealed class ForgeHost : IAsyncDisposable
             operations,
             events,
             provenance,
+            plans,
+            planViews,
             candidates,
             publisher,
             publishOperations,

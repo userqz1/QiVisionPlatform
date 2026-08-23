@@ -9,7 +9,7 @@ using QiVision.Pep.Domain.Operations;
 
 var tests = new (string Name, Func<Task> Run)[]
 {
-    ("all_twenty_two_api_operations_are_reachable", AllTwentyTwoApiOperationsAreReachable),
+    ("all_application_api_operations_are_reachable", AllApplicationApiOperationsAreReachable),
     ("resolve_requires_explicit_snapshot_and_never_fetches_current", ResolveRequiresExplicitSnapshotAndNeverFetchesCurrent),
     ("mutations_require_actor_and_idempotency", MutationsRequireActorAndIdempotency),
     ("derive_start_waits_for_a_durable_terminal_operation", DeriveStartWaitsForADurableTerminalOperation),
@@ -38,7 +38,7 @@ foreach (var (name, run) in tests)
 Console.WriteLine($"RESULT {tests.Length - failures.Count}/{tests.Length} PASS");
 return failures.Count == 0 ? 0 : 1;
 
-static async Task AllTwentyTwoApiOperationsAreReachable()
+static async Task AllApplicationApiOperationsAreReachable()
 {
     var (application, proxy) = RecordingApplication.Create();
     var cli = new ForgeCli(application);
@@ -63,14 +63,19 @@ static async Task AllTwentyTwoApiOperationsAreReachable()
             ["derive", "start", "p", "1.0.0", "--expected", "sha256:" + hex, "--target", "windows-x64", "--actor", "tester", "--idempotency", "derive"],
             ["derive", "cancel", op, "--actor", "tester", "--idempotency", "cancel"],
             ["derive", "status", op],
+            ["derive", "list", "--state", "succeeded"],
             ["operation", "events", "derivation", op],
             ["record", "get", "br-sha256-" + hex],
+            ["plan", "get", "br-sha256-" + hex],
             ["provenance", "lookup", "candidate-sha256-" + hex],
             ["artifact", "list", op, "--stage", "seal_candidate"],
             ["candidate", "get", "candidate-sha256-" + hex],
             ["manifest", "preview", "candidate-sha256-" + hex],
             ["publish", "start", "candidate-sha256-" + hex, "release-a", "--actor", "tester", "--idempotency", "publish"],
             ["publish", "status", pubop],
+            ["publish", "list", "--candidate", "candidate-sha256-" + hex],
+            ["release", "capabilities", "release-a", "1.0.0", "sha256:" + hex,
+                "--catalog-snapshot", "catalog-sha256-" + hex],
             ["distribution", "list"],
             ["distribution", "export", "release-a", "--candidate", "candidate-sha256-" + hex,
                 "--destination", Path.Combine(Path.GetTempPath(), "pep-cli-export-map"),

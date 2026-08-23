@@ -388,6 +388,8 @@ sealed class AcknowledgeFailOncePublishOperationStore(IPublishOperationStore inn
     private bool _failed;
     public ValueTask<bool> CreateIfAbsentAsync(PublishOperationSnapshot operation, CancellationToken cancellationToken) => inner.CreateIfAbsentAsync(operation, cancellationToken);
     public ValueTask<Versioned<PublishOperationSnapshot>?> GetAsync(PublishOperationId operationId, CancellationToken cancellationToken) => inner.GetAsync(operationId, cancellationToken);
+    public ValueTask<Page<Versioned<PublishOperationSnapshot>>> ListAsync(string? cursor, int pageSize, CancellationToken cancellationToken) => inner.ListAsync(cursor, pageSize, cancellationToken);
+    public ValueTask<Page<Versioned<PublishOperationSnapshot>>> ListNonTerminalAsync(string? cursor, int pageSize, CancellationToken cancellationToken) => inner.ListNonTerminalAsync(cursor, pageSize, cancellationToken);
     public ValueTask<bool> CompareExchangeWithOutboxAsync(PublishOperationId operationId, long expectedVersion, PublishOperationSnapshot replacement, OutboxEvent outboxEvent, CancellationToken cancellationToken) => inner.CompareExchangeWithOutboxAsync(operationId, expectedVersion, replacement, outboxEvent, cancellationToken);
     public ValueTask<IReadOnlyList<OutboxEvent>> ReadPendingOutboxAsync(PublishOperationId operationId, CancellationToken cancellationToken) => inner.ReadPendingOutboxAsync(operationId, cancellationToken);
     public ValueTask<bool> AcknowledgeOutboxAsync(PublishOperationId operationId, EventId eventId, CancellationToken cancellationToken)

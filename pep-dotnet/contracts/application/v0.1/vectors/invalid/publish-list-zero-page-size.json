@@ -1,0 +1,4 @@
+{
+  "schema": "pep.application/v0.1", "message_type": "list_publish_operations_query",
+  "payload": { "publication_id": null, "candidate_id": null, "release_key": null, "state": null, "cursor": null, "page_size": 0 }
+}

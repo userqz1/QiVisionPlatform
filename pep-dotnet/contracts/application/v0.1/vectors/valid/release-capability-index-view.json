@@ -1,0 +1,10 @@
+{
+  "schema": "pep.application/v0.1",
+  "message_type": "release_capability_index_view",
+  "payload": {
+    "catalog_snapshot_id": "catalog-sha256-0000000000000000000000000000000000000000000000000000000000000000",
+    "platform_release": { "kind": "platform-release", "id": "release-a", "version": "1.0.0", "digest": "sha256:0000000000000000000000000000000000000000000000000000000000000000" },
+    "projection_digest": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+    "capabilities": [{ "capability_id": "cap.runtime.core", "version": "1.0.0", "projection_digest": "sha256:2222222222222222222222222222222222222222222222222222222222222222", "requires": [], "excludes": [], "contributions": [] }]
+  }
+}

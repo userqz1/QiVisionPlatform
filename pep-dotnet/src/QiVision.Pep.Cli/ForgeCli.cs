@@ -37,14 +37,18 @@ public sealed class ForgeCli(IForgeApplication application)
             ("derive", "start") => await StartDerivationAsync(args, cancellationToken).ConfigureAwait(false),
             ("derive", "cancel") => await CancelDerivationAsync(args, cancellationToken).ConfigureAwait(false),
             ("derive", "status") => await GetDerivationAsync(args, cancellationToken).ConfigureAwait(false),
+            ("derive", "list") => await ListDerivationsAsync(args, cancellationToken).ConfigureAwait(false),
             ("operation", "events") => await GetEventsAsync(args, cancellationToken).ConfigureAwait(false),
             ("record", "get") => await GetRecordAsync(args, cancellationToken).ConfigureAwait(false),
+            ("plan", "get") => await GetPlanViewAsync(args, cancellationToken).ConfigureAwait(false),
             ("provenance", "lookup") => await LookupProvenanceAsync(args, cancellationToken).ConfigureAwait(false),
             ("artifact", "list") => await ListArtifactsAsync(args, cancellationToken).ConfigureAwait(false),
             ("candidate", "get") => await GetCandidateAsync(args, cancellationToken).ConfigureAwait(false),
             ("manifest", "preview") => await PreviewManifestAsync(args, cancellationToken).ConfigureAwait(false),
             ("publish", "start") => await PublishAsync(args, cancellationToken).ConfigureAwait(false),
             ("publish", "status") => await GetPublishAsync(args, cancellationToken).ConfigureAwait(false),
+            ("publish", "list") => await ListPublishesAsync(args, cancellationToken).ConfigureAwait(false),
+            ("release", "capabilities") => await GetReleaseCapabilitiesAsync(args, cancellationToken).ConfigureAwait(false),
             ("distribution", "list") => CliExecution.From(await _application.ListDistributionsAsync(
                 new(args.Option("--filter"), args.Option("--cursor", finish: true)), cancellationToken).ConfigureAwait(false)),
             ("distribution", "export") => await ExportDistributionAsync(args, cancellationToken).ConfigureAwait(false),
@@ -175,6 +179,18 @@ public sealed class ForgeCli(IForgeApplication application)
         return CliExecution.From(await _application.GetOperationAsync(new(id), cancellationToken).ConfigureAwait(false));
     }
 
+    private async ValueTask<CliExecution> ListDerivationsAsync(CommandArguments args, CancellationToken cancellationToken)
+    {
+        var stateText = args.Option("--state");
+        var cursor = args.Option("--cursor");
+        var pageSize = args.IntOption("--page-size", 64);
+        args.Finish();
+        if (pageSize <= 0) throw new CliUsageException("Page size must be positive.");
+        DerivationState? state = stateText is null ? null : ParseDerivationState(stateText);
+        return CliExecution.From(await _application.ListDerivationOperationsAsync(
+            new(state, cursor, pageSize), cancellationToken).ConfigureAwait(false));
+    }
+
     private async ValueTask<CliExecution> GetEventsAsync(CommandArguments args, CancellationToken cancellationToken)
     {
         var kind = args.Take("operation kind") switch
@@ -198,6 +214,13 @@ public sealed class ForgeCli(IForgeApplication application)
         var id = new BuildRecordId(args.Take("build record id"));
         args.Finish();
         return CliExecution.From(await _application.GetBuildRecordAsync(new(id), cancellationToken).ConfigureAwait(false));
+    }
+
+    private async ValueTask<CliExecution> GetPlanViewAsync(CommandArguments args, CancellationToken cancellationToken)
+    {
+        var id = new BuildRecordId(args.Take("build record id"));
+        args.Finish();
+        return CliExecution.From(await _application.GetResolvedPlanViewAsync(new(id), cancellationToken).ConfigureAwait(false));
     }
 
     private async ValueTask<CliExecution> LookupProvenanceAsync(CommandArguments args, CancellationToken cancellationToken)
@@ -250,6 +273,38 @@ public sealed class ForgeCli(IForgeApplication application)
         return CliExecution.From(await _application.GetPublishOperationAsync(new(id), cancellationToken).ConfigureAwait(false));
     }
 
+    private async ValueTask<CliExecution> ListPublishesAsync(CommandArguments args, CancellationToken cancellationToken)
+    {
+        var publication = args.Option("--publication");
+        var candidate = args.Option("--candidate");
+        var release = args.Option("--release");
+        var stateText = args.Option("--state");
+        var cursor = args.Option("--cursor");
+        var pageSize = args.IntOption("--page-size", 64);
+        args.Finish();
+        if (pageSize <= 0) throw new CliUsageException("Page size must be positive.");
+        return CliExecution.From(await _application.ListPublishOperationsAsync(new(
+            publication is null ? null : new PublicationId(publication),
+            candidate is null ? null : new CandidateId(candidate),
+            release,
+            stateText is null ? null : ParsePublishState(stateText),
+            cursor,
+            pageSize), cancellationToken).ConfigureAwait(false));
+    }
+
+    private async ValueTask<CliExecution> GetReleaseCapabilitiesAsync(CommandArguments args, CancellationToken cancellationToken)
+    {
+        var snapshot = args.RequiredOption("--catalog-snapshot");
+        var identity = new AssetIdentity(
+            "platform-release",
+            args.Take("release id"),
+            args.Take("release version"),
+            ParseDigest(args.Take("release digest")));
+        args.Finish();
+        return CliExecution.From(await _application.GetReleaseCapabilityIndexAsync(
+            new(snapshot, identity), cancellationToken).ConfigureAwait(false));
+    }
+
     private async ValueTask<CliExecution> ExportDistributionAsync(CommandArguments args, CancellationToken cancellationToken)
     {
         var releaseKey = args.Take("release key");
@@ -265,6 +320,28 @@ public sealed class ForgeCli(IForgeApplication application)
 
     private static CommandEnvelope<T> Command<T>(T command, string actor, string idempotencyKey) => new(
         "cli-request-" + Guid.NewGuid().ToString("N"), actor, DateTimeOffset.UtcNow, command, IdempotencyKey: idempotencyKey);
+
+    private static DerivationState ParseDerivationState(string value) => value switch
+    {
+        "initializing" => DerivationState.Initializing,
+        "queued" => DerivationState.Queued,
+        "running" => DerivationState.Running,
+        "cancel_requested" => DerivationState.CancelRequested,
+        "succeeded" => DerivationState.Succeeded,
+        "failed" => DerivationState.Failed,
+        "canceled" => DerivationState.Canceled,
+        _ => throw new CliUsageException($"Unknown derivation state '{value}'.")
+    };
+
+    private static PublishState ParsePublishState(string value) => value switch
+    {
+        "initializing" => PublishState.Initializing,
+        "validating" => PublishState.Validating,
+        "committing" => PublishState.Committing,
+        "succeeded" => PublishState.Succeeded,
+        "failed" => PublishState.Failed,
+        _ => throw new CliUsageException($"Unknown publish state '{value}'.")
+    };
 
     private static async ValueTask<ReadOnlyMemory<byte>> ReadFileAsync(string path, CancellationToken cancellationToken)
     {

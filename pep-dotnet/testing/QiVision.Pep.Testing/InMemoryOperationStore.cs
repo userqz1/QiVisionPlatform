@@ -66,6 +66,27 @@ public sealed class InMemoryOperationStore(
         }
     }
 
+    public ValueTask<Page<Versioned<DerivationOperationSnapshot>>> ListAsync(
+        string? cursor,
+        int pageSize,
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(pageSize);
+        lock (_gate)
+        {
+            var ordered = _entries.Values
+                .Select(entry => new Versioned<DerivationOperationSnapshot>(entry.Snapshot, entry.Version))
+                .Where(item => cursor is null || string.CompareOrdinal(item.Value.OperationId.ToString(), cursor) > 0)
+                .OrderBy(item => item.Value.OperationId.ToString(), StringComparer.Ordinal)
+                .Take(checked(pageSize + 1))
+                .ToArray();
+            var page = ordered.Take(pageSize).ToArray();
+            var next = ordered.Length > pageSize ? page[^1].Value.OperationId.ToString() : null;
+            return ValueTask.FromResult(new Page<Versioned<DerivationOperationSnapshot>>(page, next));
+        }
+    }
+
     public ValueTask<DerivationCancelRequestResult> RequestCancellationAsync(
         OperationId operationId,
         EventId eventId,

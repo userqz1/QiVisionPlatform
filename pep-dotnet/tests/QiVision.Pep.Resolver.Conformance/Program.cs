@@ -12,12 +12,35 @@ var tests = new (string Name, Func<Task> Run)[]
     ("plan_core_schema_vectors_are_enforced", PlanCoreSchemaVectorsAreEnforced),
     ("approved_fixture_reproduces_frozen_plan_digest", ApprovedFixtureReproducesFrozenPlanDigest),
     ("requires_transitive_closure_is_resolved", RequiresTransitiveClosureIsResolved),
+    ("resolved_plan_view_preserves_explicit_and_closure_identity", ResolvedPlanViewPreservesExplicitAndClosureIdentity),
     ("semver_and_full_version_tie_break_are_deterministic", VersionTieBreakIsDeterministic),
     ("shared_version_range_contract_is_enforced", SharedVersionRangeContractIsEnforced),
     ("extension_compatibility_and_tie_break_are_enforced", ExtensionCompatibilityAndTieBreakAreEnforced),
     ("subset_minimal_conflict_is_stable", SubsetMinimalConflictIsStable),
     ("asset_integrity_failure_is_not_downgraded", AssetIntegrityFailureIsNotDowngraded)
 };
+
+static Task ResolvedPlanViewPreservesExplicitAndClosureIdentity()
+{
+    var root = FindRepositoryRoot();
+    var bytes = File.ReadAllBytes(Path.Combine(root, "pep-dotnet", "contracts", "plan-core", "v1", "vectors", "valid", "minimal.json"));
+    var canonical = CanonicalJson.Canonicalize(bytes);
+    var digest = Sha256Digest.Compute(canonical);
+    using var json = JsonDocument.Parse(canonical);
+    var definitionDigest = new Sha256Digest(json.RootElement.GetProperty("definition")
+        .GetProperty("definition_semantic_digest").GetString()!["sha256:".Length..]);
+    var first = json.RootElement.GetProperty("resolved_capabilities")[0].GetProperty("capability_id").GetString()!;
+    var view = ResolvedPlanViewProjection.Project(
+        new CanonicalDocument(ProjectionVersions.PlanCore, digest, canonical),
+        new ResolvedPlanViewMetadata(digest, definitionDigest, [first]));
+    Assert(view.Capabilities.Count >= 2, "Plan vector must contain an explicit root and closure member.");
+    Assert(view.Capabilities.Single(item => item.CapabilityId == first).SelectionKind == CapabilitySelectionKind.Explicit,
+        "Explicit Capability was not preserved by the Owner projection.");
+    Assert(view.Capabilities.Where(item => item.CapabilityId != first)
+        .All(item => item.SelectionKind == CapabilitySelectionKind.DependencyClosure),
+        "Dependency-closure Capability was mislabeled as explicit.");
+    return Task.CompletedTask;
+}
 
 var failures = 0;
 foreach (var test in tests)

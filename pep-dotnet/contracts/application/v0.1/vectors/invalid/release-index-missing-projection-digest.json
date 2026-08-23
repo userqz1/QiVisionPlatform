@@ -1,0 +1,8 @@
+{
+  "schema": "pep.application/v0.1", "message_type": "release_capability_index_view",
+  "payload": {
+    "catalog_snapshot_id": "catalog-sha256-0000000000000000000000000000000000000000000000000000000000000000",
+    "platform_release": { "kind": "platform-release", "id": "release-a", "version": "1.0.0", "digest": "sha256:0000000000000000000000000000000000000000000000000000000000000000" },
+    "capabilities": []
+  }
+}
