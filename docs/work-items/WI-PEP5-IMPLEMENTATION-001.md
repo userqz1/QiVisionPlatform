@@ -66,8 +66,13 @@ protected:
 5. CLI 与 Workbench 只经同一 Application API 显式导出；派生和发布均不会自动触发 Export。
 6. 双根 E2E 在 Dispose Host、移动 PEP root 后启动安装物；另有篡改与目标冲突负向验证。
 
-## 6. 验证与证据
+## 6. 验证摘要
 
+- 根解决方案 Release 构建：**REQUIRED**。
+- 20 个 PEP 测试程序逐项执行并全部通过：**REQUIRED**。
+- CLI 与 Workbench 双入口导出、关闭 Host、移走 PEP 数据根后启动安装物：**REQUIRED**。
+- 篡改输入与不匹配目标目录必须失败关闭且零覆写：**REQUIRED**。
+- UML 2.0 图使用官方 PlantUML 解析器执行 `-checkonly`：**REQUIRED**。
 - PEP5 Integration：`3/3 PASS`（CLI 离线链、Workbench 离线链、篡改/不覆写负向）。
 - Mock Build Executor：真实程序五件输出 + 两份日志；`8/8 PASS`。
 - 根解决方案 Release：`0 warning / 0 error`。
@@ -80,6 +85,19 @@ protected:
 未实现正式产品、真实签名/License/C-PLUGIN、商业安装/升级/卸载、自包含 Runtime、自动发布/导出、
 Linux/ARM64 安装承诺、远程 Forge 或长期制品库；未修改 Platform Core、Runtime、Studio、身份 Golden、
 Manifest 投影或既有发布原子性。
+
+## 8. 完成证据（Evidence Pack）
+
+- 精确实现对象：`codex/pep5-implementation-001`，父提交
+  `main@9f23f6e16a08c244a509a8c5d535bb9f5ca22325`；实现提交由本卡收口记录引用。
+- 构建证据：根解决方案 Release 构建退出码为 0，`0 warning / 0 error`。
+- 行为证据：20 个 PEP 测试程序逐个退出码为 0，合计 `228/228 PASS`；其中 PEP5 Integration
+  `3/3 PASS`，覆盖 CLI 离线链、Workbench 离线链和篡改/不覆写负向链。
+- 独立运行证据：关闭 Host 并移走 PEP 数据根后，导出的 `mock-camera-viewer.exe` 仍能仅依赖安装目录
+  完成 Manifest、产品配置与全部 payload 长度/摘要自检。
+- 架构文档证据：官方 PlantUML 解析器以 `-checkonly` 验证 `26` 份文件中的 `70` 个 UML 2.0 图。
+- 审查性质：以上均为 **Human-approved role waiver + Builder self-verification**，不是独立 Reviewer PASS；
+  未提供独立 Evidence Manifest 的项目保持 `NOT_VERIFIED`，不扩大已验证主张。
 
 ## 9. 停止条件
 
