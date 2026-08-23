@@ -22,7 +22,7 @@ PEP-6 只补齐内部试用需要的生命周期，不承诺商业安装器，�
 本卡使用五张图说明同一组候选语义：
 
 - [用例图](./uml/pep6/PEP6_Use_Case.puml)：产品工程师、支持工程师与试用用户的职责；
-- [组件图](./uml/pep6/PEP6_Component_Diagram.puml)：Application API、运维查询与目录型安装管理器的依赖；
+- [组件图](./uml/pep6/PEP6_Component_Diagram.puml)：PEP 运维/导出与离线 Product Lifecycle Kit 的交接边界；
 - [安装状态机](./uml/pep6/PEP6_Installation_State_Machine.puml)：已验证版本、活动版本、回滚与隔离；
 - [升级/回滚时序图](./uml/pep6/PEP6_Upgrade_Rollback_Sequence.puml)：刷盘、原子激活指针和失败恢复顺序；
 - [部署图](./uml/pep6/PEP6_Pilot_Deployment.puml)：内部 PEP、离线试用机和零在线依赖边界。
@@ -36,8 +36,9 @@ PEP-6 只补齐内部试用需要的生命周期，不承诺商业安装器，�
 候选增加四组只读操作，不允许客户端扫描 Store 或复制投影算法：
 
 1. `ListDerivationOperations`：稳定分页列举 Operation 摘要，可按终态、产品身份与时间范围过滤；
-2. `LookupPublishOperation`：以精确 `publication_id`、`candidate_id + release_key` 二选一反查，歧义必须失败；
-3. `GetResolvedPlanView`：返回由 F-RESOLVER 拥有的类型化只读 Plan 视图，不让 Workbench 解析 JSON；
+2. `ListPublishOperations`：按 `publication_id`、Candidate、release key 和状态做稳定分页；精确 publication
+   过滤至多返回一项，Candidate/release 可如实返回多个幂等 Operation，不得任意挑选；
+3. `GetResolvedPlanView`：返回由 F-RESOLVER 拥有的目标中立类型化只读 Plan 视图，不让 Workbench 解析 JSON；
 4. `GetReleaseCapabilityIndex`：对精确 Catalog Snapshot + Platform Release 返回能力成员投影，摘要可复算。
 
 查询不得取得 owner/writer lease，不得触发恢复、发布、安装或隐式 current。分页游标不承诺数据库实现。
@@ -45,15 +46,22 @@ PEP-6 只补齐内部试用需要的生命周期，不承诺商业安装器，�
 ### 3.2 PEP6-B：存储故障与 Host 健康
 
 - 文件锁只对可识别的共享/锁竞争持续等待；其他 I/O 故障立即失败，不得无限自旋；
-- additive 增加稳定错误 `PEP.STORAGE.IO_FAILURE`，类别为 `resource`，Owner 为 PEP Host，
+- additive 增加稳定错误 `PEP.STORAGE.IO_FAILURE`，类别为 `execution`，Owner 为 `PEP6-HOST`，
   `retryability=after_external_change`；内部异常类型和路径只能进入受控诊断，不进入面向用户的默认消息；
 - `GetForgeHealth` 返回版本化快照：Host 生命周期状态、只读存储可达性、非终态派生/发布数量、
   待重放 outbox 数量和稳定 warning IDs；不得返回密钥、绝对内部路径或 Definition 内容；
 - 健康查询失败不能改变任何 Operation、Record、Candidate、binding 或安装状态。
 
-### 3.3 PEP6-C：目录型试用安装与回滚
+### 3.3 PEP6-C：零 PEP 依赖的 Product Lifecycle Kit
 
-新增 `ProductInstallationManager`，只管理显式配置的试用根：
+导出的试用包新增两个零 PEP 依赖的产品侧程序：
+
+- `qivision-productctl.exe`：验证导出物，管理不可变版本目录，显式安装、激活、回滚和查询状态；
+- `qivision-product-launcher.exe`：作为稳定入口，验证 activation 与目标版本后启动精确产品程序。
+
+它们属于派生产品的部署支持载荷，不是 Workbench、Forge、CLI 或 `IForgeApplication` 的一部分。安装根由
+`productctl install --root <absolute-local-path>` 首次显式选择；安装完成后，根内的 productctl/launcher 只管理
+自身所在根，不接受跨根操作。
 
 ```text
 <pilot-root>/
@@ -64,23 +72,32 @@ PEP-6 只补齐内部试用需要的生命周期，不承诺商业安装器，�
 
 规则如下：
 
-- 安装只消费 PEP-5 已验证的导出目录，再次验证 Manifest 与全部 payload；版本目录不可变；
+- PEP Workbench/F-CLI 仍只执行派生、发布和 PEP-5 导出，不增加 install/activate/rollback Application API；
+- PEP 导出适配器 additive 写入 `publication-binding.json`，只包含 release key、Candidate/Distribution/
+  Publication identity、binding version/time 与 Distribution Manifest digest。该 sidecar 不进入 Distribution
+  身份、不修改 Manifest 投影，也不得包含 Build Record；
+- productctl 只消费带上述公开 binding 回声的导出物，使用独立实现复验 sidecar、Manifest、Mock 签名和 payload；
+  它不得连接 PEP、读取 PEP root、重新 Resolve、重新打包或重新签名；版本目录公开后不可变；
 - 同一 `distribution_id` 同字节重放幂等，异字节冲突；不得合并或覆盖；
 - 激活指针包含 `product_id`、`distribution_id`、单调 generation 与更新时间，经临时文件、刷盘和原子替换公开；
 - 新版本必须先安装并通过离线自检，才能切换激活指针；切换失败时旧版本保持活动；
 - 回滚只能指向仍存在且重新验证通过的已安装版本；不得从 PEP root 重新导出或重新求解；
-- 所有动作都由 CLI/Workbench 显式发起。派生、发布和导出不自动安装，安装也不自动删除旧版本；
+- 所有现场动作都由 productctl 显式发起。派生、发布和导出不自动安装，安装也不自动删除旧版本；
 - 本阶段不提供卸载和递归删除。隔离损坏版本只写状态，不清除证据。
+
+四个崩溃窗口验证进程崩溃与可控 I/O 失败。Windows 断电后的目录重命名元数据持久性保持
+`NOT_VERIFIED`；内部试用可以继续，客户现场部署前必须另有电源故障证据或平台级防护决定。
 
 ### 3.4 PEP6-D：双版本试用验收
 
 用两个真实可启动、零 PEP 依赖的 Mock Camera Viewer Distribution 验证：
 
 ```text
-derive/publish/export v1 → install v1 → activate v1 → self-test
-derive/publish/export v2 → install v2 → self-test → activate v2
-dispose PEP + make PEP root inaccessible → launch active v2
-explicit rollback → launch active v1
+PEP Workbench/CLI derive/publish/export v1 and v2
+→ dispose PEP + make PEP root inaccessible
+→ productctl install/activate v1 → product launcher self-test
+→ productctl install/activate v2 → product launcher self-test
+→ productctl rollback v1 → product launcher self-test
 ```
 
 必须注入四个崩溃窗口：版本目录完成前、版本完成后激活前、激活临时文件刷盘后替换前、激活指针可见后
@@ -138,11 +155,17 @@ Linux/ARM64；远程 Forge；长期数据库或制品库；正式子产品；以
 |---|---|---|---|
 | PEP6-A | 四组只读公共 API、Schema/向量与 Owner 投影 | DR-PEP-011 批准 | 单一 Contract Editor |
 | PEP6-B | 文件锁失败关闭、稳定 I/O 错误与 Host 健康 | A 合入 | Storage/Application Builder |
-| PEP6-C1 | 不可变版本目录、验证与安装 Operation | A/B 合入 | Deployment Builder |
-| PEP6-C2 | CLI/Workbench 显式 install/activate/rollback | C1 合入；两个前端写集互斥 | Frontend Builders |
+| PEP6-C1 | 零 PEP 依赖 productctl/launcher、独立 Manifest 验证与不可变版本目录 | DR 批准；可与 A/B 写集互斥 | Product Lifecycle Builder |
+| PEP6-C2 | 激活/回滚、崩溃恢复与产品构建输出接线 | C1 合入 | Product Lifecycle + Mock Fixture Builders |
 | PEP6-D | 双版本、四崩溃窗口、离线回滚和全回归 | C1/C2 齐备 | Integrator，不改生产语义 |
 
 公共 DTO、Error Registry、Application Schema 与根 solution 由对应波次唯一写者修改。未经批准不得创建生产代码。
+
+实施卡已经按上述顺序准备，但全部保持 Blocked：
+[PEP6-A 运维查询](./WI-PEP6-A-OPERATIONAL-QUERIES-001.md)、
+[PEP6-B 存储与健康](./WI-PEP6-B-STORAGE-HEALTH-001.md)、
+[PEP6-C 安装生命周期](./WI-PEP6-C-INSTALLATION-001.md)和
+[PEP6-D 试用集成](./WI-PEP6-D-PILOT-INTEGRATION-001.md)。
 
 ## 6. 验收
 
@@ -150,10 +173,12 @@ Linux/ARM64；远程 Forge；长期数据库或制品库；正式子产品；以
 2. 四组查询对同一持久状态返回逐字段一致结果，未知、歧义、损坏与 stale 输入可判定失败；
 3. 永久性 I/O 错误在有界时间内返回 `PEP.STORAGE.IO_FAILURE`，真实锁竞争仍等待取消或锁释放；
 4. 健康查询只读、无秘密、无 lease、无状态推进；同一静态状态结果确定；
-5. v1/v2 版本目录不可变，激活与回滚均以单个原子指针线性化；
+5. `publication-binding.json` 与公开 binding 逐字段一致，且不改变 Distribution 身份；productctl/launcher
+   引用图无 `QiVision.Pep.*`，运行时不访问网络或 PEP root；v1/v2 版本目录不可变，
+   激活与回滚均以单个原子指针线性化；
 6. 四个崩溃窗口重启后不产生半可见安装或悬空活动版本；
-7. PEP root 离线后，活动 v2 与回滚后的 v1 都能从试用根独立启动；
-8. 任意 payload、Manifest、activation 或安装 Operation 篡改必须失败关闭且保留证据；
+7. PEP root 离线后，productctl 完成 v1/v2 安装、激活与回滚，稳定 launcher 分别启动活动 v2 和回滚 v1；
+8. 任意 payload、Manifest、publication sidecar、activation 或安装 Operation 篡改必须失败关闭且保留证据；
 9. 客户侧目录不得含 PEP/Forge/Workbench/CLI、Definition、Plan、Build Record 正文或内部资产；
 10. 根解决方案、全部回归、UML 解析、引用图和路径/reparse 负向验证全部通过。
 
@@ -185,6 +210,7 @@ crash injection, tamper/path/reparse tests, reference graph and no-remote-push a
 - 客户侧进程需要连接 PEP、读取 PEP root 或重新 Resolve；
 - 使用超时推断构建/安装进程死亡，或用重试掩盖永久 I/O 故障；
 - 自动发布、自动安装、自动激活、自动回滚或自动清理旧版本；
+- 让 Workbench、Forge、F-CLI 或 `IForgeApplication` 承担客户现场安装、激活或回滚；
 - 修改真实签名、License、Plugin、身份 Golden、Manifest 投影或既有发布原子性；
 - 将 Builder 自验证写成独立 Reviewer PASS。
 

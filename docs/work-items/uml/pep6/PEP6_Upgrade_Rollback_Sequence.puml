@@ -4,26 +4,30 @@ title PEP-6 explicit upgrade and rollback
 actor Engineer
 participant "Workbench / CLI" as UI
 participant "IForgeApplication" as API
-participant "Installation Manager" as IM
+participant "PEP Export Adapter" as EXPORT
+participant "qivision-productctl" as CTL
 database "Version Store" as VS
 database "activation.json" as AP
-participant "Installed Product" as PRODUCT
-Engineer -> UI : install v2
-UI -> API : Install(v2 export, idempotency key)
-API -> IM : verify and stage immutable v2
-IM -> VS : write + fsync + reread + atomic rename
-IM -> PRODUCT : offline self-test v2
-PRODUCT --> IM : pass
-IM --> API : v2 verified
-Engineer -> UI : activate v2
-UI -> API : Activate(v2)
-API -> IM : validate installed v2
-IM -> AP : write next generation + fsync + atomic replace
-IM --> API : active=v2
-Engineer -> UI : rollback v1
-UI -> API : Rollback(v1)
-API -> IM : reverify installed v1
-IM -> AP : write next generation + fsync + atomic replace
-IM --> API : active=v1
+participant "qivision-product-launcher" as LAUNCHER
+participant "Child Product" as PRODUCT
+Engineer -> UI : publish + export v1/v2
+UI -> API : explicit export requests
+API -> EXPORT : verified exports + exact bindings
+EXPORT --> Engineer : handoff packages with binding sidecars
+note over UI,API : PEP stops; PEP root becomes inaccessible
+Engineer -> CTL : install v1/v2 from handoff packages
+CTL -> VS : verify + fsync + reread + atomic rename
+Engineer -> CTL : activate v2
+CTL -> AP : next generation + fsync + atomic replace
+Engineer -> LAUNCHER : launch --self-test
+LAUNCHER -> AP : read and verify active pointer
+LAUNCHER -> VS : verify exact v2
+LAUNCHER -> PRODUCT : start exact v2
+PRODUCT --> Engineer : self-test pass
+Engineer -> CTL : rollback v1
+CTL -> VS : reverify exact v1
+CTL -> AP : next generation + fsync + atomic replace
+Engineer -> LAUNCHER : launch --self-test
+LAUNCHER -> PRODUCT : start exact v1
+PRODUCT --> Engineer : self-test pass
 @enduml
-

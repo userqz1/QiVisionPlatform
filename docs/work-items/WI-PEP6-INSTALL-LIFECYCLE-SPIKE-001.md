@@ -15,8 +15,9 @@
 
 ## 2. 非目标
 
-不实现商业安装器、真实签名、系统服务、自动更新、卸载、清理策略、公共 API 或 Workbench/CLI 接线。
-Spike 中的 JSON 字段和目录名不是规范来源，生产实现不得引用本项目。
+不实现商业安装器、真实签名、系统服务、自动更新、卸载、清理策略、公共 API、Product Lifecycle Kit、
+稳定 launcher、`publication-binding.json` 或 PEP 导出接线。Spike 中的 JSON 字段和目录名不是规范来源，
+生产实现不得引用本项目。
 
 ## 3. 输入
 
@@ -75,6 +76,8 @@ REQUIRED git diff --check and scoped governance
 - 崩溃注入均由确定性枚举点触发，不使用睡眠或进程强杀；恢复后断言版本目录可见性和 activation 快照；
 - 项目无 `ProjectReference`、`PackageReference`，未登记进 `QiVisionPlatform.sln`，源文件无 `QiVision.Pep` 引用；
 - 结果性质：Builder self-verification。本机 NTFS/.NET 证据不能替代 DR-PEP-011 Human Approval 或生产 Conformance。
+- 证据边界：8/8 只证明进程崩溃注入下的目录可见性、指针线性化和重启恢复；未证明
+  `publication-binding.json`、稳定 launcher、Product Lifecycle Kit 打包、PEP 离线运行或突然断电后的目录元数据持久性。
 
 ## 9. 停止条件
 
