@@ -17,7 +17,10 @@ if (string.Equals(command, "RUN", StringComparison.Ordinal))
     var result = new RunnerResult(
         "result",
         [
-            new RunnerArtifact("bin/mock-camera-viewer.exe", "application/vnd.microsoft.portable-executable", Convert.ToBase64String("MZ-QIVISION-MOCK-CAMERA-VIEWER-V1\n"u8)),
+            FixtureArtifact("mock-camera-viewer.exe", "application/vnd.microsoft.portable-executable"),
+            FixtureArtifact("mock-camera-viewer.dll", "application/vnd.microsoft.portable-executable"),
+            FixtureArtifact("mock-camera-viewer.deps.json", "application/json"),
+            FixtureArtifact("mock-camera-viewer.runtimeconfig.json", "application/json"),
             new RunnerArtifact("config/product.json", "application/json", Convert.ToBase64String("{\"product_id\":\"mock.camera-viewer\",\"version\":\"0.1.0\"}\n"u8))
         ]);
     Console.WriteLine(JsonSerializer.Serialize(result));
@@ -56,6 +59,9 @@ static void StopChild(Process child)
         child.WaitForExit();
     }
 }
+
+static RunnerArtifact FixtureArtifact(string name, string mediaType) =>
+    new("bin/" + name, mediaType, "fixture:" + name);
 
 internal sealed record RunnerReady(string Kind, int ChildProcessId, long ChildStartUtcTicks);
 internal sealed record RunnerArtifact(string RelativePath, string MediaType, string BytesBase64);

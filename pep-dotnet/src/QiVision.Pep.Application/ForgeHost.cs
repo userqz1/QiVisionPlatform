@@ -4,6 +4,7 @@ using QiVision.Pep.Conformance;
 using QiVision.Pep.Contracts.Application;
 using QiVision.Pep.Contracts.Ports;
 using QiVision.Pep.Domain.Identity;
+using QiVision.Pep.Deployment;
 using QiVision.Pep.Materializer;
 using QiVision.Pep.MockBuildExecutor;
 using QiVision.Pep.Package;
@@ -113,7 +114,9 @@ public sealed class ForgeHost : IAsyncDisposable
             candidates,
             publisher,
             publishOperations,
-            releases);
+            releases,
+            idempotency,
+            new FileDistributionExporter());
     }
 
     /// <summary>The single public application entry point for every frontend.</summary>

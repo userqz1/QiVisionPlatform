@@ -47,6 +47,7 @@ public sealed class ForgeCli(IForgeApplication application)
             ("publish", "status") => await GetPublishAsync(args, cancellationToken).ConfigureAwait(false),
             ("distribution", "list") => CliExecution.From(await _application.ListDistributionsAsync(
                 new(args.Option("--filter"), args.Option("--cursor", finish: true)), cancellationToken).ConfigureAwait(false)),
+            ("distribution", "export") => await ExportDistributionAsync(args, cancellationToken).ConfigureAwait(false),
             _ => throw new CliUsageException($"Unknown command '{area} {command}'.")
         };
     }
@@ -180,6 +181,7 @@ public sealed class ForgeCli(IForgeApplication application)
         {
             "derivation" => OperationKind.Derivation,
             "publish" => OperationKind.Publish,
+            "export" => OperationKind.Export,
             var value => throw new CliUsageException($"Unknown operation kind '{value}'.")
         };
         var id = args.Take("operation id");
@@ -246,6 +248,19 @@ public sealed class ForgeCli(IForgeApplication application)
         var id = ParsePublishOperationId(args.Take("publish operation id"));
         args.Finish();
         return CliExecution.From(await _application.GetPublishOperationAsync(new(id), cancellationToken).ConfigureAwait(false));
+    }
+
+    private async ValueTask<CliExecution> ExportDistributionAsync(CommandArguments args, CancellationToken cancellationToken)
+    {
+        var releaseKey = args.Take("release key");
+        var expectedCandidateId = new CandidateId(args.RequiredOption("--candidate"));
+        var destination = args.RequiredOption("--destination");
+        var actor = args.RequiredOption("--actor");
+        var key = args.RequiredOption("--idempotency");
+        args.Finish();
+        return CliExecution.From(await _application.ExportDistributionAsync(
+            Command(new ExportDistributionCommand(releaseKey, expectedCandidateId, destination), actor, key),
+            cancellationToken).ConfigureAwait(false));
     }
 
     private static CommandEnvelope<T> Command<T>(T command, string actor, string idempotencyKey) => new(

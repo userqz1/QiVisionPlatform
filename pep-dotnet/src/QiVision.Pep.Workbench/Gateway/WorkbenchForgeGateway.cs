@@ -101,6 +101,10 @@ public sealed class WorkbenchForgeGateway : IWorkbenchGateway
     public ValueTask<GatewayResult<Page<PublicationBinding>>> ListDistributionsAsync(string? filter, string? cursor, CancellationToken cancellationToken) =>
         CallAsync(ct => _application.ListDistributionsAsync(new ListDistributionsQuery(filter, cursor), ct), cancellationToken);
 
+    public ValueTask<GatewayResult<DistributionExportResult>> ExportDistributionAsync(string releaseKey, CandidateId expectedCandidateId, string destinationDirectory, string idempotencyKey, CancellationToken cancellationToken) =>
+        CallAsync(ct => _application.ExportDistributionAsync(
+            Envelope(new ExportDistributionCommand(releaseKey, expectedCandidateId, destinationDirectory), idempotencyKey), ct), cancellationToken);
+
     private CommandEnvelope<TCommand> Envelope<TCommand>(TCommand command, string? idempotencyKey) => new(
         RequestId: "wb-" + Guid.NewGuid().ToString("N"),
         Actor: _actor,

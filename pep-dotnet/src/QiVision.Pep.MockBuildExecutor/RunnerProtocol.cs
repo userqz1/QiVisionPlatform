@@ -1,4 +1,5 @@
 using System.Text.Json;
+using QiVision.Pep.MockBuildRunner;
 
 namespace QiVision.Pep.MockBuildExecutor;
 
@@ -11,6 +12,9 @@ internal static class RunnerProtocol
     private static readonly HashSet<string> AllowedPaths =
     [
         "bin/mock-camera-viewer.exe",
+        "bin/mock-camera-viewer.dll",
+        "bin/mock-camera-viewer.deps.json",
+        "bin/mock-camera-viewer.runtimeconfig.json",
         "config/product.json"
     ];
 
@@ -45,7 +49,7 @@ internal static class RunnerProtocol
 
             try
             {
-                parsed.Add((artifact.RelativePath, artifact.MediaType, Convert.FromBase64String(artifact.BytesBase64)));
+                parsed.Add((artifact.RelativePath, artifact.MediaType, ReadClosedBytes(artifact)));
             }
             catch (FormatException exception)
             {
@@ -54,6 +58,22 @@ internal static class RunnerProtocol
         }
 
         return parsed;
+    }
+
+    private static byte[] ReadClosedBytes(RunnerArtifact artifact)
+    {
+        var expectedToken = "fixture:" + Path.GetFileName(artifact.RelativePath);
+        if (artifact.RelativePath.StartsWith("bin/", StringComparison.Ordinal) &&
+            string.Equals(artifact.BytesBase64, expectedToken, StringComparison.Ordinal))
+        {
+            using var stream = typeof(RunnerAssemblyMarker).Assembly.GetManifestResourceStream(
+                "fixture." + Path.GetFileName(artifact.RelativePath))
+                ?? throw Failure("The repository-owned product fixture is missing.");
+            using var memory = new MemoryStream();
+            stream.CopyTo(memory);
+            return memory.ToArray();
+        }
+        return Convert.FromBase64String(artifact.BytesBase64);
     }
 
     private static T Deserialize<T>(string? line, string expectedKind)

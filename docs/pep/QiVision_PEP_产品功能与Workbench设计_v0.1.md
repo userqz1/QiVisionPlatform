@@ -64,7 +64,7 @@ HOME --> SET
 | Dependency/Conflict Viewer | 求解结果可视化；无解时呈现**最小冲突集**与逐条解释 | 一（核心） |
 | Build/Test Pipeline | 流水线阶段视图（校验→求解→组合→构建→Conformance→打包→定稿）；逐阶段日志与产物 | 一（核心） |
 | Packaging/Signing/Publishing | Manifest 预览、签名状态（一期 Mock 签名显式标注）、显式发布动作 | 一（最小） |
-| Release Center | 已发布 Distribution 列表、版本、目标平台、支持状态 | 一（列表级） |
+| Release Center | 已发布 Distribution 列表、版本、目标平台、支持状态；选择精确 binding 后显式导出安装目录 | 一（列表级 + 显式导出） |
 | Build Record 与现场版本反查 | 输入 Manifest 定位符 → Record → Plan → 全部输入哈希 | 一（查询级） |
 | Settings/Security | 资产库/发布库路径、身份与权限占位（体系待 OD-PEP-03） | 一（占位） |
 

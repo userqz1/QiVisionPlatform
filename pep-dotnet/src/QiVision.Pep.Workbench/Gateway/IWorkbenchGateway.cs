@@ -46,7 +46,7 @@ public interface IHostAvailability
 /// (WI-PEP4-START-CLOSURE-001 §4: 唯一 Gateway 是 IForgeApplication adapter).
 ///
 /// Boundary rules this interface encodes:
-///   * One member per <c>IForgeApplication</c> operation — all 21, same names — and each
+///   * One member per <c>IForgeApplication</c> operation — all 22, same names — and each
 ///     implementation member calls exactly its counterpart, nothing else. The gateway does
 ///     invocation, cancellation, result projection and error-state mapping; it holds no business
 ///     judgement, re-computes no snapshot/plan/conflict/manifest identity, and reads no store.
@@ -79,4 +79,5 @@ public interface IWorkbenchGateway
     ValueTask<GatewayResult<PublishAccepted>> PublishCandidateAsync(CandidateId candidateId, string releaseKey, string idempotencyKey, CancellationToken cancellationToken);
     ValueTask<GatewayResult<PublishOperationSnapshot>> GetPublishOperationAsync(PublishOperationId operationId, CancellationToken cancellationToken);
     ValueTask<GatewayResult<Page<PublicationBinding>>> ListDistributionsAsync(string? filter, string? cursor, CancellationToken cancellationToken);
+    ValueTask<GatewayResult<DistributionExportResult>> ExportDistributionAsync(string releaseKey, CandidateId expectedCandidateId, string destinationDirectory, string idempotencyKey, CancellationToken cancellationToken);
 }

@@ -30,7 +30,7 @@ public sealed record CliInvocation(
           derive start <product-id> <version> --expected <sha256:...> --target <target> --actor <actor> --idempotency <key>
           derive cancel <op-id> --actor <actor> --idempotency <key>
           derive status <op-id>
-          operation events <derivation|publish> <operation-id> [--after <sequence>] [--page-size <count>]
+          operation events <derivation|publish|export> <operation-id> [--after <sequence>] [--page-size <count>]
           record get <build-record-id>
           provenance lookup <locator>
           artifact list <op-id> [--stage <stage>] [--cursor <cursor>]
@@ -40,6 +40,7 @@ public sealed record CliInvocation(
           publish start <candidate-id> <release-key> --actor <actor> --idempotency <key>
           publish status <pubop-id>
           distribution list [--filter <text>] [--cursor <cursor>]
+          distribution export <release-key> --candidate <candidate-id> --destination <absolute-directory> --actor <actor> --idempotency <key>
 
         --json changes representation only. It never changes the API request or result.
         """;

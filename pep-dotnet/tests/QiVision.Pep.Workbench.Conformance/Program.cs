@@ -174,13 +174,14 @@ static async Task GatewayMappingAsync()
         (nameof(IForgeApplication.PreviewManifestAsync), async () => await gateway.PreviewManifestAsync(new CandidateId("candidate-sha256-" + new string('0', 64)), default)),
         (nameof(IForgeApplication.PublishCandidateAsync), async () => await gateway.PublishCandidateAsync(new CandidateId("candidate-sha256-" + new string('0', 64)), "map-release", "map-publish", default)),
         (nameof(IForgeApplication.GetPublishOperationAsync), async () => await gateway.GetPublishOperationAsync(PublishOperationId.New(), default)),
-        (nameof(IForgeApplication.ListDistributionsAsync), async () => await gateway.ListDistributionsAsync(null, null, default))
+        (nameof(IForgeApplication.ListDistributionsAsync), async () => await gateway.ListDistributionsAsync(null, null, default)),
+        (nameof(IForgeApplication.ExportDistributionAsync), async () => await gateway.ExportDistributionAsync("map-release", new CandidateId("candidate-sha256-" + new string('0', 64)), Path.Combine(Path.GetTempPath(), "map-export"), "map-export", default))
     ];
 
     var apiMembers = typeof(IForgeApplication).GetMethods().Select(method => method.Name).ToHashSet(StringComparer.Ordinal);
-    Check.Equal(21, apiMembers.Count, "The Application contract must still expose exactly 21 operations.");
-    Check.Equal(21, cases.Length, "Every Application operation must be covered by a gateway case.");
-    Check.Equal(21, typeof(IWorkbenchGateway).GetMethods().Length, "The gateway must expose exactly 21 operations.");
+    Check.Equal(22, apiMembers.Count, "The Application contract must expose exactly 22 operations.");
+    Check.Equal(22, cases.Length, "Every Application operation must be covered by a gateway case.");
+    Check.Equal(22, typeof(IWorkbenchGateway).GetMethods().Length, "The gateway must expose exactly 22 operations.");
 
     foreach (var (expected, invoke) in cases)
     {

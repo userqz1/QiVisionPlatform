@@ -141,6 +141,7 @@ template、feature 五类完整分页结果，按 `(kind,id,version,digest)` Ord
 | `PublishCandidate` | candidate_id、release key、idempotency key | publish_operation_id 或既有 Publication Receipt | 正式发布键绑定精确 Candidate；同 Distribution 的另一 Candidate 也冲突 |
 | `GetPublishOperation` | publish_operation_id | Publish snapshot | 终态不可逆 |
 | `ListDistributions` | filter + cursor | Published Binding 列表 | 返回 release key、candidate_id、distribution_id、publication_id 与 receipt |
+| `ExportDistribution` | release_key + expected_candidate_id + destination_directory | Distribution Export Result | 只导出精确公开 binding；显式调用、幂等、不得覆盖非匹配目录 |
 
 ## 5. Operation 状态与阶段
 

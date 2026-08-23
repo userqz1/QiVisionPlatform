@@ -14,7 +14,7 @@
       "start_derivation_command", "cancel_derivation_command", "get_operation_query", "get_operation_events_query",
       "get_build_record_query", "build_record_view", "lookup_provenance_query", "provenance_lookup_result",
       "list_operation_artifacts_query", "get_candidate_query", "preview_manifest_query", "publish_candidate_command",
-      "get_publish_operation_query", "list_distributions_query", "derivation_operation", "publish_operation",
+      "get_publish_operation_query", "list_distributions_query", "export_distribution_command", "distribution_export_result", "derivation_operation", "publish_operation",
       "operation_event", "pep_error"
     ] },
     "payload": { "type": "object" }
@@ -46,6 +46,8 @@
     { "if": { "properties": { "message_type": { "const": "publish_candidate_command" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/publish_candidate_command" } } } },
     { "if": { "properties": { "message_type": { "const": "get_publish_operation_query" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/get_publish_operation_query" } } } },
     { "if": { "properties": { "message_type": { "const": "list_distributions_query" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/list_distributions_query" } } } },
+    { "if": { "properties": { "message_type": { "const": "export_distribution_command" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/export_distribution_command" } } } },
+    { "if": { "properties": { "message_type": { "const": "distribution_export_result" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/distribution_export_result" } } } },
     { "if": { "properties": { "message_type": { "const": "derivation_operation" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/derivation_operation" } } } },
     { "if": { "properties": { "message_type": { "const": "publish_operation" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/publish_operation" } } } },
     { "if": { "properties": { "message_type": { "const": "operation_event" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/operation_event" } } } },
@@ -283,6 +285,28 @@
       "properties": { "operation_id": { "type": "string", "pattern": "^pubop-" } }
     },
     "list_distributions_query": { "$ref": "#/$defs/page_query" },
+    "export_distribution_command": {
+      "type": "object", "additionalProperties": false,
+      "required": ["release_key", "expected_candidate_id", "destination_directory"],
+      "properties": {
+        "release_key": { "type": "string", "minLength": 1 },
+        "expected_candidate_id": { "type": "string", "pattern": "^candidate-sha256-[0-9a-f]{64}$" },
+        "destination_directory": { "type": "string", "minLength": 1 }
+      }
+    },
+    "distribution_export_result": {
+      "type": "object", "additionalProperties": false,
+      "required": ["release_key", "candidate_id", "distribution_id", "publication_id", "destination_directory", "distribution_manifest_digest", "payload_count"],
+      "properties": {
+        "release_key": { "type": "string", "minLength": 1 },
+        "candidate_id": { "type": "string", "pattern": "^candidate-sha256-[0-9a-f]{64}$" },
+        "distribution_id": { "type": "string", "pattern": "^distribution-sha256-[0-9a-f]{64}$" },
+        "publication_id": { "type": "string", "pattern": "^publication-" },
+        "destination_directory": { "type": "string", "minLength": 1 },
+        "distribution_manifest_digest": { "$ref": "#/$defs/sha256" },
+        "payload_count": { "type": "integer", "minimum": 0 }
+      }
+    },
     "derivation_operation": {
       "type": "object", "additionalProperties": false,
       "required": ["operation_id", "build_record_id", "state", "stage", "request_digest", "cancel_requested", "next_event_sequence", "updated_utc"],
@@ -322,7 +346,7 @@
       "type": "object", "additionalProperties": false,
       "required": ["event_id", "operation_kind", "operation_id", "sequence", "event_type", "occurred_utc", "artifact_refs"],
       "properties": {
-        "event_id": { "type": "string", "pattern": "^event-" }, "operation_kind": { "enum": ["derivation", "publish"] },
+        "event_id": { "type": "string", "pattern": "^event-" }, "operation_kind": { "enum": ["derivation", "publish", "export"] },
         "operation_id": { "type": "string" }, "sequence": { "type": "integer", "minimum": 1 }, "event_type": { "type": "string" },
         "occurred_utc": { "type": "string", "format": "date-time" }, "stage": { "type": ["string", "null"] },
         "state": { "type": ["string", "null"] }, "progress": { "type": ["integer", "null"], "minimum": 0, "maximum": 100 },

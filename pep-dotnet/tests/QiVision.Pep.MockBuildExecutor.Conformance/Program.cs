@@ -48,9 +48,9 @@ static async Task FixedProfileStagesRealBytesAndReturnsVerifiedRefs()
         var result = await executor.GetResultAsync(handle, default);
         Assert(result is { ExitCode: 0 }, "Fixed execution did not succeed.");
         var completed = result ?? throw new InvalidOperationException("Fixed execution returned no result.");
-        Assert(completed.Outputs.Count == 2, "Fixed execution did not return the closed output set.");
+        Assert(completed.Outputs.Count == 5, "Fixed execution did not return the closed output set.");
         Assert(completed.Outputs.Select(output => output.RelativePath.Value).SequenceEqual(
-            ["bin/mock-camera-viewer.exe", "config/product.json"]), "Fixed output order is not deterministic.");
+            ["bin/mock-camera-viewer.deps.json", "bin/mock-camera-viewer.dll", "bin/mock-camera-viewer.exe", "bin/mock-camera-viewer.runtimeconfig.json", "config/product.json"]), "Fixed output order is not deterministic.");
         Assert(completed.StandardOutput is not null && completed.StandardError is not null, "Captured logs were not represented by ArtifactRef.");
 
         var operation = ParseOperation(ReadVector("valid/minimal.json"));
@@ -59,7 +59,7 @@ static async Task FixedProfileStagesRealBytesAndReturnsVerifiedRefs()
             var staged = await staging.ReadVerifiedAsync(operation, output.RelativePath, default);
             Assert(staged is not null && staged.Reference == output, "Build output did not resolve to verified staging bytes.");
         }
-        Assert((await staging.ListAsync(operation, default)).Count == 4, "Outputs and both captured logs were not all staged.");
+        Assert((await staging.ListAsync(operation, default)).Count == 7, "Outputs and both captured logs were not all staged.");
         Assert(await executor.ConfirmExitedAsync(handle, default), "Completed fixed process tree was not confirmed exited.");
     });
 }

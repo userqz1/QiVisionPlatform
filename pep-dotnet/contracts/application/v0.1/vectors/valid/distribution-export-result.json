@@ -1,0 +1,13 @@
+{
+  "schema": "pep.application/v0.1",
+  "message_type": "distribution_export_result",
+  "payload": {
+    "release_key": "mock-camera-viewer/stable",
+    "candidate_id": "candidate-sha256-0000000000000000000000000000000000000000000000000000000000000000",
+    "distribution_id": "distribution-sha256-0000000000000000000000000000000000000000000000000000000000000000",
+    "publication_id": "publication-00000000000000000000000000000000",
+    "destination_directory": "C:\\QiVisionExports\\mock-camera-viewer",
+    "distribution_manifest_digest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+    "payload_count": 5
+  }
+}

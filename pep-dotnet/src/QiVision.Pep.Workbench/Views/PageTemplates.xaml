@@ -517,7 +517,8 @@
                     CornerRadius="{DynamicResource Radius.Large}"
                     Padding="{DynamicResource Thickness.Inset.300}"
                     Margin="{DynamicResource Thickness.Stack.300}">
-                <StackPanel Orientation="Horizontal">
+                <StackPanel>
+                  <StackPanel Orientation="Horizontal">
                     <controls:SearchBox Width="240" Text="{Binding Filter, Mode=TwoWay}"
                                         controls:KeyboardAudit.IsRequired="True"
                                         Placeholder="按 release_key 筛选…" />
@@ -529,6 +530,16 @@
                             Content="加载更多" Command="{Binding LoadMoreCommand}"
                             Visibility="{Binding HasMore, Converter={StaticResource BoolToVisibility}}"
                             AutomationProperties.Name="按游标加载更多绑定" />
+                  </StackPanel>
+                  <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                    <TextBox Style="{StaticResource TextField.Code}" Width="440"
+                             Text="{Binding ExportDestination, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                             controls:KeyboardAudit.IsRequired="True"
+                             AutomationProperties.Name="导出目标绝对目录" />
+                    <Button Style="{StaticResource Button.Primary}" Margin="8,0,0,0"
+                            Content="显式导出所选发布" Command="{Binding ExportCommand}"
+                            AutomationProperties.Name="将所选发布显式导出到目标目录" />
+                  </StackPanel>
                 </StackPanel>
             </Border>
 
@@ -536,6 +547,7 @@
                 <controls:Card Header="Release 绑定" Description="release_key → candidate + distribution + publication 的一次可见绑定。">
                     <ListBox Style="{StaticResource List.Virtualized}"
                              ItemsSource="{Binding Bindings}"
+                             SelectedItem="{Binding SelectedBinding, Mode=TwoWay}"
                              ItemTemplate="{StaticResource Template.Binding}"
                              AutomationProperties.Name="发布绑定列表" />
                 </controls:Card>
