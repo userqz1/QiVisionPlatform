@@ -1,0 +1,51 @@
+' UML 2.0 deployment diagram
+@startuml PEP5_Offline_Deployment
+title PEP-5 部署图 — 导出时 PEP 在线，产品运行时 PEP 离线
+skinparam componentStyle uml2
+skinparam shadowing false
+
+node "Internal Engineering Workstation" as Workstation {
+  node "PEP Process" as PepProcess {
+    component "F-CLI or Workbench" as FrontEnd
+    component "ForgeHost" as ForgeHost
+  }
+  database "PEP Root / Asset Repositories" as PepRoot
+}
+
+folder "Exported Installation Directory" as InstallRoot {
+  artifact "bin/mock-camera-viewer.exe" as AppHost
+  artifact "managed runtime files" as ManagedFiles
+  artifact "distribution-manifest.json" as Manifest
+  artifact "config/product.json" as ProductConfig
+  artifact "selected payloads" as Payloads
+}
+
+node "Offline Product Run" as OfflineRun {
+  component "Mock Camera Viewer Fixture" as Fixture
+}
+
+FrontEnd --> ForgeHost : IForgeApplication
+ForgeHost --> PepRoot : read binding + sealed candidate
+ForgeHost --> InstallRoot : explicit verified export
+
+InstallRoot ..> OfflineRun : launch --self-test
+AppHost ..> Fixture : starts
+Fixture ..> Manifest : validates
+Fixture ..> ProductConfig : validates identity
+Fixture ..> Payloads : verifies size + SHA-256
+Fixture ..> ManagedFiles : loads local runtime files
+
+note right of PepProcess
+  Disposed before offline acceptance.
+end note
+
+note right of PepRoot
+  Renamed away or made inaccessible
+  before the fixture is launched.
+end note
+
+note bottom of OfflineRun
+  No connection to ForgeHost, PEP root, Catalog,
+  Definition, Plan, Build Record, or network service.
+end note
+@enduml
