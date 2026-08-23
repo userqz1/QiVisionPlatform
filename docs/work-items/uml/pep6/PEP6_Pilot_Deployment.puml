@@ -1,0 +1,37 @@
+@startuml
+' UML 2.0 deployment diagram
+title PEP-6 offline pilot deployment
+node "Internal engineering machine" as INTERNAL {
+  component "PEP Workbench / CLI" as FRONT
+  component "Forge Host" as FORGE
+  database "PEP roots and release repository" as ROOT
+  artifact "Verified handoff package\n+ publication-binding.json" as HANDOFF
+}
+node "Offline pilot machine" as PILOT {
+  folder "Pilot root" as PR {
+    component "qivision-productctl" as CTL
+    component "qivision-product-launcher" as LAUNCHER
+    artifact "immutable v1" as V1
+    artifact "immutable v2" as V2
+    artifact "activation.json" as ACTIVE
+  }
+  component "Active child-product process" as APP
+}
+FRONT --> FORGE
+FORGE --> ROOT
+FORGE --> HANDOFF : explicit verified export
+HANDOFF ..> CTL : offline/manual transfer
+CTL --> V1 : immutable install / verify
+CTL --> V2 : immutable install / verify
+CTL --> ACTIVE : explicit activate / rollback
+LAUNCHER --> ACTIVE : select exact installed version
+LAUNCHER --> APP : launch verified child product
+APP --> V1 : rollback path
+APP --> V2 : current path
+ROOT -[hidden]-> PILOT
+note bottom of PILOT
+Product lifecycle and runtime have no connection to PEP or Forge.
+No Definition, Plan, Record body, Catalog or PEP binary is installed;
+productctl and launcher have zero QiVision.Pep dependency.
+end note
+@enduml

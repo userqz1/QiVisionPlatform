@@ -1,0 +1,33 @@
+@startuml
+' UML 2.0 component diagram
+title PEP-6 pilot-readiness components
+skinparam componentStyle uml2
+left to right direction
+component "PEP Workbench" as WB
+component "F-CLI" as CLI
+component "IForgeApplication\n(read/query + derive/publish/export)" as API
+component "Forge Host Health" as HEALTH
+component "Operation / Publish Query Owners" as QUERY
+component "PEP Export Adapter" as EXPORTER
+database "PEP managed stores" as STORES
+folder "Verified handoff package\nmanifest + publication-binding.json" as EXPORT
+component "qivision-productctl\n(zero PEP dependency)" as PRODUCTCTL
+component "qivision-product-launcher\n(stable child-product entry)" as LAUNCHER
+folder "Pilot installation root\nimmutable versions + activation.json" as PILOT
+WB --> API
+CLI --> API
+API --> HEALTH
+API --> QUERY
+API --> EXPORTER
+HEALTH --> STORES : read only
+QUERY --> STORES : read only
+EXPORTER --> STORES : read binding + verified export
+EXPORTER --> EXPORT : write handoff sidecar
+EXPORT ..> PRODUCTCTL : offline transfer
+PRODUCTCTL --> PILOT : install / verify / activate / rollback
+LAUNCHER --> PILOT : verify active version + launch
+note bottom of PRODUCTCTL
+No PEP API, Store, network,
+automatic update or deletion
+end note
+@enduml

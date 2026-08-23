@@ -1,0 +1,38 @@
+@startuml
+' UML 2.0 use case diagram
+title PEP-6 internal pilot use cases
+left to right direction
+actor "Product Engineer" as PE
+actor "Support Engineer" as SE
+actor "Pilot User" as PU
+rectangle "QiVision PEP" {
+  usecase "Inspect operation history" as UC1
+  usecase "Inspect host health" as UC2
+  usecase "Publish and export\nverified handoff package" as UC3
+}
+rectangle "Product Lifecycle Kit\n(PEP offline)" {
+  usecase "Install verified distribution" as UC4
+  usecase "Activate installed version" as UC5
+  usecase "Rollback to verified version" as UC6
+  usecase "Trace installed identity" as UC7
+  usecase "Launch active child product" as UC8
+}
+PE --> UC1
+PE --> UC2
+PE --> UC3
+SE --> UC1
+SE --> UC2
+SE --> UC4
+SE --> UC5
+SE --> UC6
+SE --> UC7
+PU --> UC8
+note bottom of UC3
+Produces an offline handoff package.
+It does not invoke installation.
+end note
+note bottom of UC4
+Consumes an existing handoff package
+without a live PEP connection.
+end note
+@enduml
