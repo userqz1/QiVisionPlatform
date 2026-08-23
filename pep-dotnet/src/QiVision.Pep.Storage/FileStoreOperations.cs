@@ -111,7 +111,14 @@ internal static class FileStoreOperations
     }
 
     public static async ValueTask<FileStream> AcquireLockAsync(string lockPath, CancellationToken cancellationToken)
+        => await AcquireLockAsync(lockPath, cancellationToken, OpenLock).ConfigureAwait(false);
+
+    internal static async ValueTask<FileStream> AcquireLockAsync(
+        string lockPath,
+        CancellationToken cancellationToken,
+        Func<string, FileStream> openLock)
     {
+        ArgumentNullException.ThrowIfNull(openLock);
         Directory.CreateDirectory(Path.GetDirectoryName(lockPath)!);
         while (true)
         {
@@ -122,14 +129,17 @@ internal static class FileStoreOperations
                 {
                     RejectReparsePoint(lockPath);
                 }
-                return new FileStream(lockPath, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None, 1, FileOptions.Asynchronous);
+                return openLock(lockPath);
             }
-            catch (IOException)
+            catch (IOException exception) when (IsTransientSharingFailure(exception))
             {
                 await Task.Delay(10, cancellationToken).ConfigureAwait(false);
             }
         }
     }
+
+    private static FileStream OpenLock(string lockPath) =>
+        new(lockPath, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None, 1, FileOptions.Asynchronous);
 
     public static async ValueTask WriteNewAsync(string path, ReadOnlyMemory<byte> bytes, CancellationToken cancellationToken)
     {
@@ -187,7 +197,7 @@ internal static class FileStoreOperations
         }
     }
 
-    private static bool IsTransientSharingFailure(IOException exception)
+    internal static bool IsTransientSharingFailure(IOException exception)
     {
         var nativeCode = exception.HResult & 0xFFFF;
         return nativeCode is 11 or 13 or 32 or 33;

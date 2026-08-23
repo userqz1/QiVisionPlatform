@@ -32,6 +32,35 @@ public sealed record ExportDistributionCommand(
     CandidateId ExpectedCandidateId,
     string DestinationDirectory);
 
+public sealed record GetForgeHealthQuery;
+
+public enum ForgeHostLifecycle
+{
+    Stopped,
+    Running,
+    Disposed
+}
+
+public enum StorageHealthStatus
+{
+    Healthy,
+    Unavailable,
+    Corrupt
+}
+
+public sealed record StorageHealthCheck(string CheckId, StorageHealthStatus Status);
+
+public sealed record ForgeOperationCounts(long? Derivation, long? Publish);
+
+public sealed record ForgeHealthSnapshot(
+    string Schema,
+    ForgeHostLifecycle Lifecycle,
+    IReadOnlyList<StorageHealthCheck> StorageChecks,
+    ForgeOperationCounts NonterminalCounts,
+    long? PendingOutboxCount,
+    IReadOnlyList<string> Warnings,
+    DateTimeOffset ObservedUtc);
+
 public sealed record DerivationAccepted(OperationId OperationId, BuildRecordId BuildRecordId);
 public sealed record PublishAccepted(PublishOperationId OperationId, PublicationId PublicationId);
 public sealed record DistributionExportResult(

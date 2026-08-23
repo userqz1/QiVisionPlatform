@@ -18,6 +18,7 @@
       "get_publish_operation_query", "list_publish_operations_query", "publish_operations_page",
       "get_resolved_plan_view_query", "resolved_plan_view", "get_release_capability_index_query", "release_capability_index_view",
       "list_distributions_query", "export_distribution_command", "distribution_export_result", "derivation_operation", "publish_operation",
+      "get_forge_health_query", "forge_health_snapshot",
       "operation_event", "pep_error"
     ] },
     "payload": { "type": "object" }
@@ -61,6 +62,8 @@
     { "if": { "properties": { "message_type": { "const": "distribution_export_result" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/distribution_export_result" } } } },
     { "if": { "properties": { "message_type": { "const": "derivation_operation" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/derivation_operation" } } } },
     { "if": { "properties": { "message_type": { "const": "publish_operation" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/publish_operation" } } } },
+    { "if": { "properties": { "message_type": { "const": "get_forge_health_query" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/get_forge_health_query" } } } },
+    { "if": { "properties": { "message_type": { "const": "forge_health_snapshot" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/forge_health_snapshot" } } } },
     { "if": { "properties": { "message_type": { "const": "operation_event" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/operation_event" } } } },
     { "if": { "properties": { "message_type": { "const": "pep_error" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/pep_error" } } } }
   ],
@@ -382,6 +385,39 @@
         "destination_directory": { "type": "string", "minLength": 1 },
         "distribution_manifest_digest": { "$ref": "#/$defs/sha256" },
         "payload_count": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "get_forge_health_query": {
+      "type": "object", "additionalProperties": false
+    },
+    "forge_health_snapshot": {
+      "type": "object", "additionalProperties": false,
+      "required": ["schema", "lifecycle", "storage_checks", "nonterminal_counts", "pending_outbox_count", "warnings", "observed_utc"],
+      "properties": {
+        "schema": { "const": "pep.forge-health/v1" },
+        "lifecycle": { "enum": ["stopped", "running", "disposed"] },
+        "storage_checks": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/storage_health_check" }
+        },
+        "nonterminal_counts": { "$ref": "#/$defs/forge_operation_counts" },
+        "pending_outbox_count": { "type": ["integer", "null"], "minimum": 0 },
+        "warnings": { "type": "array", "items": { "type": "string", "minLength": 1 }, "uniqueItems": true },
+        "observed_utc": { "type": "string", "format": "date-time" }
+      }
+    },
+    "storage_health_check": {
+      "type": "object", "additionalProperties": false, "required": ["check_id", "status"],
+      "properties": {
+        "check_id": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },
+        "status": { "enum": ["healthy", "unavailable", "corrupt"] }
+      }
+    },
+    "forge_operation_counts": {
+      "type": "object", "additionalProperties": false, "required": ["derivation", "publish"],
+      "properties": {
+        "derivation": { "type": ["integer", "null"], "minimum": 0 },
+        "publish": { "type": ["integer", "null"], "minimum": 0 }
       }
     },
     "derivation_operation": {

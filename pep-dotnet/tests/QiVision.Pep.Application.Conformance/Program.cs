@@ -7,6 +7,7 @@ using QiVision.Pep.Catalog;
 using QiVision.Pep.Contracts.Application;
 using QiVision.Pep.Contracts.Errors;
 using QiVision.Pep.Contracts.Ports;
+using QiVision.Pep.Contracts.Serialization;
 using QiVision.Pep.Domain.Canonicalization;
 using QiVision.Pep.Domain.Identity;
 using QiVision.Pep.Domain.Operations;
@@ -23,6 +24,8 @@ var tests = new (string Name, Func<Task> Run)[]
     ("validation_findings_carry_closed_error_severity", ValidationFindingsCarryClosedErrorSeverity),
     ("provenance_lookup_rejects_unknown_malformed_and_tampered", ProvenanceLookupRejectsUnknownMalformedAndTampered),
     ("application_contract_vectors_are_executable", ApplicationContractVectorsAreExecutable),
+    ("forge_health_is_lifecycle_aware_read_only_and_failure_closed", ForgeHealthIsLifecycleAwareReadOnlyAndFailureClosed),
+    ("storage_io_error_mapping_is_stable_and_sanitized", StorageIoErrorMappingIsStableAndSanitized),
     ("host_public_surface_exposes_no_stores_or_modules", HostPublicSurfaceExposesNoStoresOrModules)
 };
 
@@ -296,6 +299,75 @@ static async Task ApplicationContractVectorsAreExecutable()
     }
 }
 
+static async Task ForgeHealthIsLifecycleAwareReadOnlyAndFailureClosed()
+{
+    await using var harness = await HostHarness.CreateAsync();
+    var before = SnapshotTree(harness.Root);
+    var stopped = await harness.Host.GetForgeHealthAsync();
+    var after = SnapshotTree(harness.Root);
+    Assert(stopped is { Schema: "pep.forge-health/v1", Lifecycle: ForgeHostLifecycle.Stopped },
+        "Stopped Host health did not report its exact lifecycle and schema.");
+    Assert(stopped.StorageChecks.Count >= 10 && stopped.StorageChecks.All(item => item.Status == StorageHealthStatus.Healthy),
+        "Healthy file roots did not report stable healthy checks.");
+    Assert(stopped.NonterminalCounts == new ForgeOperationCounts(0, 0) && stopped.PendingOutboxCount == 0,
+        "Empty durable stores did not report zero work.");
+    Assert(before.Keys.SequenceEqual(after.Keys, StringComparer.Ordinal) &&
+           before.All(item => after[item.Key].AsSpan().SequenceEqual(item.Value)),
+        "Health observation changed durable storage bytes.");
+
+    await harness.Host.StartAsync();
+    Assert((await harness.Host.GetForgeHealthAsync()).Lifecycle == ForgeHostLifecycle.Running,
+        "Started Host health did not report running.");
+    await harness.Host.StopAsync();
+    Assert((await harness.Host.GetForgeHealthAsync()).Lifecycle == ForgeHostLifecycle.Stopped,
+        "Stopped Host health did not return to stopped.");
+
+    var corruptDirectory = Path.Combine(harness.Root, "operations", "operations");
+    Directory.CreateDirectory(corruptDirectory);
+    File.WriteAllText(Path.Combine(corruptDirectory, Guid.NewGuid().ToString("D") + ".json"), "{broken");
+    var corrupt = await harness.Host.GetForgeHealthAsync();
+    Assert(corrupt.StorageChecks.Single(item => item.CheckId == "operations").Status == StorageHealthStatus.Corrupt &&
+           corrupt.NonterminalCounts.Derivation is null &&
+           corrupt.Warnings.Contains("storage_corrupt:operations", StringComparer.Ordinal),
+        "Corrupt Operation storage was not failed closed with a stable warning identity.");
+    var serialized = JsonSerializer.Serialize(corrupt, PepContractJson.Options);
+    Assert(!serialized.Contains(harness.Root, StringComparison.OrdinalIgnoreCase) &&
+           !serialized.Contains("broken", StringComparison.Ordinal),
+        "Health snapshot leaked a storage path or corrupt payload.");
+
+    await harness.Host.DisposeAsync();
+    Assert((await harness.Host.GetForgeHealthAsync()).Lifecycle == ForgeHostLifecycle.Disposed,
+        "Disposed Host health did not report disposed.");
+
+    static SortedDictionary<string, byte[]> SnapshotTree(string root) => new(
+        Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories)
+            .ToDictionary(
+                path => Path.GetRelativePath(root, path),
+                File.ReadAllBytes,
+                StringComparer.Ordinal),
+        StringComparer.Ordinal);
+}
+
+static Task StorageIoErrorMappingIsStableAndSanitized()
+{
+    var method = typeof(ForgeApplication).GetMethod("MapException", BindingFlags.NonPublic | BindingFlags.Static)
+        ?? throw new InvalidOperationException("Application error mapper disappeared.");
+    const string sensitivePath = @"C:\sensitive\customer\definition.json";
+    var error = (PepError)(method.Invoke(null, [new IOException("Access denied: " + sensitivePath)])
+        ?? throw new InvalidOperationException("Application error mapper returned null."));
+    Assert(error is
+    {
+        Code: ApplicationErrorCodes.StorageIoFailure,
+        Category: PepErrorCategory.Execution,
+        OwnerModule: "PEP6-HOST",
+        RuleId: "storage_io_failure",
+        Retryability: PepRetryability.AfterExternalChange
+    }, "Permanent storage I/O failure did not map to its stable Registry metadata.");
+    Assert(!error.Message.Contains(sensitivePath, StringComparison.OrdinalIgnoreCase),
+        "Storage error message leaked an absolute path.");
+    return Task.CompletedTask;
+}
+
 static Task HostPublicSurfaceExposesNoStoresOrModules()
 {
     string[] forbiddenNamespaces =
@@ -375,6 +447,8 @@ static bool ValidateApplicationVector(ReadOnlySpan<byte> json)
             "resolved_plan_view" => ValidatePlanView(payload),
             "get_release_capability_index_query" => HasExactProperties(payload, "catalog_snapshot_id", "platform_release"),
             "release_capability_index_view" => ValidateReleaseIndex(payload),
+            "get_forge_health_query" => HasExactProperties(payload),
+            "forge_health_snapshot" => ValidateForgeHealth(payload),
             _ => false
         };
     }
@@ -470,6 +544,18 @@ static bool ValidateApplicationVector(ReadOnlySpan<byte> json)
         payload.TryGetProperty("platform_release", out _) && payload.TryGetProperty("capabilities", out var capabilities) &&
         capabilities.ValueKind == JsonValueKind.Array && capabilities.EnumerateArray().All(item =>
             item.TryGetProperty("capability_id", out _) && IsTaggedSha256(item, "projection_digest"));
+
+    static bool ValidateForgeHealth(JsonElement payload) =>
+        HasExactProperties(payload, "schema", "lifecycle", "storage_checks", "nonterminal_counts",
+            "pending_outbox_count", "warnings", "observed_utc") &&
+        payload.GetProperty("schema").GetString() == "pep.forge-health/v1" &&
+        payload.GetProperty("lifecycle").GetString() is "stopped" or "running" or "disposed" &&
+        payload.GetProperty("storage_checks").ValueKind == JsonValueKind.Array &&
+        payload.GetProperty("storage_checks").EnumerateArray().All(item =>
+            HasExactProperties(item, "check_id", "status") &&
+            item.GetProperty("status").GetString() is "healthy" or "unavailable" or "corrupt") &&
+        payload.GetProperty("warnings").ValueKind == JsonValueKind.Array &&
+        payload.GetProperty("observed_utc").ValueKind == JsonValueKind.String;
 
     static bool IsTaggedSha256(JsonElement payload, string property) =>
         payload.TryGetProperty(property, out var value) &&
