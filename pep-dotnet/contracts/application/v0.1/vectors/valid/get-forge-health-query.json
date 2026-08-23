@@ -1,0 +1,5 @@
+{
+  "schema": "pep.application/v0.1",
+  "message_type": "get_forge_health_query",
+  "payload": {}
+}

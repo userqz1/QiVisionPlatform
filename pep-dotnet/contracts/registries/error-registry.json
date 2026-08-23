@@ -38,6 +38,7 @@
     { "code": "PEP.SCHEMA.REQUIRED", "category": "validation", "owner_module": "F-MODEL", "retryability": "never" },
     { "code": "PEP.SCHEMA.SEMVER", "category": "validation", "owner_module": "F-MODEL", "retryability": "never" },
     { "code": "PEP.SCHEMA.UNKNOWN_FIELD", "category": "validation", "owner_module": "F-MODEL", "retryability": "never" },
-    { "code": "PEP.SCHEMA.VERSION", "category": "validation", "owner_module": "F-MODEL", "retryability": "never" }
+    { "code": "PEP.SCHEMA.VERSION", "category": "validation", "owner_module": "F-MODEL", "retryability": "never" },
+    { "code": "PEP.STORAGE.IO_FAILURE", "category": "execution", "owner_module": "PEP6-HOST", "retryability": "after_external_change" }
   ]
 }

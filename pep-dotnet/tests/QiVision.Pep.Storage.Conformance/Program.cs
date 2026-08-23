@@ -24,6 +24,7 @@ var tests = new (string Name, Func<Task> Run)[]
     ("concurrent_file_infrastructure_has_single_winners", ConcurrentFileInfrastructureHasSingleWinners),
     ("operation_outbox_survives_restart", OperationOutboxSurvivesRestart),
     ("atomic_replace_retries_transient_windows_sharing_conflicts", AtomicReplaceRetriesTransientWindowsSharingConflicts),
+    ("lock_acquisition_retries_only_true_contention_and_honors_cancellation", LockAcquisitionRetriesOnlyTrueContentionAndHonorsCancellation),
     ("derivation_stage_progress_and_cancel_survive_restart", DerivationStageProgressAndCancelSurviveRestart),
     ("cancel_and_owner_progress_race_preserves_cancellation", CancelAndOwnerProgressRacePreservesCancellation),
     ("success_commit_and_cancellation_have_one_durable_winner", SuccessCommitAndCancellationHaveOneDurableWinner),
@@ -32,6 +33,46 @@ var tests = new (string Name, Func<Task> Run)[]
     ("concurrent_takeover_has_one_winner_and_fences_old_owner", ConcurrentTakeoverHasOneWinnerAndFencesOldOwner),
     ("process_lost_closes_candidate_record_and_operation", ProcessLostClosesCandidateRecordAndOperation)
 };
+
+static async Task LockAcquisitionRetriesOnlyTrueContentionAndHonorsCancellation()
+{
+    await InTemporaryRoot(async root =>
+    {
+        var lockPath = Path.Combine(root, "controlled.lock");
+        var permanentAttempts = 0;
+        await ExpectAsync<IOException>(() => FileStoreOperations.AcquireLockAsync(
+            lockPath,
+            default,
+            _ =>
+            {
+                permanentAttempts++;
+                throw new NativeIOException(5, "permanent access failure");
+            }).AsTask());
+        Assert(permanentAttempts == 1, "Permanent I/O failure was retried instead of failing immediately.");
+
+        var contentionAttempts = 0;
+        await using (var acquired = await FileStoreOperations.AcquireLockAsync(
+            lockPath,
+            default,
+            path =>
+            {
+                contentionAttempts++;
+                if (contentionAttempts < 3)
+                {
+                    throw new NativeIOException(32, "sharing violation");
+                }
+                return new FileStream(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+            }))
+        {
+            Assert(contentionAttempts == 3, "True sharing contention did not retry to acquisition.");
+        }
+
+        await using var owner = await FileStoreOperations.AcquireLockAsync(lockPath, default);
+        using var canceled = new CancellationTokenSource(TimeSpan.FromMilliseconds(75));
+        await ExpectAsync<OperationCanceledException>(() =>
+            FileStoreOperations.AcquireLockAsync(lockPath, canceled.Token).AsTask());
+    });
+}
 
 static async Task PlanViewMetadataIsImmutableVerifiedAndDurable()
 {
@@ -871,5 +912,13 @@ static void Assert(bool condition, string message)
     if (!condition)
     {
         throw new InvalidOperationException(message);
+    }
+}
+
+file sealed class NativeIOException : IOException
+{
+    public NativeIOException(int nativeCode, string message) : base(message)
+    {
+        HResult = unchecked((int)0x80070000) | nativeCode;
     }
 }

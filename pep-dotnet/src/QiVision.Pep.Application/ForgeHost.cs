@@ -41,6 +41,7 @@ public sealed class ForgeHost : IAsyncDisposable
     private readonly FixedFixtureBuildExecutor _executor;
     private readonly DerivationCoordinator _coordinator;
     private readonly ForgeApplication _application;
+    private readonly ForgeHealthReader _health;
     private readonly SemaphoreSlim _lifecycle = new(1, 1);
     // The processor of the CURRENT started lifecycle (RV-PEP4A-P1-01). A processor's signal
     // channel completes permanently on shutdown, so every StartAsync creates a fresh instance and
@@ -51,6 +52,7 @@ public sealed class ForgeHost : IAsyncDisposable
     private CancellationTokenSource? _shutdown;
     private Task? _run;
     private bool _disposed;
+    private int _lifecycleState;
 
     public ForgeHost(ForgeHostOptions options)
     {
@@ -70,6 +72,26 @@ public sealed class ForgeHost : IAsyncDisposable
         var events = new FileEventStore(Sub("events"));
         var publishOperations = new FilePublishOperationStore(Sub("publish-operations"));
         var releases = new FileReleaseRepository(Sub("releases"), utcNow, options.ReleaseWriterLeaseDuration);
+
+        _health = new ForgeHealthReader(
+            operations,
+            publishOperations,
+            new FileStorageHealthProbe(new Dictionary<string, string>(StringComparer.Ordinal)
+            {
+                ["assets"] = Sub("assets"),
+                ["candidates"] = Sub("candidates"),
+                ["definitions"] = Sub("definitions"),
+                ["events"] = Sub("events"),
+                ["idempotency"] = Sub("idempotency"),
+                ["operations"] = Sub("operations"),
+                ["plan_views"] = Sub("plan-views"),
+                ["plans"] = Sub("plans"),
+                ["publish_operations"] = Sub("publish-operations"),
+                ["records"] = Sub("records"),
+                ["releases"] = Sub("releases"),
+                ["staging"] = Sub("staging")
+            }),
+            clock);
 
         _executor = new FixedFixtureBuildExecutor(
             staging,
@@ -152,6 +174,7 @@ public sealed class ForgeHost : IAsyncDisposable
             _shutdown = new CancellationTokenSource();
             _processor = processor;
             _run = processor.RunAsync(_shutdown.Token);
+            Volatile.Write(ref _lifecycleState, 1);
         }
         finally
         {
@@ -174,6 +197,7 @@ public sealed class ForgeHost : IAsyncDisposable
             _shutdown.Dispose();
             _shutdown = null;
             _run = null;
+            Volatile.Write(ref _lifecycleState, _disposed ? 2 : 0);
         }
         finally
         {
@@ -192,6 +216,22 @@ public sealed class ForgeHost : IAsyncDisposable
         _ = await _coordinator.RecoverNonTerminalAsync(_options.OwnerIdentity, cancellationToken).ConfigureAwait(false);
     }
 
+    /// <summary>
+    /// Returns a side-effect-free Host and durable-storage observation. This is deliberately a
+    /// Host operation rather than a business operation on <see cref="IForgeApplication"/>:
+    /// lifecycle state belongs to the composition root, not to Product derivation semantics.
+    /// </summary>
+    public ValueTask<ForgeHealthSnapshot> GetForgeHealthAsync(CancellationToken cancellationToken = default)
+    {
+        var lifecycle = Volatile.Read(ref _lifecycleState) switch
+        {
+            1 => ForgeHostLifecycle.Running,
+            2 => ForgeHostLifecycle.Disposed,
+            _ => ForgeHostLifecycle.Stopped
+        };
+        return _health.ReadAsync(lifecycle, cancellationToken);
+    }
+
     private bool SignalCurrentProcessor(OperationId operationId) =>
         _processor?.TrySignal(operationId) ?? false;
 
@@ -202,6 +242,7 @@ public sealed class ForgeHost : IAsyncDisposable
             return;
         }
         _disposed = true;
+        Volatile.Write(ref _lifecycleState, 2);
         try
         {
             await StopAsync(CancellationToken.None).ConfigureAwait(false);
@@ -211,6 +252,7 @@ public sealed class ForgeHost : IAsyncDisposable
             // Disposal must complete even when the processor's shutdown wait faults; the durable
             // stores stay authoritative and the next start recovers any non-terminal work.
         }
+        Volatile.Write(ref _lifecycleState, 2);
         await _executor.DisposeAsync().ConfigureAwait(false);
         _shutdown?.Dispose();
         _lifecycle.Dispose();

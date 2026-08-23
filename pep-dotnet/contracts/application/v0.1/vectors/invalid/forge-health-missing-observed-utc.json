@@ -1,0 +1,12 @@
+{
+  "schema": "pep.application/v0.1",
+  "message_type": "forge_health_snapshot",
+  "payload": {
+    "schema": "pep.forge-health/v1",
+    "lifecycle": "running",
+    "storage_checks": [],
+    "nonterminal_counts": { "derivation": 0, "publish": 0 },
+    "pending_outbox_count": 0,
+    "warnings": []
+  }
+}

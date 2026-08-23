@@ -8,4 +8,9 @@
     <ProjectReference Include="../QiVision.Pep.Contracts/QiVision.Pep.Contracts.csproj" />
     <ProjectReference Include="../QiVision.Pep.Domain/QiVision.Pep.Domain.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <AssemblyAttribute Include="System.Runtime.CompilerServices.InternalsVisibleTo">
+      <_Parameter1>QiVision.Pep.Storage.Conformance</_Parameter1>
+    </AssemblyAttribute>
+  </ItemGroup>
 </Project>

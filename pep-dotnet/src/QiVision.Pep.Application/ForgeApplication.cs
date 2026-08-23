@@ -1068,11 +1068,14 @@ public sealed class ForgeApplication : IForgeApplication
             ProvenanceException provenance => ("PEP.INTEGRITY.DIGEST_MISMATCH", "provenance_" + provenance.Failure.ToString().ToLowerInvariant()),
             ArgumentException => ("PEP.SCHEMA.INVALID", "application_invalid_argument"),
             InvalidDataException => ("PEP.INTEGRITY.DIGEST_MISMATCH", "application_integrity_failure"),
-            IOException => ("PEP.OPERATION.INVALID_TRANSITION", "storage_io_failure"),
+            IOException => (ApplicationErrorCodes.StorageIoFailure, "storage_io_failure"),
             _ => ("PEP.OPERATION.INVALID_TRANSITION", exception.GetType().Name)
         };
         var (category, owner, retryability) = ErrorMetadata(code);
-        return new PepError(code, category, owner, ruleId, exception.Message, retryability, []);
+        var message = exception is IOException
+            ? "Forge storage is unavailable; correct the external storage condition and retry."
+            : exception.Message;
+        return new PepError(code, category, owner, ruleId, message, retryability, []);
     }
 
     private static PepError MapPublishFailure(PublishAttemptResult result)
@@ -1140,6 +1143,7 @@ public sealed class ForgeApplication : IForgeApplication
         "PEP.PUBLICATION.RELEASE_KEY_CONFLICT" => (PepErrorCategory.Publication, "F-PUBLISH", PepRetryability.Never),
         "PEP.EXPORT.DESTINATION_CONFLICT" => (PepErrorCategory.Conflict, "PEP5-EXPORT", PepRetryability.Never),
         "PEP.EXPORT.IO_FAILURE" => (PepErrorCategory.Execution, "PEP5-EXPORT", PepRetryability.AfterExternalChange),
+        ApplicationErrorCodes.StorageIoFailure => (PepErrorCategory.Execution, "PEP6-HOST", PepRetryability.AfterExternalChange),
         "PEP.DERIVATION.STAGE_FAILED" or "PEP.OPERATION.PROCESS_LOST" => (PepErrorCategory.Execution, "F-PIPELINE", PepRetryability.NewOperation),
         "PEP.OPERATION.INVALID_TRANSITION" => (PepErrorCategory.Internal, "F-PIPELINE/F-PUBLISH", PepRetryability.Never),
         "PEP.SCHEMA.INVALID" => (PepErrorCategory.Validation, "F-MODEL", PepRetryability.Never),
@@ -1196,4 +1200,5 @@ public sealed class ForgeApplication : IForgeApplication
 public static class ApplicationErrorCodes
 {
     public const string ResourceNotFound = "PEP.RESOURCE.NOT_FOUND";
+    public const string StorageIoFailure = "PEP.STORAGE.IO_FAILURE";
 }

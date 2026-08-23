@@ -1,0 +1,13 @@
+{
+  "schema": "pep.application/v0.1",
+  "message_type": "forge_health_snapshot",
+  "payload": {
+    "schema": "pep.forge-health/v1",
+    "lifecycle": "running",
+    "storage_checks": [{ "check_id": "operations", "status": "degraded" }],
+    "nonterminal_counts": { "derivation": 0, "publish": 0 },
+    "pending_outbox_count": 0,
+    "warnings": [],
+    "observed_utc": "2026-08-23T12:00:00Z"
+  }
+}

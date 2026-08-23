@@ -2,9 +2,9 @@
 
 | 项目 | 内容 |
 |---|---|
-| 状态 | **BLOCKED · DRAFT**；等待 DR-PEP-011 与 PEP6-A |
-| Builder | Storage/Application 单一写者，待指派 |
-| Reviewer | 独立 Reviewer 或精确 Human Waiver |
+| 状态 | **IMPLEMENTED · BUILDER SELF-VERIFIED**；待本地集成 |
+| Builder | Codex（DR-PEP-012 人类批准角色豁免） |
+| Reviewer | 无独立 Reviewer；证据仅为 Builder 自验证，不称 Reviewer PASS |
 | 风险 | F3：I/O 故障、错误注册表、恢复可观察性 |
 
 ## 1. 目标
@@ -74,14 +74,33 @@ REQUIRED root Release build and full regression
 
 原生错误探针、重试次数、取消结果、无副作用字节对比、敏感信息扫描、Registry additive diff 与全回归。
 
+### 8.1 2026-08-23 Builder 自验证
+
+- 锁原语受控探针证明：永久 native code 5 仅调用一次并立即抛出；native code 32 竞争重试后成功；
+  真实互斥锁等待可由取消令牌终止；
+- `GetForgeHealthAsync` 位于唯一 `ForgeHost`，不扩张 26 项 `IForgeApplication` 业务面；快照固定为
+  `pep.forge-health/v1`，生命周期、12 个稳定存储检查、两类非终态计数、pending outbox 总数与稳定 warning
+  均只从 Port/受控目录观察得到；
+- 查询前后全部持久文件名与字节逐项相等；损坏 Operation 信封返回 `corrupt` 与
+  `storage_corrupt:operations`，不泄露根路径或损坏载荷；
+- `PEP.STORAGE.IO_FAILURE` 对 Registry 仅 additive，映射为
+  `execution / PEP6-HOST / after_external_change`，对外消息不复用可能含绝对路径的原始异常文本；
+- Application Schema 新增 health query/snapshot 及 2 正向、2 负向向量；PEP-0 Registry/Schema 场景保持通过；
+- Release 根解决方案构建：0 warning / 0 error；21 个顶层 Conformance/Integration 程序合计
+  **246/246 PASS**（Storage 23/23、Application 10/10、Product Lifecycle 11/11 均包含）；
+- 本卡三处 C# 写集的 scoped `dotnet format --verify-no-changes` 通过。根级 format 仍被基线既有
+  `QiVision.Pep.Pep5.Integration/Program.cs` 空白差异阻断，该机械项不在本卡写集且不影响构建或测试；
+- 未推送远程；未扩大 DR-PEP-011；本结论为 **Human-approved role waiver + Builder self-verification**，
+  不是独立 Reviewer PASS。
+
 ## 9. 停止条件
 
 用固定超时假定故障类型；吞掉永久错误；健康查询触发写入/恢复；需要把内部路径或异常栈暴露为公共字段。
 
 ## 10. Done Checklist
 
-- [ ] DR-PEP-011 与 A 已完成
-- [ ] 锁与错误映射有旧行为敏感测试
-- [ ] 健康查询无副作用
-- [ ] 独立 Reviewer PASS 或精确 Human Waiver
-- [ ] 无远程推送
+- [x] DR-PEP-011 与 A 已完成
+- [x] 锁与错误映射有旧行为敏感测试
+- [x] 健康查询无副作用
+- [x] 精确 Human Waiver（DR-PEP-012）+ Builder 自验证
+- [x] 无远程推送
