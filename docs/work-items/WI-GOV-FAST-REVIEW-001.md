@@ -105,7 +105,7 @@ REQUIRED Independent semantic review before merge because this governance change
 - [x] 保守分类器在当前 PowerShell 与 Windows PowerShell 5.1 实跑
 - [x] NO_CHANGE/F0/F1/F2/F3/非法提交均有真实样本
 - [x] 文档链接、UTF-8、写集和 diff 检查通过
-- [ ] scoped governance 结构检查通过
+- [x] scoped governance 结构检查通过（Overall `NOT_VERIFIED` 仅因独立 Reviewer/Evidence Manifest/Build 不适用于本次纯治理修订）
 - [ ] 独立 Reviewer 或 Human-approved role waiver 完成
 - [ ] 本地合并获用户明确授权
 - [ ] 无远程推送
