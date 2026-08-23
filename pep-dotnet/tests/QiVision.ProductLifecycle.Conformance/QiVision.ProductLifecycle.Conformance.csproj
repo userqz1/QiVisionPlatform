@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>$(QiVisionDevelopmentTargetFramework)</TargetFramework>
+    <RootNamespace>QiVision.ProductLifecycle.Conformance</RootNamespace>
+    <AssemblyName>QiVision.ProductLifecycle.Conformance</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../../product-dotnet/lifecycle/src/QiVision.ProductLifecycle.Core/QiVision.ProductLifecycle.Core.csproj" />
+    <ProjectReference Include="../../../product-dotnet/lifecycle/src/qivision-productctl/qivision-productctl.csproj" />
+    <ProjectReference Include="../../../product-dotnet/lifecycle/src/qivision-product-launcher/qivision-product-launcher.csproj" />
+    <ProjectReference Include="../../src/QiVision.Pep.Package/QiVision.Pep.Package.csproj" />
+    <ProjectReference Include="../../testing/QiVision.Pep.Testing/QiVision.Pep.Testing.csproj" />
+  </ItemGroup>
+</Project>

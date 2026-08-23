@@ -1,0 +1,107 @@
+using System.Text.Json;
+using QiVision.ProductLifecycle;
+
+return await ProductCtl.RunAsync(args);
+
+internal static class ProductCtl
+{
+    public static async Task<int> RunAsync(string[] args)
+    {
+        try
+        {
+            if (args.Length == 0) return Usage("A command is required.");
+            var command = args[0];
+            var options = ParseOptions(args[1..]);
+            switch (command)
+            {
+                case "install":
+                    {
+                        var source = Required(options, "--source");
+                        ImmutableProductInstaller installer;
+                        if (options.Remove("--root", out var newRoot))
+                        {
+                            installer = await ImmutableProductInstaller.CreateAsync(newRoot).ConfigureAwait(false);
+                        }
+                        else
+                        {
+                            installer = await ImmutableProductInstaller.OpenAsync(FindManagedRoot()).ConfigureAwait(false);
+                        }
+                        RejectUnexpected(options);
+                        var result = await installer.InstallAsync(source).ConfigureAwait(false);
+                        Write(result);
+                        return 0;
+                    }
+                case "list":
+                    {
+                        RejectUnexpected(options);
+                        var installer = await ImmutableProductInstaller.OpenAsync(FindManagedRoot()).ConfigureAwait(false);
+                        Write(await installer.ListAsync().ConfigureAwait(false));
+                        return 0;
+                    }
+                case "verify":
+                    {
+                        var product = Required(options, "--product");
+                        var distribution = Required(options, "--distribution");
+                        RejectUnexpected(options);
+                        var installer = await ImmutableProductInstaller.OpenAsync(FindManagedRoot()).ConfigureAwait(false);
+                        Write(await installer.VerifyInstalledAsync(product, distribution).ConfigureAwait(false));
+                        return 0;
+                    }
+                case "activate" or "rollback" or "status":
+                    return Usage("Activation and rollback are reserved for the reviewed PEP6-C2 wave.");
+                default:
+                    return Usage("Unknown command: " + command);
+            }
+        }
+        catch (LifecycleException exception)
+        {
+            Console.Error.WriteLine(JsonSerializer.Serialize(new { error_code = exception.Code, message = exception.Message }));
+            return 1;
+        }
+        catch (Exception exception) when (exception is ArgumentException or InvalidOperationException)
+        {
+            return Usage(exception.Message);
+        }
+    }
+
+    private static Dictionary<string, string> ParseOptions(string[] args)
+    {
+        if (args.Length % 2 != 0) throw new ArgumentException("Every option requires one value.");
+        var result = new Dictionary<string, string>(StringComparer.Ordinal);
+        for (var index = 0; index < args.Length; index += 2)
+        {
+            if (!args[index].StartsWith("--", StringComparison.Ordinal) || !result.TryAdd(args[index], args[index + 1]))
+                throw new ArgumentException("Options must be unique --name value pairs.");
+        }
+        return result;
+    }
+
+    private static string Required(IDictionary<string, string> options, string name)
+    {
+        if (!options.Remove(name, out var value) || string.IsNullOrWhiteSpace(value)) throw new ArgumentException(name + " is required.");
+        return value;
+    }
+
+    private static void RejectUnexpected(IDictionary<string, string> options)
+    {
+        if (options.Count > 0) throw new ArgumentException("Unexpected option: " + options.Keys.Order().First());
+    }
+
+    private static string FindManagedRoot()
+    {
+        for (var current = new DirectoryInfo(AppContext.BaseDirectory); current is not null; current = current.Parent)
+        {
+            if (File.Exists(Path.Combine(current.FullName, "product-lifecycle-root.json"))) return current.FullName;
+        }
+        throw new LifecycleException(LifecycleErrorCodes.NotFound, "This productctl is not located inside a managed lifecycle root; only initial install accepts --root.");
+    }
+
+    private static void Write<T>(T value) => Console.WriteLine(JsonSerializer.Serialize(value, new JsonSerializerOptions { WriteIndented = true }));
+
+    private static int Usage(string message)
+    {
+        Console.Error.WriteLine(message);
+        Console.Error.WriteLine("Commands: install --source <verified-export> [--root <new-root>] | list | verify --product <id> --distribution <id>");
+        return 2;
+    }
+}
