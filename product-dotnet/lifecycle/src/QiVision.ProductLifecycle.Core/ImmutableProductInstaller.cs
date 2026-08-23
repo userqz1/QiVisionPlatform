@@ -255,6 +255,7 @@ public sealed class ImmutableProductInstaller
         export.ReleaseKey,
         export.PublicationId,
         export.TreeDigest,
+        export.ExecutablePaths,
         path);
 
     private static string ComputeOperationId(VerifiedExport export)

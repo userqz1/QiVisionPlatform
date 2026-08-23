@@ -14,6 +14,8 @@
     <ProjectReference Include="..\..\src\QiVision.Pep.Resolver\QiVision.Pep.Resolver.csproj" />
     <ProjectReference Include="..\..\src\QiVision.Pep.Materializer\QiVision.Pep.Materializer.csproj" />
     <ProjectReference Include="..\..\src\QiVision.Pep.Validator\QiVision.Pep.Validator.csproj" />
+    <ProjectReference Include="..\..\..\product-dotnet\lifecycle\src\QiVision.ProductLifecycle.Core\QiVision.ProductLifecycle.Core.csproj" />
+    <ProjectReference Include="..\..\..\product-dotnet\lifecycle\src\qivision-product-launcher\qivision-product-launcher.csproj" />
   </ItemGroup>
   <ItemGroup>
     <None Include="..\..\contracts\product-definition\v0.1\vectors\valid\minimal.json"

@@ -47,8 +47,32 @@ internal static class ProductCtl
                         Write(await installer.VerifyInstalledAsync(product, distribution).ConfigureAwait(false));
                         return 0;
                     }
-                case "activate" or "rollback" or "status":
-                    return Usage("Activation and rollback are reserved for the reviewed PEP6-C2 wave.");
+                case "activate":
+                    {
+                        var product = Required(options, "--product");
+                        var distribution = Required(options, "--distribution");
+                        RejectUnexpected(options);
+                        var activation = await ProductActivationManager.OpenAsync(FindManagedRoot()).ConfigureAwait(false);
+                        Write(await activation.ActivateAsync(product, distribution).ConfigureAwait(false));
+                        return 0;
+                    }
+                case "rollback":
+                    {
+                        var product = Required(options, "--product");
+                        var distribution = Required(options, "--distribution");
+                        RejectUnexpected(options);
+                        var activation = await ProductActivationManager.OpenAsync(FindManagedRoot()).ConfigureAwait(false);
+                        Write(await activation.RollbackAsync(product, distribution).ConfigureAwait(false));
+                        return 0;
+                    }
+                case "status":
+                    {
+                        var product = Required(options, "--product");
+                        RejectUnexpected(options);
+                        var activation = await ProductActivationManager.OpenAsync(FindManagedRoot()).ConfigureAwait(false);
+                        Write(await activation.GetStatusAsync(product).ConfigureAwait(false));
+                        return 0;
+                    }
                 default:
                     return Usage("Unknown command: " + command);
             }
@@ -101,7 +125,7 @@ internal static class ProductCtl
     private static int Usage(string message)
     {
         Console.Error.WriteLine(message);
-        Console.Error.WriteLine("Commands: install --source <verified-export> [--root <new-root>] | list | verify --product <id> --distribution <id>");
+        Console.Error.WriteLine("Commands: install --source <verified-export> [--root <new-root>] | list | verify --product <id> --distribution <id> | activate --product <id> --distribution <id> | rollback --product <id> --distribution <id> | status --product <id>");
         return 2;
     }
 }

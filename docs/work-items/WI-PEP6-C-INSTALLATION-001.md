@@ -2,9 +2,9 @@
 
 | 项目 | 内容 |
 |---|---|
-| 状态 | **C1 BUILDER COMPLETE · REVIEW REQUIRED**；C2 未启动，C1 未经独立审查不得合并或作为 C2 基线 |
-| Builder | Product Lifecycle Builder；Mock Fixture Builder 在后续接线波次唯一写入构建输出 |
-| Reviewer | 独立 Reviewer 或精确 Human Waiver |
+| 状态 | **C1 已本地合并；C2 BUILDER SELF-VERIFIED · READY FOR LOCAL INTEGRATION** |
+| Builder | Codex（DR-PEP-012 批准的 Builder / Integrator / 自验证角色合并） |
+| Reviewer | DR-PEP-012 Human-approved role waiver；本卡证据不得称为独立 Reviewer PASS |
 | 风险 | F3：安装根写入、崩溃恢复、原子激活、回滚 |
 
 ## 1. 目标
@@ -106,13 +106,13 @@ REQUIRED official UML parser and exact reference graph audit
 
 ## 10. Done Checklist
 
-- [ ] DR/A/B 已完成
+- [x] DR/A/B 已完成
 - [x] C1 Product Lifecycle Kit 独立验证与不可变版本目录 Builder 候选完成
-- [ ] C1 独立 Reviewer PASS 或精确 Human Waiver
-- [ ] C2 激活/回滚、Mock 构建输出接线与四崩溃窗口完成
-- [ ] 四崩溃窗口和篡改路径全部通过
-- [ ] 独立 Reviewer PASS 或精确 Human Waiver
-- [ ] 无远程推送
+- [x] C1 精确 Human Waiver 与 Builder 自验证完成（DR-PEP-012；不称为独立 Reviewer PASS）
+- [x] C2 激活/回滚、Mock 构建输出接线与四崩溃窗口完成
+- [x] 四崩溃窗口和篡改路径全部通过
+- [x] C2 精确 Human Waiver 与 Builder 自验证完成（DR-PEP-012；不称为独立 Reviewer PASS）
+- [x] 无远程推送
 
 ## 11. C1 Builder 交付记录
 
@@ -152,3 +152,42 @@ C1 新增三个零 PEP 依赖产品程序集：`QiVision.ProductLifecycle.Core`�
 - 四个新增项目的 `dotnet format --verify-no-changes` 与 `git diff --check` 通过；根 solution 未在 C1 修改，
   登记留给后续 Integrator；
 - Builder 自验证不等于独立 Reviewer PASS；未合并、未推送。
+
+## 12. C2 Builder 自验证交付记录
+
+### 12.1 激活、回滚与离线边界
+
+C2 在零 PEP 依赖的 Product Lifecycle Kit 内新增 `qivision.product-activation/v1` 活动指针与
+`qivision.activation-operation/v1` 操作日志。每次激活先重新验证不可变安装版本，再在同一产品锁内创建
+create-once 操作、以写穿与落盘刷新生成临时指针，并用原子替换公开新 generation。generation 单调且不复用；
+同一目标的精确重放返回既有活动状态，不增加 generation。rollback 使用同一机制，不存在第二套回滚状态机。
+
+`qivision-productctl` 已开放 `activate`、`rollback`、`status`；`qivision-product-launcher` 每次启动从活动指针
+解析唯一 executable payload，重新验证指针、操作日志与版本目录后才启动产品。活动版本损坏时状态为
+`degraded` 并失败关闭，不自动猜测或回退旧版本，不连接 PEP。
+
+PEP Export adapter 从精确公开 publication binding 生成 canonical `publication-binding.json` sidecar，并绑定
+Distribution Manifest digest；sidecar 不参与既有 Distribution identity。产品侧仍以独立实现交叉验证
+sidecar、Manifest、Mock 签名与 payload，不引用 `QiVision.Pep.*`。
+
+### 12.2 崩溃、篡改与纵向证据
+
+- 安装的两个崩溃窗口与激活的 `BeforePointerVisible` / `AfterPointerVisible` 两个窗口均可重放；可观察结果严格
+  收敛为旧活动版本或新活动版本，不出现无活动窗口；
+- v1 → v2 → v1 的 generation 分别为 1、2、3，重启后逐代可读，同目标重放不增加 generation；
+- pointer、activation operation、已安装版本、publication sidecar、Manifest 与 payload 任一篡改均失败关闭；
+- PEP 发布并导出后，产品侧完成 install → activate；移走 PEP root 后，launcher 仍能启动真实 Mock 产品
+  `--self-test`，且受管根中不存在 PEP 程序集；
+- `qivision-productctl` 在 PEP/导出源离线时完成 install、activate、rollback 与 status；PEP 派生、发布、导出
+  不会自动调用 Product Lifecycle Kit；
+- 根解决方案已由本波 Integrator 登记三个产品项目与 Product Lifecycle Conformance。
+
+### 12.3 验证结果与诚实限制
+
+- 根解决方案 Release：`0 warning / 0 error`；仓库顶层 `21` 套测试程序合计 `251/251 PASS`；
+- Product Lifecycle Conformance `15/15 PASS`，PEP-5 Integration `4/4 PASS`；
+- productctl/launcher 精确程序集引用图审计证明无 `QiVision.Pep.*`、网络客户端或 Store；
+- 官方 PlantUML `1.2026.6` 解析器对仓库 `75` 张图、`31` 个文件执行 `-checkonly`，结果 PASS；
+- 本波相关项目的 scoped `dotnet format --verify-no-changes` 与 `git diff --check` 通过；
+- 突然断电后的目录元数据持久性保持 `NOT_VERIFIED`，不被上述进程崩溃证据替代；
+- 本记录是 **Human-approved role waiver + Builder self-verification**，不是独立 Reviewer PASS；未推送远程。

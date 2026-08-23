@@ -13,13 +13,15 @@ using QiVision.Pep.Resolver;
 using QiVision.Pep.Validator;
 using QiVision.Pep.Workbench.Composition;
 using QiVision.Pep.Workbench.Gateway;
+using QiVision.ProductLifecycle;
 using static Checks;
 
 var tests = new (string Name, Func<Task> Run)[]
 {
     ("cli_exports_a_standalone_distribution", () => RunEndToEndAsync(useCli: true)),
     ("workbench_exports_a_standalone_distribution", () => RunEndToEndAsync(useCli: false)),
-    ("export_rejects_tamper_and_never_overwrites", ExportRejectsTamperAndNeverOverwrites)
+    ("export_rejects_tamper_and_never_overwrites", ExportRejectsTamperAndNeverOverwrites),
+    ("export_sidecar_installs_activates_and_launches_with_pep_offline", ExportSidecarInstallsActivatesAndLaunchesWithPepOffline)
 };
 var failures = new List<string>();
 foreach (var (name, run) in tests)
@@ -76,12 +78,60 @@ static async Task ExportRejectsTamperAndNeverOverwrites()
     finally { await scenario.CleanupAsync(); }
 }
 
+static async Task ExportSidecarInstallsActivatesAndLaunchesWithPepOffline()
+{
+    var scenario = await Scenario.CreateAsync("lifecycle");
+    try
+    {
+        var exported = await scenario.BuildPublishExportAsync(useCli: false);
+        var verified = await new ExportVerifier().VerifyAsync(scenario.ExportRoot);
+        Assert(verified.DistributionId == exported.DistributionId.Value &&
+               verified.CandidateId == exported.CandidateId.Value &&
+               verified.PublicationId == exported.PublicationId.Value &&
+               verified.ReleaseKey == exported.ReleaseKey,
+            "PEP export sidecar did not echo the exact public binding.");
+
+        var managedRoot = Path.Combine(scenario.BaseRoot, "pilot-root");
+        var installer = await ImmutableProductInstaller.CreateAsync(managedRoot);
+        _ = await installer.InstallAsync(scenario.ExportRoot);
+        var activation = await ProductActivationManager.OpenAsync(managedRoot);
+        var active = await activation.ActivateAsync(Scenario.ProductId, exported.DistributionId.Value);
+        Assert(active.Active.Generation == 1 && active.Active.DistributionId == exported.DistributionId.Value,
+            "Exported Distribution did not become the exact first active version.");
+
+        var tools = Path.Combine(managedRoot, "tools");
+        Directory.CreateDirectory(tools);
+        foreach (var name in new[]
+        {
+            "qivision-product-launcher.exe", "qivision-product-launcher.dll",
+            "qivision-product-launcher.deps.json", "qivision-product-launcher.runtimeconfig.json",
+            "QiVision.ProductLifecycle.Core.dll"
+        }) File.Copy(Path.Combine(AppContext.BaseDirectory, name), Path.Combine(tools, name));
+
+        await scenario.DisposeHostAsync();
+        Directory.Move(scenario.PepRoot, scenario.PepRoot + ".offline");
+        var launched = await RunProcessAsync(
+            Path.Combine(tools, "qivision-product-launcher.exe"),
+            ["--self-test", "--product", Scenario.ProductId]);
+        Assert(launched.ExitCode == 0 &&
+               launched.Output.Contains("MOCK_CAMERA_VIEWER_SELF_TEST_PASS", StringComparison.Ordinal) &&
+               launched.Output.Contains("started_and_verified", StringComparison.Ordinal),
+            "Active product did not launch and self-verify with PEP offline: " + launched.Error);
+        Assert(!Directory.EnumerateFiles(managedRoot, "QiVision.Pep*.dll", SearchOption.AllDirectories).Any(),
+            "PEP assembly leaked into the managed product root.");
+    }
+    finally { await scenario.CleanupAsync(); }
+}
+
 static async Task<(int ExitCode, string Output, string Error)> LaunchAsync(string root)
 {
     var start = new ProcessStartInfo(Path.Combine(root, "bin", "mock-camera-viewer.exe"))
     {
-        WorkingDirectory = root, UseShellExecute = false, RedirectStandardOutput = true,
-        RedirectStandardError = true, CreateNoWindow = true
+        WorkingDirectory = root,
+        UseShellExecute = false,
+        RedirectStandardOutput = true,
+        RedirectStandardError = true,
+        CreateNoWindow = true
     };
     start.ArgumentList.Add("--self-test");
     start.ArgumentList.Add("--manifest");
@@ -91,6 +141,25 @@ static async Task<(int ExitCode, string Output, string Error)> LaunchAsync(strin
     var error = await process.StandardError.ReadToEndAsync();
     await process.WaitForExitAsync();
     return (process.ExitCode, output, error);
+}
+
+static async Task<(int ExitCode, string Output, string Error)> RunProcessAsync(
+    string executable,
+    IReadOnlyList<string> arguments)
+{
+    var start = new ProcessStartInfo(executable)
+    {
+        UseShellExecute = false,
+        RedirectStandardOutput = true,
+        RedirectStandardError = true,
+        CreateNoWindow = true
+    };
+    foreach (var argument in arguments) start.ArgumentList.Add(argument);
+    using var process = Process.Start(start) ?? throw new InvalidOperationException("Could not start " + executable);
+    var output = process.StandardOutput.ReadToEndAsync();
+    var error = process.StandardError.ReadToEndAsync();
+    await process.WaitForExitAsync();
+    return (process.ExitCode, await output, await error);
 }
 
 static void AssertStandaloneReferences(string assemblyPath)
@@ -259,17 +328,27 @@ internal sealed class Scenario : IAsyncDisposable
         foreach (var capability in capabilities) await Put(repository, ValidatorAssetKinds.Capability, capability.CapabilityId, capability.Version, capability);
         await Put(repository, ValidatorAssetKinds.Extension, "ext.mock.devices-panel", "0.1.0", new ExtensionAsset
         {
-            ExtensionId = "ext.mock.devices-panel", Version = "0.1.0", CompatibleProducts = [ProductId],
-            PlatformReleaseRange = ">=1.0.0 <2.0.0", RequiresCapabilities = ["cap.studio.shell"], Artifacts = []
+            ExtensionId = "ext.mock.devices-panel",
+            Version = "0.1.0",
+            CompatibleProducts = [ProductId],
+            PlatformReleaseRange = ">=1.0.0 <2.0.0",
+            RequiresCapabilities = ["cap.studio.shell"],
+            Artifacts = []
         });
         await Put(repository, ValidatorAssetKinds.Template, "tpl.mock.viewer-workspace", "1.0.0", new
         {
-            template_id = "tpl.mock.viewer-workspace", template_kind = "workspace", version = "1.0.0", hash = "mock-sha256-tpl-viewerws-1000",
+            template_id = "tpl.mock.viewer-workspace",
+            template_kind = "workspace",
+            version = "1.0.0",
+            hash = "mock-sha256-tpl-viewerws-1000",
             content = new { schema = "pep.materializer-template/v1", template_id = "tpl.mock.viewer-workspace", version = "1.0.0", template_kind = "workspace", artifact_type = MaterializedArtifactTypes.DefaultWorkspace, workspace = new { layout_id = "workspace.mock.default", panels = Array.Empty<object>() }, brand = (object?)null }
         });
         await Put(repository, ValidatorAssetKinds.Template, "brand.mock.default", "1.0.0", new
         {
-            template_id = "brand.mock.default", template_kind = "brand", version = "1.0.0", hash = "mock-sha256-brand-default-0001",
+            template_id = "brand.mock.default",
+            template_kind = "brand",
+            version = "1.0.0",
+            hash = "mock-sha256-brand-default-0001",
             content = new { schema = "pep.materializer-template/v1", template_id = "brand.mock.default", version = "1.0.0", template_kind = "brand", artifact_type = MaterializedArtifactTypes.BrandIndex, workspace = (object?)null, brand = new { display_name = "Mock Camera Viewer", resources = Array.Empty<object>() } }
         });
         await Put(repository, ValidatorAssetKinds.Feature, "feature.mock.camera-basic", "1.0.0", new { feature_id = "feature.mock.camera-basic" });

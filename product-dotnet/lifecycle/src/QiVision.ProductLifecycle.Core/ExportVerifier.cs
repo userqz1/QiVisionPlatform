@@ -67,6 +67,8 @@ public sealed partial class ExportVerifier
                 sidecar.PublicationId,
                 manifestDigest,
                 treeDigest,
+                manifest.Payloads.Where(item => item.Type == "executable")
+                    .Select(item => item.Path).Order(StringComparer.Ordinal).ToArray(),
                 files);
         }
         catch (LifecycleException) { throw; }

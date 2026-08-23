@@ -21,7 +21,11 @@ var tests = new (string Name, Func<Task> Run)[]
     ("root_and_source_paths_are_authorized", RootAndSourcePathsAreAuthorized),
     ("reparse_source_is_rejected", ReparseSourceIsRejected),
     ("product_tools_have_zero_pep_references", ProductToolsHaveZeroPepReferences),
-    ("productctl_and_launcher_execute_from_managed_root", ProductCtlAndLauncherExecuteFromManagedRoot)
+    ("productctl_and_launcher_execute_from_managed_root", ProductCtlAndLauncherExecuteFromManagedRoot),
+    ("activation_and_rollback_generations_are_monotonic_and_replayable", ActivationAndRollbackGenerationsAreMonotonicAndReplayable),
+    ("activation_crash_windows_choose_exactly_old_or_new_pointer", ActivationCrashWindowsChooseExactlyOldOrNewPointer),
+    ("active_pointer_operation_and_version_tamper_fail_closed", ActivePointerOperationAndVersionTamperFailClosed),
+    ("productctl_switches_versions_with_pep_offline", ProductCtlSwitchesVersionsWithPepOffline)
 };
 
 var failures = new List<string>();
@@ -235,6 +239,116 @@ static async Task ProductCtlAndLauncherExecuteFromManagedRoot() => await InTemp(
     Equal(0, launch.ExitCode, "managed launcher self-test exit code");
     True(launch.Output.Contains("\"status\":\"verified\"", StringComparison.Ordinal), "launcher did not verify the installed version");
     False(Directory.EnumerateFiles(managedRoot, "QiVision.Pep*.dll", SearchOption.AllDirectories).Any(), "managed root contains a PEP assembly");
+});
+
+static async Task ActivationAndRollbackGenerationsAreMonotonicAndReplayable() => await InTemp(async root =>
+{
+    var v1 = await CreateExportAsync(root, "v1", "payload-one");
+    var v2 = await CreateExportAsync(root, "v2", "payload-two");
+    var installer = await ImmutableProductInstaller.CreateAsync(Path.Combine(root, "pilot-root"), utcNow: UtcClock());
+    await installer.InstallAsync(v1.Path);
+    await installer.InstallAsync(v2.Path);
+    var manager = await ProductActivationManager.OpenAsync(installer.Root, utcNow: UtcClock());
+    var first = await manager.ActivateAsync(v1.ProductId, v1.DistributionId);
+    var second = await manager.ActivateAsync(v2.ProductId, v2.DistributionId);
+    var rollback = await manager.RollbackAsync(v1.ProductId, v1.DistributionId);
+    var replay = await manager.RollbackAsync(v1.ProductId, v1.DistributionId);
+    Equal(1L, first.Active.Generation, "first activation generation");
+    Equal(2L, second.Active.Generation, "second activation generation");
+    Equal(3L, rollback.Active.Generation, "rollback generation");
+    Equal(rollback.OperationId, replay.OperationId, "rollback replay operation identity");
+    True(replay.Replayed && replay.Active.Generation == 3, "same active target replay consumed a generation");
+
+    var reopened = await ProductActivationManager.OpenAsync(installer.Root);
+    var status = await reopened.GetStatusAsync(v1.ProductId);
+    True(status is { State: ActivationState.Active, Active.Generation: 3 }, "active generation did not survive restart");
+    Equal(3, Directory.EnumerateFiles(Path.Combine(installer.Root, "operations"), "activation-*.json").Count(),
+        "activation journal count");
+});
+
+static async Task ActivationCrashWindowsChooseExactlyOldOrNewPointer() => await InTemp(async root =>
+{
+    var v1 = await CreateExportAsync(root, "v1", "payload-one");
+    var v2 = await CreateExportAsync(root, "v2", "payload-two");
+    var installer = await ImmutableProductInstaller.CreateAsync(Path.Combine(root, "pilot-root"), utcNow: UtcClock());
+    await installer.InstallAsync(v1.Path);
+    await installer.InstallAsync(v2.Path);
+    var manager = await ProductActivationManager.OpenAsync(installer.Root, utcNow: UtcClock());
+    _ = await manager.ActivateAsync(v1.ProductId, v1.DistributionId);
+
+    await Throws<InjectedLifecycleCrashException>(() => manager.ActivateAsync(
+        v2.ProductId, v2.DistributionId, crashPoint: ActivationCrashPoint.BeforePointerVisible).AsTask());
+    var oldVisible = await manager.GetRequiredActiveAsync(v1.ProductId);
+    Equal(v1.DistributionId, oldVisible.DistributionId, "pre-pointer crash visible version");
+    var recoveredV2 = await manager.ActivateAsync(v2.ProductId, v2.DistributionId);
+    Equal(2L, recoveredV2.Active.Generation, "pre-pointer recovery generation");
+
+    await Throws<InjectedLifecycleCrashException>(() => manager.RollbackAsync(
+        v1.ProductId, v1.DistributionId, crashPoint: ActivationCrashPoint.AfterPointerVisible).AsTask());
+    var newVisible = await manager.GetRequiredActiveAsync(v1.ProductId);
+    Equal(v1.DistributionId, newVisible.DistributionId, "post-pointer crash visible version");
+    Equal(3L, newVisible.Generation, "post-pointer crash generation");
+    var recoveredRollback = await manager.RollbackAsync(v1.ProductId, v1.DistributionId);
+    True(recoveredRollback.Replayed && recoveredRollback.Active.Generation == 3,
+        "post-pointer response recovery changed the active identity");
+});
+
+static async Task ActivePointerOperationAndVersionTamperFailClosed() => await InTemp(async root =>
+{
+    var v1 = await CreateExportAsync(root, "v1", "payload-one");
+    var installer = await ImmutableProductInstaller.CreateAsync(Path.Combine(root, "pilot-root"), utcNow: UtcClock());
+    var installed = await installer.InstallAsync(v1.Path);
+    var manager = await ProductActivationManager.OpenAsync(installer.Root, utcNow: UtcClock());
+    var activated = await manager.ActivateAsync(v1.ProductId, v1.DistributionId);
+    var pointerPath = Path.Combine(installer.Root, "products", v1.ProductId, "activation.json");
+    var pointerBytes = await File.ReadAllBytesAsync(pointerPath);
+    await MutateJsonAsync(pointerPath, node => node["generation"] = 0);
+    True((await manager.GetStatusAsync(v1.ProductId)).State == ActivationState.Degraded,
+        "tampered pointer did not report degraded");
+    await ThrowsCode(() => manager.GetRequiredActiveAsync(v1.ProductId).AsTask(), LifecycleErrorCodes.IntegrityFailure);
+    await ThrowsCode(() => manager.ActivateAsync(v1.ProductId, v1.DistributionId).AsTask(), LifecycleErrorCodes.IntegrityFailure);
+    await File.WriteAllBytesAsync(pointerPath, pointerBytes);
+
+    var operationPath = Path.Combine(installer.Root, "operations", activated.OperationId + ".json");
+    var operationBytes = await File.ReadAllBytesAsync(operationPath);
+    await MutateJsonAsync(operationPath, node => node["target_tree_digest"] = "sha256:" + new string('0', 64));
+    await ThrowsCode(() => manager.ActivateAsync(v1.ProductId, v1.DistributionId).AsTask(), LifecycleErrorCodes.IntegrityFailure);
+    await File.WriteAllBytesAsync(operationPath, operationBytes);
+
+    await File.AppendAllTextAsync(Path.Combine(installed.Version.VersionDirectory, "bin", "mock-camera-viewer.dll"), "tamper");
+    True((await manager.GetStatusAsync(v1.ProductId)).State == ActivationState.Degraded,
+        "tampered active version did not report degraded");
+});
+
+static async Task ProductCtlSwitchesVersionsWithPepOffline() => await InTemp(async root =>
+{
+    var v1 = await CreateExportAsync(root, "v1", "payload-one");
+    var v2 = await CreateExportAsync(root, "v2", "payload-two");
+    var managedRoot = Path.Combine(root, "pilot-root");
+    var initial = await RunProcessAsync(
+        Path.Combine(AppContext.BaseDirectory, "qivision-productctl.exe"),
+        ["install", "--source", v1.Path, "--root", managedRoot]);
+    Equal(0, initial.ExitCode, "offline initial install");
+    var tools = Path.Combine(managedRoot, "tools");
+    Directory.CreateDirectory(tools);
+    foreach (var name in new[]
+    {
+        "qivision-productctl.exe", "qivision-productctl.dll", "qivision-productctl.deps.json", "qivision-productctl.runtimeconfig.json",
+        "qivision-product-launcher.exe", "qivision-product-launcher.dll", "qivision-product-launcher.deps.json", "qivision-product-launcher.runtimeconfig.json",
+        "QiVision.ProductLifecycle.Core.dll"
+    }) File.Copy(Path.Combine(AppContext.BaseDirectory, name), Path.Combine(tools, name));
+
+    var ctl = Path.Combine(tools, "qivision-productctl.exe");
+    Equal(0, (await RunProcessAsync(ctl, ["install", "--source", v2.Path])).ExitCode, "offline v2 install");
+    Directory.Move(v1.Path, v1.Path + ".offline");
+    Directory.Move(v2.Path, v2.Path + ".offline");
+    Equal(0, (await RunProcessAsync(ctl, ["activate", "--product", v1.ProductId, "--distribution", v1.DistributionId])).ExitCode, "offline v1 activation");
+    Equal(0, (await RunProcessAsync(ctl, ["activate", "--product", v2.ProductId, "--distribution", v2.DistributionId])).ExitCode, "offline v2 activation");
+    Equal(0, (await RunProcessAsync(ctl, ["rollback", "--product", v1.ProductId, "--distribution", v1.DistributionId])).ExitCode, "offline v1 rollback");
+    var status = await RunProcessAsync(ctl, ["status", "--product", v1.ProductId]);
+    Equal(0, status.ExitCode, "offline status");
+    True(status.Output.Contains(v1.DistributionId, StringComparison.Ordinal) && status.Output.Contains("\"Generation\": 3", StringComparison.Ordinal),
+        "offline status did not expose the rolled-back generation");
 });
 
 static async Task<Fixture> CreateExportAsync(string root, string name, string payloadText)
