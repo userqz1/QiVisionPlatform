@@ -62,17 +62,28 @@ Plan Core 绑定六项：Definition 身份与语义摘要、精确 `platform_rel
 
 ## 5. 派生数据流（对象视角）
 
-```mermaid
-flowchart LR
-    DEF["Product Definition<br/>(semantic digest + source revision)"] --> VAL["校验"]
-    CAT["Capability Catalog<br/>(随精确 Release)"] --> RES["求解"]
-    EXT["Product Extension<br/>(精确制品哈希)"] --> RES
-    VAL --> RES
-    RES --> PLAN["Resolved Product Plan<br/>variant_id = digest(plan_core)<br/>目标中立"]
-    PLAN --> MAT["组合物生成"] --> BUILD["构建(阶段一 Mock)"] --> CONF["Conformance"] --> PKG["Distribution + Manifest(签名)"]
-    PLAN --> REC["Build Record 草稿→定稿"]
-    PKG --> PUB["原子发布"]
-    REC --> PUB
+```plantuml
+@startuml
+' UML 2.0 activity diagram
+title 5. 派生数据流（对象视角）
+skinparam shadowing false
+start
+:读取 Product Definition\nsemantic digest + source revision;
+:校验 Definition;
+:结合精确 Release 的 Capability Catalog、\nProduct Extension 精确制品哈希执行求解;
+:生成目标中立 Resolved Product Plan\nvariant_id = digest(plan_core);
+fork
+  :生成组合物;
+  :执行构建（第一阶段 Mock）;
+  :执行 Conformance;
+  :生成并签名 Distribution + Manifest;
+fork again
+  :建立并累积 Build Record 草稿;
+end fork
+:定稿 Build Record;
+:原子发布 Distribution 与 Record 绑定;
+stop
+@enduml
 ```
 
 ## 6. 与已批准契约的关系

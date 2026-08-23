@@ -69,26 +69,31 @@ QiVision 是**横向工业视觉应用平台**，不是某一种产品的检测�
 
 ### 1.1 全栈导航图
 
-```mermaid
-flowchart TB
-    UI["表现层：Studio · Operator · 客户应用"]
-    PROTO["Platform Protocol：控制 / 服务面"]
-    DPLANE["公开数据面：共享内存 FrameDescriptor · 远程预览"]
-    CORE["Runtime Core：应用服务 · 工作流 · 基础内核"]
-    EXT["适配器与插件层：Device · Algorithm · Integration"]
-    WORLD["外部世界：相机 · PLC · 机器人 · 算法库"]
+```plantuml
+@startuml
+' UML 2.0 component diagram
+title 1.1 全栈导航图
+skinparam shadowing false
+skinparam componentStyle uml2
+component "表现层：Studio · Operator · 客户应用" as UI
+component "Platform Protocol：控制 / 服务面" as PROTO
+component "公开数据面：共享内存 FrameDescriptor · 远程预览" as DPLANE
+component "Runtime Core：应用服务 · 工作流 · 基础内核" as CORE
+component "适配器与插件层：Device · Algorithm · Integration" as EXT
+component "外部世界：相机 · PLC · 机器人 · 算法库" as WORLD
 
-    UI -->|"控制流下行：启停 · 触发 · 参数 · 取消"| PROTO
-    PROTO --> CORE
-    CORE -->|"控制流上行：状态 · 异常 · 超时 · 事件"| PROTO
-    PROTO --> UI
-    CORE -->|"数据流：MB ~ 百 MB · 由 Runtime 发布"| DPLANE
-    DPLANE --> UI
-    CORE --> EXT
-    EXT --> WORLD
+UI --> PROTO : 控制流下行：启停 · 触发 · 参数 · 取消
+PROTO --> CORE
+CORE --> PROTO : 控制流上行：状态 · 异常 · 超时 · 事件
+PROTO --> UI
+CORE --> DPLANE : 数据流：MB ~ 百 MB · 由 Runtime 发布
+DPLANE --> UI
+CORE --> EXT
+EXT --> WORLD
 
-    UI -. "🔴 禁止直连（决策 1-8、§16）" .-> EXT
-    UI -. "🔴 禁止直连（决策 1-8、§16）" .-> WORLD
+UI ..> EXT : <<forbidden>> 🔴 禁止直连（决策 1-8、§16）
+UI ..> WORLD : <<forbidden>> 🔴 禁止直连（决策 1-8、§16）
+@enduml
 ```
 
 > **箭头语义**　本图的实线是**运行期流向，不是构建依赖**。控制流是双向的，因此画成两条独立通路：下行是启停、触发、参数、取消，上行是状态、异常、超时与事件，两个方向都只经 Platform Protocol。数据流是单向的，方向即发布方向：**由 Runtime 发布，经公开数据面到达表现层**，与 §8.1 的 `Runtime → 共享内存 / 远程数据面 → 客户端` 一致，表现层不向数据面推送大块载荷。虚线是本文档明令禁止的方向，不是一种依赖。
@@ -103,32 +108,37 @@ flowchart TB
 
 理解这个平台，不要先看分层图，先看这条主线。所有分层与进程切分的存在意义都是支撑它。
 
-```mermaid
-sequenceDiagram
-    autonumber
-    participant PLC as PLC / 触发源
-    participant INT as Integration Plugin
-    participant JOB as Job 状态机
-    participant WF as Workflow Engine
-    participant APP as Runtime应用服务
-    participant DEV as Device Plugin
-    participant ALG as Algorithm Adapter
-    participant REC as RunRecord Store
+```plantuml
+@startuml
+' UML 2.0 sequence diagram
+title 2. 主线：一次检测是怎么跑完的
+hide footbox
+skinparam shadowing false
+autonumber
+participant "PLC / 触发源" as PLC
+participant "Integration Plugin" as INT
+participant "Job 状态机" as JOB
+participant "Workflow Engine" as WF
+participant "Runtime应用服务" as APP
+participant "Device Plugin" as DEV
+participant "Algorithm Adapter" as ALG
+participant "RunRecord Store" as REC
 
-    PLC->>INT: 触发信号
-    INT->>JOB: 触发事件（控制流·小数据）
-    JOB->>WF: 启动一次 Inspection Pipeline<br/>（携带当前 Recipe 快照）
-    WF->>DEV: Source 节点 · 采集
-    DEV-->>WF: ImageHandle / DepthMapHandle<br/>（缓冲池·有界复制可观测）
-    WF->>ALG: Process 节点 · 定位 / 测量 / OCR
-    ALG-->>WF: Pose2D · MeasurementResult
-    WF->>WF: Logic 节点 · OK / NG 判定
-    WF->>INT: Sink 节点 · 输出结果
-    INT->>PLC: OK/NG + 坐标
-    WF-->>APP: Run/Node事实 · DataRefs · lineage
-    APP->>REC: 追加并封口RunRecord（引用·耗时·状态）
-    WF-->>JOB: 完成 / 失败 / 超时
-    JOB-->>PLC: 周期结束，等待下次触发
+PLC->>INT: 触发信号
+INT->>JOB: 触发事件（控制流·小数据）
+JOB->>WF: 启动一次 Inspection Pipeline\n（携带当前 Recipe 快照）
+WF->>DEV: Source 节点 · 采集
+DEV-->>WF: ImageHandle / DepthMapHandle\n（缓冲池·有界复制可观测）
+WF->>ALG: Process 节点 · 定位 / 测量 / OCR
+ALG-->>WF: Pose2D · MeasurementResult
+WF->>WF: Logic 节点 · OK / NG 判定
+WF->>INT: Sink 节点 · 输出结果
+INT->>PLC: OK/NG + 坐标
+WF-->>APP: Run/Node事实 · DataRefs · lineage
+APP->>REC: 追加并封口RunRecord（引用·耗时·状态）
+WF-->>JOB: 完成 / 失败 / 超时
+JOB-->>PLC: 周期结束，等待下次触发
+@enduml
 ```
 
 三个直接推论：
@@ -145,31 +155,38 @@ sequenceDiagram
 
 **层是逻辑结构，进程是部署结构，两者正交。** 分成独立进程之后六层并未消失，只是分布到了不同产品里：
 
-```mermaid
-flowchart TB
-    subgraph SP["Studio 进程 · C# / WPF / Windows"]
-        L1S["① 表现层<br/>画布 · 属性 · Viewer · Dock"]
-    end
-    subgraph WEB["浏览器"]
-        L1H["① 表现层<br/>Operator Web HMI"]
-    end
-    subgraph RP["Runtime 进程 · C++ / Windows + Linux"]
-        L2["② 应用服务层<br/>Project · Recipe · Job · RunRecord · Artifact · Recording · Audit"]
-        L3["③ 运行时层<br/>Workflow Engine · Scheduler · Context · Data Bus"]
-        L4["④ 能力插件层<br/>Source · Process · Logic · Control · Sink 节点"]
-        L5["⑤ 适配器层<br/>Device · Algorithm · Integration Adapter"]
-        L6["⑥ 基础内核层<br/>Contracts · Plugin SPI · Buffer · Log · License"]
-    end
-    subgraph PH["Plugin Host 进程（隔离插件）"]
-        L4X["④ 第三方能力插件"]
-    end
-    L1S -->|Platform Protocol| L2
-    L1H -->|HTTPS / WebSocket| L2
-    L2 --> L3 --> L4 --> L5
-    L4 <-->|Plugin Protocol + 共享内存| L4X
-    L3 -.-> L6
-    L4 -.-> L6
-    L5 -.-> L6
+```plantuml
+@startuml
+' UML 2.0 deployment diagram
+title 3. 六层逻辑结构 与 进程/产品的映射
+skinparam shadowing false
+skinparam componentStyle uml2
+node "Studio 进程 · C# / WPF / Windows" as SP {
+  component "① 表现层\n画布 · 属性 · Viewer · Dock" as L1S
+}
+node "浏览器" as WEB {
+  component "① 表现层\nOperator Web HMI" as L1H
+}
+node "Runtime 进程 · C++ / Windows + Linux" as RP {
+  component "② 应用服务层\nProject · Recipe · Job · RunRecord · Artifact · Recording · Audit" as L2
+  component "③ 运行时层\nWorkflow Engine · Scheduler · Context · Data Bus" as L3
+  component "④ 能力插件层\nSource · Process · Logic · Control · Sink 节点" as L4
+  component "⑤ 适配器层\nDevice · Algorithm · Integration Adapter" as L5
+  component "⑥ 基础内核层\nContracts · Plugin SPI · Buffer · Log · License" as L6
+}
+node "Plugin Host 进程（隔离插件）" as PH {
+  component "④ 第三方能力插件" as L4X
+}
+L1S --> L2 : Platform Protocol
+L1H --> L2 : HTTPS / WebSocket
+L2 --> L3
+L3 --> L4
+L4 --> L5
+L4 <--> L4X : Plugin Protocol + 共享内存
+L3 ..> L6
+L4 ..> L6
+L5 ..> L6
+@enduml
 ```
 
 | 层 | 只回答一个问题 | 落在哪 | 边界（明确不做） |
@@ -187,17 +204,35 @@ flowchart TB
 
 ## 4. 产品组成与职责
 
-```mermaid
-flowchart LR
-    S["QiVision Studio<br/>C# · WPF · Windows"] -->|编辑 · 调试 · 发布 · 远程监控| API["Platform Protocol"]
-    O["QiVision Operator<br/>Web HMI"] -->|生产操作与监控| API
-    C["客户应用<br/>C++ / C# / Python"] -->|Platform SDK| API
-    DC["qivision-devicectl<br/>跨平台 CLI"] -->|设备诊断| API
-    API --> R["QiVision Runtime<br/>C++ Headless"]
-    R --> E["Workflow Engine"]
-    E --> A["Algorithm Adapter"] --> Q["现有 QiVision C ABI"]
-    E --> D["Device Plugins"]
-    E --> I["PLC / Robot / MES Plugins"]
+```plantuml
+@startuml
+' UML 2.0 component diagram
+title 4. 产品组成与职责
+skinparam shadowing false
+skinparam componentStyle uml2
+left to right direction
+component "QiVision Studio\nC# · WPF · Windows" as S
+component "Platform Protocol" as API
+S --> API : 编辑 · 调试 · 发布 · 远程监控
+component "QiVision Operator\nWeb HMI" as O
+O --> API : 生产操作与监控
+component "客户应用\nC++ / C# / Python" as C
+C --> API : Platform SDK
+component "qivision-devicectl\n跨平台 CLI" as DC
+DC --> API : 设备诊断
+component "QiVision Runtime\nC++ Headless" as R
+API --> R
+component "Workflow Engine" as E
+R --> E
+component "Algorithm Adapter" as A
+component "现有 QiVision C ABI" as Q
+E --> A
+A --> Q
+component "Device Plugins" as D
+E --> D
+component "PLC / Robot / MES Plugins" as I
+E --> I
+@enduml
 ```
 
 | 产品 | 主要用户 | 职责 | 不负责 |
@@ -230,28 +265,34 @@ flowchart LR
 
 ### 5.1 产品与进程部署导航图
 
-```mermaid
-flowchart LR
-    subgraph WIN["Windows 工程机"]
-        STUDIO["Studio（WPF）"]
-        DEBUGRT["Debug Runtime：Studio 子进程"]
-    end
-    subgraph TARGET["生产机：Windows 或 Linux"]
-        HMISVC["HMI Service（Operator Gateway）"]
-        PRODRT["Production Runtime：服务 / 守护进程"]
-        PLUGINS["设备与集成插件：按插件声明平台"]
-        DEVCTL["qivision-devicectl"]
-    end
-    BROWSER["Operator 浏览器：任意平台"]
-    CUSTAPP["客户应用 + Platform SDK"]
+```plantuml
+@startuml
+' UML 2.0 deployment diagram
+title 5.1 产品与进程部署导航图
+skinparam shadowing false
+skinparam componentStyle uml2
+left to right direction
+node "Windows 工程机" as WIN {
+  component "Studio（WPF）" as STUDIO
+  component "Debug Runtime：Studio 子进程" as DEBUGRT
+}
+node "生产机：Windows 或 Linux" as TARGET {
+  component "HMI Service（Operator Gateway）" as HMISVC
+  component "Production Runtime：服务 / 守护进程" as PRODRT
+  component "设备与集成插件：按插件声明平台" as PLUGINS
+  component "qivision-devicectl" as DEVCTL
+}
+component "Operator 浏览器：任意平台" as BROWSER
+component "客户应用 + Platform SDK" as CUSTAPP
 
-    STUDIO --> DEBUGRT
-    STUDIO -->|"Platform Protocol"| PRODRT
-    BROWSER -->|"HTTPS / WebSocket"| HMISVC
-    HMISVC --> PRODRT
-    CUSTAPP -->|"Platform Protocol"| PRODRT
-    DEVCTL --> PRODRT
-    PRODRT --> PLUGINS
+STUDIO --> DEBUGRT
+STUDIO --> PRODRT : Platform Protocol
+BROWSER --> HMISVC : HTTPS / WebSocket
+HMISVC --> PRODRT
+CUSTAPP --> PRODRT : Platform Protocol
+DEVCTL --> PRODRT
+PRODRT --> PLUGINS
+@enduml
 ```
 
 > **阅读说明**　本图是部署形态的导航摘要：Studio 只在 Windows，Runtime 与 `devicectl` 跨平台，客户应用经 Platform SDK 接入。
@@ -272,43 +313,60 @@ flowchart LR
 | Studio 关闭时 | 按会话策略终止 | 不受影响，继续生产运行 |
 | 崩溃影响 | 不得带崩 Studio；Studio 收集转储并可重启会话 | 由看门狗与恢复策略处理 |
 
-```mermaid
-flowchart TB
-    subgraph DEV["开发机 · Windows"]
-        ST["QiVisionStudio.exe"] <-->|控制协议| DR["Debug Runtime<br/>子进程"]
-        ST <-->|FrameDescriptor| SM["共享内存预览"]
-        DR --> SM
-    end
-    subgraph PROD["生产机 · Windows / Linux"]
-        PR["Production Runtime<br/>服务 / 守护进程"] --> DEVS["相机 · PLC · 机器人"]
-        HMI["HMI Service"] --> PR
-    end
-    ST -->|发布 .qvpkg / 远程调试| PR
-    BR["Operator 浏览器"] -->|HTTPS / WebSocket| HMI
+```plantuml
+@startuml
+' UML 2.0 deployment diagram
+title 6. 进程架构：两种 Runtime 宿主
+skinparam shadowing false
+skinparam componentStyle uml2
+node "开发机 · Windows" as DEV {
+  component "QiVisionStudio.exe" as ST
+  component "Debug Runtime\n子进程" as DR
+  ST <--> DR : 控制协议
+  component "共享内存预览" as SM
+  ST <--> SM : FrameDescriptor
+  DR --> SM
+}
+node "生产机 · Windows / Linux" as PROD {
+  component "Production Runtime\n服务 / 守护进程" as PR
+  component "相机 · PLC · 机器人" as DEVS
+  PR --> DEVS
+  component "HMI Service" as HMI
+  HMI --> PR
+}
+ST --> PR : 发布 .qvpkg / 远程调试
+component "Operator 浏览器" as BR
+BR --> HMI : HTTPS / WebSocket
+@enduml
 ```
 
 生产设备可以只安装 Runtime、所需插件与部署包，**不安装 Studio 与 .NET Desktop Runtime**。
 
 ### 6.1 两种宿主的生命周期对照图
 
-```mermaid
-stateDiagram-v2
-    direction LR
-    state "Debug Runtime" as D {
-        [*] --> D_Started : "Studio 启动子进程"
-        D_Started --> D_Session : "调试会话进行中"
-        D_Session --> D_Ended : "会话结束，按会话策略终止"
-        D_Session --> D_Crashed : "崩溃：不得带崩 Studio"
-        D_Crashed --> D_Started : "Studio 收集转储后可重启会话"
-        D_Ended --> [*]
-    }
-    state "Production Runtime" as P {
-        [*] --> P_Started : "服务管理器 / 自动启动"
-        P_Started --> P_Running : "生产运行"
-        P_Running --> P_Running : "Studio 关闭：不受影响"
-        P_Running --> P_Recover : "崩溃：看门狗与恢复策略"
-        P_Recover --> P_Running
-    }
+```plantuml
+@startuml
+' UML 2.0 state machine
+title 6.1 两种宿主的生命周期对照图
+hide empty description
+skinparam shadowing false
+left to right direction
+state "Debug Runtime" as D {
+[*] --> D_Started : "Studio 启动子进程"
+D_Started --> D_Session : "调试会话进行中"
+D_Session --> D_Ended : "会话结束，按会话策略终止"
+D_Session --> D_Crashed : "崩溃：不得带崩 Studio"
+D_Crashed --> D_Started : "Studio 收集转储后可重启会话"
+D_Ended --> [*]
+}
+state "Production Runtime" as P {
+[*] --> P_Started : "服务管理器 / 自动启动"
+P_Started --> P_Running : "生产运行"
+P_Running --> P_Running : "Studio 关闭：不受影响"
+P_Running --> P_Recover : "崩溃：看门狗与恢复策略"
+P_Recover --> P_Running
+}
+@enduml
 ```
 
 > **阅读说明**　本图是上方对照表的导航摘要，只表达「谁启动、Studio 关闭时如何、崩溃后如何」三点差别。**规范性结论以上方表格为准**。两者共享同一 Runtime Core 与同一 Platform Protocol，本图刻意不重复该事实的实现细节。
@@ -380,21 +438,27 @@ public:
 
 ### 8.1 控制流与数据流分离导航图
 
-```mermaid
-flowchart LR
-    CLIENT["Studio · Operator · 客户应用"]
-    RT["Runtime"]
-    SHM["共享内存 + FrameDescriptor"]
-    REMOTE["远程数据面：压缩 · 裁剪 · 降采样 · 按需订阅"]
-    FILE["文件中转（BMP / PLY）"]
+```plantuml
+@startuml
+' UML 2.0 component diagram
+title 8.1 控制流与数据流分离导航图
+skinparam shadowing false
+skinparam componentStyle uml2
+left to right direction
+component "Studio · Operator · 客户应用" as CLIENT
+component "Runtime" as RT
+component "共享内存 + FrameDescriptor" as SHM
+component "远程数据面：压缩 · 裁剪 · 降采样 · 按需订阅" as REMOTE
+component "文件中转（BMP / PLY）" as FILE
 
-    CLIENT -->|"控制流：字节 ~ KB<br/>启动 · 停止 · 触发 · 参数 · 状态"| RT
-    RT -->|"控制流回送：状态 · 异常 · 取消 · 超时"| CLIENT
-    RT -->|"数据流：MB ~ 百 MB · 本机"| SHM
-    SHM --> CLIENT
-    RT -->|"数据流：远程"| REMOTE
-    REMOTE --> CLIENT
-    RT -. "🔴 热路径禁止" .-> FILE
+CLIENT --> RT : 控制流：字节 ~ KB\n启动 · 停止 · 触发 · 参数 · 状态
+RT --> CLIENT : 控制流回送：状态 · 异常 · 取消 · 超时
+RT --> SHM : 数据流：MB ~ 百 MB · 本机
+SHM --> CLIENT
+RT --> REMOTE : 数据流：远程
+REMOTE --> CLIENT
+RT ..> FILE : <<forbidden>> 🔴 热路径禁止
+@enduml
 ```
 
 > **阅读说明**　本图是上方表格的导航摘要：控制流与数据流走**两条不同通道**，量级相差数个数量级。**`FrameDescriptor` 的必备字段、远程传输手段与两条 🔴 禁令以上方正文为准**，本图不重复其内容。虚线代表被明令禁止的路径，不是可选方案。
@@ -403,23 +467,36 @@ flowchart LR
 
 ## 9. 两个工作流模型必须分开
 
-```mermaid
-flowchart TB
-    subgraph JO["Job Orchestration · 任务编排"]
-        direction LR
-        W["等待触发"] --> R["执行一次检测"] --> D{"结果?"}
-        D -->|NG且需重试| R
-        D -->|OK| N["下一周期"]
-        D -->|异常| E["恢复 / 报警"]
-    end
-    subgraph IP["Inspection Pipeline · 强类型 DAG"]
-        direction LR
-        I["Image2D"] --> L["定位"] --> M["测量"]
-        I --> F["缺陷检测"]
-        M --> J["判定"]
-        F --> J
-    end
-    JO -.每周期调用一次.-> IP
+```plantuml
+@startuml
+' UML 2.0 activity diagram
+title 9. 两个工作流模型必须分开
+skinparam shadowing false
+start
+partition "Job Orchestration · 任务编排" {
+  :等待触发;
+  repeat
+    :执行一次检测;
+    :每周期调用一次 Inspection Pipeline;
+    partition "Inspection Pipeline · 强类型 DAG" {
+      :接收 Image2D;
+      fork
+        :定位;
+        :测量;
+      fork again
+        :缺陷检测;
+      end fork
+      :判定;
+    }
+    if (结果异常？) then (是)
+      :恢复 / 报警;
+      stop
+    endif
+  repeat while (NG 且需重试？) is (是) not (否)
+  :进入下一周期;
+}
+stop
+@enduml
 ```
 
 | | Job Orchestration | Inspection Pipeline |
@@ -434,17 +511,22 @@ flowchart TB
 
 ## 10. 运行状态模型
 
-```mermaid
-stateDiagram-v2
-    [*] --> Created
-    Created --> Ready
-    Ready --> Running
-    Running --> Completed
-    Running --> Failed
-    Running --> Cancelling
-    Cancelling --> Cancelled
-    Failed --> Ready: Reset
-    Completed --> Ready: 下一周期
+```plantuml
+@startuml
+' UML 2.0 state machine
+title 10. 运行状态模型
+hide empty description
+skinparam shadowing false
+[*] --> Created
+Created --> Ready
+Ready --> Running
+Running --> Completed
+Running --> Failed
+Running --> Cancelling
+Cancelling --> Cancelled
+Failed --> Ready: Reset
+Completed --> Ready: 下一周期
+@enduml
 ```
 
 节点级状态：`Idle · Waiting · Running · Succeeded · Failed · Skipped · Cancelled · TimedOut`
@@ -604,34 +686,40 @@ Studio 与 Runtime 分离部署后，**版本错配是正常状态**，不能依
 
 ### 15.1 五项契约与消费者导航图
 
-```mermaid
-flowchart LR
-    subgraph CONTRACTS["五项长期契约"]
-        DATA["Data Contract v1.0<br/>（DC-1～DC-14 · 已批准）"]
-        PROTO["Platform Protocol<br/>（Gate A最小范围 · 已批准）"]
-        WF["工作流执行语义<br/>（Gate A最小范围 · 已批准）"]
-        PLUG["插件契约<br/>（尚无正式草案 · 待批准）"]
-        PROJ["项目与配方契约<br/>（Gate A最小范围 · 已批准）"]
-    end
-    STUDIO["Studio"]
-    OPERATOR["Operator"]
-    SDK["Platform SDK 客户应用"]
-    RUNTIME["Runtime"]
-    PLUGINS["五类插件"]
+```plantuml
+@startuml
+' UML 2.0 component diagram
+title 15.1 五项契约与消费者导航图
+skinparam shadowing false
+skinparam componentStyle uml2
+left to right direction
+package "五项长期契约" as CONTRACTS {
+  component "Data Contract v1.0\n（DC-1～DC-14 · 已批准）" as DATA
+  component "Platform Protocol\n（Gate A最小范围 · 已批准）" as PROTO
+  component "工作流执行语义\n（Gate A最小范围 · 已批准）" as WF
+  component "插件契约\n（尚无正式草案 · 待批准）" as PLUG
+  component "项目与配方契约\n（Gate A最小范围 · 已批准）" as PROJ
+}
+component "Studio" as STUDIO
+component "Operator" as OPERATOR
+component "Platform SDK 客户应用" as SDK
+component "Runtime" as RUNTIME
+component "五类插件" as PLUGINS
 
-    PROTO --> STUDIO
-    PROTO --> OPERATOR
-    PROTO --> SDK
-    DATA --> RUNTIME
-    DATA --> PLUGINS
-    DATA --> STUDIO
-    DATA --> SDK
-    WF --> RUNTIME
-    WF --> STUDIO
-    PLUG --> PLUGINS
-    PLUG --> RUNTIME
-    PROJ --> STUDIO
-    PROJ --> RUNTIME
+PROTO --> STUDIO
+PROTO --> OPERATOR
+PROTO --> SDK
+DATA --> RUNTIME
+DATA --> PLUGINS
+DATA --> STUDIO
+DATA --> SDK
+WF --> RUNTIME
+WF --> STUDIO
+PLUG --> PLUGINS
+PLUG --> RUNTIME
+PROJ --> STUDIO
+PROJ --> RUNTIME
+@enduml
 ```
 
 > **阅读说明**　本图是上方表格的导航摘要，画的是**选定的主要消费者，不是完整消费者清单**；它同时说明 Platform Protocol 为何在进程分离后升为第五项——它是 Studio、Operator、SDK 三类客户端的共同依赖。表现层侧的数据契约消费来自 §8 的 `FrameDescriptor`（其中包含数据类型、坐标系与单位），Studio 侧的工作流语义消费来自 §4 中「修改工作流结构」的产品职责划分。**完整的契约与可替换实现对照以上方表格为准，跨层依赖约束以 §16 为准。**

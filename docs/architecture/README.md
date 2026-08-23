@@ -38,6 +38,7 @@ Algorithm SDK 现有 C ABI继续保留，并与Platform SDK严格区分
 | [Device & Industrial I/O Plugin Profile最小候选](./QiVision_Device_Industrial_IO_Plugin_Profile_Minimal_Candidate_v0.1.md) | C-PLUGIN下的硬件Profile评审靶子；HW条款、20项Conformance和6项开放项，未批准且不定义ABI |
 | **[模块边界与依赖规则](./QiVision_模块边界与依赖规则_v0.1.md)** | 长期工程模块、允许/禁止依赖、Agent 写入所有权与架构适应性检查 |
 | **[平台实现架构与接口总览](./QiVision_平台实现架构与接口总览_v0.1.md)** | 将总体架构映射为六层模块、内部端口、跨进程接口、运行链路与当前设计缺口 |
+| **[UML 2.0 图示规范](./QiVision_UML2_图示规范_v1.0.md)** | 架构、部署、活动、状态、时序与对象图的 PlantUML 编码及语义边界；图只重述权威条款 |
 | **[Runtime模块索引](../modules/README.md)** | R-BASE、R-BUFFER、R-DEVICE、R-WORKFLOW的状态、依赖和实现入口 |
 | **[AI 协作开发与审查规范](./QiVision_AI协作开发与审查规范_v0.1.md)** | Orchestrator/Builder/Reviewer、Duo Agent、Evidence Pack、Sol High/XHigh 审查门与 Review Eval |
 | **[Gate A 实施准备与任务依赖](./QiVision_Gate_A_实施准备与任务依赖_v0.1.md)** | 已允许按工作项准入生产实现；维护入口/退出、任务DAG与直接依赖，G-03在Gate A退出前关闭 |
@@ -71,13 +72,25 @@ Algorithm SDK 现有 C ABI继续保留，并与Platform SDK严格区分
 
 ## 产品边界
 
-```mermaid
-flowchart LR
-    S["QiVision Studio<br/>Windows · WPF"] -->|"项目、调试、部署"| R["QiVision Runtime<br/>Windows/Linux · C++"]
-    H["QiVision Operator<br/>Web HMI"] -->|"生产操作"| R
-    C["qivision-devicectl<br/>跨平台 CLI"] -->|"现场设备诊断"| R
-    R --> A["QiVision算法库<br/>C++ · C ABI"]
-    R --> D["设备与工业通信插件"]
+```plantuml
+@startuml
+' UML 2.0 component diagram
+title 产品边界
+skinparam shadowing false
+skinparam componentStyle uml2
+left to right direction
+component "QiVision Studio\nWindows · WPF" as S
+component "QiVision Runtime\nWindows/Linux · C++" as R
+S --> R : 项目、调试、部署
+component "QiVision Operator\nWeb HMI" as H
+H --> R : 生产操作
+component "qivision-devicectl\n跨平台 CLI" as C
+C --> R : 现场设备诊断
+component "QiVision算法库\nC++ · C ABI" as A
+R --> A
+component "设备与工业通信插件" as D
+R --> D
+@enduml
 ```
 
 ## 当前实施状态

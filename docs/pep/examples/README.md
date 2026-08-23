@@ -4,18 +4,35 @@
 
 ## 1. 输入、派生与终态证据
 
-```mermaid
-flowchart LR
-    DEF["Product Definition"] --> PLAN["Resolved Plan Core"]
-    CAT["Capability Catalog"] --> PLAN
-    ASSET["Asset Library<br/>Template + Brand subtype"] --> PLAN
-    EXT["Product Extension"] --> PLAN
-    PLAN --> MAN["Distribution Manifest<br/>单一 target"]
-    PLAN --> OK["Build Record<br/>succeeded"]
-    PLAN --> FAIL["Build Record<br/>failed"]
-    PLAN --> CANCEL["Build Record<br/>canceled"]
-    PLAN --> LOST["Build Record<br/>failed/process_lost"]
-    MAN --> TREE["Expected Distribution Tree"]
+```plantuml
+@startuml
+' UML 2.0 component diagram
+title 1. 输入、派生与终态证据
+skinparam shadowing false
+skinparam componentStyle uml2
+left to right direction
+component "Product Definition" as DEF
+component "Resolved Plan Core" as PLAN
+DEF --> PLAN
+component "Capability Catalog" as CAT
+CAT --> PLAN
+component "Asset Library\nTemplate + Brand subtype" as ASSET
+ASSET --> PLAN
+component "Product Extension" as EXT
+EXT --> PLAN
+component "Distribution Manifest\n单一 target" as MAN
+PLAN --> MAN
+component "Build Record\nsucceeded" as OK
+PLAN --> OK
+component "Build Record\nfailed" as FAIL
+PLAN --> FAIL
+component "Build Record\ncanceled" as CANCEL
+PLAN --> CANCEL
+component "Build Record\nfailed/process_lost" as LOST
+PLAN --> LOST
+component "Expected Distribution Tree" as TREE
+MAN --> TREE
+@enduml
 ```
 
 关键文件：

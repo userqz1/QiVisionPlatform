@@ -135,17 +135,33 @@ R-BASE为Windows/Linux C++ Runtime模块提供一致、可测试且不依赖业�
 
 ### 4.3 允许依赖方向
 
-```mermaid
-flowchart LR
-    STDLIB["C++标准库最小子集"] --> BASE["R-BASE"]
-    PLATFORM["Windows/Linux薄适配"] --> BASE
-    BASE --> BUFFER["R-BUFFER"]
-    BASE --> WORKFLOW["R-WORKFLOW"]
-    BASE --> PLUGIN["R-PLUGIN"]
-    BASE --> DEVICE["R-DEVICE"]
-    BASE --> PROTOCOL["R-PROTOCOL"]
-    BASE --> PERSIST["D-* 持久化模块"]
-    BASE --> HOST["R-HOST"]
+```plantuml
+@startuml
+' UML 2.0 component diagram
+title 4.3 允许依赖方向
+skinparam shadowing false
+skinparam componentStyle uml2
+left to right direction
+component "C++标准库最小子集" as STDLIB
+component "R-BASE" as BASE
+STDLIB --> BASE
+component "Windows/Linux薄适配" as PLATFORM
+PLATFORM --> BASE
+component "R-BUFFER" as BUFFER
+BASE --> BUFFER
+component "R-WORKFLOW" as WORKFLOW
+BASE --> WORKFLOW
+component "R-PLUGIN" as PLUGIN
+BASE --> PLUGIN
+component "R-DEVICE" as DEVICE
+BASE --> DEVICE
+component "R-PROTOCOL" as PROTOCOL
+BASE --> PROTOCOL
+component "D-* 持久化模块" as PERSIST
+BASE --> PERSIST
+component "R-HOST" as HOST
+BASE --> HOST
+@enduml
 ```
 
 箭头表示“被依赖者 → 消费者”。任何从R-BASE反向指向业务模块的构建边都属于架构错误。

@@ -10,6 +10,7 @@ Start here:
 
 - [QiVision PEP mother-product architecture](./docs/pep/README.md)
 - [Architecture and document index](./docs/architecture/README.md)
+- [UML 2.0 diagram profile](./docs/architecture/QiVision_UML2_图示规范_v1.0.md)
 - [Implementation architecture and interface overview](./docs/architecture/QiVision_平台实现架构与接口总览_v0.1.md)
 - [Runtime module index](./docs/modules/README.md)
 - [Gate A entry status](./docs/gates/preparation/GATE_A_ENTRY_STATUS.md)

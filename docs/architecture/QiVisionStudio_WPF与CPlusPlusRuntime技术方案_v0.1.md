@@ -38,20 +38,35 @@ WPF 是 Studio 的实现技术，不是平台边界。QiVision 的长期边界�
 
 Studio 产品的模块组成和品牌由 [QiVision PEP](../pep/README.md) 的 Product Definition 派生；本文只定义 Platform Core 提供的 Studio/Runtime 技术边界，不定义母产品的组合流程。
 
-```mermaid
-flowchart LR
-    subgraph Managed["托管进程：QiVision Studio"]
-        View["WPF Views"] --> VM["ViewModels"]
-        VM --> App["Application Services"]
-        App --> Client["Platform Client"]
-    end
-    subgraph Native["原生进程：QiVision Runtime"]
-        Server["Platform Server"] --> Engine["Workflow Engine"]
-        Engine --> Adapter["Algorithm Adapter"]
-        Engine --> Plugins["Device / Integration Plugins"]
-    end
-    Client <-->|"控制协议"| Server
-    Adapter --> ABI["QiVision C ABI"]
+```plantuml
+@startuml
+' UML 2.0 deployment diagram
+title 3. 解决方案边界
+skinparam shadowing false
+skinparam componentStyle uml2
+left to right direction
+node "托管进程：QiVision Studio" as Managed {
+  component "WPF Views" as View
+  component "ViewModels" as VM
+  View --> VM
+  component "Application Services" as App
+  VM --> App
+  component "Platform Client" as Client
+  App --> Client
+}
+node "原生进程：QiVision Runtime" as Native {
+  component "Platform Server" as Server
+  component "Workflow Engine" as Engine
+  Server --> Engine
+  component "Algorithm Adapter" as Adapter
+  Engine --> Adapter
+  component "Device / Integration Plugins" as Plugins
+  Engine --> Plugins
+}
+Client <--> Server : 控制协议
+component "QiVision C ABI" as ABI
+Adapter --> ABI
+@enduml
 ```
 
 ### 3.1 Studio 可以知道

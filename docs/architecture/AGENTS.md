@@ -159,6 +159,8 @@ SDK Interface、Platform Protocol Payload、Plugin ABI和Recording Format现在�
 - 不编造性能阈值、硬件支持或兼容承诺。没有测量就登记为待测 Gate。
 - 商业厂商和 OpenAI 能力等可能变化的事实需要当前官方来源和日期；调研引用不升级为架构事实。
 - 新增/重命名文档后同步 `README.md`、本文件和直接引用者。
+- 新增或实质重绘的图必须遵守[`QiVision_UML2_图示规范_v1.0.md`](./QiVision_UML2_图示规范_v1.0.md)：
+  使用与语义一致的 UML 2.0 图种和 PlantUML 源，不得用 Component `<<activity>>` 伪装活动图。
 - 不删除用户资料；本目录无 Git，删除前必须获得明确授权。
 
 ## 验证要求
@@ -167,7 +169,7 @@ SDK Interface、Platform Protocol Payload、Plugin ABI和Recording Format现在�
 
 1. UTF-8 读取检查，确认没有乱码；
 2. Markdown 本地链接连通性检查，包括子目录；
-3. Mermaid 围栏成对检查；
+3. UML 2.0/PlantUML 围栏与 `@startuml`/`@enduml` 成对检查，并在可用时执行真实解析器；
 4. 用 `rg` 搜索旧术语和冲突结论；
 5. 检查 README 的事实状态是否与权威文档一致；展示性排序和措辞不作为阻塞项。
 

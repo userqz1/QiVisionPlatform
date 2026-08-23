@@ -81,15 +81,28 @@ R-BUFFER不负责：
 
 ### 4.3 允许依赖方向
 
-```mermaid
-flowchart TD
-    CDATA["C-DATA invariants"] --> BUFFER["R-BUFFER"]
-    BASE["R-BASE"] --> BUFFER
-    BUFFER --> WF["R-WORKFLOW"]
-    BUFFER --> PREVIEW["R-PREVIEW"]
-    BUFFER --> PLUGIN["R-PLUGIN / isolated Host"]
-    BUFFER --> ADAPTER["R-ADAPTER"]
-    BUFFER --> REC["D-RECORDING staging"]
+```plantuml
+@startuml
+' UML 2.0 component diagram
+title 4.3 允许依赖方向
+skinparam shadowing false
+skinparam componentStyle uml2
+component "C-DATA invariants" as CDATA
+component "R-BUFFER" as BUFFER
+CDATA --> BUFFER
+component "R-BASE" as BASE
+BASE --> BUFFER
+component "R-WORKFLOW" as WF
+BUFFER --> WF
+component "R-PREVIEW" as PREVIEW
+BUFFER --> PREVIEW
+component "R-PLUGIN / isolated Host" as PLUGIN
+BUFFER --> PLUGIN
+component "R-ADAPTER" as ADAPTER
+BUFFER --> ADAPTER
+component "D-RECORDING staging" as REC
+BUFFER --> REC
+@enduml
 ```
 
 R-HOST负责构造池预算和StorageProvider组合；各消费模块决定自己的业务策略。R-BUFFER返回`exhausted/would_block/deadline/cancelled/stale/unsupported/quarantined`等事实，不替调用方决定Run或Job终态。
@@ -113,18 +126,23 @@ R-HOST负责构造池预算和StorageProvider组合；各消费模块决定自�
 
 ### 6.1 进程内Buffer状态
 
-```mermaid
-stateDiagram-v2
-    [*] --> Free
-    Free --> Reserved: reserve current generation
-    Reserved --> Filling: exclusive WriteLease
-    Filling --> SealedReadOnly: validate + seal returns owner
-    SealedReadOnly --> DrainingReaders: owner released but leases / pins / mappings remain
-    SealedReadOnly --> Reclaimable: owner released and no remaining holders
-    DrainingReaders --> Reclaimable: all remaining holders released
-    Reclaimable --> Free: recycle and advance generation
-    Reserved --> Reclaimable: abort
-    Filling --> Reclaimable: abort and no readers
+```plantuml
+@startuml
+' UML 2.0 state machine
+title 6.1 进程内Buffer状态
+hide empty description
+skinparam shadowing false
+[*] --> Free
+Free --> Reserved: reserve current generation
+Reserved --> Filling: exclusive WriteLease
+Filling --> SealedReadOnly: validate + seal returns owner
+SealedReadOnly --> DrainingReaders: owner released but leases / pins / mappings remain
+SealedReadOnly --> Reclaimable: owner released and no remaining holders
+DrainingReaders --> Reclaimable: all remaining holders released
+Reclaimable --> Free: recycle and advance generation
+Reserved --> Reclaimable: abort
+Filling --> Reclaimable: abort and no readers
+@enduml
 ```
 
 - `Reserved/Filling`只有一个move-only WriteLease可以写；Seal前不得产生普通ReadLease，WriteLease不能复制成多个写者。

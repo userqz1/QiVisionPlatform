@@ -40,28 +40,36 @@ QiVision 是一个**内部产品平台**（软件产品线）：Domain Engineeri
 
 ### 1.3 上下文图
 
-```mermaid
-flowchart TB
-    subgraph DE["Domain Engineering（平台团队）"]
-        CORE["Platform Core 源码<br/>契约 · R-* · S-* · 插件 · SDK · 模板"]
-        REL["Platform Release<br/>版本化 · 签名 · 不可变"]
-        CORE -->|构建 · Conformance · 签名| REL
-    end
+```plantuml
+@startuml
+' UML 2.0 component diagram
+title 1.3 上下文图
+skinparam shadowing false
+skinparam componentStyle uml2
+package "Domain Engineering（平台团队）" as DE {
+  component "Platform Core 源码\n契约 · R-* · S-* · 插件 · SDK · 模板" as CORE
+  component "Platform Release\n版本化 · 签名 · 不可变" as REL
+  CORE --> REL : 构建 · Conformance · 签名
+}
 
-    subgraph PE["Product Engineering（产品团队）"]
-        DEF["Product Definitions<br/>声明式 · 单一权威 · 入库版本化"]
-        PEP["Product Extension Packages<br/>产品自有 · 签名 · 仅依赖公开契约/SDK"]
-        FACTORY["Internal Product Factory<br/>校验 · 求解 · 组合 · 构建 · 签名 · 发布"]
-        DEF --> FACTORY
-        PEP --> FACTORY
-        REL --> FACTORY
-        FACTORY --> DIST["Product Distribution<br/>含签名 Distribution Manifest"]
-        FACTORY --> BR["Product Build Record<br/>草稿起建 · 签名后定稿 · 随发布原子提交"]
-    end
+package "Product Engineering（产品团队）" as PE {
+  component "Product Definitions\n声明式 · 单一权威 · 入库版本化" as DEF
+  component "Product Extension Packages\n产品自有 · 签名 · 仅依赖公开契约/SDK" as PEP
+  component "Internal Product Factory\n校验 · 求解 · 组合 · 构建 · 签名 · 发布" as FACTORY
+  DEF --> FACTORY
+  PEP --> FACTORY
+  REL --> FACTORY
+  component "Product Distribution\n含签名 Distribution Manifest" as DIST
+  FACTORY --> DIST
+  component "Product Build Record\n草稿起建 · 签名后定稿 · 随发布原子提交" as BR
+  FACTORY --> BR
+}
 
-    DIST -->|安装物 · 发布说明 · 支持矩阵| CUST["客户现场<br/>产品运行期不依赖 Factory"]
-    CUST -.->|需求反馈| PE
-    PE -.->|扩展证明通用 → 显式晋升为 Platform Capability| DE
+component "客户现场\n产品运行期不依赖 Factory" as CUST
+DIST --> CUST : 安装物 · 发布说明 · 支持矩阵
+CUST ..> PE : 需求反馈
+PE ..> DE : 扩展证明通用 → 显式晋升为 Platform Capability
+@enduml
 ```
 
 ### 1.4 客户依赖边界
@@ -96,32 +104,37 @@ flowchart TB
 
 ### 2.2 对象关系
 
-```mermaid
-flowchart LR
-    PD["Product Definition<br/>product_id@version"]
-    CAP["Platform Capability<br/>capability_id"]
-    PEP["Product Extension Package<br/>extension_id"]
-    PR["Platform Release<br/>platform_release_id"]
-    CCM["Constraint Model<br/>(版本计入 Plan)"]
-    RPP["Resolved Product Plan<br/>规范化摘要"]
-    PV["Product Variant<br/>variant_id = digest(Plan)"]
-    DIST["Product Distribution<br/>distribution_id"]
-    DM["Distribution Manifest<br/>签名 · 随产品交付"]
-    BR["Product Build Record<br/>草稿→定稿"]
+```plantuml
+@startuml
+' UML 2.0 class diagram
+title 2.2 对象关系
+skinparam shadowing false
+left to right direction
+class "Product Definition\nproduct_id@version" as PD
+class "Platform Capability\ncapability_id" as CAP
+class "Product Extension Package\nextension_id" as PEP
+class "Platform Release\nplatform_release_id" as PR
+class "Constraint Model\n(版本计入 Plan)" as CCM
+class "Resolved Product Plan\n规范化摘要" as RPP
+class "Product Variant\nvariant_id = digest(Plan)" as PV
+class "Product Distribution\ndistribution_id" as DIST
+class "Distribution Manifest\n签名 · 随产品交付" as DM
+class "Product Build Record\n草稿→定稿" as BR
 
-    PD -->|按 ID+兼容范围引用| CAP
-    PD -->|按 ID+版本引用| PEP
-    PR -->|提供并版本化| CAP
-    PR --> CCM
-    PD --> RPP
-    PR -->|解析为精确 Release| RPP
-    PEP -->|精确制品哈希| RPP
-    CCM -->|求解| RPP
-    RPP --> PV
-    PV -->|按目标平台构建| DIST
-    DIST --> DM
-    RPP --> BR
-    DIST -->|定稿后原子提交| BR
+PD --> CAP : 按 ID+兼容范围引用
+PD --> PEP : 按 ID+版本引用
+PR --> CAP : 提供并版本化
+PR --> CCM
+PD --> RPP
+PR --> RPP : 解析为精确 Release
+PEP --> RPP : 精确制品哈希
+CCM --> RPP : 求解
+RPP --> PV
+PV --> DIST : 按目标平台构建
+DIST --> DM
+RPP --> BR
+DIST --> BR : 定稿后原子提交
+@enduml
 ```
 
 ### 2.3 各对象的关键不变量
@@ -207,29 +220,43 @@ Product Definition 最容易与七类既有对象混淆。逐项区分（前六�
 
 ## 4. 产品派生流水线（构建期）
 
-```mermaid
-flowchart TB
-    A["Product Definition<br/>(product_id@version)"] --> B["1 Schema / 语义校验<br/>字段合法 · 引用可解析 · 禁止字段不存在"]
-    A -.->|"派生开始即建草稿 (RV-PP-004)"| BR["Product Build Record 草稿<br/>贯穿累积各阶段事实"]
-    B --> C["2 功能依赖与互斥求解<br/>requires/excludes · Release 范围→精确解析"]
-    C --> D["3 组件/插件/扩展解析<br/>capability + extension → 精确制品集"]
-    D --> E["4 UI/节点/模板/授权组合<br/>贡献清单 · 节点目录 · 模板集 · Feature 映射"]
-    E --> RPP["产出 Resolved Product Plan<br/>variant_id = digest(规范化 Plan)  (RV-PP-002)"]
-    RPP --> F["5 生成有限胶水与资源<br/>组合清单 · 品牌索引 · 安装描述"]
-    F --> G["6 构建<br/>按目标平台产出安装物"]
-    G --> H["7 Conformance<br/>契约向量 + 扩展包 Conformance + 产品冒烟"]
-    H --> I["8 签名<br/>Distribution + Distribution Manifest (RV-PP-003)"]
-    I --> J["9 Finalize Build Record<br/>定稿后不可变 (RV-PP-004)"]
-    J --> K["10 原子可见性发布<br/>Record 持久化闭合后 Distribution 才公开可见<br/>（同库事务/提交屏障/发布指针均可，L2 不锁实现）"]
-    PR["Platform Release"] --> C
-    PR --> D
-    PR --> G
-    PEP["Product Extension Packages"] --> D
-    B -.-> BR
-    RPP -.-> BR
-    H -.-> BR
-    I -.-> BR
-    BR --> J
+```plantuml
+@startuml
+' UML 2.0 activity diagram
+title 4. 产品派生流水线（构建期）
+skinparam shadowing false
+start
+:读取 Product Definition\n(product_id@version);
+:派生开始即建立 Product Build Record 草稿;
+note right
+  草稿贯穿累积各阶段事实（RV-PP-004）
+end note
+:1 Schema / 语义校验\n字段合法 · 引用可解析 · 禁止字段不存在;
+:2 功能依赖与互斥求解\nrequires/excludes · Release 范围解析到精确版本;
+note left
+  输入：Platform Release
+end note
+:3 组件 / 插件 / 扩展解析\n得到精确制品集;
+note left
+  输入：Platform Release、Product Extension Packages
+end note
+:4 组合 UI / 节点 / 模板 / 授权贡献;
+:生成 Resolved Product Plan\nvariant_id = digest(规范化 Plan);
+:5 生成有限胶水与资源;
+:6 按目标平台构建安装物;
+note left
+  构建输入绑定精确 Platform Release
+end note
+:7 执行 Contract / Extension / Product Conformance;
+:8 签名 Distribution 与 Distribution Manifest;
+:9 Finalize Build Record\n定稿后不可变;
+:10 原子公开 Distribution;
+note right
+  Record 持久化闭合后 Distribution 才可见；
+  L2 不锁定同库事务、提交屏障或发布指针实现。
+end note
+stop
+@enduml
 ```
 
 各阶段的裁决规则：
@@ -304,23 +331,28 @@ flowchart TB
 
 ### 6.3 运行期产品结构
 
-```mermaid
-flowchart TB
-    subgraph INSTALL["某产品在客户现场的安装物（Distribution 展开）"]
-        BRAND["品牌资源 + 产品身份"]
-        subgraph STUDIO["Studio（若该产品含工程端）"]
-            SHELL["S-SHELL + 选定 Studio 模块"]
-            CONTRIB["组合清单：菜单/面板/Viewer/节点目录"]
-        end
-        subgraph RT["Runtime（按产品选择）"]
-            RCORE["R-* 模块（来自 Platform Release）"]
-            PLUGS["选定插件集：平台能力插件 + 扩展包 Runtime Plugin 载荷<br/>（各自签名，C-PLUGIN 裁决装载；UI 贡献载荷归 Studio 装载）"]
-        end
-        TPL["内置模板集（含扩展包模板）"]
-        LIC["License Feature 映射（校验机制归平台 L6）"]
-        DMAN["签名 Distribution Manifest<br/>身份 · 精确 Release · 摘要集 · Record 定位符<br/>（非 Definition，运行期只读，不依赖 Factory）"]
-    end
-    STUDIO -->|Platform Protocol| RT
+```plantuml
+@startuml
+' UML 2.0 deployment diagram
+title 6.3 运行期产品结构
+skinparam shadowing false
+skinparam componentStyle uml2
+node "某产品在客户现场的安装物（Distribution 展开）" as INSTALL {
+  component "品牌资源 + 产品身份" as BRAND
+  node "Studio（若该产品含工程端）" as STUDIO {
+    component "S-SHELL + 选定 Studio 模块" as SHELL
+    component "组合清单：菜单/面板/Viewer/节点目录" as CONTRIB
+  }
+  node "Runtime（按产品选择）" as RT {
+    component "R-* 模块（来自 Platform Release）" as RCORE
+    component "选定插件集：平台能力插件 + 扩展包 Runtime Plugin 载荷\n（各自签名，C-PLUGIN 裁决装载；UI 贡献载荷归 Studio 装载）" as PLUGS
+  }
+  component "内置模板集（含扩展包模板）" as TPL
+  component "License Feature 映射（校验机制归平台 L6）" as LIC
+  component "签名 Distribution Manifest\n身份 · 精确 Release · 摘要集 · Record 定位符\n（非 Definition，运行期只读，不依赖 Factory）" as DMAN
+}
+STUDIO --> RT : Platform Protocol
+@enduml
 ```
 
 运行期没有 Factory；产品不知道自己是被派生出来的。装载、信任、授权检查全部走平台既有机制——产品组合物只是这些机制的**输入**，不是旁路。

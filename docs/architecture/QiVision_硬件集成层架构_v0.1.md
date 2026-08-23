@@ -129,19 +129,24 @@ Studio、Runtime和`devicectl`争用设备时必须得到结构化`busy/owner_ki
 
 公共基础状态只描述所有设备共有的连接事实：
 
-```mermaid
-stateDiagram-v2
-    [*] --> Discovered
-    Discovered --> Opening
-    Opening --> Ready
-    Ready --> Closing
-    Closing --> Discovered
-    Opening --> Faulted
-    Ready --> Suspect
-    Suspect --> Recovering
-    Recovering --> Ready: 新session_epoch
-    Recovering --> Faulted
-    Faulted --> Opening: 显式策略/人工重试
+```plantuml
+@startuml
+' UML 2.0 state machine
+title 6. 生命周期与代次
+hide empty description
+skinparam shadowing false
+[*] --> Discovered
+Discovered --> Opening
+Opening --> Ready
+Ready --> Closing
+Closing --> Discovered
+Opening --> Faulted
+Ready --> Suspect
+Suspect --> Recovering
+Recovering --> Ready: 新session_epoch
+Recovering --> Faulted
+Faulted --> Opening: 显式策略/人工重试
+@enduml
 ```
 
 Streaming、Armed、Moving等属于Capability子状态，不能强塞进所有设备共有状态机。每次成功重连必须增加`session_epoch`；旧epoch的请求、回调、Buffer描述符和完成事件全部判为陈旧，不得嫁接到新设备会话。

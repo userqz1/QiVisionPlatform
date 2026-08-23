@@ -111,19 +111,24 @@ Node端口与执行语义由C-WORKFLOW拥有；Deployment的插件版本/摘要�
 
 ## 5. Host与Plugin生命周期
 
-```mermaid
-stateDiagram-v2
-    [*] --> Discovered
-    Discovered --> Validated
-    Validated --> Loaded
-    Loaded --> Initializing
-    Initializing --> Ready
-    Ready --> Stopping
-    Stopping --> Unloaded
-    Initializing --> Faulted
-    Ready --> Faulted
-    Faulted --> Quarantined
-    Quarantined --> Validated: explicit reset / approved retry
+```plantuml
+@startuml
+' UML 2.0 state machine
+title 5. Host与Plugin生命周期
+hide empty description
+skinparam shadowing false
+[*] --> Discovered
+Discovered --> Validated
+Validated --> Loaded
+Loaded --> Initializing
+Initializing --> Ready
+Ready --> Stopping
+Stopping --> Unloaded
+Initializing --> Faulted
+Ready --> Faulted
+Faulted --> Quarantined
+Quarantined --> Validated: explicit reset / approved retry
+@enduml
 ```
 
 | 条款 | 候选规则 |

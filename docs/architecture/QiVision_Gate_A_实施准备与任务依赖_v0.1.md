@@ -91,25 +91,46 @@ D8-A可以独立先审；D8-B必须等待Gate A Spike证据。D4、D6、D9、D10
 
 ## 3. 交付拓扑
 
-```mermaid
-flowchart LR
-    STUDIO["WPF Studio Shell"] -->|"Platform Client"| DEBUG["Debug Runtime Host"]
-    DEBUG --> PROTOCOL["Protocol Server"]
-    PROTOCOL --> APP["Runtime Application Ports"]
-    APP --> ENGINE["Workflow Engine"]
-    ENGINE --> REPLAY["Replay Source"]
-    ENGINE --> MOCK["Mock Process"]
-    ENGINE --> SINK["Result Sink"]
-    REPLAY -->|"Buffer/DataRef"| MOCK
-    MOCK -->|"Result + lineage"| SINK
-    ENGINE --> FACTS["Run/Node Fact Port"] --> RECORD["RunRecord Store"]
-    ENGINE --> PUB["DataPublicationPort"]
-    PUB -.->|"best-effort"| PREVIEW["Preview Service"]
-    PUB -->|"recording policy"| RECORDING["Recording Staging"]
-    RECORDING --> ARTIFACT["Minimal Artifact Store"]
-    ARTIFACT -->|"ArtifactRef"| RECORD
-    PREVIEW --> PROTOCOL
-    PROTOCOL -->|"status/log/preview descriptor"| STUDIO
+```plantuml
+@startuml
+' UML 2.0 component diagram
+title 3. 交付拓扑
+skinparam shadowing false
+skinparam componentStyle uml2
+left to right direction
+component "WPF Studio Shell" as STUDIO
+component "Debug Runtime Host" as DEBUG
+STUDIO --> DEBUG : Platform Client
+component "Protocol Server" as PROTOCOL
+DEBUG --> PROTOCOL
+component "Runtime Application Ports" as APP
+PROTOCOL --> APP
+component "Workflow Engine" as ENGINE
+APP --> ENGINE
+component "Replay Source" as REPLAY
+ENGINE --> REPLAY
+component "Mock Process" as MOCK
+ENGINE --> MOCK
+component "Result Sink" as SINK
+ENGINE --> SINK
+REPLAY --> MOCK : Buffer/DataRef
+MOCK --> SINK : Result + lineage
+component "Run/Node Fact Port" as FACTS
+component "RunRecord Store" as RECORD
+ENGINE --> FACTS
+FACTS --> RECORD
+component "DataPublicationPort" as PUB
+ENGINE --> PUB
+component "Preview Service" as PREVIEW
+PUB ..> PREVIEW : best-effort
+component "Recording Staging" as RECORDING
+PUB --> RECORDING : recording policy
+component "Minimal Artifact Store" as ARTIFACT
+RECORDING --> ARTIFACT
+ARTIFACT --> RECORD : ArtifactRef
+PREVIEW --> PROTOCOL
+PROTOCOL --> STUDIO : status/log/preview descriptor
+@enduml
 ```
 
 控制命令经 Platform Protocol；图像/大数据按数据契约和 Buffer 路径流转。低频预览是协议能力，不代表每帧大数据序列化为 JSON。
@@ -118,99 +139,104 @@ flowchart LR
 
 ## 4. 任务波次与依赖
 
-```mermaid
-flowchart TD
-    P1["P-001 Data Contract 批准"]
-    P2["P-002 仓库/CI Bootstrap"]
-    P3["P-003 Review Eval 基线"]
-    P4["P-004 测试数据与基线环境"]
-    P5["P-005 数据管理决策批准"]
+```plantuml
+@startuml
+' UML 2.0 dependency diagram
+title 4. 任务波次与依赖
+skinparam shadowing false
+skinparam componentStyle uml2
+artifact "P-001 Data Contract 批准" as P1 <<work item>>
+artifact "P-002 仓库/CI Bootstrap" as P2 <<work item>>
+artifact "P-003 Review Eval 基线" as P3 <<work item>>
+artifact "P-004 测试数据与基线环境" as P4 <<work item>>
+artifact "P-005 数据管理决策批准" as P5 <<work item>>
 
-    C1["A-101 Data/Buffer 候选公开语义"]
-    C2["A-102 Minimal Workflow Contract"]
-    C3["A-103 Minimal Project Schema"]
-    C4["A-104 Minimal Platform Protocol"]
+artifact "A-101 Data/Buffer 候选公开语义" as C1 <<work item>>
+artifact "A-102 Minimal Workflow Contract" as C2 <<work item>>
+artifact "A-103 Minimal Project Schema" as C3 <<work item>>
+artifact "A-104 Minimal Platform Protocol" as C4 <<work item>>
 
-    R1["A-201 Runtime Base"]
-    R2["A-202 Buffer Service"]
-    R3["A-203 Workflow Engine"]
-    R4["A-204 Protocol Server"]
-    S1["A-205 Platform Client"]
-    RH["A-206 Runtime Host"]
-    S2["A-207 Studio Shell + Debug lifecycle"]
-    N1["A-208 Replay/Mock/Sink"]
-    RR["A-209 RunRecord"]
-    AR["A-210 Minimal Artifact Store"]
-    PV["A-211 Preview Service"]
-    RC["A-212 Minimal Recording Staging"]
+artifact "A-201 Runtime Base" as R1 <<work item>>
+artifact "A-202 Buffer Service" as R2 <<work item>>
+artifact "A-203 Workflow Engine" as R3 <<work item>>
+artifact "A-204 Protocol Server" as R4 <<work item>>
+artifact "A-205 Platform Client" as S1 <<work item>>
+artifact "A-206 Runtime Host" as RH <<work item>>
+artifact "A-207 Studio Shell + Debug lifecycle" as S2 <<work item>>
+artifact "A-208 Replay/Mock/Sink" as N1 <<work item>>
+artifact "A-209 RunRecord" as RR <<work item>>
+artifact "A-210 Minimal Artifact Store" as AR <<work item>>
+artifact "A-211 Preview Service" as PV <<work item>>
+artifact "A-212 Minimal Recording Staging" as RC <<work item>>
 
-    I1["A-301 E2E Walking Skeleton"]
-    B1["A-302 Platform Overhead Baseline"]
-    V1["A-303 3D Host Spike"]
-    F1["A-304 Gate A Final Review"]
+artifact "A-301 E2E Walking Skeleton" as I1 <<work item>>
+artifact "A-302 Platform Overhead Baseline" as B1 <<work item>>
+artifact "A-303 3D Host Spike" as V1 <<work item>>
+artifact "A-304 Gate A Final Review" as F1 <<work item>>
 
-    P1 --> C1
-    P1 --> C2
-    P1 --> C3
-    P1 --> C4
-    P1 --> P5
-    P5 --> C1
-    P5 --> C2
-    P5 --> C3
-    P5 --> C4
-    P2 --> R1
-    P2 --> S2
-    P3 --> F1
-    P4 --> N1
-    P4 --> B1
-    C1 --> R2
-    C2 --> R3
-    C3 --> N1
-    C4 --> R4
-    C4 --> S1
-    R1 --> R2
-    R1 --> R3
-    R1 --> R4
-    R2 --> R3
-    R2 --> N1
-    R3 --> N1
-    R3 --> RR
-    R1 --> AR
-    C3 --> AR
-    AR --> RR
-    R2 --> PV
-    C2 --> PV
-    C4 --> PV
-    C2 --> RC
-    R2 --> RC
-    AR --> RC
-    RC --> RR
-    R3 --> RH
-    R4 --> RH
-    N1 --> RH
-    RR --> RH
-    AR --> RH
-    PV --> RH
-    RC --> RH
-    R4 --> I1
-    S1 --> S2
-    RH --> S2
-    S2 --> I1
-    N1 --> I1
-    RR --> I1
-    AR --> I1
-    PV --> I1
-    RC --> I1
-    I1 --> B1
-    PV --> B1
-    RC --> B1
-    S2 --> V1
-    P4 --> V1
-    RH --> V1
-    PV --> V1
-    RR --> V1
-    B1 --> F1
-    V1 --> F1
+P1 --> C1
+P1 --> C2
+P1 --> C3
+P1 --> C4
+P1 --> P5
+P5 --> C1
+P5 --> C2
+P5 --> C3
+P5 --> C4
+P2 --> R1
+P2 --> S2
+P3 --> F1
+P4 --> N1
+P4 --> B1
+C1 --> R2
+C2 --> R3
+C3 --> N1
+C4 --> R4
+C4 --> S1
+R1 --> R2
+R1 --> R3
+R1 --> R4
+R2 --> R3
+R2 --> N1
+R3 --> N1
+R3 --> RR
+R1 --> AR
+C3 --> AR
+AR --> RR
+R2 --> PV
+C2 --> PV
+C4 --> PV
+C2 --> RC
+R2 --> RC
+AR --> RC
+RC --> RR
+R3 --> RH
+R4 --> RH
+N1 --> RH
+RR --> RH
+AR --> RH
+PV --> RH
+RC --> RH
+R4 --> I1
+S1 --> S2
+RH --> S2
+S2 --> I1
+N1 --> I1
+RR --> I1
+AR --> I1
+PV --> I1
+RC --> I1
+I1 --> B1
+PV --> B1
+RC --> B1
+S2 --> V1
+P4 --> V1
+RH --> V1
+PV --> V1
+RR --> V1
+B1 --> F1
+V1 --> F1
+@enduml
 ```
 
 图中的箭头表示“必须先有可依赖快照”，不是要求所有上游实现 100% 产品化才启动下游；第2.1节G-01/G-02适用于所有A-2xx，因此不在每条DAG边上重复绘制。G-03属于Gate A退出校准项，也不绘入实现依赖DAG。`A-101 --> A-202`是硬直接依赖：Data Contract v1.0 Markdown语义快照不能替代A-101产出的机器可消费类型/BufferView投影与Conformance入口。

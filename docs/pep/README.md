@@ -13,15 +13,16 @@
 
 | # | 文档 | 回答的问题 |
 |---|---|---|
-| 1 | [QiVision_PEP_总体架构_v1.0.md](./QiVision_PEP_总体架构_v1.0.md) | PEP 是什么、为什么是母产品、十条唯一产品关系、部署边界、三阶段范围、OD-PEP-01~06 第一阶段批准取值 |
-| 2 | [QiVision_PEP_资产模型与产品派生_v0.1.md](./QiVision_PEP_资产模型与产品派生_v0.1.md) | 十对象权威表、对象不变量、六条边界澄清、产品演进与派生数据流、契约不动声明 |
-| 3 | [QiVision_PEP_Identity_Canonicalization_Contract_v0.1.md](./QiVision_PEP_Identity_Canonicalization_Contract_v0.1.md) | 多 Agent 必须共享的身份投影、JCS、Variant/Distribution/Record 哈希与 Golden |
-| 4 | [QiVision_Forge_引擎模块与接口_v0.1.md](./QiVision_Forge_引擎模块与接口_v0.1.md) | 11 个 F-\* 逻辑模块、直接依赖矩阵、Ports、Operation Coordinator、恢复/发布并发与实现波次 |
-| 5 | [QiVision_PEP_Application_Contract_Minimal_Candidate_v0.1.md](./QiVision_PEP_Application_Contract_Minimal_Candidate_v0.1.md) | Forge Application 命令/查询、过程状态、事件、错误、Port 操作、崩溃恢复与 PEP-0 实现门槛 |
-| 6 | [QiVision_PEP_产品功能与Workbench设计_v0.1.md](./QiVision_PEP_产品功能与Workbench设计_v0.1.md) | 六角色、产品信息架构、第一版四工作面、UI-CLI-SDK 单一模型规则 |
-| 7 | [examples/](./examples/README.md) | Mock Camera Viewer 输入/Plan/Manifest、真实摘要 Golden 与四种 Build Record 终态 |
-| 8 | [迁移执行方案](../architecture/drafts/QiVision_PEP_文档迁移执行方案_v0.1.md) | 已批准候选如何转为当前权威文档层 |
-| 9 | [WI-PEP-MOTHER-PRODUCT-V1-001](../work-items/WI-PEP-MOTHER-PRODUCT-V1-001.md) | 本候选集的工作卡（写集/验收/停止条件） |
+| 1 | [QiVision_PEP_UML2_4加1架构视图_v1.0.md](./QiVision_PEP_UML2_4加1架构视图_v1.0.md) | 用例驱动的统一入口：角色目标、核心对象、模块、内部通信、部署，以及用例→API→Owner→验证追踪 |
+| 2 | [QiVision_PEP_总体架构_v1.0.md](./QiVision_PEP_总体架构_v1.0.md) | PEP 是什么、为什么是母产品、十条唯一产品关系、部署边界、三阶段范围、OD-PEP-01~06 第一阶段批准取值 |
+| 3 | [QiVision_PEP_资产模型与产品派生_v0.1.md](./QiVision_PEP_资产模型与产品派生_v0.1.md) | 十对象权威表、对象不变量、六条边界澄清、产品演进与派生数据流、契约不动声明 |
+| 4 | [QiVision_PEP_Identity_Canonicalization_Contract_v0.1.md](./QiVision_PEP_Identity_Canonicalization_Contract_v0.1.md) | 多 Agent 必须共享的身份投影、JCS、Variant/Distribution/Record 哈希与 Golden |
+| 5 | [QiVision_Forge_引擎模块与接口_v0.1.md](./QiVision_Forge_引擎模块与接口_v0.1.md) | 11 个 F-\* 逻辑模块、直接依赖矩阵、Ports、Operation Coordinator、恢复/发布并发与实现波次 |
+| 6 | [QiVision_PEP_Application_Contract_Minimal_Candidate_v0.1.md](./QiVision_PEP_Application_Contract_Minimal_Candidate_v0.1.md) | Forge Application 命令/查询、过程状态、事件、错误、Port 操作、崩溃恢复与 PEP-0 实现门槛 |
+| 7 | [QiVision_PEP_产品功能与Workbench设计_v0.1.md](./QiVision_PEP_产品功能与Workbench设计_v0.1.md) | 六角色、产品信息架构、第一版四工作面、UI-CLI-SDK 单一模型规则 |
+| 8 | [examples/](./examples/README.md) | Mock Camera Viewer 输入/Plan/Manifest、真实摘要 Golden 与四种 Build Record 终态 |
+| 9 | [迁移执行方案](../architecture/drafts/QiVision_PEP_文档迁移执行方案_v0.1.md) | 已批准候选如何转为当前权威文档层 |
+| 10 | [WI-PEP-MOTHER-PRODUCT-V1-001](../work-items/WI-PEP-MOTHER-PRODUCT-V1-001.md) | 本候选集的工作卡（写集/验收/停止条件） |
 
 ## 命名纪律（速查）
 
