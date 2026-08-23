@@ -2,7 +2,7 @@
 
 | 项目 | 内容 |
 |---|---|
-| 状态 | **IMPLEMENTED；Human-approved role waiver + Builder self-verification PASS；待本地合并** |
+| 状态 | **COMPLETE；Human-approved role waiver + Builder self-verification PASS；已合并本地 `main@91becb9e74bfdc132ea9e1b0f48acbf622a2bf17`，未推送** |
 | 批准输入 | [DR-PEP-010](../../decisions/DR-PEP-010.md)；candidate `87d4f5becb59469fa3baf0b3f24f98a60d557bf3` |
 | 实施基线 | `main@9f23f6e16a08c244a509a8c5d535bb9f5ca22325` |
 | 角色 | Codex Builder + Integrator + 自验证；Human-approved role waiver |
@@ -114,5 +114,5 @@ Manifest 投影或既有发布原子性。
 - [x] PEP root 离线后真实 Product Distribution 自检通过
 - [x] 篡改与已有目录冲突失败关闭且零覆写
 - [x] 根解决方案与全套回归完成
-- [ ] 状态索引、UML 追踪与本地 main 合并完成
-- [ ] 无远程推送
+- [x] 状态索引、UML 追踪与本地 main 合并完成
+- [x] 无远程推送
