@@ -82,7 +82,7 @@ REQUIRED UML, governance, fast-review and no-remote-push audit
 - [x] CLI/Workbench 两条链通过
 - [x] 全回归与所有负向通过
 - [x] DR-PEP-012 精确 Human Waiver 与 Builder 自验证完成（不称为独立 Reviewer PASS）
-- [ ] 本地 main 收口
+- [x] 本地 main 收口
 - [x] 无远程推送
 
 ## 11. Integrator 自验证交付记录
@@ -98,6 +98,9 @@ PEP6-D 基线为本地 `main@14f68ea10a240f67e6e3b727e00442f04e2d5f2f`，其中�
 本卡只新增 `QiVision.Pep.Pep6.Integration` 测试装置并登记根 solution，不修改任何生产源码、公共契约、
 Decision Record、身份投影、Manifest 或 Golden。测试使用两个彼此隔离的 PEP root 与 pilot root，分别以真实
 `ForgeCli` 和 `WorkbenchForgeGateway` 作为唯一前端入口。
+
+候选 `ceae592e39507a40f128a1c1d625c712cb62bd0f` 已通过 `--no-ff` 本地合并为
+`main@396b3ac97330824f04483f4d5484e9707f0a521f`；合并树与候选树逐字节一致。
 
 ### 11.2 两前端双版本离线链
 
