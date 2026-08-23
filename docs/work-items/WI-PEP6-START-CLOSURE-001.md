@@ -2,7 +2,7 @@
 
 | 项目 | 内容 |
 |---|---|
-| 状态 | **APPROVED**；由 [DR-PEP-011](../../decisions/DR-PEP-011.md) 批准，生产实现按 A/B/C/D 波次开工 |
+| 状态 | **APPROVED · PEP-6 IMPLEMENTED / PILOT READY**；由 [DR-PEP-011](../../decisions/DR-PEP-011.md) 批准并按 [DR-PEP-012](../../decisions/DR-PEP-012.md) 角色 Waiver 完成本地实现与自验证 |
 | 输入基线 | `main@9a1995098ecf6eb79840996d363363c846380cf8`；PEP-0～PEP-5 已完成本地闭环 |
 | 目的 | 让一个仍使用 Mock 载荷的派生产品具备可观察、可安装、可切换和可回滚的试用生命周期，为首个真实子产品立项提供可靠底座 |
 | 审查级别 | `F3`：公共 API、持久化错误、安全部署边界、版本切换与阶段解锁 |
@@ -219,7 +219,16 @@ crash injection, tamper/path/reparse tests, reference graph and no-remote-push a
 - [x] 生产化缺口有可复现来源和 Owner
 - [x] UML 2.0 五图与候选条款一一对应
 - [x] 范围、非范围、波次和验收成文
-- [ ] DR-PEP-011 绑定精确候选并获人类批准
-- [ ] PEP6-A/B/C/D 完成并通过所需审查
-- [ ] 第一真实子产品另立产品决定，不由本卡暗中解锁
-- [ ] 无远程推送
+- [x] DR-PEP-011 绑定精确候选并获人类批准
+- [x] PEP6-A/B/C/D 在 DR-PEP-012 精确角色 Waiver 下完成 Builder 自验证（不称为独立 Reviewer PASS）
+- [x] 第一真实子产品仍须另立产品决定，本卡未暗中解锁
+- [x] 无远程推送
+
+## 11. PEP-6 实现收口
+
+PEP6-A/B/C1/C2 已依序本地合并，PEP6-D 在不修改生产语义的前提下完成两前端、双 Definition revision、
+双版本离线安装/激活/回滚、四崩溃窗口与全回归验收。最终证据登记在
+[WI-PEP6-D-PILOT-INTEGRATION-001](./WI-PEP6-D-PILOT-INTEGRATION-001.md) §11。
+
+结论严格限定为：**QiVision PEP 母产品具备首个 Mock 派生产品的内部试用底座**。真实签名、License、
+C-PLUGIN、真实构建工具链、商业安装器和首个正式子产品仍未批准；PEP6-E 必须另立产品决定。
