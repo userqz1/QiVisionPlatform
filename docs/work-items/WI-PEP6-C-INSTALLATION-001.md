@@ -2,7 +2,7 @@
 
 | 项目 | 内容 |
 |---|---|
-| 状态 | **APPROVED · READY**；由 DR-PEP-011 解锁，可与 PEP6-A/B 保持写集互斥实施 |
+| 状态 | **C1 BUILDER COMPLETE · REVIEW REQUIRED**；C2 未启动，C1 未经独立审查不得合并或作为 C2 基线 |
 | Builder | Product Lifecycle Builder；Mock Fixture Builder 在后续接线波次唯一写入构建输出 |
 | Reviewer | 独立 Reviewer 或精确 Human Waiver |
 | 风险 | F3：安装根写入、崩溃恢复、原子激活、回滚 |
@@ -107,7 +107,48 @@ REQUIRED official UML parser and exact reference graph audit
 ## 10. Done Checklist
 
 - [ ] DR/A/B 已完成
-- [ ] Product Lifecycle Kit 与 Mock 构建输出分波完成
+- [x] C1 Product Lifecycle Kit 独立验证与不可变版本目录 Builder 候选完成
+- [ ] C1 独立 Reviewer PASS 或精确 Human Waiver
+- [ ] C2 激活/回滚、Mock 构建输出接线与四崩溃窗口完成
 - [ ] 四崩溃窗口和篡改路径全部通过
 - [ ] 独立 Reviewer PASS 或精确 Human Waiver
 - [ ] 无远程推送
+
+## 11. C1 Builder 交付记录
+
+### 11.1 实现边界
+
+C1 新增三个零 PEP 依赖产品程序集：`QiVision.ProductLifecycle.Core`、`qivision-productctl` 和
+`qivision-product-launcher`。本波只实现以下语义：
+
+- 以独立 JSON/JCS、SHA-256 和路径实现复算 Distribution/Payload/Candidate 身份、Mock 签名与
+  `publication-binding.json` 的 Manifest 绑定；不调用 PEP Package、Domain 或 Application；
+- 首次创建绝对、非卷根、非 reparse、原本不存在的试用根；后续从工具自身位置向上定位根；
+- 以 `product_id + distribution_id` 建立不可变版本目录，同一精确字节重放幂等，漂移失败关闭；
+- 安装 Operation 使用确定性 ID、create-once/finalize-once 日志与确定性 pending 目录；版本公开前崩溃只保留
+  pending 证据，版本公开后响应丢失由同一 Operation 重放补完；
+- `productctl` 本波开放 `install/list/verify`；`launcher --self-test` 只验证显式版本。`activate/rollback/status`、
+  活动指针与真实产品进程启动明确留给 C2。
+
+产品程序集引用图不含 `QiVision.Pep.*`、网络客户端或 Store。Conformance 可以使用 PEP 打包器构造权威测试
+输入，但产品程序集和运行路径不引用这些测试依赖。
+
+### 11.2 Mock sidecar 的诚实边界
+
+产品侧可以独立验证 Candidate、Distribution、Manifest digest 与 payload 的交叉绑定，并拒绝这些绑定字段的
+篡改。`release_key`、`publication_id`、`published_utc` 与 `binding_version` 是公开 binding 的回声，但在真实
+签名/来源信任未获批准时，没有第三个离线信任锚可证明攻击者没有同时重写一个仍然自洽的 Mock sidecar。
+因此 C1 不虚构来源真实性；C2 必须让 PEP Export adapter 从精确公开 binding 生成 sidecar，并以集成测试证明
+逐字段一致。正式来源信任仍属于真实签名/密钥的后续批准范围。
+
+### 11.3 验证结果
+
+- Product Lifecycle Release 构建：`0 warning / 0 error`；C1 Conformance `11/11 PASS`；
+- 根解决方案 Release：`0 warning / 0 error`；仓库顶层 `21` 套测试程序合计 `239/239 PASS`；
+- 真实 Windows 目录联接作为 reparse 负向输入，路径逃逸、大小写碰撞、extra file、payload/Manifest/sidecar、
+  已安装目录与 Operation 篡改均失败关闭；
+- 真实 PEP Packager 产物由产品侧独立实现复算通过；PEP 导出源移走后，受管根内的 productctl 与 launcher
+  仍能列举并验证已安装版本；
+- 四个新增项目的 `dotnet format --verify-no-changes` 与 `git diff --check` 通过；根 solution 未在 C1 修改，
+  登记留给后续 Integrator；
+- Builder 自验证不等于独立 Reviewer PASS；未合并、未推送。
