@@ -102,6 +102,10 @@ static async Task TwoHostsOverOneRootShareOneModel()
         HostHarness.PublishCommand(candidateId, "two-hosts-release", "two-hosts-publish"), default));
     var binding = RequireCompleted(await harness.Application.GetPublishOperationAsync(
         new(published.OperationId), default)).CommittedBinding!;
+    var secondPublished = RequireCompleted(await harness.Application.PublishCandidateAsync(
+        HostHarness.PublishCommand(candidateId, "two-hosts-release-b", "two-hosts-publish-b"), default));
+    var secondBinding = RequireCompleted(await harness.Application.GetPublishOperationAsync(
+        new(secondPublished.OperationId), default)).CommittedBinding!;
 
     // A second frontend process with the same host configuration: same root, own host instance.
     await using var second = harness.ReopenAsGuest("guest-host");
@@ -115,11 +119,48 @@ static async Task TwoHostsOverOneRootShareOneModel()
     var guestRecord = RequireCompleted(await guest.GetBuildRecordAsync(new(accepted.BuildRecordId), default));
     Assert(guestRecord.RecordHash == record.RecordHash, "Two hosts over one root disagree on the Build Record hash.");
     var guestDistributions = RequireCompleted(await guest.ListDistributionsAsync(new(null, null), default));
-    Assert(guestDistributions.Items.Count == 1 && guestDistributions.Items[0] == binding,
+    Assert(guestDistributions.Items.Count == 2 && guestDistributions.Items.Contains(binding) && guestDistributions.Items.Contains(secondBinding),
         "Two hosts over one root disagree on the Publication binding.");
     var guestLookup = RequireCompleted(await guest.LookupProvenanceAsync(new(binding.PublicationId.Value), default));
     Assert(guestLookup.BuildRecordId == accepted.BuildRecordId,
         "Second host could not reverse-lookup the shared publication.");
+
+    var derivations = RequireCompleted(await guest.ListDerivationOperationsAsync(
+        new(DerivationState.Succeeded, null, 1), default));
+    Assert(derivations.Items.Count == 1 && derivations.Items[0].OperationId == accepted.OperationId &&
+           derivations.Items[0].BuildRecordId == accepted.BuildRecordId &&
+           derivations.Items[0].Definition.ProductId == "mock.camera-viewer",
+        "Restarted host did not project the exact historical Derivation identity.");
+    var publishes = RequireCompleted(await guest.ListPublishOperationsAsync(
+        new(binding.PublicationId, null, null, null, null, 8), default));
+    Assert(publishes.Items.Count == 1 && publishes.Items[0].OperationId == published.OperationId,
+        "Publication ID filtering did not return exactly its Publish Operation.");
+    var candidatePublishes = RequireCompleted(await guest.ListPublishOperationsAsync(
+        new(null, candidateId, null, PublishState.Succeeded, null, 8), default));
+    Assert(candidatePublishes.Items.Count == 2 &&
+           candidatePublishes.Items.Select(item => item.OperationId.ToString()).SequenceEqual(
+               candidatePublishes.Items.Select(item => item.OperationId.ToString()).Order(StringComparer.Ordinal)) &&
+           candidatePublishes.Items.Any(item => item.CommittedBinding == binding) &&
+           candidatePublishes.Items.Any(item => item.CommittedBinding == secondBinding),
+        "Candidate filter did not return every real Publish Operation in stable order.");
+
+    var plan = RequireCompleted(await guest.GetResolvedPlanViewAsync(new(accepted.BuildRecordId), default));
+    Assert(plan.PlanDigest == record.Plan!.PlanDigest && plan.DefinitionSemanticDigest == record.Derivation!.DefinitionSemanticDigest &&
+           plan.Capabilities.Count == 3 && plan.Capabilities.All(item => item.SelectionKind == CapabilitySelectionKind.Explicit),
+        "Typed Plan view disagrees with the persisted Plan/Definition identity or explicit selections.");
+
+    var releases = RequireCompleted(await guest.ListAssetsAsync(
+        new(ValidatorAssetKinds.PlatformRelease, null, null), default));
+    var releaseIndex = RequireCompleted(await guest.GetReleaseCapabilityIndexAsync(
+        new(guestSnapshot.SnapshotId, releases.Items.Single()), default));
+    Assert(releaseIndex.Capabilities.Count == 3 &&
+           releaseIndex.Capabilities.Select(item => item.CapabilityId).SequenceEqual(
+               releaseIndex.Capabilities.Select(item => item.CapabilityId).Order(StringComparer.Ordinal)),
+        "Release Capability index is incomplete or not Ordinal sorted.");
+    var staleIndex = await guest.GetReleaseCapabilityIndexAsync(
+        new("catalog-sha256-" + new string('0', 64), releases.Items.Single()), default);
+    Assert(staleIndex is { Disposition: ResponseDisposition.Rejected, Error.Code: "PEP.RESOLVER.INPUT_INTEGRITY", Error.RuleId: "catalog_snapshot_mismatch" },
+        "Stale Catalog Snapshot was not rejected without automatic upgrade.");
 }
 
 static async Task AnalysisResultsAreDigestBoundAndStaleDetectable()
@@ -192,6 +233,16 @@ static async Task ProvenanceLookupRejectsUnknownMalformedAndTampered()
     var record = RequireCompleted(await application.GetBuildRecordAsync(new(accepted.BuildRecordId), default));
     Assert(record.Outcome == "succeeded", "Derivation did not succeed: " + record.Failure?.Message);
 
+    var planMetadataFile = Directory.GetFiles(Path.Combine(harness.Root, "plan-views"), "*.json", SearchOption.TopDirectoryOnly).Single();
+    var planMetadataText = File.ReadAllText(planMetadataFile);
+    File.WriteAllText(planMetadataFile, planMetadataText.Replace("cap.studio.shell", "cap.studio.shelx", StringComparison.Ordinal));
+    var tamperedPlan = await application.GetResolvedPlanViewAsync(new(accepted.BuildRecordId), default);
+    Assert(tamperedPlan is { Disposition: ResponseDisposition.Rejected, Error.Category: PepErrorCategory.Integrity },
+        "Tampered Plan view metadata did not fail closed.");
+    File.WriteAllText(planMetadataFile, planMetadataText);
+    Assert((await application.GetResolvedPlanViewAsync(new(accepted.BuildRecordId), default)).Disposition == ResponseDisposition.Completed,
+        "Restoring Plan view metadata did not restore the typed Plan view.");
+
     var unknownRecord = await application.LookupProvenanceAsync(
         new("br-sha256-" + new string('0', 64)), default);
     Assert(unknownRecord is { Disposition: ResponseDisposition.Rejected, Error.Code: "PEP.RESOURCE.NOT_FOUND" },
@@ -223,6 +274,9 @@ static async Task ProvenanceLookupRejectsUnknownMalformedAndTampered()
     var tamperedLookup = await application.LookupProvenanceAsync(new(accepted.BuildRecordId.Value), default);
     Assert(tamperedLookup is { Disposition: ResponseDisposition.Rejected, Error.Category: PepErrorCategory.Integrity },
         "Tampered finalized Record did not fail closed for the locator lookup.");
+    var tamperedHistory = await application.ListDerivationOperationsAsync(new(null, null, 64), default);
+    Assert(tamperedHistory is { Disposition: ResponseDisposition.Rejected, Error.Category: PepErrorCategory.Integrity },
+        "Tampered Build Record did not fail the historical Derivation projection as a whole.");
     File.WriteAllText(recordFile, recordText);
     var restored = await application.GetBuildRecordAsync(new(accepted.BuildRecordId), default);
     Assert(restored.Disposition == ResponseDisposition.Completed,
@@ -313,6 +367,14 @@ static bool ValidateApplicationVector(ReadOnlySpan<byte> json)
                 "release_key", "candidate_id", "distribution_id", "publication_id",
                 "destination_directory", "distribution_manifest_digest", "payload_count") &&
                 IsTaggedSha256(payload, "distribution_manifest_digest"),
+            "list_derivation_operations_query" => ValidateListDerivations(payload),
+            "derivation_operations_page" => ValidatePage(payload, ValidateDerivationView),
+            "list_publish_operations_query" => ValidateListPublishes(payload),
+            "publish_operations_page" => ValidatePage(payload, ValidatePublishView),
+            "get_resolved_plan_view_query" => HasExactProperties(payload, "build_record_id"),
+            "resolved_plan_view" => ValidatePlanView(payload),
+            "get_release_capability_index_query" => HasExactProperties(payload, "catalog_snapshot_id", "platform_release"),
+            "release_capability_index_view" => ValidateReleaseIndex(payload),
             _ => false
         };
     }
@@ -374,6 +436,40 @@ static bool ValidateApplicationVector(ReadOnlySpan<byte> json)
         payload.TryGetProperty("build_record_id", out _) &&
         payload.TryGetProperty("record", out var record) &&
         ValidateBuildRecordView(record);
+
+    static bool ValidateListDerivations(JsonElement payload) =>
+        payload.TryGetProperty("page_size", out var size) && size.TryGetInt32(out var pageSize) && pageSize > 0;
+
+    static bool ValidateListPublishes(JsonElement payload) =>
+        payload.TryGetProperty("page_size", out var size) && size.TryGetInt32(out var pageSize) && pageSize > 0;
+
+    static bool ValidatePage(JsonElement payload, Func<JsonElement, bool> itemValidator) =>
+        payload.TryGetProperty("items", out var items) && items.ValueKind == JsonValueKind.Array &&
+        items.EnumerateArray().All(itemValidator);
+
+    static bool ValidateDerivationView(JsonElement item) =>
+        item.TryGetProperty("operation_id", out _) && item.TryGetProperty("build_record_id", out _) &&
+        item.TryGetProperty("definition", out _) && IsTaggedSha256(item, "definition_semantic_digest") &&
+        item.TryGetProperty("state", out _) && item.TryGetProperty("stage", out _) &&
+        item.TryGetProperty("target", out _) && item.TryGetProperty("updated_utc", out _);
+
+    static bool ValidatePublishView(JsonElement item) =>
+        item.TryGetProperty("operation_id", out _) && item.TryGetProperty("publication_id", out _) &&
+        item.TryGetProperty("candidate_id", out _) && item.TryGetProperty("release_key", out _) &&
+        item.TryGetProperty("state", out _);
+
+    static bool ValidatePlanView(JsonElement payload) =>
+        payload.TryGetProperty("plan_projection", out var projection) && projection.GetString() == "pep.plan-core/v1" &&
+        IsTaggedSha256(payload, "plan_digest") && payload.TryGetProperty("variant_id", out _) &&
+        payload.TryGetProperty("capabilities", out var capabilities) && capabilities.ValueKind == JsonValueKind.Array &&
+        capabilities.EnumerateArray().All(item => item.TryGetProperty("selection_kind", out var kind) &&
+            kind.GetString() is "explicit" or "dependency_closure");
+
+    static bool ValidateReleaseIndex(JsonElement payload) =>
+        payload.TryGetProperty("catalog_snapshot_id", out _) && IsTaggedSha256(payload, "projection_digest") &&
+        payload.TryGetProperty("platform_release", out _) && payload.TryGetProperty("capabilities", out var capabilities) &&
+        capabilities.ValueKind == JsonValueKind.Array && capabilities.EnumerateArray().All(item =>
+            item.TryGetProperty("capability_id", out _) && IsTaggedSha256(item, "projection_digest"));
 
     static bool IsTaggedSha256(JsonElement payload, string property) =>
         payload.TryGetProperty(property, out var value) &&

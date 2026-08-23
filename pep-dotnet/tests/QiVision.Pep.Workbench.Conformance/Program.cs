@@ -166,6 +166,7 @@ static async Task GatewayMappingAsync()
         (nameof(IForgeApplication.StartDerivationAsync), async () => await gateway.StartDerivationAsync(new DefinitionIdentity(WorkbenchHarness.ProductId, WorkbenchHarness.ProductVersion), digest, WorkbenchHarness.Target, "map-derive", default)),
         (nameof(IForgeApplication.CancelDerivationAsync), async () => await gateway.CancelDerivationAsync(OperationId.New(), default)),
         (nameof(IForgeApplication.GetOperationAsync), async () => await gateway.GetOperationAsync(OperationId.New(), default)),
+        (nameof(IForgeApplication.ListDerivationOperationsAsync), async () => await gateway.ListDerivationOperationsAsync(null, null, 8, default)),
         (nameof(IForgeApplication.GetOperationEventsAsync), async () => await gateway.GetOperationEventsAsync(OperationKind.Derivation, OperationId.New().ToString(), 0, 8, default)),
         (nameof(IForgeApplication.GetBuildRecordAsync), async () => await gateway.GetBuildRecordAsync(new BuildRecordId("br-sha256-" + new string('0', 64)), default)),
         (nameof(IForgeApplication.LookupProvenanceAsync), async () => await gateway.LookupProvenanceAsync("br-sha256-" + new string('0', 64), default)),
@@ -174,14 +175,19 @@ static async Task GatewayMappingAsync()
         (nameof(IForgeApplication.PreviewManifestAsync), async () => await gateway.PreviewManifestAsync(new CandidateId("candidate-sha256-" + new string('0', 64)), default)),
         (nameof(IForgeApplication.PublishCandidateAsync), async () => await gateway.PublishCandidateAsync(new CandidateId("candidate-sha256-" + new string('0', 64)), "map-release", "map-publish", default)),
         (nameof(IForgeApplication.GetPublishOperationAsync), async () => await gateway.GetPublishOperationAsync(PublishOperationId.New(), default)),
+        (nameof(IForgeApplication.ListPublishOperationsAsync), async () => await gateway.ListPublishOperationsAsync(null, null, null, null, null, 8, default)),
+        (nameof(IForgeApplication.GetResolvedPlanViewAsync), async () => await gateway.GetResolvedPlanViewAsync(new BuildRecordId("br-sha256-" + new string('0', 64)), default)),
+        (nameof(IForgeApplication.GetReleaseCapabilityIndexAsync), async () => await gateway.GetReleaseCapabilityIndexAsync(
+            "catalog-sha256-" + new string('0', 64),
+            new AssetIdentity("platform-release", "release-a", "1.0.0", new Sha256Digest(new string('0', 64))), default)),
         (nameof(IForgeApplication.ListDistributionsAsync), async () => await gateway.ListDistributionsAsync(null, null, default)),
         (nameof(IForgeApplication.ExportDistributionAsync), async () => await gateway.ExportDistributionAsync("map-release", new CandidateId("candidate-sha256-" + new string('0', 64)), Path.Combine(Path.GetTempPath(), "map-export"), "map-export", default))
     ];
 
     var apiMembers = typeof(IForgeApplication).GetMethods().Select(method => method.Name).ToHashSet(StringComparer.Ordinal);
-    Check.Equal(22, apiMembers.Count, "The Application contract must expose exactly 22 operations.");
-    Check.Equal(22, cases.Length, "Every Application operation must be covered by a gateway case.");
-    Check.Equal(22, typeof(IWorkbenchGateway).GetMethods().Length, "The gateway must expose exactly 22 operations.");
+    Check.Equal(26, apiMembers.Count, "The Application contract must expose exactly 26 operations.");
+    Check.Equal(26, cases.Length, "Every Application operation must be covered by a gateway case.");
+    Check.Equal(26, typeof(IWorkbenchGateway).GetMethods().Length, "The gateway must expose exactly 26 operations.");
 
     foreach (var (expected, invoke) in cases)
     {

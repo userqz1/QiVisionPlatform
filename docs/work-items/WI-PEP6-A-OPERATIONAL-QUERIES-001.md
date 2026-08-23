@@ -2,10 +2,10 @@
 
 | 项目 | 内容 |
 |---|---|
-| 状态 | **APPROVED · READY**；由 DR-PEP-011 解锁，尚未实施 |
-| Builder | 单一 Contract Editor，待指派 |
+| 状态 | **BUILDER COMPLETE · REVIEW REQUIRED**；实现与自验证完成，未合并 |
+| Builder | Codex，单一 Contract Editor |
 | Reviewer | 必须与 Builder 独立，除非另有精确 Human Waiver |
-| 依赖 | `main@9a19950`、DR-PEP-008/009、PEP-6 候选 §3.1 |
+| 依赖 | `main@5a7ef92`、DR-PEP-008/009、DR-PEP-011 §3.1 |
 | 风险 | F3：公共 API、Port、Schema 与多 Owner 只读投影 |
 
 ## 1. 目标
@@ -43,7 +43,12 @@ write_set:
   - pep-dotnet/src/QiVision.Pep.Publish/**
   - pep-dotnet/src/QiVision.Pep.Resolver/**
   - pep-dotnet/src/QiVision.Pep.Catalog/**
+  - pep-dotnet/src/QiVision.Pep.Cli/**
+  - pep-dotnet/src/QiVision.Pep.Workbench/Gateway/**
+  - pep-dotnet/testing/QiVision.Pep.Testing/**
   - pep-dotnet/tests/**/Program.cs
+  - docs/pep/QiVision_PEP_Application_Contract_Minimal_Candidate_v0.1.md
+  - docs/pep/QiVision_PEP_UML2_4加1架构视图_v1.0.md
   - docs/work-items/WI-PEP6-A-OPERATIONAL-QUERIES-001.md
 read_only:
   - decisions/DR-PEP-011.md
@@ -91,6 +96,31 @@ REQUIRED root Release build and full regression
 
 API/Schema diff、四个 Owner 映射、分页/重启/损坏结果、引用图、全回归与冻结面空差异。
 
+### 8.1 实现结果
+
+- `IForgeApplication` 从 22 项扩展为 26 项；CLI 与 Workbench Gateway 均以一对一 adapter 暴露四项查询，
+  不读取 Store、不复制 Plan/Catalog 算法；
+- Derivation 与 Publish 历史列举由 Store 验证既有信封后稳定分页，前端游标不透明；Publish 另提供
+  仅供 PEP6-B 消费的非终态只读列举；
+- F-RESOLVER 通过独立、不可变、内容摘要保护的 Plan View 元数据记录显式 Capability；Plan Core、
+  Build Record 与既有 Golden 字节不变。旧记录只有在当前 Definition 的语义摘要与源修订均精确相同时
+  才允许恢复该元数据，否则失败关闭；
+- F-CATALOG 从精确 `platform-release` 资产投影 Capability 索引，并绑定调用方指定的 Catalog Snapshot；
+- 损坏 Record、Plan 元数据、Plan Blob 或 Release 资产时整条查询失败；stale Snapshot 返回既有
+  `PEP.RESOLVER.INPUT_INTEGRITY` / `catalog_snapshot_mismatch`，不自动升级。
+
+### 8.2 自验证
+
+- 根解决方案 Release：0 warning / 0 error；
+- 20 套件合计 **232/232 PASS**，其中 Application 8、Catalog 12、CLI 9、PEP-0 55、
+  Conformance Engine 9、Materializer 9、Mock Executor 8、Package 11、PEP-1 3、PEP-2 2、
+  PEP-3 4、PEP-4 4、PEP-5 3、Pipeline 9、Provenance 10、Publish 12、Resolver 9、Storage 22、
+  Validator 7、Workbench 26；
+- Workbench 20 张渲染、虚拟化与键盘负向控制随 26/26 一并通过；
+- 本轮变更文件定向 `dotnet format --verify-no-changes`、`git diff --check` 与 application Schema JSON
+  解析通过。全仓 format 仍报告 PEP-5 既有文件的空白差异，本卡未越权修改；
+- Error Registry、身份投影、Plan Core Schema/Golden、Manifest Schema 与 `docs/pep/examples/**` 零差异。
+
 ## 9. 停止条件
 
 需要复制 Plan/Catalog 算法到 Application 或前端；查询需要 lease/恢复；需要修改身份投影、Manifest 或既有
@@ -98,8 +128,8 @@ API/Schema diff、四个 Owner 映射、分页/重启/损坏结果、引用图�
 
 ## 10. Done Checklist
 
-- [ ] DR-PEP-011 已批准
-- [ ] 公共面由单一 Contract Editor 合入
-- [ ] 四个 Owner 实现和 Conformance 完成
+- [x] DR-PEP-011 已批准
+- [ ] 公共面由单一 Contract Editor 合入（待审查/授权）
+- [x] 四个 Owner 实现和 Conformance 完成
 - [ ] 独立 Reviewer PASS 或精确 Human Waiver
-- [ ] 无远程推送
+- [x] 无远程推送

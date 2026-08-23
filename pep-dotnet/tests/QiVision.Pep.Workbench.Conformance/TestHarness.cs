@@ -333,6 +333,9 @@ public sealed class RecordingForgeApplication(IForgeApplication inner) : IForgeA
     public ValueTask<ResponseEnvelope<DerivationOperationSnapshot>> GetOperationAsync(GetOperationQuery query, CancellationToken cancellationToken)
     { Record(nameof(GetOperationAsync)); return inner.GetOperationAsync(query, cancellationToken); }
 
+    public ValueTask<ResponseEnvelope<Page<DerivationOperationView>>> ListDerivationOperationsAsync(ListDerivationOperationsQuery query, CancellationToken cancellationToken)
+    { Record(nameof(ListDerivationOperationsAsync)); return inner.ListDerivationOperationsAsync(query, cancellationToken); }
+
     public ValueTask<ResponseEnvelope<Page<OperationEvent>>> GetOperationEventsAsync(GetOperationEventsQuery query, CancellationToken cancellationToken)
     { Record(nameof(GetOperationEventsAsync)); return inner.GetOperationEventsAsync(query, cancellationToken); }
 
@@ -356,6 +359,15 @@ public sealed class RecordingForgeApplication(IForgeApplication inner) : IForgeA
 
     public ValueTask<ResponseEnvelope<PublishOperationSnapshot>> GetPublishOperationAsync(GetPublishOperationQuery query, CancellationToken cancellationToken)
     { Record(nameof(GetPublishOperationAsync)); return inner.GetPublishOperationAsync(query, cancellationToken); }
+
+    public ValueTask<ResponseEnvelope<Page<PublishOperationSnapshot>>> ListPublishOperationsAsync(ListPublishOperationsQuery query, CancellationToken cancellationToken)
+    { Record(nameof(ListPublishOperationsAsync)); return inner.ListPublishOperationsAsync(query, cancellationToken); }
+
+    public ValueTask<ResponseEnvelope<ResolvedPlanView>> GetResolvedPlanViewAsync(GetResolvedPlanViewQuery query, CancellationToken cancellationToken)
+    { Record(nameof(GetResolvedPlanViewAsync)); return inner.GetResolvedPlanViewAsync(query, cancellationToken); }
+
+    public ValueTask<ResponseEnvelope<ReleaseCapabilityIndexView>> GetReleaseCapabilityIndexAsync(GetReleaseCapabilityIndexQuery query, CancellationToken cancellationToken)
+    { Record(nameof(GetReleaseCapabilityIndexAsync)); return inner.GetReleaseCapabilityIndexAsync(query, cancellationToken); }
 
     public ValueTask<ResponseEnvelope<Page<PublicationBinding>>> ListDistributionsAsync(ListDistributionsQuery query, CancellationToken cancellationToken)
     { Record(nameof(ListDistributionsAsync)); return inner.ListDistributionsAsync(query, cancellationToken); }

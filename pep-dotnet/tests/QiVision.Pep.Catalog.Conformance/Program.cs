@@ -15,9 +15,44 @@ var scenarios = new (string Name, Func<Task> Run)[]
     ("asset_enumeration_is_stable_paged_and_range_filtered", AssetEnumerationAsync),
     ("shared_version_range_contract_is_enforced", SharedVersionRangeContractAsync),
     ("asset_tampering_is_never_returned", AssetTamperingAsync),
+    ("release_capability_index_is_sorted_and_change_sensitive", ReleaseCapabilityIndexIsSortedAndChangeSensitiveAsync),
     ("repository_paths_are_contained", PathContainmentAsync),
     ("recovery_temporary_files_are_not_visible", RecoveryTemporaryFilesAsync)
 };
+
+static Task ReleaseCapabilityIndexIsSortedAndChangeSensitiveAsync()
+{
+    var firstBytes = CanonicalJson.Serialize(new
+    {
+        platform_release_id = "release-a",
+        capabilities = new[]
+        {
+            new { capability_id = "cap.z", version = "1.0.0", artifacts = Array.Empty<object>(), requires = Array.Empty<string>(), excludes = Array.Empty<string>(), contributions = Array.Empty<string>() },
+            new { capability_id = "cap.a", version = "1.0.0", artifacts = Array.Empty<object>(), requires = Array.Empty<string>(), excludes = Array.Empty<string>(), contributions = Array.Empty<string>() }
+        }
+    });
+    var first = new AssetSnapshot(
+        new AssetIdentity("platform-release", "release-a", "1.0.0", Sha256Digest.Compute(firstBytes)), firstBytes);
+    var view = ReleaseCapabilityIndexProjection.Project("catalog-sha256-" + new string('0', 64), first);
+    Check(view.Capabilities.Select(item => item.CapabilityId).SequenceEqual(["cap.a", "cap.z"]),
+        "Release Capability index is not Ordinal sorted.");
+
+    var changedBytes = CanonicalJson.Serialize(new
+    {
+        platform_release_id = "release-a",
+        capabilities = new[]
+        {
+            new { capability_id = "cap.z", version = "1.0.0", artifacts = Array.Empty<object>(), requires = new[] { "cap.a" }, excludes = Array.Empty<string>(), contributions = Array.Empty<string>() },
+            new { capability_id = "cap.a", version = "1.0.0", artifacts = Array.Empty<object>(), requires = Array.Empty<string>(), excludes = Array.Empty<string>(), contributions = Array.Empty<string>() }
+        }
+    });
+    var changed = new AssetSnapshot(
+        new AssetIdentity("platform-release", "release-a", "1.0.0", Sha256Digest.Compute(changedBytes)), changedBytes);
+    var changedView = ReleaseCapabilityIndexProjection.Project("catalog-sha256-" + new string('1', 64), changed);
+    Check(changedView.ProjectionDigest != view.ProjectionDigest,
+        "Capability membership drift did not change the Release index projection digest.");
+    return Task.CompletedTask;
+}
 
 var failures = 0;
 foreach (var scenario in scenarios)

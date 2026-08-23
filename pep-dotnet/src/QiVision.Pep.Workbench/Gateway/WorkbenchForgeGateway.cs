@@ -74,6 +74,9 @@ public sealed class WorkbenchForgeGateway : IWorkbenchGateway
     public ValueTask<GatewayResult<DerivationOperationSnapshot>> GetOperationAsync(OperationId operationId, CancellationToken cancellationToken) =>
         CallAsync(ct => _application.GetOperationAsync(new GetOperationQuery(operationId), ct), cancellationToken);
 
+    public ValueTask<GatewayResult<Page<DerivationOperationView>>> ListDerivationOperationsAsync(DerivationState? state, string? cursor, int pageSize, CancellationToken cancellationToken) =>
+        CallAsync(ct => _application.ListDerivationOperationsAsync(new ListDerivationOperationsQuery(state, cursor, pageSize), ct), cancellationToken);
+
     public ValueTask<GatewayResult<Page<OperationEvent>>> GetOperationEventsAsync(OperationKind operationKind, string operationId, long afterSequence, int pageSize, CancellationToken cancellationToken) =>
         CallAsync(ct => _application.GetOperationEventsAsync(new GetOperationEventsQuery(operationKind, operationId, afterSequence, pageSize), ct), cancellationToken);
 
@@ -97,6 +100,15 @@ public sealed class WorkbenchForgeGateway : IWorkbenchGateway
 
     public ValueTask<GatewayResult<PublishOperationSnapshot>> GetPublishOperationAsync(PublishOperationId operationId, CancellationToken cancellationToken) =>
         CallAsync(ct => _application.GetPublishOperationAsync(new GetPublishOperationQuery(operationId), ct), cancellationToken);
+
+    public ValueTask<GatewayResult<Page<PublishOperationSnapshot>>> ListPublishOperationsAsync(PublicationId? publicationId, CandidateId? candidateId, string? releaseKey, PublishState? state, string? cursor, int pageSize, CancellationToken cancellationToken) =>
+        CallAsync(ct => _application.ListPublishOperationsAsync(new ListPublishOperationsQuery(publicationId, candidateId, releaseKey, state, cursor, pageSize), ct), cancellationToken);
+
+    public ValueTask<GatewayResult<ResolvedPlanView>> GetResolvedPlanViewAsync(BuildRecordId buildRecordId, CancellationToken cancellationToken) =>
+        CallAsync(ct => _application.GetResolvedPlanViewAsync(new GetResolvedPlanViewQuery(buildRecordId), ct), cancellationToken);
+
+    public ValueTask<GatewayResult<ReleaseCapabilityIndexView>> GetReleaseCapabilityIndexAsync(string catalogSnapshotId, AssetIdentity platformRelease, CancellationToken cancellationToken) =>
+        CallAsync(ct => _application.GetReleaseCapabilityIndexAsync(new GetReleaseCapabilityIndexQuery(catalogSnapshotId, platformRelease), ct), cancellationToken);
 
     public ValueTask<GatewayResult<Page<PublicationBinding>>> ListDistributionsAsync(string? filter, string? cursor, CancellationToken cancellationToken) =>
         CallAsync(ct => _application.ListDistributionsAsync(new ListDistributionsQuery(filter, cursor), ct), cancellationToken);

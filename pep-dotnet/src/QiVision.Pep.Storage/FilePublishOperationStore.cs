@@ -47,6 +47,58 @@ public sealed class FilePublishOperationStore : IPublishOperationStore
             envelope is null ? null : new Versioned<PublishOperationSnapshot>(envelope.Snapshot, envelope.Version));
     }
 
+    public ValueTask<Page<Versioned<PublishOperationSnapshot>>> ListAsync(
+        string? cursor,
+        int pageSize,
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(pageSize);
+        var directory = FileStoreOperations.Resolve(_root, "publish-operations");
+        if (!Directory.Exists(directory))
+        {
+            return ValueTask.FromResult(new Page<Versioned<PublishOperationSnapshot>>([], null));
+        }
+
+        FileStoreOperations.RejectReparsePoint(directory);
+        var ordered = Directory.EnumerateFiles(directory, "*.json", SearchOption.TopDirectoryOnly)
+            .Select(ReadListedEnvelope)
+            .Select(envelope => new Versioned<PublishOperationSnapshot>(envelope.Snapshot, envelope.Version))
+            .Where(item => cursor is null || string.CompareOrdinal(item.Value.OperationId.ToString(), cursor) > 0)
+            .OrderBy(item => item.Value.OperationId.ToString(), StringComparer.Ordinal)
+            .Take(checked(pageSize + 1))
+            .ToArray();
+        var page = ordered.Take(pageSize).ToArray();
+        var next = ordered.Length > pageSize ? page[^1].Value.OperationId.ToString() : null;
+        return ValueTask.FromResult(new Page<Versioned<PublishOperationSnapshot>>(page, next));
+    }
+
+    public ValueTask<Page<Versioned<PublishOperationSnapshot>>> ListNonTerminalAsync(
+        string? cursor,
+        int pageSize,
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(pageSize);
+        var directory = FileStoreOperations.Resolve(_root, "publish-operations");
+        if (!Directory.Exists(directory))
+        {
+            return ValueTask.FromResult(new Page<Versioned<PublishOperationSnapshot>>([], null));
+        }
+
+        FileStoreOperations.RejectReparsePoint(directory);
+        var ordered = Directory.EnumerateFiles(directory, "*.json", SearchOption.TopDirectoryOnly)
+            .Select(ReadListedEnvelope)
+            .Select(envelope => new Versioned<PublishOperationSnapshot>(envelope.Snapshot, envelope.Version))
+            .Where(item => item.Value.State is not (PublishState.Succeeded or PublishState.Failed))
+            .Where(item => cursor is null || string.CompareOrdinal(item.Value.OperationId.ToString(), cursor) > 0)
+            .OrderBy(item => item.Value.OperationId.ToString(), StringComparer.Ordinal)
+            .Take(checked(pageSize + 1)).ToArray();
+        var page = ordered.Take(pageSize).ToArray();
+        var next = ordered.Length > pageSize ? page[^1].Value.OperationId.ToString() : null;
+        return ValueTask.FromResult(new Page<Versioned<PublishOperationSnapshot>>(page, next));
+    }
+
     public async ValueTask<bool> CompareExchangeWithOutboxAsync(
         PublishOperationId operationId,
         long expectedVersion,
@@ -136,6 +188,29 @@ public sealed class FilePublishOperationStore : IPublishOperationStore
             return null;
         }
         var envelope = FileStoreOperations.Read<Envelope>(path);
+        ValidateEnvelope(envelope, operationId);
+        return envelope;
+    }
+
+    private static Envelope ReadListedEnvelope(string path)
+    {
+        var fileName = Path.GetFileNameWithoutExtension(path);
+        if (!Guid.TryParseExact(fileName, "D", out var pathIdentity))
+        {
+            throw new InvalidDataException("Publish Operation file name is not a canonical identity.");
+        }
+        var envelope = FileStoreOperations.Read<Envelope>(path);
+        var expected = new PublishOperationId(pathIdentity);
+        if (envelope.Snapshot.OperationId != expected)
+        {
+            throw new InvalidDataException("Publish Operation file name and content identity disagree.");
+        }
+        ValidateEnvelope(envelope, expected);
+        return envelope;
+    }
+
+    private static void ValidateEnvelope(Envelope envelope, PublishOperationId operationId)
+    {
         var bindingPresenceIsValid = envelope.Snapshot.State == PublishState.Succeeded
             ? envelope.Snapshot.CommittedBinding is not null
             : envelope.Snapshot.CommittedBinding is null;
@@ -155,7 +230,6 @@ public sealed class FilePublishOperationStore : IPublishOperationStore
         {
             throw new InvalidDataException("Publish Operation storage identity, version, or outbox is corrupt.");
         }
-        return envelope;
     }
 
     private static bool BindingMatches(PublishOperationSnapshot operation) =>

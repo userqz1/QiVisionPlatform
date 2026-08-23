@@ -1,0 +1,15 @@
+{
+  "schema": "pep.application/v0.1",
+  "message_type": "resolved_plan_view",
+  "payload": {
+    "plan_projection": "pep.plan-core/v1",
+    "plan_digest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+    "variant_id": "variant-sha256-0000000000000000000000000000000000000000000000000000000000000000",
+    "constraint_model_version": 1,
+    "definition": { "product_id": "mock.camera-viewer", "product_version": "0.1.0" },
+    "definition_semantic_digest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+    "platform_release_id": "pep-mock-release-1.0.0+mock.1",
+    "capabilities": [{ "capability_id": "cap.runtime.core", "version": "1.0.0", "selection_kind": "dependency_closure", "contributions": [] }],
+    "extensions": [], "templates": []
+  }
+}

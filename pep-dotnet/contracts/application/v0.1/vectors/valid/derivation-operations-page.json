@@ -1,0 +1,15 @@
+{
+  "schema": "pep.application/v0.1",
+  "message_type": "derivation_operations_page",
+  "payload": {
+    "items": [{
+      "operation_id": "op-00000000-0000-0000-0000-000000000001",
+      "build_record_id": "br-sha256-0000000000000000000000000000000000000000000000000000000000000000",
+      "definition": { "product_id": "mock.camera-viewer", "product_version": "0.1.0" },
+      "definition_semantic_digest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+      "state": "succeeded", "stage": "finalize_record", "target": "windows-x64",
+      "updated_utc": "2026-08-23T00:00:00Z"
+    }],
+    "next_cursor": null
+  }
+}

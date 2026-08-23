@@ -1,5 +1,6 @@
 using System.Text.Json;
 using QiVision.Pep.Contracts.Application;
+using QiVision.Pep.Contracts.Ports;
 using QiVision.Pep.Contracts.Serialization;
 using QiVision.Pep.Domain.Canonicalization;
 using QiVision.Pep.Domain.Identity;
@@ -9,6 +10,7 @@ using QiVision.Pep.Storage;
 var tests = new (string Name, Func<Task> Run)[]
 {
     ("plan_blob_is_content_addressed_across_restart", PlanBlobIsContentAddressedAcrossRestart),
+    ("plan_view_metadata_is_immutable_verified_and_durable", PlanViewMetadataIsImmutableVerifiedAndDurable),
     ("record_is_append_once_and_finalize_once_across_restart", RecordIsAppendOnceAndFinalizeOnceAcrossRestart),
     ("candidate_seal_is_atomic_and_quarantine_persists", CandidateSealIsAtomicAndQuarantinePersists),
     ("candidate_sealed_content_is_verified_across_restart", CandidateSealedContentIsVerifiedAcrossRestart),
@@ -17,6 +19,7 @@ var tests = new (string Name, Func<Task> Run)[]
     ("event_stream_is_append_once_and_sequence_ordered", EventStreamIsAppendOnceAndSequenceOrdered),
     ("event_artifact_digest_round_trips_and_legacy_shape_is_recovered", EventArtifactDigestRoundTripsAndLegacyShapeIsRecovered),
     ("publish_operation_outbox_survives_restart", PublishOperationOutboxSurvivesRestart),
+    ("publish_operation_nonterminal_scan_is_stable", PublishOperationNonterminalScanIsStable),
     ("release_writer_fence_and_binding_survive_restart", ReleaseWriterFenceAndBindingSurviveRestart),
     ("concurrent_file_infrastructure_has_single_winners", ConcurrentFileInfrastructureHasSingleWinners),
     ("operation_outbox_survives_restart", OperationOutboxSurvivesRestart),
@@ -29,6 +32,47 @@ var tests = new (string Name, Func<Task> Run)[]
     ("concurrent_takeover_has_one_winner_and_fences_old_owner", ConcurrentTakeoverHasOneWinnerAndFencesOldOwner),
     ("process_lost_closes_candidate_record_and_operation", ProcessLostClosesCandidateRecordAndOperation)
 };
+
+static async Task PlanViewMetadataIsImmutableVerifiedAndDurable()
+{
+    await InTemporaryRoot(async root =>
+    {
+        var digest = Sha256Digest.Compute("plan-view"u8);
+        var semantic = Sha256Digest.Compute("definition"u8);
+        var store = new FileResolvedPlanViewMetadataStore(root);
+        var metadata = new ResolvedPlanViewMetadata(digest, semantic, ["cap.z", "cap.a"]);
+        Assert(await store.PutIfAbsentAsync(metadata, default), "Plan view metadata create failed.");
+        var reopened = await new FileResolvedPlanViewMetadataStore(root).GetAsync(digest, default);
+        Assert(reopened is not null && reopened.ExplicitCapabilityIds.SequenceEqual(["cap.a", "cap.z"]),
+            "Plan view metadata did not normalize and survive restart.");
+        Assert(!await store.PutIfAbsentAsync(metadata, default), "Identical metadata replay was not idempotent.");
+        await ExpectAsync<InvalidDataException>(() => store.PutIfAbsentAsync(
+            metadata with { DefinitionSemanticDigest = Sha256Digest.Compute("changed"u8) }, default).AsTask());
+
+        var path = Path.Combine(root, digest.Hex + ".json");
+        File.WriteAllText(path, File.ReadAllText(path).Replace("cap.a", "cap.x", StringComparison.Ordinal));
+        await ExpectAsync<InvalidDataException>(() =>
+            new FileResolvedPlanViewMetadataStore(root).GetAsync(digest, default).AsTask());
+    });
+}
+
+static async Task PublishOperationNonterminalScanIsStable()
+{
+    await InTemporaryRoot(async root =>
+    {
+        var first = CreatePublishOperation();
+        var second = CreatePublishOperation();
+        var store = new FilePublishOperationStore(root);
+        Assert(await store.CreateIfAbsentAsync(first, default) && await store.CreateIfAbsentAsync(second, default),
+            "Publish Operations could not be seeded.");
+        var failed = first with { State = PublishState.Failed, NextEventSequence = 2 };
+        Assert(await store.CompareExchangeWithOutboxAsync(first.OperationId, 0, failed,
+            CreatePublishOutbox(first.OperationId, 1, "publish.failed"), default), "Terminal Publish transition failed.");
+        var page = await new FilePublishOperationStore(root).ListNonTerminalAsync(null, 1, default);
+        Assert(page.Items.Count == 1 && page.Items[0].Value.OperationId == second.OperationId,
+            "Nonterminal scan returned a terminal or omitted the live Publish Operation.");
+    });
+}
 
 var failures = new List<string>();
 foreach (var (name, run) in tests)

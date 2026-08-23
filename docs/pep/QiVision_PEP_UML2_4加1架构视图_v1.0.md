@@ -139,7 +139,7 @@ package "Presentation" {
 }
 
 package "Application" {
-  interface "IForgeApplication\n22 operations" as API
+  interface "IForgeApplication\n26 operations" as API
   component "Forge Host\ncomposition root + lifecycle" as HOST
 }
 
@@ -391,11 +391,14 @@ end note
 | 用例 | 公共 Application 操作 | 主要 Owner | 权威动态/状态 | 必需验证方向 |
 |---|---|---|---|---|
 | 浏览 Release/Capability/Extension | `GetCatalogSnapshot`、`ListAssets` | F-CATALOG | Catalog Snapshot 精确绑定 | 排序确定、重启稳定、stale 拒绝 |
+| 查看精确 Release 能力成员 | `GetReleaseCapabilityIndex` | F-CATALOG | Snapshot + Release 身份绑定的能力投影 | 成员漂移改变摘要；损坏/stale 整体拒绝 |
 | 管理 Product Definition | `List/Open/Create/SaveDefinition` | F-CATALOG / Definition Repository | source revision 条件写入 | 同 revision 双写只有一个成功；原文不被覆盖 |
 | 校验与解析 | `ValidateDefinition`、`ResolveDefinition` | F-VALIDATOR / F-RESOLVER | input semantic digest、Plan Core | 全量 Finding；最小冲突集；Golden plan digest |
 | 派生候选 | `StartDerivation`、`GetOperation`、`GetOperationEvents`、`CancelDerivation` | F-PIPELINE | 九阶段、owner fence、durable outbox、成功/取消线性化 | 崩溃注入、取消竞态、终态 Record、事件去重 |
+| 找回历史派生与 Plan | `ListDerivationOperations`、`GetResolvedPlanView` | F-PIPELINE / F-PROVENANCE / F-RESOLVER | Operation→Record→Plan Blob 与显式选择元数据 | 重启稳定分页；Plan/Record/Definition 交叉绑定；损坏失败关闭 |
 | 检查候选与证据 | `GetCandidate`、`PreviewManifest`、`GetBuildRecord`、`ListOperationArtifacts` | F-PACKAGE / F-PROVENANCE | sealed Candidate、四终态 Record、Manifest 投影 | 字节篡改拒绝；Record hash；Candidate 交叉绑定 |
 | 显式发布 | `PublishCandidate`、`GetPublishOperation`、`ListDistributions` | F-PUBLISH | binding 原子可见、Receipt 确定性重建 | 同 key 幂等；release key 不可改绑；binding 后不得 failed |
+| 找回发布过程 | `ListPublishOperations` | F-PUBLISH | Publication/Candidate/release/state 精确过滤 | Publication 至多一项；多 Operation 完整且 Ordinal 稳定 |
 | 现场版本反查 | `LookupProvenance` | PEP Application + F-PROVENANCE | Manifest locator → Record → Plan/inputs | 五类定位符；未知/歧义/损坏失败关闭 |
 
 ## 8. 完整性与后续维护规则
@@ -412,3 +415,4 @@ end note
 | 版本 | 变更 |
 |---|---|
 | v1.0 | 建立 PEP UML 2.0 4+1 导航：正式用例视图、核心领域逻辑视图、开发组件视图、正常/取消/恢复三条进程时序、物理部署视图，以及用例到 API、Owner 和验证的追踪表 |
+| PEP6-A | 同步 26 项 Application API，并把历史派生/发布、类型化 Plan 与 Release Capability 索引纳入用例追踪 |

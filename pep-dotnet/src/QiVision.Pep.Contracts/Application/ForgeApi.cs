@@ -18,6 +18,7 @@ public sealed record ResolveDefinitionQuery(OpenedDefinition Definition, string 
 public sealed record StartDerivationCommand(DefinitionIdentity Identity, Sha256Digest ExpectedSourceRevision, string Target);
 public sealed record CancelDerivationCommand(OperationId OperationId);
 public sealed record GetOperationQuery(OperationId OperationId);
+public sealed record GetPublishOperationQuery(PublishOperationId OperationId);
 public sealed record GetOperationEventsQuery(OperationKind OperationKind, string OperationId, long AfterSequence, int PageSize);
 public sealed record GetBuildRecordQuery(BuildRecordId BuildRecordId);
 public sealed record LookupProvenanceQuery(string Locator);
@@ -25,7 +26,6 @@ public sealed record ListOperationArtifactsQuery(OperationId OperationId, Deriva
 public sealed record GetCandidateQuery(CandidateId CandidateId);
 public sealed record PreviewManifestQuery(CandidateId CandidateId);
 public sealed record PublishCandidateCommand(CandidateId CandidateId, string ReleaseKey);
-public sealed record GetPublishOperationQuery(PublishOperationId OperationId);
 public sealed record ListDistributionsQuery(string? Filter, string? Cursor);
 public sealed record ExportDistributionCommand(
     string ReleaseKey,
@@ -97,6 +97,7 @@ public interface IForgeApplication
     ValueTask<ResponseEnvelope<DerivationAccepted>> StartDerivationAsync(CommandEnvelope<StartDerivationCommand> command, CancellationToken cancellationToken);
     ValueTask<ResponseEnvelope<DerivationOperationSnapshot>> CancelDerivationAsync(CommandEnvelope<CancelDerivationCommand> command, CancellationToken cancellationToken);
     ValueTask<ResponseEnvelope<DerivationOperationSnapshot>> GetOperationAsync(GetOperationQuery query, CancellationToken cancellationToken);
+    ValueTask<ResponseEnvelope<Page<DerivationOperationView>>> ListDerivationOperationsAsync(ListDerivationOperationsQuery query, CancellationToken cancellationToken);
     ValueTask<ResponseEnvelope<Page<OperationEvent>>> GetOperationEventsAsync(GetOperationEventsQuery query, CancellationToken cancellationToken);
     ValueTask<ResponseEnvelope<BuildRecordView>> GetBuildRecordAsync(GetBuildRecordQuery query, CancellationToken cancellationToken);
     ValueTask<ResponseEnvelope<ProvenanceLookupResult>> LookupProvenanceAsync(LookupProvenanceQuery query, CancellationToken cancellationToken);
@@ -105,6 +106,9 @@ public interface IForgeApplication
     ValueTask<ResponseEnvelope<string>> PreviewManifestAsync(PreviewManifestQuery query, CancellationToken cancellationToken);
     ValueTask<ResponseEnvelope<PublishAccepted>> PublishCandidateAsync(CommandEnvelope<PublishCandidateCommand> command, CancellationToken cancellationToken);
     ValueTask<ResponseEnvelope<PublishOperationSnapshot>> GetPublishOperationAsync(GetPublishOperationQuery query, CancellationToken cancellationToken);
+    ValueTask<ResponseEnvelope<Page<PublishOperationSnapshot>>> ListPublishOperationsAsync(ListPublishOperationsQuery query, CancellationToken cancellationToken);
+    ValueTask<ResponseEnvelope<ResolvedPlanView>> GetResolvedPlanViewAsync(GetResolvedPlanViewQuery query, CancellationToken cancellationToken);
+    ValueTask<ResponseEnvelope<ReleaseCapabilityIndexView>> GetReleaseCapabilityIndexAsync(GetReleaseCapabilityIndexQuery query, CancellationToken cancellationToken);
     ValueTask<ResponseEnvelope<Page<PublicationBinding>>> ListDistributionsAsync(ListDistributionsQuery query, CancellationToken cancellationToken);
     ValueTask<ResponseEnvelope<DistributionExportResult>> ExportDistributionAsync(CommandEnvelope<ExportDistributionCommand> command, CancellationToken cancellationToken);
 }
