@@ -1,0 +1,29 @@
+@startuml
+' UML 2.0 use case diagram
+title PEP-6 internal pilot use cases
+left to right direction
+actor "Product Engineer" as PE
+actor "Support Engineer" as SE
+actor "Pilot User" as PU
+rectangle "QiVision PEP" {
+  usecase "Inspect operation history" as UC1
+  usecase "Inspect host health" as UC2
+  usecase "Install verified distribution" as UC3
+  usecase "Activate installed version" as UC4
+  usecase "Rollback to verified version" as UC5
+  usecase "Trace field installation" as UC6
+}
+PE --> UC1
+PE --> UC2
+PE --> UC3
+PE --> UC4
+SE --> UC1
+SE --> UC2
+SE --> UC5
+SE --> UC6
+PU --> UC4
+PU --> UC5
+UC4 .> UC3 : <<include>>
+UC5 .> UC3 : <<include>>
+@enduml
+

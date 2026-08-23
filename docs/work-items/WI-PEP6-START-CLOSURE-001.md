@@ -1,0 +1,199 @@
+# WI-PEP6-START-CLOSURE-001 — 首个派生产品试用就绪候选
+
+| 项目 | 内容 |
+|---|---|
+| 状态 | **DRAFT · NOT APPROVED**；只完成事实审计、候选边界与 UML 2.0 视图，生产实现未开工 |
+| 输入基线 | `main@9a1995098ecf6eb79840996d363363c846380cf8`；PEP-0～PEP-5 已完成本地闭环 |
+| 目的 | 让一个仍使用 Mock 载荷的派生产品具备可观察、可安装、可切换和可回滚的试用生命周期，为首个真实子产品立项提供可靠底座 |
+| 审查级别 | `F3`：公共 API、持久化错误、安全部署边界、版本切换与阶段解锁 |
+
+## 1. 为什么需要 PEP-6
+
+PEP-5 已证明 PEP 能生成并导出一个脱离 PEP 运行的目录。这个结果还不能直接支撑内部试用。应用重启后，
+Workbench 找不到历史 Operation 和未完成的 PublishOperation；能力浏览器无法按精确 Platform Release 查看能力；
+Plan 仍缺少类型化只读视图。存储层遇到非锁竞争的 `IOException` 时可能长期重试，应用层又把 I/O 故障映射为
+“非法状态且永不重试”。这些行为会把磁盘、权限或共享故障伪装成业务错误。
+
+部署侧只有“导出到一个原本不存在的目录”。尚无安装清单、已安装版本验证、并存版本激活或回滚语义。
+PEP-6 只补齐内部试用需要的生命周期，不承诺商业安装器，也不开始正式相机、2D、DNN 或 3D 产品开发。
+
+## 2. UML 2.0 视图
+
+本卡使用五张图说明同一组候选语义：
+
+- [用例图](./uml/pep6/PEP6_Use_Case.puml)：产品工程师、支持工程师与试用用户的职责；
+- [组件图](./uml/pep6/PEP6_Component_Diagram.puml)：Application API、运维查询与目录型安装管理器的依赖；
+- [安装状态机](./uml/pep6/PEP6_Installation_State_Machine.puml)：已验证版本、活动版本、回滚与隔离；
+- [升级/回滚时序图](./uml/pep6/PEP6_Upgrade_Rollback_Sequence.puml)：刷盘、原子激活指针和失败恢复顺序；
+- [部署图](./uml/pep6/PEP6_Pilot_Deployment.puml)：内部 PEP、离线试用机和零在线依赖边界。
+
+图用于导航。接口结构、编号规则与可执行验收是规范依据。
+
+## 3. 候选决定
+
+### 3.1 PEP6-A：运维只读公共面
+
+候选增加四组只读操作，不允许客户端扫描 Store 或复制投影算法：
+
+1. `ListDerivationOperations`：稳定分页列举 Operation 摘要，可按终态、产品身份与时间范围过滤；
+2. `LookupPublishOperation`：以精确 `publication_id`、`candidate_id + release_key` 二选一反查，歧义必须失败；
+3. `GetResolvedPlanView`：返回由 F-RESOLVER 拥有的类型化只读 Plan 视图，不让 Workbench 解析 JSON；
+4. `GetReleaseCapabilityIndex`：对精确 Catalog Snapshot + Platform Release 返回能力成员投影，摘要可复算。
+
+查询不得取得 owner/writer lease，不得触发恢复、发布、安装或隐式 current。分页游标不承诺数据库实现。
+
+### 3.2 PEP6-B：存储故障与 Host 健康
+
+- 文件锁只对可识别的共享/锁竞争持续等待；其他 I/O 故障立即失败，不得无限自旋；
+- additive 增加稳定错误 `PEP.STORAGE.IO_FAILURE`，类别为 `resource`，Owner 为 PEP Host，
+  `retryability=after_external_change`；内部异常类型和路径只能进入受控诊断，不进入面向用户的默认消息；
+- `GetForgeHealth` 返回版本化快照：Host 生命周期状态、只读存储可达性、非终态派生/发布数量、
+  待重放 outbox 数量和稳定 warning IDs；不得返回密钥、绝对内部路径或 Definition 内容；
+- 健康查询失败不能改变任何 Operation、Record、Candidate、binding 或安装状态。
+
+### 3.3 PEP6-C：目录型试用安装与回滚
+
+新增 `ProductInstallationManager`，只管理显式配置的试用根：
+
+```text
+<pilot-root>/
+  products/<product-id>/versions/<distribution-id>/...
+  products/<product-id>/activation.json
+  operations/<install-operation-id>.json
+```
+
+规则如下：
+
+- 安装只消费 PEP-5 已验证的导出目录，再次验证 Manifest 与全部 payload；版本目录不可变；
+- 同一 `distribution_id` 同字节重放幂等，异字节冲突；不得合并或覆盖；
+- 激活指针包含 `product_id`、`distribution_id`、单调 generation 与更新时间，经临时文件、刷盘和原子替换公开；
+- 新版本必须先安装并通过离线自检，才能切换激活指针；切换失败时旧版本保持活动；
+- 回滚只能指向仍存在且重新验证通过的已安装版本；不得从 PEP root 重新导出或重新求解；
+- 所有动作都由 CLI/Workbench 显式发起。派生、发布和导出不自动安装，安装也不自动删除旧版本；
+- 本阶段不提供卸载和递归删除。隔离损坏版本只写状态，不清除证据。
+
+### 3.4 PEP6-D：双版本试用验收
+
+用两个真实可启动、零 PEP 依赖的 Mock Camera Viewer Distribution 验证：
+
+```text
+derive/publish/export v1 → install v1 → activate v1 → self-test
+derive/publish/export v2 → install v2 → self-test → activate v2
+dispose PEP + make PEP root inaccessible → launch active v2
+explicit rollback → launch active v1
+```
+
+必须注入四个崩溃窗口：版本目录完成前、版本完成后激活前、激活临时文件刷盘后替换前、激活指针可见后
+响应持久化前。恢复结果只能是旧活动版本或新活动版本，不能出现半目录、悬空指针或把失败报告成成功。
+
+### 3.5 PEP6-E：首个真实子产品入口
+
+PEP6-D 通过只说明母产品具备试用底座。首个真实子产品仍需单独批准产品目标、Capability/Extension 边界、
+真实构建工具链、产品运行架构和验收。PEP-6 不选择 2D、相机、DNN 或 3D 中的任何一条产品线。
+
+## 4. 写集与不批准项
+
+```yaml
+write_set:
+  - decisions/DR-PEP-011.md
+  - docs/work-items/WI-PEP6-START-CLOSURE-001.md
+  - docs/work-items/README.md
+  - docs/work-items/uml/pep6/**
+  - docs/pep/README.md
+read_only:
+  - decisions/DR-PEP-001.md
+  - decisions/DR-PEP-005.md
+  - decisions/DR-PEP-006.md
+  - decisions/DR-PEP-007.md
+  - decisions/DR-PEP-008.md
+  - decisions/DR-PEP-009.md
+  - decisions/DR-PEP-010.md
+  - docs/pep/**
+  - pep-dotnet/**
+  - tools/governance/**
+protected:
+  - decisions/DR-PEP-001.md
+  - decisions/DR-PEP-005.md
+  - decisions/DR-PEP-006.md
+  - decisions/DR-PEP-007.md
+  - decisions/DR-PEP-008.md
+  - decisions/DR-PEP-009.md
+  - decisions/DR-PEP-010.md
+  - pep-dotnet/**
+  - contracts/**
+```
+
+后续生产实现必须使用新的 Work Item 和精确写集。本候选不授权 `pep-dotnet/**` 写入。
+
+### 4.1 不批准项
+
+本候选不批准真实签名、证书或密钥；正式 License；C-PLUGIN 或 Standalone Service Payload；商业安装器、
+系统服务注册、驱动安装、开始菜单或文件关联；自动更新、联网更新、静默安装、卸载删除；自包含 Runtime；
+Linux/ARM64；远程 Forge；长期数据库或制品库；正式子产品；以及 Platform Core、Runtime、Studio、五项长期
+契约、身份 Golden、Manifest 投影和 PEP-3 发布原子性的修改。
+
+## 5. 实施波次
+
+| 波次 | 内容 | 前置条件 | 写者边界 |
+|---|---|---|---|
+| PEP6-A | 四组只读公共 API、Schema/向量与 Owner 投影 | DR-PEP-011 批准 | 单一 Contract Editor |
+| PEP6-B | 文件锁失败关闭、稳定 I/O 错误与 Host 健康 | A 合入 | Storage/Application Builder |
+| PEP6-C1 | 不可变版本目录、验证与安装 Operation | A/B 合入 | Deployment Builder |
+| PEP6-C2 | CLI/Workbench 显式 install/activate/rollback | C1 合入；两个前端写集互斥 | Frontend Builders |
+| PEP6-D | 双版本、四崩溃窗口、离线回滚和全回归 | C1/C2 齐备 | Integrator，不改生产语义 |
+
+公共 DTO、Error Registry、Application Schema 与根 solution 由对应波次唯一写者修改。未经批准不得创建生产代码。
+
+## 6. 验收
+
+1. Workbench/CLI 重启后只经 `IForgeApplication` 找回历史派生、发布和 Plan/Release 视图；
+2. 四组查询对同一持久状态返回逐字段一致结果，未知、歧义、损坏与 stale 输入可判定失败；
+3. 永久性 I/O 错误在有界时间内返回 `PEP.STORAGE.IO_FAILURE`，真实锁竞争仍等待取消或锁释放；
+4. 健康查询只读、无秘密、无 lease、无状态推进；同一静态状态结果确定；
+5. v1/v2 版本目录不可变，激活与回滚均以单个原子指针线性化；
+6. 四个崩溃窗口重启后不产生半可见安装或悬空活动版本；
+7. PEP root 离线后，活动 v2 与回滚后的 v1 都能从试用根独立启动；
+8. 任意 payload、Manifest、activation 或安装 Operation 篡改必须失败关闭且保留证据；
+9. 客户侧目录不得含 PEP/Forge/Workbench/CLI、Definition、Plan、Build Record 正文或内部资产；
+10. 根解决方案、全部回归、UML 解析、引用图和路径/reparse 负向验证全部通过。
+
+## 7. 必须运行
+
+```text
+REQUIRED UML 2.0 validation with the official PlantUML parser
+REQUIRED fast-review classification F3
+REQUIRED scoped governance and exact diff audit
+REQUIRED Human Architecture Owner approval bound to the exact candidate commit before production code
+Implementation waves: Release build, affected Conformance, full regression, two-version offline E2E,
+crash injection, tamper/path/reparse tests, reference graph and no-remote-push audit
+```
+
+## 8. 完成证据
+
+- 基线、候选与最终实现的完整 commit SHA；
+- 五张 UML 2.0 图的真实解析结果；
+- 每个公共操作的 Schema 正/负向量、Owner 与错误映射；
+- 锁竞争和永久 I/O 故障的可控探针；
+- 双版本安装树、激活指针和四个崩溃窗口的逐字节证据；
+- PEP root 离线后的 v2 启动与 v1 回滚启动记录；
+- Human Approval、独立 Reviewer 结论或精确角色 Waiver，三者不得混写。
+
+## 9. 停止条件
+
+- 未获精确候选批准就修改公共 API、Error Registry、安装状态或生产代码；
+- 为简化安装而覆盖、合并或递归删除现有目录；
+- 客户侧进程需要连接 PEP、读取 PEP root 或重新 Resolve；
+- 使用超时推断构建/安装进程死亡，或用重试掩盖永久 I/O 故障；
+- 自动发布、自动安装、自动激活、自动回滚或自动清理旧版本；
+- 修改真实签名、License、Plugin、身份 Golden、Manifest 投影或既有发布原子性；
+- 将 Builder 自验证写成独立 Reviewer PASS。
+
+## 10. Done Checklist
+
+- [x] 生产化缺口有可复现来源和 Owner
+- [x] UML 2.0 五图与候选条款一一对应
+- [x] 范围、非范围、波次和验收成文
+- [ ] DR-PEP-011 绑定精确候选并获人类批准
+- [ ] PEP6-A/B/C/D 完成并通过所需审查
+- [ ] 第一真实子产品另立产品决定，不由本卡暗中解锁
+- [ ] 无远程推送

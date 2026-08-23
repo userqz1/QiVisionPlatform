@@ -1,0 +1,29 @@
+@startuml
+' UML 2.0 component diagram
+title PEP-6 pilot-readiness components
+skinparam componentStyle uml2
+left to right direction
+component "PEP Workbench" as WB
+component "F-CLI" as CLI
+component "IForgeApplication\n(read/query + explicit lifecycle commands)" as API
+component "Forge Host Health" as HEALTH
+component "Operation / Publish Query Owners" as QUERY
+component "ProductInstallationManager" as INSTALL
+database "PEP managed stores" as STORES
+folder "Verified export directory" as EXPORT
+folder "Pilot installation root\nimmutable versions + activation.json" as PILOT
+WB --> API
+CLI --> API
+API --> HEALTH
+API --> QUERY
+API --> INSTALL
+HEALTH --> STORES : read only
+QUERY --> STORES : read only
+INSTALL --> EXPORT : verify
+INSTALL --> PILOT : install / activate / rollback
+note bottom of INSTALL
+No publish, resolve, signing,
+automatic update or deletion
+end note
+@enduml
+

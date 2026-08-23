@@ -1,0 +1,18 @@
+@startuml
+' UML 2.0 state machine diagram
+title PEP-6 installed distribution lifecycle
+[*] --> Absent
+Absent --> Installing : explicit install
+Installing --> Verified : bytes complete + manifest verified + self-test pass
+Installing --> Quarantined : failure / crash evidence
+Verified --> Active : atomic activation pointer commit
+Active --> Verified : another version activated
+Verified --> Quarantined : later integrity failure
+Active --> Quarantined : integrity failure\nactivation remains diagnosable
+Quarantined --> [*] : no automatic deletion\nmanual future policy only
+note right of Active
+Exactly one active distribution
+per product in the pilot root.
+end note
+@enduml
+

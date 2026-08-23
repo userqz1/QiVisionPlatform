@@ -1,0 +1,29 @@
+@startuml
+' UML 2.0 sequence diagram
+title PEP-6 explicit upgrade and rollback
+actor Engineer
+participant "Workbench / CLI" as UI
+participant "IForgeApplication" as API
+participant "Installation Manager" as IM
+database "Version Store" as VS
+database "activation.json" as AP
+participant "Installed Product" as PRODUCT
+Engineer -> UI : install v2
+UI -> API : Install(v2 export, idempotency key)
+API -> IM : verify and stage immutable v2
+IM -> VS : write + fsync + reread + atomic rename
+IM -> PRODUCT : offline self-test v2
+PRODUCT --> IM : pass
+IM --> API : v2 verified
+Engineer -> UI : activate v2
+UI -> API : Activate(v2)
+API -> IM : validate installed v2
+IM -> AP : write next generation + fsync + atomic replace
+IM --> API : active=v2
+Engineer -> UI : rollback v1
+UI -> API : Rollback(v1)
+API -> IM : reverify installed v1
+IM -> AP : write next generation + fsync + atomic replace
+IM --> API : active=v1
+@enduml
+

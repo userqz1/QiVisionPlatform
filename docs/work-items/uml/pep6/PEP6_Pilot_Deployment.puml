@@ -1,0 +1,29 @@
+@startuml
+' UML 2.0 deployment diagram
+title PEP-6 offline pilot deployment
+node "Internal engineering machine" as INTERNAL {
+  component "PEP Workbench / CLI" as FRONT
+  component "Forge Host" as FORGE
+  database "PEP roots and release repository" as ROOT
+}
+node "Offline pilot machine" as PILOT {
+  folder "Pilot root" as PR {
+    artifact "immutable v1" as V1
+    artifact "immutable v2" as V2
+    artifact "activation.json" as ACTIVE
+  }
+  component "Active child-product process" as APP
+}
+FRONT --> FORGE
+FORGE --> ROOT
+FORGE --> PR : explicit verified transfer\n(no automatic update)
+ACTIVE --> APP : selects exact installed version
+APP --> V1 : rollback path
+APP --> V2 : current path
+ROOT -[hidden]-> PILOT
+note bottom of PILOT
+Runtime has no connection to PEP or Forge.
+No Definition, Plan, Record body, Catalog or PEP binary is installed.
+end note
+@enduml
+
