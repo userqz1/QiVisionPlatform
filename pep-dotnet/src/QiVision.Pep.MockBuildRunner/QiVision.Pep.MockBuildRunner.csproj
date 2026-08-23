@@ -5,4 +5,21 @@
     <RootNamespace>QiVision.Pep.MockBuildRunner</RootNamespace>
     <AssemblyName>QiVision.Pep.MockBuildRunner</AssemblyName>
   </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\fixtures\QiVision.Pep.MockCameraViewer\QiVision.Pep.MockCameraViewer.csproj" ReferenceOutputAssembly="false" />
+    <EmbeddedResource Include="..\..\fixtures\QiVision.Pep.MockCameraViewer\bin\$(Configuration)\$(TargetFramework)\mock-camera-viewer.exe" LogicalName="fixture.mock-camera-viewer.exe" />
+    <EmbeddedResource Include="..\..\fixtures\QiVision.Pep.MockCameraViewer\bin\$(Configuration)\$(TargetFramework)\mock-camera-viewer.dll" LogicalName="fixture.mock-camera-viewer.dll" />
+    <EmbeddedResource Include="..\..\fixtures\QiVision.Pep.MockCameraViewer\bin\$(Configuration)\$(TargetFramework)\mock-camera-viewer.deps.json" LogicalName="fixture.mock-camera-viewer.deps.json" />
+    <EmbeddedResource Include="..\..\fixtures\QiVision.Pep.MockCameraViewer\bin\$(Configuration)\$(TargetFramework)\mock-camera-viewer.runtimeconfig.json" LogicalName="fixture.mock-camera-viewer.runtimeconfig.json" />
+  </ItemGroup>
+  <Target Name="CopyMockCameraViewerFixture" AfterTargets="Build">
+    <ItemGroup>
+      <_MockCameraViewer Include="..\..\fixtures\QiVision.Pep.MockCameraViewer\bin\$(Configuration)\$(TargetFramework)\mock-camera-viewer.exe" />
+      <_MockCameraViewer Include="..\..\fixtures\QiVision.Pep.MockCameraViewer\bin\$(Configuration)\$(TargetFramework)\mock-camera-viewer.dll" />
+      <_MockCameraViewer Include="..\..\fixtures\QiVision.Pep.MockCameraViewer\bin\$(Configuration)\$(TargetFramework)\mock-camera-viewer.deps.json" />
+      <_MockCameraViewer Include="..\..\fixtures\QiVision.Pep.MockCameraViewer\bin\$(Configuration)\$(TargetFramework)\mock-camera-viewer.runtimeconfig.json" />
+    </ItemGroup>
+    <Error Condition="!Exists('%(_MockCameraViewer.Identity)')" Text="The zero-PEP-dependency Mock Camera Viewer fixture was not built: %(_MockCameraViewer.Identity)" />
+    <Copy SourceFiles="@(_MockCameraViewer)" DestinationFolder="$(OutDir)fixture" />
+  </Target>
 </Project>

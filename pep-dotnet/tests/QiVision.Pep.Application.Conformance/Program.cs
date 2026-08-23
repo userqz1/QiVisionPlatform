@@ -307,6 +307,12 @@ static bool ValidateApplicationVector(ReadOnlySpan<byte> json)
             "lookup_provenance_query" => payload.TryGetProperty("locator", out var locator) &&
                                           locator.ValueKind == JsonValueKind.String &&
                                           locator.GetString()!.Length > 0,
+            "export_distribution_command" => HasExactProperties(payload,
+                "release_key", "expected_candidate_id", "destination_directory"),
+            "distribution_export_result" => HasExactProperties(payload,
+                "release_key", "candidate_id", "distribution_id", "publication_id",
+                "destination_directory", "distribution_manifest_digest", "payload_count") &&
+                IsTaggedSha256(payload, "distribution_manifest_digest"),
             _ => false
         };
     }
@@ -376,6 +382,14 @@ static bool ValidateApplicationVector(ReadOnlySpan<byte> json)
         text.StartsWith("sha256:", StringComparison.Ordinal) &&
         text.Length == "sha256:".Length + 64 &&
         text.Skip("sha256:".Length).All(static character => character is >= '0' and <= '9' or >= 'a' and <= 'f');
+
+    static bool HasExactProperties(JsonElement payload, params string[] expected)
+    {
+        if (payload.ValueKind != JsonValueKind.Object) return false;
+        var names = payload.EnumerateObject().Select(property => property.Name).ToArray();
+        return names.Length == expected.Length && names.Distinct(StringComparer.Ordinal).Count() == names.Length &&
+               names.All(name => expected.Contains(name, StringComparer.Ordinal));
+    }
 }
 
 static T RequireValue<T>(ResponseEnvelope<T> response) =>

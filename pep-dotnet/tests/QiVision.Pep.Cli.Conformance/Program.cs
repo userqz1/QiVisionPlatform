@@ -9,7 +9,7 @@ using QiVision.Pep.Domain.Operations;
 
 var tests = new (string Name, Func<Task> Run)[]
 {
-    ("all_twenty_one_api_operations_are_reachable", AllTwentyOneApiOperationsAreReachable),
+    ("all_twenty_two_api_operations_are_reachable", AllTwentyTwoApiOperationsAreReachable),
     ("resolve_requires_explicit_snapshot_and_never_fetches_current", ResolveRequiresExplicitSnapshotAndNeverFetchesCurrent),
     ("mutations_require_actor_and_idempotency", MutationsRequireActorAndIdempotency),
     ("derive_start_waits_for_a_durable_terminal_operation", DeriveStartWaitsForADurableTerminalOperation),
@@ -38,7 +38,7 @@ foreach (var (name, run) in tests)
 Console.WriteLine($"RESULT {tests.Length - failures.Count}/{tests.Length} PASS");
 return failures.Count == 0 ? 0 : 1;
 
-static async Task AllTwentyOneApiOperationsAreReachable()
+static async Task AllTwentyTwoApiOperationsAreReachable()
 {
     var (application, proxy) = RecordingApplication.Create();
     var cli = new ForgeCli(application);
@@ -71,7 +71,10 @@ static async Task AllTwentyOneApiOperationsAreReachable()
             ["manifest", "preview", "candidate-sha256-" + hex],
             ["publish", "start", "candidate-sha256-" + hex, "release-a", "--actor", "tester", "--idempotency", "publish"],
             ["publish", "status", pubop],
-            ["distribution", "list"]
+            ["distribution", "list"],
+            ["distribution", "export", "release-a", "--candidate", "candidate-sha256-" + hex,
+                "--destination", Path.Combine(Path.GetTempPath(), "pep-cli-export-map"),
+                "--actor", "tester", "--idempotency", "export"]
         ];
 
         foreach (var command in commands)

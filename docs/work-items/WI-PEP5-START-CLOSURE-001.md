@@ -2,7 +2,7 @@
 
 | 项目 | 内容 |
 |---|---|
-| 状态 | **APPROVED；实现波次待启动**；批准见 [DR-PEP-010](../../decisions/DR-PEP-010.md) |
+| 状态 | **APPROVED；实现已完成，最终全量收口进行中**；批准见 [DR-PEP-010](../../decisions/DR-PEP-010.md) |
 | 输入基线 | `main@17ecde6af617114581df6e8ebf6f87da0d89c6ab`；PEP-4 已完成本地实现与回归 |
 | 目的 | 冻结 PEP-5 的最小公共导出面、可启动夹具、实施波次和离线验收；不批准正式子产品 |
 | 审查级别 | `F3`：公共 API、文件系统安全边界、部署与阶段解锁 |
@@ -222,6 +222,6 @@ REQUIRED F3 semantic review or exact Human-approved role waiver before implement
 - [x] 双前端、双测试根和失败关闭验收成文
 - [x] 候选通过 Human-approved role waiver（仅 PEP-5，Builder 自验证不冒充 Reviewer PASS）
 - [x] DR-PEP-010 绑定精确候选 commit 并获 Human Approval
-- [ ] PEP5-A/B1/B2/C1/C2/D 全部实现和验证
+- [x] PEP5-A/B1/B2/C1/C2/D 全部实现和验证
 - [ ] 第一阶段权威文档、状态索引和本地 main 收口
 - [ ] 无远程推送

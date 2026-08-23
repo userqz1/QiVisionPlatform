@@ -359,6 +359,9 @@ public sealed class RecordingForgeApplication(IForgeApplication inner) : IForgeA
 
     public ValueTask<ResponseEnvelope<Page<PublicationBinding>>> ListDistributionsAsync(ListDistributionsQuery query, CancellationToken cancellationToken)
     { Record(nameof(ListDistributionsAsync)); return inner.ListDistributionsAsync(query, cancellationToken); }
+
+    public ValueTask<ResponseEnvelope<DistributionExportResult>> ExportDistributionAsync(CommandEnvelope<ExportDistributionCommand> command, CancellationToken cancellationToken)
+    { Record(nameof(ExportDistributionAsync)); return inner.ExportDistributionAsync(command, cancellationToken); }
 }
 
 /// <summary>Host availability double so gateway Offline behaviour can be exercised directly.</summary>

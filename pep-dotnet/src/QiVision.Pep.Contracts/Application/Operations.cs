@@ -8,7 +8,8 @@ namespace QiVision.Pep.Contracts.Application;
 public enum OperationKind
 {
     Derivation,
-    Publish
+    Publish,
+    Export
 }
 
 public sealed record OperationEvent(

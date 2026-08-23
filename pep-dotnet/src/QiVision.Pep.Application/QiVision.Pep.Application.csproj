@@ -9,6 +9,7 @@
     <ProjectReference Include="..\QiVision.Pep.Conformance\QiVision.Pep.Conformance.csproj" />
     <ProjectReference Include="..\QiVision.Pep.Contracts\QiVision.Pep.Contracts.csproj" />
     <ProjectReference Include="..\QiVision.Pep.Domain\QiVision.Pep.Domain.csproj" />
+    <ProjectReference Include="..\QiVision.Pep.Deployment\QiVision.Pep.Deployment.csproj" />
     <ProjectReference Include="..\QiVision.Pep.Materializer\QiVision.Pep.Materializer.csproj" />
     <ProjectReference Include="..\QiVision.Pep.MockBuildExecutor\QiVision.Pep.MockBuildExecutor.csproj" />
     <ProjectReference Include="..\QiVision.Pep.Package\QiVision.Pep.Package.csproj" />

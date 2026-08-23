@@ -1,0 +1,9 @@
+{
+  "schema": "pep.application/v0.1",
+  "message_type": "export_distribution_command",
+  "payload": {
+    "release_key": "mock-camera-viewer/stable",
+    "expected_candidate_id": "candidate-sha256-0000000000000000000000000000000000000000000000000000000000000000",
+    "destination_directory": "C:\\QiVisionExports\\mock-camera-viewer"
+  }
+}

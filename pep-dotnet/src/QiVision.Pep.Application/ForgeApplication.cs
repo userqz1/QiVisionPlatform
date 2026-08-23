@@ -1,9 +1,12 @@
 using System.Text;
+using System.Text.Json;
 using System.Text.Json.Serialization;
 using QiVision.Pep.Catalog;
 using QiVision.Pep.Contracts.Application;
 using QiVision.Pep.Contracts.Errors;
 using QiVision.Pep.Contracts.Ports;
+using QiVision.Pep.Contracts.Serialization;
+using QiVision.Pep.Deployment;
 using QiVision.Pep.Domain.Canonicalization;
 using QiVision.Pep.Domain.Identity;
 using QiVision.Pep.Package;
@@ -33,6 +36,8 @@ public sealed class ForgeApplication : IForgeApplication
     private readonly CandidatePublisher _publisher;
     private readonly IPublishOperationStore _publishOperations;
     private readonly IReleaseRepository _releases;
+    private readonly IIdempotencyStore _idempotency;
+    private readonly IDistributionExporter _distributionExporter;
 
     public ForgeApplication(
         IDefinitionRepository definitions,
@@ -47,7 +52,9 @@ public sealed class ForgeApplication : IForgeApplication
         ICandidateStore candidates,
         CandidatePublisher publisher,
         IPublishOperationStore publishOperations,
-        IReleaseRepository releases)
+        IReleaseRepository releases,
+        IIdempotencyStore idempotency,
+        IDistributionExporter distributionExporter)
     {
         _definitions = definitions ?? throw new ArgumentNullException(nameof(definitions));
         _assets = assets ?? throw new ArgumentNullException(nameof(assets));
@@ -62,6 +69,8 @@ public sealed class ForgeApplication : IForgeApplication
         _publisher = publisher ?? throw new ArgumentNullException(nameof(publisher));
         _publishOperations = publishOperations ?? throw new ArgumentNullException(nameof(publishOperations));
         _releases = releases ?? throw new ArgumentNullException(nameof(releases));
+        _idempotency = idempotency ?? throw new ArgumentNullException(nameof(idempotency));
+        _distributionExporter = distributionExporter ?? throw new ArgumentNullException(nameof(distributionExporter));
     }
 
     public ValueTask<ResponseEnvelope<Page<DefinitionSummary>>> ListDefinitionsAsync(
@@ -337,6 +346,162 @@ public sealed class ForgeApplication : IForgeApplication
         CancellationToken cancellationToken) =>
         GuardAsync(async () => ResponseEnvelope<Page<PublicationBinding>>.Completed(
             await _releases.ListAsync(query.Filter, query.Cursor, cancellationToken).ConfigureAwait(false)));
+
+    public ValueTask<ResponseEnvelope<DistributionExportResult>> ExportDistributionAsync(
+        CommandEnvelope<ExportDistributionCommand> command,
+        CancellationToken cancellationToken) =>
+        GuardAsync(() => ExportDistributionCoreAsync(command, cancellationToken));
+
+    private async ValueTask<ResponseEnvelope<DistributionExportResult>> ExportDistributionCoreAsync(
+        CommandEnvelope<ExportDistributionCommand> command,
+        CancellationToken cancellationToken)
+    {
+        RequireCommand(command);
+        if (string.IsNullOrWhiteSpace(command.IdempotencyKey))
+        {
+            return ResponseEnvelope<DistributionExportResult>.Rejected(SchemaInvalid(
+                "export_idempotency_required",
+                "Distribution export requires an explicit idempotency key."));
+        }
+        if (string.IsNullOrWhiteSpace(command.Command.ReleaseKey) ||
+            string.IsNullOrWhiteSpace(command.Command.DestinationDirectory))
+        {
+            return ResponseEnvelope<DistributionExportResult>.Rejected(SchemaInvalid(
+                "export_command_incomplete",
+                "Distribution export requires release_key, expected_candidate_id, and destination_directory."));
+        }
+
+        var requestDigest = ComputeExportRequestDigest(command.Command);
+        var operationIdentity = "export-" + Sha256Digest.Compute(
+            Encoding.UTF8.GetBytes(command.IdempotencyKey + "\n" + requestDigest)).Hex;
+        var begin = await _idempotency.BeginAsync(
+            new IdempotencyEntry(
+                OperationKind.Export,
+                command.IdempotencyKey,
+                requestDigest,
+                IdempotencyState.Pending,
+                operationIdentity,
+                null),
+            cancellationToken).ConfigureAwait(false);
+        if (begin.Status == IdempotencyBeginStatus.Conflict)
+        {
+            return ResponseEnvelope<DistributionExportResult>.Rejected(new PepError(
+                "PEP.IDEMPOTENCY.CONFLICT",
+                PepErrorCategory.Conflict,
+                "PEP5-APP",
+                "export_idempotency_conflict",
+                "The idempotency key is already bound to a different Distribution export request.",
+                PepRetryability.Never,
+                []));
+        }
+        if (begin.Entry.State == IdempotencyState.Completed)
+        {
+            return ReadCompletedExportResponse(begin.Entry.FinalResponseJson);
+        }
+
+        ResponseEnvelope<DistributionExportResult> response;
+        try
+        {
+            var binding = await _releases.ReadBindingAsync(
+                command.Command.ReleaseKey,
+                cancellationToken).ConfigureAwait(false);
+            if (binding is null)
+            {
+                response = ResponseEnvelope<DistributionExportResult>.Rejected(
+                    NotFound("Published Release binding", command.Command.ReleaseKey));
+            }
+            else if (binding.CandidateId != command.Command.ExpectedCandidateId)
+            {
+                response = ResponseEnvelope<DistributionExportResult>.Rejected(Integrity(
+                    "export_binding_candidate_mismatch",
+                    "The public Release binding does not match expected_candidate_id."));
+            }
+            else
+            {
+                var candidate = await _candidates.ReadSealedContentAsync(
+                    binding.CandidateId,
+                    cancellationToken).ConfigureAwait(false);
+                if (candidate.Outcome == CandidateContentReadOutcome.NotFound)
+                {
+                    response = ResponseEnvelope<DistributionExportResult>.Rejected(
+                        NotFound("Candidate", binding.CandidateId.Value));
+                }
+                else if (candidate.Outcome != CandidateContentReadOutcome.Available || candidate.Content is null)
+                {
+                    response = ResponseEnvelope<DistributionExportResult>.Rejected(Integrity(
+                        "export_candidate_unavailable",
+                        "The public binding does not resolve to readable sealed Candidate bytes."));
+                }
+                else
+                {
+                    var result = await _distributionExporter.ExportAsync(
+                        new DistributionExportRequest(
+                            binding,
+                            candidate.Content,
+                            command.Command.DestinationDirectory),
+                        cancellationToken).ConfigureAwait(false);
+                    response = ResponseEnvelope<DistributionExportResult>.Completed(result);
+                }
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception exception)
+        {
+            response = ResponseEnvelope<DistributionExportResult>.Rejected(MapException(exception));
+        }
+
+        var canonicalResponse = CanonicalJson.Serialize(response, PepContractJson.Options);
+        if (!await _idempotency.CompleteAsync(
+                OperationKind.Export,
+                command.IdempotencyKey,
+                requestDigest,
+                Encoding.UTF8.GetString(canonicalResponse),
+                cancellationToken).ConfigureAwait(false))
+        {
+            throw new InvalidDataException("Distribution export could not close its idempotency entry.");
+        }
+        return response;
+    }
+
+    private static string ComputeExportRequestDigest(ExportDistributionCommand command) =>
+        Sha256Digest.Compute(CanonicalJson.Serialize(
+            new ExportRequestProjection(
+                command.ReleaseKey,
+                command.ExpectedCandidateId.Value,
+                command.DestinationDirectory),
+            PepContractJson.Options)).Tagged;
+
+    private static ResponseEnvelope<DistributionExportResult> ReadCompletedExportResponse(string? json)
+    {
+        if (string.IsNullOrWhiteSpace(json))
+        {
+            throw new InvalidDataException("Completed Distribution export idempotency entry has no response.");
+        }
+        var bytes = Encoding.UTF8.GetBytes(json);
+        var canonical = CanonicalJson.Canonicalize(bytes);
+        if (!canonical.AsSpan().SequenceEqual(bytes))
+        {
+            throw new InvalidDataException("Completed Distribution export response is not canonical JSON.");
+        }
+        var response = JsonSerializer.Deserialize<ResponseEnvelope<DistributionExportResult>>(
+            canonical,
+            PepContractJson.Options)
+            ?? throw new InvalidDataException("Completed Distribution export response is empty.");
+        var valid = response.Disposition switch
+        {
+            ResponseDisposition.Completed => response.Value is not null && response.Error is null,
+            ResponseDisposition.Rejected => response.Value is null && response.Error is not null,
+            _ => false
+        };
+        if (!valid)
+        {
+            throw new InvalidDataException("Completed Distribution export response has an invalid disposition/payload combination.");
+        }
+        return response;
+    }
 
     private async ValueTask<ResponseEnvelope<ProvenanceLookupResult>> LookupProvenanceCoreAsync(
         LookupProvenanceQuery query,
@@ -662,6 +827,7 @@ public sealed class ForgeApplication : IForgeApplication
             PipelineException pipeline => (MapPipelineCode(pipeline.Code), pipeline.Code),
             PublishException publish => (MapPublishCode(publish.Code), publish.Code),
             PackageException package => (MapPackageCode(package.Code), package.Code),
+            DistributionExportException export => (MapExportCode(export.Code), export.Code),
             ProvenanceException provenance => ("PEP.INTEGRITY.DIGEST_MISMATCH", "provenance_" + provenance.Failure.ToString().ToLowerInvariant()),
             ArgumentException => ("PEP.SCHEMA.INVALID", "application_invalid_argument"),
             InvalidDataException => ("PEP.INTEGRITY.DIGEST_MISMATCH", "application_integrity_failure"),
@@ -712,6 +878,15 @@ public sealed class ForgeApplication : IForgeApplication
         _ => "PEP.INTEGRITY.DIGEST_MISMATCH"
     };
 
+    private static string MapExportCode(string code) => code switch
+    {
+        DistributionExportErrorCodes.InvalidRequest => "PEP.SCHEMA.INVALID",
+        DistributionExportErrorCodes.DestinationConflict => "PEP.EXPORT.DESTINATION_CONFLICT",
+        DistributionExportErrorCodes.IntegrityFailure => "PEP.INTEGRITY.DIGEST_MISMATCH",
+        DistributionExportErrorCodes.IoFailure => "PEP.EXPORT.IO_FAILURE",
+        _ => "PEP.OPERATION.INVALID_TRANSITION"
+    };
+
     private static (PepErrorCategory Category, string Owner, PepRetryability Retryability) ErrorMetadata(string code) => code switch
     {
         "PEP.DEFINITION.NOT_FOUND" => (PepErrorCategory.NotFound, "F-CATALOG", PepRetryability.AfterExternalChange),
@@ -726,6 +901,8 @@ public sealed class ForgeApplication : IForgeApplication
         "PEP.RESOLVER.UNSATISFIABLE" => (PepErrorCategory.Conflict, "F-RESOLVER", PepRetryability.AfterExternalChange),
         "PEP.RESOLVER.INPUT_INTEGRITY" => (PepErrorCategory.Integrity, "F-RESOLVER", PepRetryability.AfterExternalChange),
         "PEP.PUBLICATION.RELEASE_KEY_CONFLICT" => (PepErrorCategory.Publication, "F-PUBLISH", PepRetryability.Never),
+        "PEP.EXPORT.DESTINATION_CONFLICT" => (PepErrorCategory.Conflict, "PEP5-EXPORT", PepRetryability.Never),
+        "PEP.EXPORT.IO_FAILURE" => (PepErrorCategory.Execution, "PEP5-EXPORT", PepRetryability.AfterExternalChange),
         "PEP.DERIVATION.STAGE_FAILED" or "PEP.OPERATION.PROCESS_LOST" => (PepErrorCategory.Execution, "F-PIPELINE", PepRetryability.NewOperation),
         "PEP.OPERATION.INVALID_TRANSITION" => (PepErrorCategory.Internal, "F-PIPELINE/F-PUBLISH", PepRetryability.Never),
         "PEP.SCHEMA.INVALID" => (PepErrorCategory.Validation, "F-MODEL", PepRetryability.Never),
@@ -772,6 +949,11 @@ public sealed class ForgeApplication : IForgeApplication
         [property: JsonPropertyName("id")] string Id,
         [property: JsonPropertyName("version")] string Version,
         [property: JsonPropertyName("digest")] string Digest);
+
+    private sealed record ExportRequestProjection(
+        [property: JsonPropertyName("release_key")] string ReleaseKey,
+        [property: JsonPropertyName("expected_candidate_id")] string ExpectedCandidateId,
+        [property: JsonPropertyName("destination_directory")] string DestinationDirectory);
 }
 
 public static class ApplicationErrorCodes

@@ -27,9 +27,21 @@ public sealed record PreviewManifestQuery(CandidateId CandidateId);
 public sealed record PublishCandidateCommand(CandidateId CandidateId, string ReleaseKey);
 public sealed record GetPublishOperationQuery(PublishOperationId OperationId);
 public sealed record ListDistributionsQuery(string? Filter, string? Cursor);
+public sealed record ExportDistributionCommand(
+    string ReleaseKey,
+    CandidateId ExpectedCandidateId,
+    string DestinationDirectory);
 
 public sealed record DerivationAccepted(OperationId OperationId, BuildRecordId BuildRecordId);
 public sealed record PublishAccepted(PublishOperationId OperationId, PublicationId PublicationId);
+public sealed record DistributionExportResult(
+    string ReleaseKey,
+    CandidateId CandidateId,
+    DistributionId DistributionId,
+    PublicationId PublicationId,
+    string DestinationDirectory,
+    Sha256Digest DistributionManifestDigest,
+    int PayloadCount);
 
 /// <summary>
 /// Closed severity vocabulary for Validation Findings (DR-PEP-009). Consumers must never infer
@@ -94,4 +106,5 @@ public interface IForgeApplication
     ValueTask<ResponseEnvelope<PublishAccepted>> PublishCandidateAsync(CommandEnvelope<PublishCandidateCommand> command, CancellationToken cancellationToken);
     ValueTask<ResponseEnvelope<PublishOperationSnapshot>> GetPublishOperationAsync(GetPublishOperationQuery query, CancellationToken cancellationToken);
     ValueTask<ResponseEnvelope<Page<PublicationBinding>>> ListDistributionsAsync(ListDistributionsQuery query, CancellationToken cancellationToken);
+    ValueTask<ResponseEnvelope<DistributionExportResult>> ExportDistributionAsync(CommandEnvelope<ExportDistributionCommand> command, CancellationToken cancellationToken);
 }

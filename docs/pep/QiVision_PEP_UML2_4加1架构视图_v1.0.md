@@ -139,7 +139,7 @@ package "Presentation" {
 }
 
 package "Application" {
-  interface "IForgeApplication\n21 operations" as API
+  interface "IForgeApplication\n22 operations" as API
   component "Forge Host\ncomposition root + lifecycle" as HOST
 }
 
