@@ -1,0 +1,52 @@
+' UML 2.0 component diagram
+@startuml PEP5_Component_Diagram
+title PEP-5 组件图 — 显式 Distribution 导出
+skinparam componentStyle uml2
+skinparam shadowing false
+
+package "PEP Front Ends" {
+  component "F-CLI" as CLI
+  component "PEP Workbench" as Workbench
+}
+
+package "PEP Application" {
+  interface "IForgeApplication" as ForgeApi
+  component "ForgeApplication" as Application
+  interface "IDistributionExporter" as ExportPort
+}
+
+package "Approved PEP-3 Services" {
+  interface "IReleaseRepository" as ReleaseRepository
+  interface "ICandidateStore" as CandidateStore
+  component "PackagedDistributionCodec" as PackageVerifier
+}
+
+package "PEP-5 Deployment Infrastructure" {
+  component "Verified Distribution Exporter" as Exporter
+  artifact "Installation Directory" as InstallDirectory
+}
+
+component "Mock Distribution Fixture\n(no PEP dependency)" as MockFixture
+
+CLI ..> ForgeApi : uses
+Workbench ..> ForgeApi : uses
+Application -- ForgeApi : provides
+Application ..> ReleaseRepository : reads exact public binding
+Application ..> CandidateStore : reads sealed candidate
+Application ..> ExportPort : invokes
+Exporter -- ExportPort : provides
+Exporter ..> PackageVerifier : verifies frozen identity chain
+Exporter --> InstallDirectory : atomic materialization
+InstallDirectory *-- MockFixture : contains
+
+note right of MockFixture
+  Runs after ForgeHost is disposed
+  and the PEP root is unavailable.
+end note
+
+note bottom of Exporter
+  Does not publish, repackage, resign,
+  overwrite, merge, or recursively delete
+  an unrelated directory.
+end note
+@enduml

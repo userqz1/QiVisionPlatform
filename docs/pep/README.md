@@ -7,7 +7,7 @@
 | 状态 | **APPROVED**；由 [DR-PEP-001](../../decisions/DR-PEP-001.md) 批准，规范性语义快照为 `9987503473553976175a058e436a2b2b71c9d1d0` |
 | 基线 | `main@097c53b`；输入资料 `claude/docs-product-platform-001@fd9dbb6`（冻结，只读，不合并） |
 | 权威地位 | 本目录为最高产品/架构文档层；Platform Core 及长期契约按各自领域继续权威 |
-| 实现进度 | PEP-0～PEP-4 已完成本地实现与回归；PEP-4 根解决方案 Release 0 警告/0 错误、19 套 PEP 程序 `225/225 PASS`；角色合并例外见 [PEP4-D](../work-items/WI-PEP4-INTEGRATION-001.md)；PEP-5 未授权 |
+| 实现进度 | PEP-0～PEP-4 已完成本地实现与回归；PEP-4 根解决方案 Release 0 警告/0 错误、19 套 PEP 程序 `225/225 PASS`；PEP-5 开工边界已由 [DR-PEP-010](../../decisions/DR-PEP-010.md) 批准，实现波次待启动 |
 
 ## 阅读顺序
 

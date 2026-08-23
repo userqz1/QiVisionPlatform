@@ -1,0 +1,46 @@
+' UML 2.0 sequence diagram
+@startuml PEP5_Export_Sequence
+title PEP-5 导出时序图 — 成功与失败关闭
+hide footbox
+skinparam shadowing false
+
+actor "Operator" as Operator
+participant "CLI or Workbench" as FrontEnd
+participant "IForgeApplication" as Api
+database "Idempotency Store" as Idempotency
+database "Release Repository" as Releases
+database "Candidate Store" as Candidates
+participant "Verified Distribution Exporter" as Exporter
+participant "PackagedDistributionCodec" as Codec
+collections "Sibling Temporary Directory" as Temp
+collections "Installation Directory" as Install
+
+Operator -> FrontEnd : explicit Export(release, candidate, destination)
+FrontEnd -> Api : ExportDistributionAsync(command envelope)
+Api -> Idempotency : begin(operation kind, key, request digest)
+
+alt same key with different request digest
+  Idempotency --> Api : conflict
+  Api --> FrontEnd : rejected / stable error
+else first request or exact replay
+  Api -> Releases : ReadBinding(release_key)
+  Releases --> Api : exact binding or not found
+  Api -> Candidates : ReadSealedContent(candidate_id)
+  Candidates --> Api : sealed bytes or fail-closed outcome
+  Api -> Exporter : Export(binding, sealed candidate, destination)
+  Exporter -> Codec : ReadVerified(candidate bytes)
+  Codec --> Exporter : verified manifests + payload bytes
+  Exporter -> Temp : create sibling temp; write + fsync
+  Exporter -> Temp : reread and verify all bytes
+  Exporter -> Install : atomic directory rename
+  Exporter --> Api : DistributionExportResult
+  Api -> Idempotency : complete with canonical response
+  Api --> FrontEnd : completed(result)
+end
+
+note over Exporter,Install
+  Existing destination is accepted only when every file
+  verifies as the same Candidate and Distribution.
+  Otherwise export stops without overwrite or merge.
+end note
+@enduml
