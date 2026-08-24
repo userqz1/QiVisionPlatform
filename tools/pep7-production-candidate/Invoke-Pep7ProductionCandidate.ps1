@@ -33,7 +33,12 @@ if ($LASTEXITCODE -ne 0 -or $status.Count -ne 0) { throw 'Formal PEP7-D acceptan
 $output = Join-Path $repositoryRoot 'out\pep7-d'
 Clear-VerifiedOutput $output $repositoryRoot
 $sourceZip = Join-Path $output ("source-$head.zip")
-$sourceRoot = Join-Path $output 'source'
+$temporaryBase = [IO.Path]::GetFullPath($env:TEMP)
+$sourceRoot = [IO.Path]::GetFullPath((Join-Path $temporaryBase ("qv-p7d-" + $head.Substring(0, 8))))
+if (-not $sourceRoot.StartsWith($temporaryBase + [IO.Path]::DirectorySeparatorChar, [StringComparison]::OrdinalIgnoreCase)) {
+    throw 'The short isolated source root escaped the operating-system temporary directory.'
+}
+if (Test-Path -LiteralPath $sourceRoot) { Remove-Item -LiteralPath $sourceRoot -Recurse -Force }
 $evidenceRoot = Join-Path $output 'evidence-pack'
 $logRoot = Join-Path $evidenceRoot 'logs'
 New-Item -ItemType Directory -Force -Path $sourceRoot,$evidenceRoot,$logRoot | Out-Null
@@ -145,4 +150,20 @@ finally {
     Remove-Item Env:QIVISION_PEP7_EVIDENCE_ROOT -ErrorAction SilentlyContinue
 }
 
-Write-Host "PEP7_D_PRODUCTION_CANDIDATE_PASS commit=$head evidence=$(Join-Path $evidenceRoot 'evidence-pack.json')"
+$manifestPath = Join-Path $evidenceRoot 'evidence-pack.json'
+$closedManifest = Get-Content -LiteralPath $manifestPath -Raw -Encoding utf8 | ConvertFrom-Json
+$closedManifest.files = @(
+    Get-ChildItem -LiteralPath $evidenceRoot -Recurse -File |
+        Where-Object Name -NE 'evidence-pack.json' |
+        ForEach-Object {
+            [ordered]@{
+                path=$_.FullName.Substring($evidenceRoot.Length).TrimStart('\').Replace('\','/')
+                size=$_.Length
+                sha256=Get-Sha256 $_.FullName
+            }
+        } | Sort-Object path
+)
+$closedManifest | ConvertTo-Json -Depth 12 | Set-Content -LiteralPath $manifestPath -Encoding utf8NoBOM
+if (Test-Path -LiteralPath $sourceRoot) { Remove-Item -LiteralPath $sourceRoot -Recurse -Force }
+
+Write-Host "PEP7_D_PRODUCTION_CANDIDATE_PASS commit=$head evidence=$manifestPath"
