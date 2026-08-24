@@ -2,11 +2,11 @@
 
 | 项目 | 内容 |
 |---|---|
-| 状态 | **APPROVED BY DR-PEP-013 · PEP7-A CONTRACT EDITOR AUTHORIZED** |
+| 状态 | **PEP-7 IMPLEMENTED · BUILDER SELF-VERIFIED** |
 | 输入基线 | `main@4e89618e63893a5816d01cc2f6d8f46b1c5b9f68`；内部 Pilot 双包、package-only 验收与 `269/269` 全回归已闭合 |
 | 目的 | 把 PEP 从“Mock 内部试用就绪”推进到 Windows x64、离线可验证、可安装的生产工程候选；不开始 Camera Viewer 或其他正式子产品 |
 | 审查级别 | `F3-Security`：公共机器契约、密钥边界、构建隔离、供应链来源、安装信任和故障恢复 |
-| 审批卫生 | [DR-PEP-013](../../decisions/DR-PEP-013.md) 已批准精确候选 `cb1db31fc87fcae998df5302aed867cb46874270`；当前只解锁 PEP7-A 单一 Contract Editor，B1/B2/C0 及以后仍锁定 |
+| 审批卫生 | [DR-PEP-013](../../decisions/DR-PEP-013.md) 批准范围；[DR-PEP-014](../../decisions/DR-PEP-014.md) 授权 A～D 的 Builder/Integrator 自验证。PEP7-D 验收输入为 `c7ff017e3000dfa56948691059dc701f49dd1b55`，证据不得称为独立 Reviewer PASS |
 
 ## 1. 为什么 PEP-7 是下一步
 
@@ -125,8 +125,8 @@ PEP7-C0 必须用同一内容比较 MSIX 与 MSI/WiX（或经批准的第三候�
 | PEP7-C1 | self-contained 双包、选定安装器、Authenticode 接线 | B1 + C0 决定 | 干净环境安装/升级/修复/卸载与签名验证 |
 | PEP7-D | 全纵向生产候选验收 | B1/B2/C1 齐备 | §3.4 全部通过、全回归、Evidence Pack |
 
-批准 DR-PEP-013 只解锁 PEP7-A；B1/B2/C0 必须等 A 的精确实现通过语义复审或人类批准的角色 Waiver。
-C1 必须等待 C0 选择记录；D 不得引入新生产语义。
+DR-PEP-013 最初只解锁 PEP7-A；随后 DR-PEP-014 以精确角色 Waiver 解锁 A～D 的 Builder/Integrator 自验证。
+实施仍遵守原顺序：C1 等待 C0 选择记录，D 等待 B1/B2/C1 齐备且不得引入新生产语义。
 
 ## 5. 写集与保护面
 
@@ -189,6 +189,6 @@ Signer 自报 trusted；目标机隐式信任新 root；降级、过期、撤销
 - [x] 成熟机制与“不宣称兼容”边界成文
 - [x] 用例、静态、组件、时序、状态、部署六类 UML 2.0 视图齐备
 - [x] 波次、保护面、Conformance 和停止条件成文
-- [ ] DR-PEP-013 绑定精确候选并获 Human Approval
-- [ ] PEP7-A～D 完成
+- [x] DR-PEP-013 绑定精确候选并获 Human Approval
+- [x] PEP7-A～D 完成；PEP7-D 输入 `c7ff017e3000dfa56948691059dc701f49dd1b55`，25 个程序 `287/287 PASS`
 - [x] 未修改生产代码、未推送远程

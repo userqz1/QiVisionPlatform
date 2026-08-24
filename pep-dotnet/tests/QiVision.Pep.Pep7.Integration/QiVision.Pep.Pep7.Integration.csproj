@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RootNamespace>QiVision.Pep.Pep7.Integration</RootNamespace>
+    <AssemblyName>QiVision.Pep.Pep7.Integration</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/QiVision.Pep.Application/QiVision.Pep.Application.csproj" />
+    <ProjectReference Include="../../src/QiVision.Pep.ControlledBuild/QiVision.Pep.ControlledBuild.csproj" />
+    <ProjectReference Include="../../src/QiVision.Pep.Deployment/QiVision.Pep.Deployment.csproj" />
+    <ProjectReference Include="../../src/QiVision.Pep.Storage/QiVision.Pep.Storage.csproj" />
+    <ProjectReference Include="../../../product-dotnet/lifecycle/src/QiVision.ProductLifecycle.Core/QiVision.ProductLifecycle.Core.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="../../reference-products/QiVision.ReferenceProduct/Program.cs" Link="reference-product/Program.cs" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../reference-products/QiVision.ReferenceProduct/QiVision.ReferenceProduct.csproj" Link="reference-product/QiVision.ReferenceProduct.csproj" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../contracts/product-definition/v0.1/vectors/valid/minimal.json" Link="fixtures/product-definition.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>
