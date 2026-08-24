@@ -1,0 +1,10 @@
+{
+  "schema": "pep.development-run-config/v1",
+  "config_id": "camera-viewer.team-default",
+  "scope": "team",
+  "launch_id": "camera-viewer.default",
+  "kit": { "kit_id": "qivision.windows-msvc", "version": "1.0.0" },
+  "launch_mode": "launch_owned",
+  "restart_policy": "always",
+  "slot_bindings": {}
+}

@@ -1,0 +1,15 @@
+{
+  "schema": "pep.engineering-kit/v1",
+  "kit_id": "qivision.windows-msvc",
+  "version": "1.0.0",
+  "target": "windows-x64",
+  "build": null,
+  "run": {
+    "device_id": "local-windows",
+    "runtime_capabilities": ["runtime.camera.v1"],
+    "supervision_profiles": ["windows-inherited-duplex/v1"],
+    "environment_policy": { "inherit": "all", "allowed_slots": {} },
+    "resource_profiles": ["desktop.default"]
+  },
+  "debug": null
+}

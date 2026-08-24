@@ -1,0 +1,21 @@
+{
+  "schema": "pep.engineering-kit/v1",
+  "kit_id": "qivision.windows-msvc",
+  "version": "1.0.0",
+  "target": "windows-x64",
+  "build": { "toolchains": [{ "id": "dotnet-sdk", "version": "10.0.0", "source": "microsoft-official" }] },
+  "run": {
+    "device_id": "local-windows",
+    "runtime_capabilities": ["runtime.camera.v1", "runtime.preview.v1"],
+    "supervision_profiles": ["windows-inherited-duplex/v1"],
+    "environment_policy": {
+      "inherit": "none",
+      "allowed_slots": {
+        "camera.serial": { "sensitivity": "non_secret", "allowed_value_kind": "literal" },
+        "camera.credential": { "sensitivity": "secret", "allowed_value_kind": "secret_reference" }
+      }
+    },
+    "resource_profiles": ["desktop.default"]
+  },
+  "debug": null
+}

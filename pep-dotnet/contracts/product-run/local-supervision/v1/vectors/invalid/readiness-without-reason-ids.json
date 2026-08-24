@@ -1,0 +1,9 @@
+{
+  "schema": "pep.local-supervision/v1",
+  "type": "readiness",
+  "session_id": "run-11111111-1111-4111-8111-111111111111",
+  "generation": 1,
+  "sequence": 3,
+  "occurred_utc": "2026-08-24T12:00:03Z",
+  "payload": { "state": "accepting" }
+}

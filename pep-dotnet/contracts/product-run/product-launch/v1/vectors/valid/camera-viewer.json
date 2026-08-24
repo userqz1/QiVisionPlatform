@@ -1,0 +1,10 @@
+{
+  "schema": "qivision.product-launch/v1",
+  "launch_id": "camera-viewer.default",
+  "product_id": "qivision.camera-viewer",
+  "product_version": "0.1.0",
+  "target": "windows-x64",
+  "entrypoint": { "relative_path": "app/QiVision.CameraViewer.exe", "fixed_arguments": ["--product-mode"] },
+  "supervision": { "protocols": ["pep.local-supervision/v1"], "bootstrap_profile": "windows-inherited-duplex/v1" },
+  "required_runtime_capabilities": ["runtime.camera.v1", "runtime.preview.v1"]
+}
