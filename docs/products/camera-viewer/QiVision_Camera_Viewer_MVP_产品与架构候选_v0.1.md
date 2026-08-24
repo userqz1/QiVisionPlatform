@@ -129,9 +129,10 @@ start/stop/cancel/status、事件/游标、日志/诊断和 Preview Descriptor�
 
 ### 4.3 开发运行与产品内部监督
 
-PEP 本地运行先生成 `Resolved Run Plan`，只启动并监督 `CameraViewer.App`。App 内部的 Product Supervisor 再按
+PEP 本地运行先生成 `Resolved Run Plan`，只单独寻址和监督 `CameraViewer.App`。App 内部的 Product Supervisor 再按
 固定产品配置启动 Runtime Host，并在 Runtime 进入 Platform Protocol readiness 后才允许连接设备。两层监督
-使用不同 Session ID、不同协议和不同 Owner；PEP Session 不得直接收养 Runtime PID。
+使用不同 Session ID、不同协议和不同 Owner；PEP Session 不得直接收养 Runtime PID。PEP 最终强制清理可以关闭
+自己创建的整个 OS Job/进程树，这是根 Session 的整体收口，不等于 PEP 获得 Runtime 的逐进程管理权。
 
 ```plantuml
 @startuml

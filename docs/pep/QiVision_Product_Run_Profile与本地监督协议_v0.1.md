@@ -40,7 +40,9 @@ config/qivision-product-launch.json
 ```json
 {
   "schema": "qivision.product-launch/v1",
+  "launch_id": "camera-viewer.desktop",
   "product_id": "qivision.camera-viewer",
+  "product_version": "0.1.0",
   "target": "windows-x64",
   "entrypoint": {
     "relative_path": "bin/qivision-camera-viewer.exe",
@@ -56,17 +58,21 @@ config/qivision-product-launch.json
 
 约束：
 
-1. 入口必须是 Manifest 中的规范相对路径和允许的 executable Payload；不得引用宿主绝对路径；
-2. 固定参数是产品事实；Development Run Configuration 不得替换入口、加入任意参数或调用 shell；
-3. Descriptor 不得含开发机路径、用户设置、密钥、调试器、端口、临时目录、自动安装或提权动作；
-4. Descriptor 可被 Product Lifecycle Kit/OS 启动器在 PEP 离线时消费；产品不得依赖 PEP 在线；
-5. Mock 签名不等于受信任签名；使用 Mock Signer 的 Distribution 只允许内部开发模式。
+1. 一个 Distribution 必须恰有一个路径为 `config/qivision-product-launch.json`、类型为
+   `product-launch-descriptor`、媒体类型为 `application/vnd.qivision.product-launch+json` 的 Descriptor；
+2. Descriptor 的 product ID/version/target 必须与 Distribution Manifest 一致；不得内嵌 Candidate/Distribution ID，
+   避免形成身份计算循环；
+3. 入口必须是 Manifest 中的规范相对路径和允许的 executable Payload；不得引用宿主绝对路径；
+4. 固定参数是产品事实；Development Run Configuration 不得替换入口、加入任意参数或调用 shell；
+5. Descriptor 不得含开发机路径、用户设置、密钥、调试器、端口、临时目录、自动安装或提权动作；
+6. Descriptor 可被 Product Lifecycle Kit/OS 启动器在 PEP 离线时消费；产品不得依赖 PEP 在线；
+7. Mock 签名不等于受信任签名；使用 Mock Signer 的 Distribution 只允许内部开发模式。
 
 ## 3. Engineering Kit 与配置作用域
 
 `pep.engineering-kit/v1` 借鉴 Kit 思路，但使用 QiVision 自己的机器模型。它至少拥有：
 
-- `kit_id/version/snapshot_digest`；
+- `kit_id/version` 及由规范内容计算的 `kit_snapshot_digest`；摘要值不进入自身摘要投影；
 - target OS/architecture 与运行设备身份；
 - build facet：编译器/SDK/Qt/.NET/CMake 等精确版本与来源（不适用项显式为 absent）；
 - run facet：受支持运行时、进程启动能力、监督 Transport、权限和资源能力；
@@ -83,8 +89,9 @@ signed Product Launch facts
 ```
 
 低优先级只能填充上层声明为可变的 slot，不得改 product/distribution identity、entrypoint、trust、签名、target
-或权限上限。团队配置可以入 PEP 资产库；本机覆盖和 secret values 不得提交、打包或进入日志。只允许保存
-secret reference，实际值由宿主运行时注入并脱敏。
+或权限上限。团队配置与本机覆盖是带 `scope=team|user` 的独立规范文档，Resolved Run Plan 按顺序绑定每份摘要，
+不得把合并后的非规范对象冒充来源。团队配置可以入 PEP 资产库；本机覆盖和 secret values 不得提交、打包或进入
+日志。只允许保存 secret reference，实际值由宿主运行时注入并脱敏。
 
 ## 4. Resolved Run Plan
 
@@ -130,21 +137,35 @@ stop
 
 ## 5. Run Session 与所有权
 
-每次 Start 创建新的 `session_id`，重跑不得改写旧记录。Run Session Record 持久保存：Plan digest、desired state、
+每个 Start 命令必须携 idempotency key 和规范 request digest：同 key+同 digest 重试返回同一 `session_id`，同 key
+异 digest 冲突；用户显式“重新运行”必须使用新 key 并创建新 Session，不得改写旧记录。Run Session Record 持久保存：Plan digest、desired state、
 observed state、generation、精确进程身份、startup/readiness/liveness observations、stop request、exit code、
 cleanup outcome 和有界诊断引用。内存队列/Channel 只能唤醒处理器，持久 Session 才是恢复权威。
 
-v1 只允许 `launch_owned`：PEP 启动并拥有顶层产品进程树，可以按精确身份请求停止和最终强制终止。
+Session Store 必须使用单调 owner epoch + 不可猜 token 形成 fence。observed state、generation、进程身份、退出和
+cleanup 的每次 CAS 都必须携当前未过期 fence，并与 outbox/观察事件原子提交；旧 fence 零生效且结局可判定。
+desired state 从 running 收紧为 stopped 可以由 API Host 原子持久化而无需 owner fence，但不得借此写 observed state、
+推进 generation 或宣告退出。普通 acquire 不得抢占任何现有 owner（包括已过期 owner）。
+
+Windows v1 的 `launch_owned` 必须把 App 加入 PEP 创建的 Job Object，启用 `KILL_ON_JOB_CLOSE` 并禁止 breakaway；
+Host 异常退出时 OS 负责终止该 Session 的整个进程树。过期 owner 只能经显式 takeover：Store 权威时钟确认 lease
+过期、observed epoch/version 匹配，并且恢复者用 PID+启动时间及 Job/进程退出证据确认旧树不存在后，才可原子换发
+新 epoch/token；随后只能把 Session 收口为带 `host_lost/process_lost` reason 的 Failed/Exited/Cleaned，不得把它
+伪装成正常完成或自动重启。无法确认进程树不存在时保持非终态并返回 `awaiting_recovery_evidence`。
+
+v1 只允许 `launch_owned`：PEP 启动并拥有根产品 Session，可以按精确身份请求顶层 App 停止，并在最终清理时关闭
+该 Session 创建的整个 OS Job/进程树；PEP 不单独寻址、收养或控制树内 Runtime/Helper。
 `attach_observed`、调试 attach、远程 attach 均留待后续；未来 attach 默认不得停止或杀死目标进程。
 
-PEP 只拥有顶层 Product App。Camera Viewer App 通过产品内部 Supervisor 拥有 Debug Runtime；DNN 等多进程产品也应
-在顶层产品边界内管理自己的进程图，PEP 不解析其私有服务依赖或业务 readiness。
+Camera Viewer App 的产品内部 Supervisor 拥有 Debug Runtime 的逐进程生命周期；DNN 等多进程产品也应在顶层
+产品边界内管理自己的进程图。PEP 只拥有根 Session/Job 的整体收口权，不解析私有服务依赖或业务 readiness。
 
 ## 6. Local Supervision Protocol
 
 `pep.local-supervision/v1` 是逻辑消息协议，控制通道必须与 stdout/stderr 分开。首个 Windows 物理 Profile 候选为
-`windows-inherited-duplex/v1`：Host 创建受限的双向继承通道，只向目标子进程传递最小 bootstrap handles；
-stdout/stderr 均为有界诊断流，不得承担协议帧。
+`windows-inherited-duplex/v1`：Host 创建只向目标子进程继承的双向 handles，使用有界 length-prefixed UTF-8
+canonical JSON 帧；frame 上限由版本化 Profile 给出，超长、截断、重复必需字段和非规范编码必须失败关闭。
+stdout/stderr 均为独立有界诊断流，不得承担协议帧或 secret/bootstrap value。
 
 每条信封至少含 `schema/type/session_id/generation/sequence/occurred_utc`：
 
@@ -195,8 +216,9 @@ Failed --> [*]
 ```
 
 `StopRequested` 不是终态。停止预算是一个共享 grace budget：先持久化 desired state，再至少一次发送幂等
-stop_request；预算耗尽后只可终止仍能以精确身份证明属于本 Session 的进程树。自动重启 v1 禁用。Host 崩溃后
-可恢复 Session 记录，但“重新收养或终止孤儿进程”仍为 `NOT_VERIFIED`，不得按 PID 猜测。
+stop_request；预算耗尽后只可终止仍能以 Job + 精确进程身份证明属于本 Session 的进程树。自动重启 v1 禁用。
+Host 崩溃必须由 Job close 收口进程树；新 Host 只在进程缺席证据成立后接管 Session 记录并失败收口，不得按 PID
+或 lease 超时猜测死亡，也不得收养仍存活的旧树。
 
 ## 8. 协议所有权
 
@@ -232,7 +254,8 @@ Local Supervision 不得增加 breakpoints/threads/stack/variables/REPL；这些
 
 正式实现至少必须证明：
 
-- 六对象 Schema/向量、版本和 projection registry；只有 Launch Descriptor 出现在 Distribution；
+- 六对象 Schema/向量、版本和 projection registry；只有唯一 Launch Descriptor 出现在 Distribution，且其产品事实
+  与 Manifest 一致、不形成身份循环；
 - Launch Descriptor/入口变化传导到 Candidate，Kit/用户配置/Session 不污染 Distribution 身份；
 - Run Plan 确切绑定 Candidate、Descriptor、Config 和 Kit，Dry Run 零进程副作用；
 - 配置优先级、非法 override、任意参数/环境、secret value 持久化与日志泄漏全部拒绝；
@@ -240,11 +263,13 @@ Local Supervision 不得增加 breakpoints/threads/stack/variables/REPL；这些
 - hello/startup/readiness/liveness/status 与 OS process fact 不互相冒充；session/generation/sequence/identity 严验；
 - 控制通道与 stdout/stderr 分离，日志有界，消息文本不控制行为；
 - Run Session 跨 Host 重启可读、重跑产生新身份、旧 generation 消息零生效；
+- Start 同 key 同 digest 回放同一 Session、异 digest 冲突；Session owner fence、单调 epoch、旧 owner 零写入；
+- Host crash 时 Job Object 收口整个树；无缺席证据不接管，有证据后只按 host/process lost 失败收口；
 - stop 至少一次、幂等、grace/forced/exit/cleanup 结局可区分；错误身份不得终止任何进程；
 - 本地运行不创建 Release binding、不导出、不安装、不激活、不自动重启。
 
 ## 10. 明确未批准
 
 本候选不批准任意脚本/命令、attach、Debug Adapter、断点/热重载、远程监督、容器、OS 安全沙箱、服务注册、
-生产看门狗、自动重启、孤儿进程收养/终止、真实签名/密钥、License、自动发布/安装，以及任何 Platform Protocol
+生产看门狗、自动重启、仍存活孤儿进程的收养/重绑、真实签名/密钥、License、自动发布/安装，以及任何 Platform Protocol
 或 Device Profile 业务语义变更。Engineering Kit 的长期远程设备/工具链供应链格式也不在本轮冻结。

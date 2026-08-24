@@ -17,7 +17,7 @@
 | 1 | 选择 `qivision.camera-viewer` 作为首个正式子产品纵向试点 | **PROPOSED** |
 | 2 | 产品交付入口与工程运行模型拆分：只有 `qivision.product-launch/v1` 是签名 Payload | **PROPOSED** |
 | 3 | Engineering Kit、Development Run Configuration、Resolved Run Plan、Run Session 留在 PEP 内部 | **PROPOSED** |
-| 4 | `pep.local-supervision/v1` 独立于 stdout/stderr；v1 只允许 `launch_owned` 且不自动重启 | **PROPOSED** |
+| 4 | `pep.local-supervision/v1` 独立于 stdout/stderr；`launch_owned` 使用 fenced Session、Windows Job crash containment 与证据化恢复，不自动重启 | **PROPOSED** |
 | 5 | Camera Viewer App/Runtime 始终分进程；PEP 拥有 App，产品内 Supervisor 拥有 Runtime | **PROPOSED** |
 | 6 | Windows local-pipe 控制面 + 独立 Preview Pool/共享内存数据面作为首个 Transport Profile 方向 | **PROPOSED** |
 | 7 | MVP 先用 Replay/Simulator Provider；真实厂商相机另行选择和批准 | **PROPOSED** |
@@ -42,7 +42,7 @@ Platform Protocol 只有 Gate A 逻辑语义，没有本机物理 Transport；De
 
 本记录不批准生产代码、真实厂商相机、驱动/SDK、完整 C-PLUGIN、真实签名/License、远程 Runtime、
 Linux/ARM64、Production Service、商业安装器、自动更新、多相机/录制/算法/DNN/3D、正式性能承诺、任意
-脚本/命令、attach、Debug Adapter、断点调试/热重载、自动重启、孤儿进程收养/终止，以及对既有身份 Golden、
+脚本/命令、attach、Debug Adapter、断点调试/热重载、自动重启、仍存活孤儿进程收养/重绑，以及对既有身份 Golden、
 Manifest 投影或 Platform Protocol 业务语义的改写。
 
 ## 4. 审查与批准门

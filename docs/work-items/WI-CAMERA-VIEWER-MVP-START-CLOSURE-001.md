@@ -40,7 +40,8 @@
 1. 选择 `qivision.camera-viewer` 作为 PEP6-E 首个正式子产品纵向试点；它是 PEP 输出，不是 PEP/Studio 改名。
 2. 批准 Product Launch/Development Run 六对象模型：只有 Product Launch Descriptor 是签名 Payload；Kit、开发配置、
    Run Plan 和 Run Session 均留在 PEP 内部，不改 Manifest 身份投影。
-3. 批准 Run 必须先 Resolve/Dry Run；v1 仅 `launch_owned`，自动重启禁用；startup/readiness/liveness/OS 进程事实分开。
+3. 批准 Run 必须先 Resolve/Dry Run；v1 仅 `launch_owned`，自动重启禁用；Start 幂等、Session owner fence、
+   Windows Job crash containment、带进程缺席证据的显式 takeover，以及 startup/readiness/liveness/OS 进程事实分开。
 4. 批准 App/Runtime 始终分进程，PEP 只监督顶层 App；App 内 Product Supervisor 拥有 Runtime 进程，业务只走
    Platform Client/Protocol。
 5. 批准 Windows Named Pipe 控制面与 Preview Pool/共享内存数据面的 Transport Profile 方向；机器 Schema、
@@ -73,6 +74,8 @@ A2 之前用产品私有 DTO 或直接文件/pipe helper 预演第二套协议�
 - 固定 Payload 入口、参数数组、no-shell、路径/reparse/宿主绝对路径拒绝；
 - hello/startup/readiness/liveness/status/log/stop 的 session/generation/sequence/process identity 验证；
 - Run Session 跨重启持久、重跑新 identity、旧 generation 零生效；自动重启禁用；
+- Start 幂等回放/冲突、Session owner fence、单调 epoch、旧 owner 零生效与 desired/observed state 分权；
+- Job Object `KILL_ON_JOB_CLOSE`/禁止 breakaway；Host crash 后无精确缺席证据不接管，有证据只按 process_lost 收口；
 - Host 释放/异常路径进程树收口；本地运行零 Publish/Export/Install。
 
 ### CV-A2
@@ -126,7 +129,7 @@ protected:
 
 真实厂商相机/SDK/驱动、完整 Device Plugin ABI、真实签名/密钥、License、远程 Runtime、Linux/ARM64、
 Production Service、OS 沙箱、商业安装器、自动更新、多相机同步、Recording、算法/DNN/3D、attach、Debug Adapter、
-断点调试/热重载、自动重启、孤儿收养、
+断点调试/热重载、自动重启、仍存活孤儿进程收养/重绑、
 任意脚本/命令以及任何未经批准的长期协议业务扩张均不批准。
 
 ## 8. 停止条件
