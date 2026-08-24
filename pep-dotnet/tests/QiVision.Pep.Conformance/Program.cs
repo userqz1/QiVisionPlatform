@@ -3,6 +3,7 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using QiVision.Pep.Contracts.Application;
 using QiVision.Pep.Contracts.Errors;
+using QiVision.Pep.Contracts.Ports;
 using QiVision.Pep.Contracts.Serialization;
 using QiVision.Pep.Domain.Canonicalization;
 using QiVision.Pep.Domain.Definitions;
@@ -67,7 +68,10 @@ var tests = new (string Name, Func<Task> Run)[]
     ("staging_artifacts_are_immutable_verified_and_quarantinable", StagingArtifactsAreImmutableVerifiedAndQuarantinable),
     ("release_writer_takeover_fences_old_host", ReleaseWriterTakeoverFencesOldHost),
     ("release_writer_epoch_survives_clean_release", ReleaseWriterEpochSurvivesCleanRelease),
-    ("pep3_machine_contract_vectors_are_executable", Pep3MachineContractVectorsAreExecutable)
+    ("pep3_machine_contract_vectors_are_executable", Pep3MachineContractVectorsAreExecutable),
+    ("pep7_machine_contract_vectors_are_executable", Pep7MachineContractVectorsAreExecutable),
+    ("pep7_machine_contract_goldens_are_stable", Pep7MachineContractGoldensAreStable),
+    ("signer_and_trust_ports_have_separate_authority", SignerAndTrustPortsHaveSeparateAuthority)
 };
 
 var failures = new List<string>();
@@ -1094,6 +1098,479 @@ static Task Pep3MachineContractVectorsAreExecutable()
     return Task.CompletedTask;
 }
 
+static Task Pep7MachineContractVectorsAreExecutable()
+{
+    var contracts = new[]
+    {
+        new Pep7Contract(
+            "qivision-signature-envelope/v1",
+            "qivision.signature-envelope/v1",
+            new[] { "schema", "trust_domain", "root_generation", "signed_projection", "signatures", "verification_material" },
+            "minimal.json",
+            new[] { "signer-claims-trust.json", "duplicate-role-key.json" },
+            json => ValidateSignatureEnvelope(json)),
+        new Pep7Contract(
+            "qivision-trust-root/v1",
+            "qivision.trust-root/v1",
+            new[] { "schema", "trust_domain", "root_generation", "previous_root_digest", "valid_from_utc", "expires_utc", "keys", "roles" },
+            "minimal.json",
+            new[] { "threshold-exceeds-keys.json", "generation-chain-mismatch.json" },
+            json => ValidateTrustRoot(json)),
+        new Pep7Contract(
+            "qivision-trust-update/v1",
+            "qivision.trust-update/v1",
+            new[] { "schema", "trust_domain", "previous_root", "next_root", "reason", "signed_projection", "old_root_signatures", "new_root_signatures" },
+            "rotation.json",
+            new[] { "missing-new-authorization.json", "generation-not-incremented.json" },
+            json => ValidateTrustUpdate(json)),
+        new Pep7Contract(
+            "qivision-verification-report/v1",
+            "qivision.verification-report/v1",
+            new[] { "schema", "trust_domain", "subject", "local_root", "cryptographic_status", "role_authorization", "policy_trust", "temporal_status", "authenticode_status", "decision", "reasons", "verified_utc" },
+            "accepted.json",
+            new[] { "accept-with-invalid-signature.json", "reject-without-reason.json" },
+            json => ValidateVerificationReport(json)),
+        new Pep7Contract(
+            "qivision-build-provenance/v1",
+            "qivision.build-provenance/v1",
+            new[] { "schema", "builder", "invocation", "started_utc", "finished_utc", "result", "subjects", "network_policy", "inherited_environment", "environment_allowlist", "diagnostics", "failure_reason" },
+            "succeeded.json",
+            new[] { "arbitrary-command.json", "absolute-subject-path.json", "succeeded-without-subject.json", "inherited-environment.json" },
+            json => ValidateBuildProvenance(json))
+    };
+
+    foreach (var contract in contracts)
+    {
+        var schemaPath = $"{contract.Directory}/schema.json";
+        AssertSchema(schemaPath, contract.SchemaId, contract.Required);
+        using var schema = JsonDocument.Parse(ReadContract(schemaPath));
+        AssertAllObjectSchemasAreClosed(schema.RootElement, contract.SchemaId);
+        Assert(contract.Validator(ReadContract($"{contract.Directory}/vectors/valid/{contract.ValidVector}")), $"Valid {contract.SchemaId} vector was rejected.");
+        foreach (var invalid in contract.InvalidVectors)
+        {
+            Assert(!contract.Validator(ReadContract($"{contract.Directory}/vectors/invalid/{invalid}")), $"Invalid {contract.SchemaId} vector was accepted: {invalid}");
+        }
+    }
+
+    return Task.CompletedTask;
+}
+
+static Task Pep7MachineContractGoldensAreStable()
+{
+    var goldens = new[]
+    {
+        new Pep7Golden("qivision-signature-envelope/v1/vectors/valid/minimal.json", "qivision-signature-envelope/v1/golden/minimal.canonical.json", "d123debf8fe5c87325a1937b53f177026195860aba5530a4c13b32f731aeefbf"),
+        new Pep7Golden("qivision-trust-root/v1/vectors/valid/minimal.json", "qivision-trust-root/v1/golden/minimal.canonical.json", "fcb07780aef3a3c4359e0ace0810a9b828dff924d62a7d41cb37b9730718ce4f"),
+        new Pep7Golden("qivision-trust-update/v1/vectors/valid/rotation.json", "qivision-trust-update/v1/golden/rotation.canonical.json", "b492b615d36a83bec7f7b0aa9c59a2fc177e1745ee8b0963dd354bec793eebb1"),
+        new Pep7Golden("qivision-verification-report/v1/vectors/valid/accepted.json", "qivision-verification-report/v1/golden/accepted.canonical.json", "c78418d270b97b015e3e3b0bf8eb08604143f3135444c90cbb45c2e8398d52ee"),
+        new Pep7Golden("qivision-build-provenance/v1/vectors/valid/succeeded.json", "qivision-build-provenance/v1/golden/succeeded.canonical.json", "f8d75a3fd1d15d4d7d79a01686f2f0abf38ca4b5205fefd2361626f89ae2b4ea")
+    };
+
+    foreach (var golden in goldens)
+    {
+        var canonical = CanonicalJson.Canonicalize(ReadContract(golden.Vector));
+        var frozen = TrimSingleFinalLineEnding(ReadContract(golden.Golden));
+        Assert(canonical.AsSpan().SequenceEqual(frozen), $"Golden bytes changed: {golden.Golden}");
+        Assert(Sha256Digest.Compute(frozen).Hex == golden.ExpectedSha256, $"Golden digest changed: {golden.Golden}");
+    }
+
+    return Task.CompletedTask;
+}
+
+static Task SignerAndTrustPortsHaveSeparateAuthority()
+{
+    var signerMethods = typeof(ISigner).GetMethods().Select(method => method.Name).ToArray();
+    Assert(signerMethods.SequenceEqual(["SignAsync", "DescribeIdentityAsync"]), "ISigner gained verification or policy authority.");
+    Assert(
+        typeof(SignatureResult).GetProperties().All(property =>
+            !property.Name.Contains("Trust", StringComparison.OrdinalIgnoreCase) &&
+            !property.Name.Contains("Production", StringComparison.OrdinalIgnoreCase) &&
+            !property.Name.Contains("Policy", StringComparison.OrdinalIgnoreCase)),
+        "SignatureResult carries a trust or production policy decision.");
+
+    var verifierMethods = typeof(ITrustPolicyVerifier).GetMethods().Select(method => method.Name).ToHashSet(StringComparer.Ordinal);
+    Assert(verifierMethods.SetEquals(["VerifyAsync", "ApplyUpdateAsync", "DescribeLocalTrustAsync"]), "Target-local trust verifier surface changed.");
+    Assert(
+        typeof(ITrustPolicyVerifier).GetMethods().SelectMany(method => method.GetParameters()).All(parameter => parameter.ParameterType != typeof(LocalTrustState)),
+        "Caller can inject local trust state into the verifier.");
+    return Task.CompletedTask;
+}
+
+static bool ValidateSignatureEnvelope(ReadOnlySpan<byte> json)
+{
+    try
+    {
+        using var document = JsonDocument.Parse(json.ToArray());
+        var root = document.RootElement;
+        if (!HasExactProperties(root, ["schema", "trust_domain", "root_generation", "signed_projection", "signatures", "verification_material"]) ||
+            root.GetProperty("schema").GetString() != "qivision.signature-envelope/v1" ||
+            !IsMachineId(root.GetProperty("trust_domain").GetString()) ||
+            !root.GetProperty("root_generation").TryGetInt64(out var generation) || generation < 1 ||
+            !ValidateProjectionReference(root.GetProperty("signed_projection")) ||
+            root.GetProperty("signatures").GetArrayLength() == 0)
+        {
+            return false;
+        }
+
+        var identities = new List<string>();
+        foreach (var signature in root.GetProperty("signatures").EnumerateArray())
+        {
+            if (!HasExactProperties(signature, ["role", "key_id", "algorithm", "signature_base64"]) ||
+                !IsMachineId(signature.GetProperty("role").GetString()) ||
+                !IsMachineId(signature.GetProperty("key_id").GetString()) ||
+                !IsMachineId(signature.GetProperty("algorithm").GetString()) ||
+                !IsBase64(signature.GetProperty("signature_base64").GetString()) ||
+                !AddUnique(identities, $"{signature.GetProperty("role").GetString()}\0{signature.GetProperty("key_id").GetString()}"))
+            {
+                return false;
+            }
+        }
+
+        if (!identities.SequenceEqual(identities.Order(StringComparer.Ordinal)))
+        {
+            return false;
+        }
+
+        var materialIds = new List<string>();
+        foreach (var material in root.GetProperty("verification_material").EnumerateArray())
+        {
+            if (!HasExactProperties(material, ["kind", "material_id", "digest", "content_base64"]) ||
+                material.GetProperty("kind").GetString() is not ("certificate-chain" or "public-key" or "timestamp-evidence") ||
+                !IsMachineId(material.GetProperty("material_id").GetString()) ||
+                !IsTaggedSha256(material.GetProperty("digest").GetString()) ||
+                !TryDecodeBase64(material.GetProperty("content_base64").GetString(), out var content) || content.Length == 0 ||
+                Sha256Digest.Compute(content).Tagged != material.GetProperty("digest").GetString())
+            {
+                return false;
+            }
+
+            materialIds.Add(material.GetProperty("material_id").GetString()!);
+        }
+
+        return materialIds.Distinct(StringComparer.Ordinal).Count() == materialIds.Count &&
+            materialIds.SequenceEqual(materialIds.Order(StringComparer.Ordinal));
+    }
+    catch (Exception)
+    {
+        return false;
+    }
+}
+
+static bool ValidateTrustRoot(ReadOnlySpan<byte> json)
+{
+    try
+    {
+        using var document = JsonDocument.Parse(json.ToArray());
+        var root = document.RootElement;
+        if (!HasExactProperties(root, ["schema", "trust_domain", "root_generation", "previous_root_digest", "valid_from_utc", "expires_utc", "keys", "roles"]) ||
+            root.GetProperty("schema").GetString() != "qivision.trust-root/v1" ||
+            !IsMachineId(root.GetProperty("trust_domain").GetString()) ||
+            !root.GetProperty("root_generation").TryGetInt64(out var generation) || generation < 1 ||
+            (generation == 1) != (root.GetProperty("previous_root_digest").ValueKind == JsonValueKind.Null) ||
+            (generation > 1 && !IsTaggedSha256(root.GetProperty("previous_root_digest").GetString())) ||
+            !TryUtc(root.GetProperty("valid_from_utc").GetString(), out var validFrom) ||
+            !TryUtc(root.GetProperty("expires_utc").GetString(), out var expires) || validFrom >= expires)
+        {
+            return false;
+        }
+
+        var keys = new Dictionary<string, bool>(StringComparer.Ordinal);
+        var keyOrder = new List<string>();
+        foreach (var key in root.GetProperty("keys").EnumerateArray())
+        {
+            if (!HasExactProperties(key, ["key_id", "algorithm", "public_key_format", "public_key_base64", "status"]) ||
+                !IsMachineId(key.GetProperty("key_id").GetString()) ||
+                !IsMachineId(key.GetProperty("algorithm").GetString()) ||
+                key.GetProperty("public_key_format").GetString() != "spki-der" ||
+                !IsBase64(key.GetProperty("public_key_base64").GetString()) ||
+                key.GetProperty("status").GetString() is not ("active" or "revoked") ||
+                !keys.TryAdd(key.GetProperty("key_id").GetString()!, key.GetProperty("status").GetString() == "active"))
+            {
+                return false;
+            }
+
+            keyOrder.Add(key.GetProperty("key_id").GetString()!);
+        }
+
+        var roles = new List<string>();
+        foreach (var role in root.GetProperty("roles").EnumerateArray())
+        {
+            if (!HasExactProperties(role, ["role", "threshold", "key_ids"]) ||
+                !IsMachineId(role.GetProperty("role").GetString()) ||
+                !AddUnique(roles, role.GetProperty("role").GetString()!) ||
+                !role.GetProperty("threshold").TryGetInt32(out var threshold) || threshold < 1)
+            {
+                return false;
+            }
+
+            var keyIds = role.GetProperty("key_ids").EnumerateArray().Select(item => item.GetString()).ToArray();
+            if (keyIds.Length == 0 || keyIds.Any(id => id is null || !keys.ContainsKey(id)) || keyIds.Distinct(StringComparer.Ordinal).Count() != keyIds.Length || keyIds.Count(id => keys[id!]) < threshold)
+            {
+                return false;
+            }
+        }
+
+        return keys.Count > 0 && roles.Contains("root", StringComparer.Ordinal) &&
+            keyOrder.SequenceEqual(keyOrder.Order(StringComparer.Ordinal)) &&
+            roles.SequenceEqual(roles.Order(StringComparer.Ordinal));
+    }
+    catch (Exception)
+    {
+        return false;
+    }
+}
+
+static bool ValidateTrustUpdate(ReadOnlySpan<byte> json)
+{
+    try
+    {
+        using var document = JsonDocument.Parse(json.ToArray());
+        var root = document.RootElement;
+        if (!HasExactProperties(root, ["schema", "trust_domain", "previous_root", "next_root", "reason", "signed_projection", "old_root_signatures", "new_root_signatures"]) ||
+            root.GetProperty("schema").GetString() != "qivision.trust-update/v1" ||
+            !IsMachineId(root.GetProperty("trust_domain").GetString()) ||
+            root.GetProperty("reason").GetString() is not ("rotation" or "revocation" or "expiry-replacement" or "emergency") ||
+            !ValidateProjectionReference(root.GetProperty("signed_projection")) ||
+            root.GetProperty("signed_projection").GetProperty("projection").GetString() != "qivision.trust-update/v1")
+        {
+            return false;
+        }
+
+        var previous = root.GetProperty("previous_root");
+        var next = root.GetProperty("next_root");
+        if (!HasExactProperties(previous, ["generation", "digest"]) ||
+            !HasExactProperties(next, ["generation", "digest", "canonical_bytes_base64"]) ||
+            !previous.GetProperty("generation").TryGetInt64(out var previousGeneration) ||
+            !next.GetProperty("generation").TryGetInt64(out var nextGeneration) || previousGeneration < 1 || nextGeneration != previousGeneration + 1 ||
+            !IsTaggedSha256(previous.GetProperty("digest").GetString()) ||
+            !IsTaggedSha256(next.GetProperty("digest").GetString()) ||
+            !TryDecodeBase64(next.GetProperty("canonical_bytes_base64").GetString(), out var nextRootBytes) ||
+            Sha256Digest.Compute(nextRootBytes).Tagged != next.GetProperty("digest").GetString() ||
+            !CanonicalJson.Canonicalize(nextRootBytes).AsSpan().SequenceEqual(nextRootBytes) ||
+            !ValidateTrustRoot(nextRootBytes) ||
+            !ValidateUpdateSignatures(root.GetProperty("old_root_signatures")) ||
+            !ValidateUpdateSignatures(root.GetProperty("new_root_signatures")))
+        {
+            return false;
+        }
+
+        using var nextRootDocument = JsonDocument.Parse(nextRootBytes);
+        var nextRoot = nextRootDocument.RootElement;
+        return nextRoot.GetProperty("trust_domain").GetString() == root.GetProperty("trust_domain").GetString() &&
+            nextRoot.GetProperty("root_generation").GetInt64() == nextGeneration &&
+            nextRoot.GetProperty("previous_root_digest").GetString() == previous.GetProperty("digest").GetString();
+    }
+    catch (Exception)
+    {
+        return false;
+    }
+}
+
+static bool ValidateVerificationReport(ReadOnlySpan<byte> json)
+{
+    try
+    {
+        using var document = JsonDocument.Parse(json.ToArray());
+        var root = document.RootElement;
+        if (!HasExactProperties(root, ["schema", "trust_domain", "subject", "local_root", "cryptographic_status", "role_authorization", "policy_trust", "temporal_status", "authenticode_status", "decision", "reasons", "verified_utc"]) ||
+            root.GetProperty("schema").GetString() != "qivision.verification-report/v1" ||
+            !IsMachineId(root.GetProperty("trust_domain").GetString()) ||
+            !ValidateProjectionReference(root.GetProperty("subject")) ||
+            !TryUtc(root.GetProperty("verified_utc").GetString(), out _))
+        {
+            return false;
+        }
+
+        var localRoot = root.GetProperty("local_root");
+        if (!HasExactProperties(localRoot, ["generation", "digest"]) ||
+            !localRoot.GetProperty("generation").TryGetInt64(out var generation) || generation < 1 ||
+            !IsTaggedSha256(localRoot.GetProperty("digest").GetString()))
+        {
+            return false;
+        }
+
+        var reasons = root.GetProperty("reasons").EnumerateArray().Select(item => item.GetString()).ToArray();
+        if (reasons.Any(reason => !IsMachineId(reason)) ||
+            reasons.Distinct(StringComparer.Ordinal).Count() != reasons.Length ||
+            !reasons.SequenceEqual(reasons.Order(StringComparer.Ordinal)))
+        {
+            return false;
+        }
+
+        var accepted = root.GetProperty("decision").GetString() == "accept";
+        var gatesPass = root.GetProperty("cryptographic_status").GetString() == "valid" &&
+            root.GetProperty("role_authorization").GetString() == "authorized" &&
+            root.GetProperty("policy_trust").GetString() == "trusted" &&
+            root.GetProperty("temporal_status").GetString() == "current" &&
+            root.GetProperty("authenticode_status").GetString() is "passed" or "not_applicable";
+        return accepted ? gatesPass && reasons.Length == 0 : reasons.Length > 0;
+    }
+    catch (Exception)
+    {
+        return false;
+    }
+}
+
+static bool ValidateBuildProvenance(ReadOnlySpan<byte> json)
+{
+    try
+    {
+        using var document = JsonDocument.Parse(json.ToArray());
+        var root = document.RootElement;
+        if (!HasExactProperties(root, ["schema", "builder", "invocation", "started_utc", "finished_utc", "result", "subjects", "network_policy", "inherited_environment", "environment_allowlist", "diagnostics", "failure_reason"]) ||
+            root.GetProperty("schema").GetString() != "qivision.build-provenance/v1" ||
+            root.GetProperty("inherited_environment").ValueKind != JsonValueKind.False ||
+            root.GetProperty("network_policy").GetString() is not ("disabled" or "approved-profile") ||
+            !TryUtc(root.GetProperty("started_utc").GetString(), out var started) ||
+            !TryUtc(root.GetProperty("finished_utc").GetString(), out var finished) || started > finished)
+        {
+            return false;
+        }
+
+        var builder = root.GetProperty("builder");
+        var invocation = root.GetProperty("invocation");
+        if (!HasExactProperties(builder, ["builder_id", "builder_version", "adapter_digest"]) ||
+            !IsMachineId(builder.GetProperty("builder_id").GetString()) ||
+            !Regex.IsMatch(builder.GetProperty("builder_version").GetString() ?? string.Empty, "^[0-9]+\\.[0-9]+\\.[0-9]+(?:-[0-9A-Za-z.-]+)?$", RegexOptions.CultureInvariant) ||
+            !IsTaggedSha256(builder.GetProperty("adapter_digest").GetString()) ||
+            !HasExactProperties(invocation, ["build_input_digest", "build_profile_digest", "plan_digest", "target", "toolchain_digest"]) ||
+            !invocation.EnumerateObject().Where(property => property.Name.EndsWith("_digest", StringComparison.Ordinal)).All(property => IsTaggedSha256(property.Value.GetString())))
+        {
+            return false;
+        }
+
+        var subjectPaths = new List<string>();
+        foreach (var subject in root.GetProperty("subjects").EnumerateArray())
+        {
+            if (!HasExactProperties(subject, ["path", "digest", "size_bytes", "media_type"]) ||
+                !TryCanonicalRelativePath(subject.GetProperty("path").GetString()) ||
+                !IsTaggedSha256(subject.GetProperty("digest").GetString()) ||
+                !subject.GetProperty("size_bytes").TryGetInt64(out var size) || size < 0 ||
+                string.IsNullOrWhiteSpace(subject.GetProperty("media_type").GetString()))
+            {
+                return false;
+            }
+
+            subjectPaths.Add(subject.GetProperty("path").GetString()!);
+        }
+
+        if (subjectPaths.Distinct(StringComparer.Ordinal).Count() != subjectPaths.Count ||
+            !subjectPaths.SequenceEqual(subjectPaths.Order(StringComparer.Ordinal)))
+        {
+            return false;
+        }
+
+        var environment = root.GetProperty("environment_allowlist").EnumerateArray().Select(item => item.GetString()).ToArray();
+        if (environment.Any(value => value is null || !Regex.IsMatch(value, "^[A-Z][A-Z0-9_]*$", RegexOptions.CultureInvariant)) ||
+            environment.Distinct(StringComparer.Ordinal).Count() != environment.Length ||
+            !environment.SequenceEqual(environment.OrderBy(value => value, StringComparer.Ordinal)))
+        {
+            return false;
+        }
+
+        var result = root.GetProperty("result").GetString();
+        var failureIsNull = root.GetProperty("failure_reason").ValueKind == JsonValueKind.Null;
+        return result == "succeeded"
+            ? root.GetProperty("subjects").GetArrayLength() > 0 && failureIsNull
+            : result is ("failed" or "canceled" or "process_lost") && !failureIsNull && IsMachineId(root.GetProperty("failure_reason").GetString());
+    }
+    catch (Exception)
+    {
+        return false;
+    }
+}
+
+static bool ValidateProjectionReference(JsonElement element) =>
+    HasExactProperties(element, ["projection", "digest"]) &&
+    Regex.IsMatch(element.GetProperty("projection").GetString() ?? string.Empty, "^[a-z][a-z0-9.-]*/v[1-9][0-9]*$", RegexOptions.CultureInvariant) &&
+    IsTaggedSha256(element.GetProperty("digest").GetString());
+
+static bool ValidateUpdateSignatures(JsonElement signatures)
+{
+    if (signatures.ValueKind != JsonValueKind.Array || signatures.GetArrayLength() == 0)
+    {
+        return false;
+    }
+
+    var keys = new List<string>();
+    var valid = signatures.EnumerateArray().All(signature =>
+        HasExactProperties(signature, ["key_id", "algorithm", "signature_base64"]) &&
+        IsMachineId(signature.GetProperty("key_id").GetString()) &&
+        IsMachineId(signature.GetProperty("algorithm").GetString()) &&
+        IsBase64(signature.GetProperty("signature_base64").GetString()) &&
+        AddUnique(keys, signature.GetProperty("key_id").GetString()!));
+    return valid && keys.SequenceEqual(keys.Order(StringComparer.Ordinal));
+}
+
+static bool AddUnique(List<string> values, string value)
+{
+    if (values.Contains(value, StringComparer.Ordinal))
+    {
+        return false;
+    }
+
+    values.Add(value);
+    return true;
+}
+
+static void AssertAllObjectSchemasAreClosed(JsonElement element, string schemaId)
+{
+    if (element.ValueKind == JsonValueKind.Object)
+    {
+        if (element.TryGetProperty("type", out var type) && type.ValueKind == JsonValueKind.String && type.GetString() == "object")
+        {
+            Assert(element.TryGetProperty("additionalProperties", out var closed) && closed.ValueKind == JsonValueKind.False, $"{schemaId} contains an open object schema.");
+        }
+
+        foreach (var property in element.EnumerateObject())
+        {
+            AssertAllObjectSchemasAreClosed(property.Value, schemaId);
+        }
+    }
+    else if (element.ValueKind == JsonValueKind.Array)
+    {
+        foreach (var item in element.EnumerateArray())
+        {
+            AssertAllObjectSchemasAreClosed(item, schemaId);
+        }
+    }
+}
+
+static bool IsMachineId(string? value) =>
+    value is not null && Regex.IsMatch(value, "^[a-z0-9]+(?:[._-][a-z0-9]+)*$", RegexOptions.CultureInvariant);
+
+static bool IsBase64(string? value) => TryDecodeBase64(value, out var bytes) && bytes.Length > 0;
+
+static bool TryDecodeBase64(string? value, out byte[] bytes)
+{
+    try
+    {
+        bytes = value is null ? [] : Convert.FromBase64String(value);
+        return value is not null;
+    }
+    catch (FormatException)
+    {
+        bytes = [];
+        return false;
+    }
+}
+
+static bool TryUtc(string? value, out DateTimeOffset parsed) =>
+    DateTimeOffset.TryParse(value, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.AssumeUniversal | System.Globalization.DateTimeStyles.AdjustToUniversal, out parsed) &&
+    value is not null && value.EndsWith('Z');
+
+static bool TryCanonicalRelativePath(string? value)
+{
+    try
+    {
+        return value is not null && new CanonicalRelativePath(value).Value == value;
+    }
+    catch (ArgumentException)
+    {
+        return false;
+    }
+}
+
 static void AssertSchema(string relativePath, string expectedId, IReadOnlyCollection<string> expectedRequired)
 {
     using var document = JsonDocument.Parse(ReadContract(relativePath));
@@ -1450,3 +1927,13 @@ static async Task ExpectAsync<TException>(Func<Task> action) where TException : 
 
     throw new InvalidOperationException($"Expected {typeof(TException).Name}.");
 }
+
+file sealed record Pep7Contract(
+    string Directory,
+    string SchemaId,
+    IReadOnlyCollection<string> Required,
+    string ValidVector,
+    IReadOnlyCollection<string> InvalidVectors,
+    Func<byte[], bool> Validator);
+
+file sealed record Pep7Golden(string Vector, string Golden, string ExpectedSha256);

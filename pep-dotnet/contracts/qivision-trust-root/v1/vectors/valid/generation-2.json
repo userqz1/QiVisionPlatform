@@ -1,0 +1,16 @@
+{
+  "schema": "qivision.trust-root/v1",
+  "trust_domain": "qivision.acceptance",
+  "root_generation": 2,
+  "previous_root_digest": "sha256:fcb07780aef3a3c4359e0ace0810a9b828dff924d62a7d41cb37b9730718ce4f",
+  "valid_from_utc": "2026-07-01T00:00:00Z",
+  "expires_utc": "2028-01-01T00:00:00Z",
+  "keys": [
+    { "key_id": "acceptance.root.2", "algorithm": "ecdsa-p256-sha256", "public_key_format": "spki-der", "public_key_base64": "cHVibGljLWtleS0y", "status": "active" },
+    { "key_id": "acceptance.targets.2", "algorithm": "ecdsa-p256-sha256", "public_key_format": "spki-der", "public_key_base64": "dGFyZ2V0LWtleS0y", "status": "active" }
+  ],
+  "roles": [
+    { "role": "root", "threshold": 1, "key_ids": ["acceptance.root.2"] },
+    { "role": "targets", "threshold": 1, "key_ids": ["acceptance.targets.2"] }
+  ]
+}

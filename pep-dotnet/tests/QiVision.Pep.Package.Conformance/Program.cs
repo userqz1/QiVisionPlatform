@@ -16,7 +16,7 @@ var tests = new (string Name, Func<Task> Run)[]
     ("windows_path_collisions_and_reserved_paths_are_rejected", WindowsPathCollisionsAndReservedPathsAreRejected),
     ("missing_or_unverified_payload_cannot_be_packaged", MissingOrUnverifiedPayloadCannotBePackaged),
     ("mock_signer_signs_exact_bytes_and_never_claims_trust", MockSignerSignsExactBytesAndNeverClaimsTrust),
-    ("packager_rejects_a_signer_that_claims_trust_or_bad_shape", PackagerRejectsASignerThatClaimsTrustOrBadShape),
+    ("packager_rejects_bad_mock_signer_shape", PackagerRejectsBadMockSignerShape),
     ("packaged_distribution_roundtrip_rejects_byte_tampering", PackagedDistributionRoundtripRejectsByteTampering),
     ("reader_rejects_a_rebound_but_invalid_mock_signature", ReaderRejectsAReboundButInvalidMockSignature),
     ("payload_and_distribution_targets_must_match", PayloadAndDistributionTargetsMustMatch),
@@ -54,7 +54,11 @@ static async Task RealStagingBytesCloseTheSignedIdentityChain()
 
         Assert(result.Candidate.PayloadManifestDigest == result.PayloadManifest.Digest, "Candidate did not bind the payload projection digest.");
         Assert(result.Candidate.UnsignedManifestDigest == result.UnsignedManifestDigest, "Candidate did not bind the unsigned Manifest digest.");
-        Assert(!result.Signature.IsTrusted && !result.Signature.IsProduction, "Mock signature claimed trust or production status.");
+        Assert(
+            typeof(SignatureResult).GetProperties().All(property =>
+                !property.Name.Contains("Trust", StringComparison.OrdinalIgnoreCase) &&
+                !property.Name.Contains("Production", StringComparison.OrdinalIgnoreCase)),
+            "Signature result exposes a trust or production decision.");
 
         var verified = PackagedDistributionCodec.ReadVerified(result.DistributionBytes.Span);
         Assert(verified.CandidateId == result.Candidate.CandidateId, "Distribution envelope changed candidate identity.");
@@ -117,10 +121,14 @@ static async Task MockSignerSignsExactBytesAndNeverClaimsTrust()
     var exact = "{\"exact\":true}"u8.ToArray();
     var signature = await signer.SignAsync(exact, default);
     Assert(signature.InputDigest == Sha256Digest.Compute(exact), "Signer did not bind exact input bytes.");
-    Assert(!signature.IsTrusted && !signature.IsProduction, "Mock signer claimed trust.");
-    Assert(await signer.VerifyAsync(exact, signature, default), "Mock signature did not verify.");
+    Assert(
+        typeof(SignatureResult).GetProperties().All(property =>
+            !property.Name.Contains("Trust", StringComparison.OrdinalIgnoreCase) &&
+            !property.Name.Contains("Production", StringComparison.OrdinalIgnoreCase)),
+        "Signature result exposes a trust or production decision.");
+    Assert(MockSha256Signer.VerifySignature(exact, signature), "Mock signature did not verify.");
     exact[0] ^= 1;
-    Assert(!await signer.VerifyAsync(exact, signature, default), "Mock signature verified changed bytes.");
+    Assert(!MockSha256Signer.VerifySignature(exact, signature), "Mock signature verified changed bytes.");
 }
 
 static async Task PackagedDistributionRoundtripRejectsByteTampering()
@@ -133,7 +141,7 @@ static async Task PackagedDistributionRoundtripRejectsByteTampering()
     await ExpectCode(PackageErrorCodes.IntegrityFailure, () => Task.FromResult(PackagedDistributionCodec.ReadVerified(tampered)));
 }
 
-static async Task PackagerRejectsASignerThatClaimsTrustOrBadShape()
+static async Task PackagerRejectsBadMockSignerShape()
 {
     await InTemporaryRoot(async root =>
     {
@@ -142,10 +150,10 @@ static async Task PackagerRejectsASignerThatClaimsTrustOrBadShape()
         await Stage(staging, operation, "bin/mock-product.exe", "application/octet-stream", "safe"u8.ToArray());
         await ExpectCode(
             PackageErrorCodes.SignerRejected,
-            () => new DistributionPackager(staging, new InvalidMockSigner(claimTrust: true)).PackageAsync(RequestForPath(operation, "bin/mock-product.exe"), default).AsTask());
+            () => new DistributionPackager(staging, new InvalidMockSigner(wrongShape: false)).PackageAsync(RequestForPath(operation, "bin/mock-product.exe"), default).AsTask());
         await ExpectCode(
             PackageErrorCodes.SignerRejected,
-            () => new DistributionPackager(staging, new InvalidMockSigner(claimTrust: false)).PackageAsync(RequestForPath(operation, "bin/mock-product.exe"), default).AsTask());
+            () => new DistributionPackager(staging, new InvalidMockSigner(wrongShape: true)).PackageAsync(RequestForPath(operation, "bin/mock-product.exe"), default).AsTask());
     });
 }
 
@@ -303,19 +311,14 @@ static void Assert(bool condition, string message)
     }
 }
 
-file sealed class InvalidMockSigner(bool claimTrust) : ISigner
+file sealed class InvalidMockSigner(bool wrongShape) : ISigner
 {
     public ValueTask<SignatureResult> SignAsync(ReadOnlyMemory<byte> exactProjectionBytes, CancellationToken cancellationToken) =>
         ValueTask.FromResult(new SignatureResult(
             MockSha256Signer.Algorithm,
             MockSha256Signer.KeyId,
-            claimTrust ? new byte[32] : new byte[1],
-            Sha256Digest.Compute(exactProjectionBytes.Span),
-            claimTrust,
-            IsProduction: false));
-
-    public ValueTask<bool> VerifyAsync(ReadOnlyMemory<byte> exactProjectionBytes, SignatureResult signature, CancellationToken cancellationToken) =>
-        ValueTask.FromResult(true);
+            wrongShape ? new byte[1] : new byte[32],
+            wrongShape ? Sha256Digest.Compute(exactProjectionBytes.Span) : Sha256Digest.ComputeUtf8("wrong-input")));
 
     public ValueTask<string> DescribeIdentityAsync(CancellationToken cancellationToken) =>
         ValueTask.FromResult(MockSha256Signer.KeyId);

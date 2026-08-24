@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "qivision.verification-report/v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "trust_domain", "subject", "local_root", "cryptographic_status", "role_authorization", "policy_trust", "temporal_status", "authenticode_status", "decision", "reasons", "verified_utc"],
+  "properties": {
+    "schema": { "const": "qivision.verification-report/v1" },
+    "trust_domain": { "$ref": "#/$defs/machineId" },
+    "subject": { "$ref": "#/$defs/projectionReference" },
+    "local_root": {
+      "type": "object", "additionalProperties": false,
+      "required": ["generation", "digest"],
+      "properties": {
+        "generation": { "type": "integer", "minimum": 1 },
+        "digest": { "$ref": "#/$defs/digest" }
+      }
+    },
+    "cryptographic_status": { "enum": ["valid", "invalid", "not_checked"] },
+    "role_authorization": { "enum": ["authorized", "denied", "not_checked"] },
+    "policy_trust": { "enum": ["trusted", "untrusted"] },
+    "temporal_status": { "enum": ["current", "expired", "not_yet_valid", "unknown"] },
+    "authenticode_status": { "enum": ["not_applicable", "passed", "failed", "not_checked"] },
+    "decision": { "enum": ["accept", "reject"] },
+    "reasons": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/machineId" } },
+    "verified_utc": { "type": "string", "format": "date-time", "pattern": "Z$" }
+  },
+  "$defs": {
+    "machineId": { "type": "string", "pattern": "^[a-z0-9]+(?:[._-][a-z0-9]+)*$" },
+    "digest": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" },
+    "projectionReference": {
+      "type": "object", "additionalProperties": false,
+      "required": ["projection", "digest"],
+      "properties": {
+        "projection": { "type": "string", "pattern": "^[a-z][a-z0-9.-]*/v[1-9][0-9]*$" },
+        "digest": { "$ref": "#/$defs/digest" }
+      }
+    }
+  }
+}

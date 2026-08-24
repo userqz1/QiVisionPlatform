@@ -20,25 +20,18 @@ public sealed class MockSha256Signer : ISigner
             Algorithm,
             KeyId,
             signature,
-            Sha256Digest.Compute(exactProjectionBytes.Span),
-            IsTrusted: false,
-            IsProduction: false));
+            Sha256Digest.Compute(exactProjectionBytes.Span)));
     }
 
-    public ValueTask<bool> VerifyAsync(
+    public static bool VerifySignature(
         ReadOnlyMemory<byte> exactProjectionBytes,
-        SignatureResult signature,
-        CancellationToken cancellationToken)
+        SignatureResult signature)
     {
-        cancellationToken.ThrowIfCancellationRequested();
         var expected = SHA256.HashData(exactProjectionBytes.Span);
-        var valid = string.Equals(signature.Algorithm, Algorithm, StringComparison.Ordinal) &&
+        return string.Equals(signature.Algorithm, Algorithm, StringComparison.Ordinal) &&
             string.Equals(signature.SignerKeyId, KeyId, StringComparison.Ordinal) &&
-            !signature.IsTrusted &&
-            !signature.IsProduction &&
             signature.InputDigest == Sha256Digest.Compute(exactProjectionBytes.Span) &&
             CryptographicOperations.FixedTimeEquals(expected, signature.Signature.Span);
-        return ValueTask.FromResult(valid);
     }
 
     public ValueTask<string> DescribeIdentityAsync(CancellationToken cancellationToken)
