@@ -1,0 +1,59 @@
+{
+  "schema": "qivision.pep7-windows-delivery-evidence/v1",
+  "generated_utc": "2026-08-24T18:55:52.4099273+00:00",
+  "input_baseline": "8058edceec328036ea950876f78b5ff5780bf0c5",
+  "runtime_pack_provenance_sha256": "f0aeb23fe45d6169bd3f39b6a6f7a224b1c983828fe9dbc5679ed05c5559746f",
+  "self_contained_build_evidence_sha256": "c57074c5ad6902a22d2a651748c676205ab2afca3e9e6fa708c5f29edffe4b18",
+  "self_contained_file_count": 1054,
+  "acceptance_certificate_thumbprint": "95db79832f61bbdb80a95960eefe7247041a834f",
+  "certificate_class": "acceptance-self-signed-nonexportable-private-key",
+  "temporary_certificate_residue_count": 0,
+  "authenticode_verification": "exact signer thumbprint for 46 owned PE files and four MSI files; PE tamper digest negative control; commercial trust chain not asserted",
+  "signtool_sha256": "431ee314c83988cacda86606356fd321b75ae0093481b97e3b738e99c412f2a0",
+  "wix_version": "5.0.2+aa65968c",
+  "wix_sha256": "2f0b8242e2f7127d284b88111227e4a54406da9a0370b1edf572f36180e74af9",
+  "ice_validation": "passed; ICE38/ICE64/ICE91 suppressed only for fixed LocalAppData per-user scope with real no-residue uninstall evidence",
+  "products": [
+    {
+      "product_id": "qivision-pep-authoring",
+      "v1_msi_sha256": "74e0b3828835a3b623404e72c50018a68cb590e43c8e81390ce39ac6e63d478b",
+      "v2_msi_sha256": "bb4118804713e7c26981bbe7213cb7390c7d797d2ed628539b0e6624b519c3b7",
+      "signed_owned_pe_count": 40,
+      "scope": "per-user",
+      "install": "passed",
+      "payload_equivalence": "passed",
+      "registry_discovery": "passed",
+      "offline_startup": "passed-cli-and-ten-page-workbench-render-gates",
+      "repair": "passed-exact-file-restore",
+      "upgrade": "passed-1.0.0-to-2.0.0",
+      "rollback": "passed-explicit-v2-remove-then-v1-install",
+      "uninstall": "passed-no-install-or-registry-residue",
+      "component_guid_stability": "passed"
+    },
+    {
+      "product_id": "qivision-product-lifecycle-kit",
+      "v1_msi_sha256": "435e35f94e3f4509c70381d36ed75c9099019fea5e2983d8a47bd725ed25105d",
+      "v2_msi_sha256": "a461550c7b963dfb057ddab8dec368fc7f838d6f766341a716086d6062718d10",
+      "signed_owned_pe_count": 6,
+      "scope": "per-user",
+      "install": "passed",
+      "payload_equivalence": "passed",
+      "registry_discovery": "passed",
+      "offline_startup": "passed-both-native-entrypoints",
+      "repair": "passed-exact-file-restore",
+      "upgrade": "passed-1.0.0-to-2.0.0",
+      "rollback": "passed-explicit-v2-remove-then-v1-install",
+      "uninstall": "passed-no-install-or-registry-residue",
+      "component_guid_stability": "passed"
+    }
+  ],
+  "not_verified": [
+    "commercial-certificate-chain",
+    "rfc3161-timestamp",
+    "all-users-install",
+    "automatic-update",
+    "system-service",
+    "driver",
+    "clean-vm-pep7-d"
+  ]
+}

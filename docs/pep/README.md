@@ -10,7 +10,7 @@
 | 实现进度 | **PEP 第一阶段（PEP-0～PEP-5）已在本地完成**；PEP-5 按 [DR-PEP-010](../../decisions/DR-PEP-010.md) 以 Human-approved role waiver + Builder self-verification 收口：根解决方案 0 警告/0 错误、20 套程序 `228/228 PASS`、双根离线启动通过；实现树以 `main@91becb9e74bfdc132ea9e1b0f48acbf622a2bf17` 合并，未推送远程 |
 | 试用就绪 | **PEP-6 已在本地完成 Builder 自验证并合并至 `main@396b3ac`**：运维查询、存储健康、零 PEP 依赖 Product Lifecycle Kit、不可变安装、显式激活/回滚和双版本离线纵向验收均已闭环；根解决方案 0 警告/0 错误，22 套程序 `253/253 PASS`。证据按 [DR-PEP-012](../../decisions/DR-PEP-012.md) 记录为 Human-approved role waiver + Builder self-verification，不是独立 Reviewer PASS，未推送远程 |
 | 当前产品焦点 | [PEP 产品完成度与用户旅程](./QiVision_PEP_产品完成度与用户旅程_v0.1.md)：内部试用交付拆为 PEP Authoring 与 Product Lifecycle Kit，由精确 commit/tree、逐文件哈希与 package-only 旅程收口；Camera Viewer 产品代码暂停。CV-A1a 契约保留，CV-A1b、CV-A2 与后续产品波次仍锁定 |
-| 下一候选 | [PEP-7 生产候选开工收口](../work-items/WI-PEP7-PRODUCTION-CANDIDATE-START-CLOSURE-001.md)已由 [DR-PEP-013](../../decisions/DR-PEP-013.md) 批准，并由 [DR-PEP-014](../../decisions/DR-PEP-014.md)授权角色合并；A、B1、B2 已合入本地 main，[C0 安装器选择](../work-items/WI-PEP7-C0-INSTALLER-SELECTION-001.md)以 Builder 自验证选择 MSI/WiX 5；C1 在 C0 本地合并后解锁，D 仍锁定 |
+| 下一候选 | [PEP-7 生产候选开工收口](../work-items/WI-PEP7-PRODUCTION-CANDIDATE-START-CLOSURE-001.md)已由 [DR-PEP-013](../../decisions/DR-PEP-013.md) 批准，并由 [DR-PEP-014](../../decisions/DR-PEP-014.md)授权角色合并；A、B1、B2、C0 已合入本地 main，[C1 Windows 双包](../work-items/WI-PEP7-C1-WINDOWS-DELIVERY-001.md)完成 Builder 自验证并待合并；D 仍锁定 |
 
 ## 阅读顺序
 
@@ -34,6 +34,7 @@
 | 16 | [PEP7-A 信任与构建来源公共契约](../work-items/WI-PEP7-A-TRUST-BUILD-CONTRACT-001.md) | 五类机器契约与 Golden、Signer/Verifier 权限边界，以及 B2 受控构建端口迁移方案 |
 | 17 | [PEP7-B1 目标机本地信任](../work-items/WI-PEP7-B1-TRUST-VERIFIER-001.md) | acceptance 签名封套、阈值/轮换/撤销/过期与 Lifecycle fail-closed 接线 |
 | 18 | [PEP7-B2 受控真实构建](../work-items/WI-PEP7-B2-CONTROLLED-BUILD-001.md) | 不可变输入/Profile、v2 请求、固定 Adapter、真实 Reference Product 与 build provenance |
+| 19 | [PEP7-C1 Windows 自包含双包](../work-items/WI-PEP7-C1-WINDOWS-DELIVERY-001.md) | runtime pack 来源闭包、双 MSI、acceptance Authenticode、安装/修复/升级/回滚/卸载与离线入口 |
 
 ## 命名纪律（速查）
 

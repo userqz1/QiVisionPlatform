@@ -1,0 +1,36 @@
+{
+  "schema": "qivision.pep7-runtime-pack-provenance/v1",
+  "dotnet_sdk": "10.0.302",
+  "target_framework": "net10.0",
+  "runtime_identifier": "win-x64",
+  "packages": [
+    {
+      "id": "microsoft.netcore.app.runtime.win-x64",
+      "version": "10.0.10",
+      "file": "microsoft.netcore.app.runtime.win-x64.10.0.10.nupkg",
+      "source": "https://api.nuget.org/v3-flatcontainer/microsoft.netcore.app.runtime.win-x64/10.0.10/microsoft.netcore.app.runtime.win-x64.10.0.10.nupkg",
+      "size": 39889960,
+      "sha256": "56899c9057d6981ab9f237d6489e469af043668ab34cfb4199b55f92702b06bb"
+    },
+    {
+      "id": "microsoft.windowsdesktop.app.runtime.win-x64",
+      "version": "10.0.10",
+      "file": "microsoft.windowsdesktop.app.runtime.win-x64.10.0.10.nupkg",
+      "source": "https://api.nuget.org/v3-flatcontainer/microsoft.windowsdesktop.app.runtime.win-x64/10.0.10/microsoft.windowsdesktop.app.runtime.win-x64.10.0.10.nupkg",
+      "size": 39156316,
+      "sha256": "f57afeb29ba87f687cb5fd6693c82a1161e8b28e79cf380a02087f4c2ba35758"
+    },
+    {
+      "id": "microsoft.aspnetcore.app.runtime.win-x64",
+      "version": "10.0.10",
+      "file": "microsoft.aspnetcore.app.runtime.win-x64.10.0.10.nupkg",
+      "source": "https://api.nuget.org/v3-flatcontainer/microsoft.aspnetcore.app.runtime.win-x64/10.0.10/microsoft.aspnetcore.app.runtime.win-x64.10.0.10.nupkg",
+      "size": 12758490,
+      "sha256": "1669e0b37959ad5d6306dccc1991ee15863fd08f65dc40fd2addcaffd235d977"
+    }
+  ],
+  "nuget_signatures": {
+    "author_certificate_sha256": "566a31882be208be4422f7cfd66ed09f5d4524a5994f50ccc8b05ec0528c1353",
+    "repository_certificate_sha256": "1f4b311d9acc115c8dc8018b5a49e00fce6da8e2855f9f014ca6f34570bc482d"
+  }
+}
