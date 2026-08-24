@@ -43,8 +43,13 @@ public sealed class ProductDesignerViewModel : PageViewModel
         ValidateCommand = new AsyncRelayCommand(dispatcher, ValidateAsync, CanAnalyze);
         ResolveCommand = new AsyncRelayCommand(dispatcher, ResolveAsync, CanAnalyze);
         SaveCommand = new AsyncRelayCommand(dispatcher, SaveAsync, () => _opened is not null && !_isReadOnly);
-        CreateCommand = new AsyncRelayCommand(dispatcher, CreateAsync, () => !_isReadOnly);
-        NewFromTemplateCommand = new RelayCommand(_ => FillTemplate(), _ => !_isReadOnly);
+        CreateCommand = new AsyncRelayCommand(
+            dispatcher,
+            CreateAsync,
+            () => _opened is null && !_isReadOnly && !string.IsNullOrWhiteSpace(_sourceText));
+        NewFromTemplateCommand = new RelayCommand(
+            _ => BeginNewFromTemplate(),
+            _ => _opened is null && !_isReadOnly);
     }
 
     public override string Title => "Product Designer";
@@ -97,6 +102,12 @@ public sealed class ProductDesignerViewModel : PageViewModel
     /// <summary>Local edits not yet written through the conditional save. Mechanical text compare.</summary>
     public bool IsDirty => _opened is not null && !string.Equals(_sourceText, _openedSourceText, StringComparison.Ordinal);
 
+    /// <summary>
+    /// True while the page is preparing a definition that has not yet been persisted. The first-run
+    /// entry bar is bound to this rather than being hidden by the Empty surface state.
+    /// </summary>
+    public bool IsNewDefinition => _opened is null;
+
     public bool IsReadOnly
     {
         get => _isReadOnly;
@@ -146,10 +157,19 @@ public sealed class ProductDesignerViewModel : PageViewModel
     {
         if (_productId is null || _productVersion is null)
         {
+            if (!string.IsNullOrWhiteSpace(_sourceText))
+            {
+                return new SurfaceStatus(
+                    WorkbenchSurfaceState.Ready,
+                    headline: "新 Product Definition 尚未创建",
+                    detail: "编辑模板后执行“创建”；创建成功后将从公共 API 重新打开。",
+                    isReadOnly: _isReadOnly);
+            }
+
             return new SurfaceStatus(
                 WorkbenchSurfaceState.Empty,
                 headline: "未选择 Product Definition",
-                detail: "从产品目录打开一个定义，或使用模板新建。",
+                detail: "从产品目录打开一个定义，或使用上方“从模板新建”开始。",
                 isReadOnly: _isReadOnly);
         }
 
@@ -330,26 +350,53 @@ public sealed class ProductDesignerViewModel : PageViewModel
         await LoadAsync(cancellationToken).ConfigureAwait(false);
     }
 
-    private void FillTemplate()
+    /// <summary>
+    /// Starts a fresh draft from the bundled minimal template. This is presentation orchestration:
+    /// persistence still happens only through <see cref="IWorkbenchGateway.CreateDefinitionAsync"/>.
+    /// </summary>
+    public void BeginNewFromTemplate()
     {
+        _productId = null;
+        _productVersion = null;
+        _opened = null;
+        _catalogSnapshotId = null;
+        _validation = null;
+        _session.CurrentDefinition = null;
+        _session.LastResolution = null;
+        _session.LastResolutionCatalogSnapshotId = null;
+        _openedSourceText = string.Empty;
+        ValidationLines.Clear();
+        ConflictSet.Clear();
+
         SourceText = """
         {
           "schema": "pep.product-definition/v0.1",
           "identity": {
-            "product_id": "example.product",
+            "product_id": "mock.camera-viewer",
             "product_version": "0.1.0",
-            "display_name": "Example Product",
-            "family": "example",
-            "owner_team": "example-team"
+            "display_name": "Mock Camera Viewer",
+            "family": "mock",
+            "owner_team": "mock-product-team"
           },
           "platform_release": { "compat_range": ">=1.0.0 <2.0.0" },
-          "capabilities": [],
-          "extensions": [],
-          "template": "",
-          "brand": "",
-          "licensing": { "feature_map": {} }
+          "capabilities": [
+            "cap.device.acquisition.core",
+            "cap.studio.shell",
+            "cap.viewer.2d.basic"
+          ],
+          "extensions": [
+            { "extension_id": "ext.mock.devices-panel", "version_range": ">=0.1.0 <0.2.0" }
+          ],
+          "template": "tpl.mock.viewer-workspace",
+          "brand": "brand.mock.default",
+          "licensing": {
+            "feature_map": { "cap.device.acquisition.core": "feature.mock.camera-basic" }
+          }
         }
         """;
+        RaiseAllContentProperties();
+        RaisePropertyChanged(nameof(IsNewDefinition));
+        RefreshCommands();
         Status = new SurfaceStatus(
             WorkbenchSurfaceState.Ready,
             headline: "模板已填充，编辑后执行“创建”",
@@ -384,6 +431,7 @@ public sealed class ProductDesignerViewModel : PageViewModel
         RaisePropertyChanged(nameof(CatalogSnapshotId));
         RaisePropertyChanged(nameof(SourceText));
         RaisePropertyChanged(nameof(IsDirty));
+        RaisePropertyChanged(nameof(IsNewDefinition));
         RaisePropertyChanged(nameof(IsValidationStale));
         RaisePropertyChanged(nameof(IsResolutionStale));
         RaisePropertyChanged(nameof(HasPlan));

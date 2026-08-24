@@ -114,7 +114,7 @@ public static class RenderGates
             foreach (var theme in themes)
             {
                 var dispatcher = new WpfUiDispatcher(Dispatcher.CurrentDispatcher);
-                var shell = new ShellViewModel(gateway, dispatcher, new WorkbenchSession()) { Theme = theme };
+                var shell = new ShellViewModel(gateway, dispatcher, new WorkbenchSession(), hostController) { Theme = theme };
 
                 WorkbenchThemeManager.Apply(theme);
 

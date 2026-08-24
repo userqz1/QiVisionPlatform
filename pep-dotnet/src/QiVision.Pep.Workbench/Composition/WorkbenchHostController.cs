@@ -56,6 +56,17 @@ public sealed class WorkbenchHostController : IHostAvailability, IAsyncDisposabl
     public ValueTask RecoverNowAsync(CancellationToken cancellationToken = default) =>
         _host.RecoverNowAsync(cancellationToken);
 
+    /// <summary>
+    /// Explicit Alpha onboarding action. It installs only the versioned Mock Catalog; Definition
+    /// persistence continues through the public Workbench gateway.
+    /// </summary>
+    public ValueTask<ForgeBundledSampleCatalogResult> InstallBundledSampleCatalogAsync(
+        CancellationToken cancellationToken = default)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        return _host.InstallBundledSampleCatalogAsync(cancellationToken);
+    }
+
     public async ValueTask DisposeAsync()
     {
         if (_disposed)

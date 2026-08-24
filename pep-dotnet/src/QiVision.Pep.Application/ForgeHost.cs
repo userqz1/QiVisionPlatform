@@ -232,6 +232,20 @@ public sealed class ForgeHost : IAsyncDisposable
         return _health.ReadAsync(lifecycle, cancellationToken);
     }
 
+    /// <summary>
+    /// Explicitly installs the versioned non-production Catalog used by the Workbench Alpha
+    /// walkthrough. This never runs at startup, never overwrites an existing identity and does not
+    /// create, derive or publish a Product Definition.
+    /// </summary>
+    public ValueTask<ForgeBundledSampleCatalogResult> InstallBundledSampleCatalogAsync(
+        CancellationToken cancellationToken = default)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        return ForgeBundledSampleCatalog.InstallAsync(
+            new FileAssetRepository(Sub("assets")),
+            cancellationToken);
+    }
+
     private bool SignalCurrentProcessor(OperationId operationId) =>
         _processor?.TrySignal(operationId) ?? false;
 
