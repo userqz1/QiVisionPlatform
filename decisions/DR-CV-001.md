@@ -3,25 +3,25 @@
 | 项目 | 内容 |
 |---|---|
 | Decision Record ID | `DR-CV-001` |
-| Status | **DRAFT · NOT APPROVED** |
+| Status | **APPROVED · CV-A1a ONLY** |
 | Candidate input | `f9cc7a9b9a7e383486287775ebb3b0e5daeeb4da`（成熟平台机制对照及运行所有权/恢复收口后的规范性候选快照） |
 | Effective baseline | `main@47cd31526d00168c3f51a9bf9b63c8789fc06249` |
-| Human Approver / role | 待 Human Architecture Owner 明确批准 |
-| Decided at | 待批准 |
+| Human Approver / role | zqfly / QiVision Architecture Owner |
+| Decided at | `2026-08-24T11:45:20Z` |
 | Relation | 启动 DR-PEP-011 §3.5 的首个真实子产品入口；不修改 DR-PEP-001～012 |
 
 ## 1. 候选结果
 
 | # | 候选 | Outcome |
 |---|---|---|
-| 1 | 选择 `qivision.camera-viewer` 作为首个正式子产品纵向试点 | **PROPOSED** |
-| 2 | 产品交付入口与工程运行模型拆分：只有 `qivision.product-launch/v1` 是签名 Payload | **PROPOSED** |
-| 3 | Engineering Kit、Development Run Configuration、Resolved Run Plan、Run Session 留在 PEP 内部 | **PROPOSED** |
-| 4 | `pep.local-supervision/v1` 独立于 stdout/stderr；`launch_owned` 使用 fenced Session、Windows Job crash containment 与证据化恢复，不自动重启 | **PROPOSED** |
-| 5 | Camera Viewer App/Runtime 始终分进程；PEP 拥有 App，产品内 Supervisor 拥有 Runtime | **PROPOSED** |
-| 6 | Windows local-pipe 控制面 + 独立 Preview Pool/共享内存数据面作为首个 Transport Profile 方向 | **PROPOSED** |
-| 7 | MVP 先用 Replay/Simulator Provider；真实厂商相机另行选择和批准 | **PROPOSED** |
-| 8 | CV-A1a→A1b→A2→B→C→D→E 顺序、Conformance、停止条件和不批准项 | **PROPOSED** |
+| 1 | 选择 `qivision.camera-viewer` 作为首个正式子产品纵向试点 | **APPROVED** |
+| 2 | 产品交付入口与工程运行模型拆分：只有 `qivision.product-launch/v1` 是签名 Payload | **APPROVED** |
+| 3 | Engineering Kit、Development Run Configuration、Resolved Run Plan、Run Session 留在 PEP 内部 | **APPROVED** |
+| 4 | `pep.local-supervision/v1` 独立于 stdout/stderr；`launch_owned` 使用 fenced Session、Windows Job crash containment 与证据化恢复，不自动重启 | **APPROVED** |
+| 5 | Camera Viewer App/Runtime 始终分进程；PEP 拥有 App，产品内 Supervisor 拥有 Runtime | **APPROVED** |
+| 6 | Windows local-pipe 控制面 + 独立 Preview Pool/共享内存数据面作为首个 Transport Profile 方向 | **APPROVED AS DIRECTION; CV-A2 REMAINS LOCKED** |
+| 7 | MVP 先用 Replay/Simulator Provider；真实厂商相机另行选择和批准 | **APPROVED AS MVP BOUNDARY; PRODUCT CODE REMAINS LOCKED** |
+| 8 | CV-A1a→A1b→A2→B→C→D→E 顺序、Conformance、停止条件和不批准项 | **APPROVED; ONLY CV-A1a UNLOCKED** |
 
 候选细节以 [开工收口 Work Item](../docs/work-items/WI-CAMERA-VIEWER-MVP-START-CLOSURE-001.md)、
 [Product Run 协议候选](../docs/pep/QiVision_Product_Run_Profile与本地监督协议_v0.1.md)和
@@ -54,4 +54,10 @@ DR-PEP-010/012 的旧 Waiver 不沿用。
 
 ## 5. Human Approval
 
-尚未批准。不得预填批准人、时间、Outcome 或候选 commit。
+批准消息由 Human Architecture Owner 在 Builder 会话中明确发出，并逐字记录如下：
+
+> 我批准 DR-CV-001，批准输入为 commit f9cc7a9b9a7e383486287775ebb3b0e5daeeb4da；批准范围、实施波次、Conformance、运行所有权与不批准项，以 WI-CAMERA-VIEWER-MVP-START-CLOSURE-001、Product Launch/Development Run 协议候选和 Camera Viewer MVP 架构候选为准。
+> 本次仅解锁 CV-A1a 机器契约；不解锁 CV-A1b、CV-A2 或 Camera Viewer 产品代码。
+> 批准人 zqfly，角色 QiVision Architecture Owner。
+
+本批准不授予 Builder/Integrator/Reviewer 角色 Waiver，不授权合并或远程推送。

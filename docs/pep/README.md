@@ -9,7 +9,7 @@
 | 权威地位 | 本目录为最高产品/架构文档层；Platform Core 及长期契约按各自领域继续权威 |
 | 实现进度 | **PEP 第一阶段（PEP-0～PEP-5）已在本地完成**；PEP-5 按 [DR-PEP-010](../../decisions/DR-PEP-010.md) 以 Human-approved role waiver + Builder self-verification 收口：根解决方案 0 警告/0 错误、20 套程序 `228/228 PASS`、双根离线启动通过；实现树以 `main@91becb9e74bfdc132ea9e1b0f48acbf622a2bf17` 合并，未推送远程 |
 | 试用就绪 | **PEP-6 已在本地完成 Builder 自验证并合并至 `main@396b3ac`**：运维查询、存储健康、零 PEP 依赖 Product Lifecycle Kit、不可变安装、显式激活/回滚和双版本离线纵向验收均已闭环；根解决方案 0 警告/0 错误，22 套程序 `253/253 PASS`。证据按 [DR-PEP-012](../../decisions/DR-PEP-012.md) 记录为 Human-approved role waiver + Builder self-verification，不是独立 Reviewer PASS，未推送远程 |
-| 下一阶段 | [Camera Viewer MVP 开工收口候选](../work-items/WI-CAMERA-VIEWER-MVP-START-CLOSURE-001.md)已选择相机查看器作为首个正式子产品方向；经[成熟平台机制对照](./QiVision_PEP_成熟开发平台机制对照与收敛_v0.1.md)，交付启动、Engineering Kit、开发运行配置、Run Plan、Run Session 与监督协议已拆分；候选仍为 Proposed，Human Approval 前不得开始生产实现 |
+| 下一阶段 | [DR-CV-001](../../decisions/DR-CV-001.md)已批准 Camera Viewer MVP 边界并仅解锁 CV-A1a：交付启动、Engineering Kit、开发运行配置、Run Plan、Run Session 与监督协议的机器契约；CV-A1b、CV-A2 与产品代码仍锁定 |
 
 ## 阅读顺序
 

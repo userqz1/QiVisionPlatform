@@ -2,7 +2,7 @@
 
 | 项目 | 内容 |
 |---|---|
-| 状态 | **PROPOSED · BLOCKED BY HUMAN APPROVAL** |
+| 状态 | **APPROVED · CV-A1a AUTHORIZED · LATER WAVES LOCKED** |
 | 输入基线 | `main@47cd31526d00168c3f51a9bf9b63c8789fc06249` |
 | 候选产品 | `qivision.camera-viewer` / QiVision Camera Viewer MVP |
 | 审查级别 | `F3`：新增协议、跨进程、共享内存、子产品阶段授权 |
@@ -149,5 +149,5 @@ Production Service、OS 沙箱、商业安装器、自动更新、多相机同�
 - [x] 产品目标、进程/模块、数据交换、状态与部署已用 UML 2.0 表达
 - [x] 实施波次、写者、Conformance、不批准项可判定
 - [ ] 独立架构语义审查
-- [ ] Human Architecture Owner 精确批准
+- [x] Human Architecture Owner 精确批准（[DR-CV-001](../../decisions/DR-CV-001.md)）
 - [ ] CV-A1a 机器契约开工
