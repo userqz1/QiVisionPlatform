@@ -7,7 +7,7 @@
 | 产品身份候选 | `qivision.camera-viewer` |
 | 产品性质 | 经 QiVision PEP 派生的首个正式产品线纵向试点；不是 PEP/Workbench/Studio 的改名 |
 | 第一目标平台 | Windows x64 / .NET 10 WPF Client + C++ Runtime Host |
-| 直接依赖 | PEP Distribution、Product Run Profile、本机 Platform Protocol Transport Profile、Data Contract、Device/I/O Profile |
+| 直接依赖 | PEP Distribution、Product Launch/Development Run 模型、本机 Platform Protocol Transport Profile、Data Contract、Device/I/O Profile |
 
 ## 1. 产品目标与非目标
 
@@ -81,8 +81,10 @@ package "Camera Viewer Product" {
   RD --> SIM : Device/I/O Profile
 }
 component "PEP Forge Local Runner" as PEP
-PEP --> APP : Run Profile + Local Supervision
-APP ..> RTH : owns Debug Runtime lifecycle
+component "CameraViewer Product Supervisor" as SUP
+PEP --> APP : Resolved Run Plan + Local Supervision
+APP --> SUP : product-internal lifecycle
+SUP --> RTH : owns Debug Runtime lifecycle
 note right of APP
 No vendor SDK or Runtime plugin
 in the WPF process
@@ -96,7 +98,10 @@ end note
 - App 只通过 Platform Client 消费 Runtime 事实；不得扫描 Runtime 文件或共享私有类型；
 - R-PROTOCOL 只映射 Runtime Application Port，不直接操作 Provider；
 - Preview 使用独立有界资源，慢 UI 只能丢预览，不得阻塞采集；
-- PEP 只监督产品顶层进程，不拥有设备/Preview/Runtime 命令。
+- PEP 只监督产品顶层进程，不拥有设备/Preview/Runtime 命令；
+- Product Supervisor 是 Camera Viewer 产品模块，不是 PEP 的私有旁路。它只拥有 Runtime 子进程的启动顺序、
+  精确进程身份、readiness、停止和故障收口；业务命令仍只能经过 Platform Client/Protocol；
+- Runtime 启动、Platform Protocol handshake 与设备 Session ready 是三个不同事实，UI 不得用其中一个代替另一个。
 
 ## 4. 通用协议复用与缺口
 
@@ -121,6 +126,39 @@ start/stop/cancel/status、事件/游标、日志/诊断和 Preview Descriptor�
 
 这只是 Platform Protocol 的可替换物理 Profile，不创建新的业务协议 Major，也不允许 Camera Viewer 私自增加
 设备命令。Linux/远程 Transport 不在本 MVP。
+
+### 4.3 开发运行与产品内部监督
+
+PEP 本地运行先生成 `Resolved Run Plan`，只启动并监督 `CameraViewer.App`。App 内部的 Product Supervisor 再按
+固定产品配置启动 Runtime Host，并在 Runtime 进入 Platform Protocol readiness 后才允许连接设备。两层监督
+使用不同 Session ID、不同协议和不同 Owner；PEP Session 不得直接收养 Runtime PID。
+
+```plantuml
+@startuml
+' UML 2.0 sequence diagram
+title PEP-owned Product Session and Product-owned Runtime Session
+participant "PEP Run Planner" as Plan
+participant "PEP Local Runner" as Pep
+participant "CameraViewer.App" as App
+participant "Product Supervisor" as Sup
+participant "Runtime Host" as Rt
+participant "Platform Client" as Client
+Plan -> Pep : immutable Resolved Run Plan
+Pep -> App : launch_owned + supervision bootstrap
+App --> Pep : hello + startup_complete
+App -> Sup : start Runtime from signed product config
+Sup -> Rt : launch child; capture exact identity
+Rt --> Sup : process started
+Client -> Rt : Platform Protocol handshake
+Rt --> Client : negotiated session + readiness
+App --> Pep : readiness(accepting)
+note over Pep,Rt
+PEP owns only App.
+Sup owns Runtime.
+Protocol session owns business commands.
+end note
+@enduml
+```
 
 ## 5. 运行时通信时序
 
@@ -215,21 +253,26 @@ end note
 | Capability Package | Product Shell、Platform Client、Runtime Host、Preview 基础能力 |
 | Product Extension | Camera Viewer 页面、设备面板与产品专属图标/模板 |
 | Template | 默认窗口布局、Replay/Simulator 示例配置 |
-| Product Run Profile | 顶层 App 入口与本地监督能力 |
+| Product Launch Descriptor | 随 Distribution 交付的顶层 App 固定入口与可监督能力 |
+| Engineering Kit / Development Run Configuration | PEP 内部目标运行时、设备和允许覆盖；不进客户产品 |
+| Resolved Run Plan / Run Session Record | 发布前运行的精确计划、进程身份、状态与清理历史；不进客户产品 |
 | Product Distribution | App + Runtime + Provider + 配置 + Lifecycle Kit；不含 PEP/Definition/Plan/Build Record 正文 |
 
 ## 9. 实施波次与完成定义
 
-1. **CV-A1**：Product Run Profile/Local Supervision Schema、向量、通用 Forge Runner；迁移现有 Mock 固定路径。
-2. **CV-A2**：本机 Platform Transport Profile、跨语言 Schema/向量、named-pipe 控制面和 Preview shared-memory Spike。
-3. **CV-B**：Camera Viewer App Shell、Runtime Host、Replay/Simulator Provider，严格进程/依赖边界。
-4. **CV-C**：设备发现/会话/参数/采集/Preview/诊断完整纵向链；故障注入与有界资源验证。
-5. **CV-D**：PEP 资产、真实构建节点、签名仍可 Mock 但必须真实构建 App/Runtime，派生和本地运行。
-6. **CV-E**：发布、导出、安装、激活、升级/回滚，PEP 离线启动；同 Candidate/Distribution 身份贯穿。
+1. **CV-A1a**：Launch Descriptor、Engineering Kit、Development Run Configuration、Resolved Run Plan、Run Session、
+   Local Supervision 的机器契约与向量；单一 Contract Editor。
+2. **CV-A1b**：Run Planner、通用 Forge Local Runner、持久 Session Store 和 Mock 产品迁移；必须消费 A1a，不私建模型。
+3. **CV-A2**：本机 Platform Transport Profile、跨语言 Schema/向量、named-pipe 控制面和 Preview shared-memory Spike。
+4. **CV-B**：Camera Viewer App Shell、Product Supervisor、Runtime Host、Replay/Simulator Provider，严格进程/依赖边界。
+5. **CV-C**：设备发现/会话/参数/采集/Preview/诊断完整纵向链；故障注入与有界资源验证。
+6. **CV-D**：PEP 资产、真实构建节点、签名仍可 Mock 但必须真实构建 App/Runtime，派生和本地运行。
+7. **CV-E**：发布、导出、安装、激活、升级/回滚，PEP 离线启动；同 Candidate/Distribution 身份贯穿。
 
-MVP 完成必须证明：真实 App 与 Runtime 是独立进程；所有产品二进制由 PEP 生成链产出；本地运行不发布；
+MVP 完成必须证明：真实 App 与 Runtime 是独立进程；PEP/App 两层进程 Owner 不混淆；所有产品二进制由 PEP
+生成链产出；本地运行先形成可复核 Run Plan 和持久 Session 且不发布；
 安装后 PEP 离线仍可运行；1000 次 start/stop 或经批准的等价故障循环无资源泄漏趋势；Preview 慢消费者不阻塞
-Provider；篡改 Profile/Manifest/Payload/activation 全部失败关闭。没有测量时不得编造帧率或延迟预算。
+Provider；篡改 Launch Descriptor/Manifest/Payload/activation 全部失败关闭。没有测量时不得编造帧率或延迟预算。
 
 ## 10. 未批准项
 

@@ -9,7 +9,7 @@
 | 权威地位 | 本目录为最高产品/架构文档层；Platform Core 及长期契约按各自领域继续权威 |
 | 实现进度 | **PEP 第一阶段（PEP-0～PEP-5）已在本地完成**；PEP-5 按 [DR-PEP-010](../../decisions/DR-PEP-010.md) 以 Human-approved role waiver + Builder self-verification 收口：根解决方案 0 警告/0 错误、20 套程序 `228/228 PASS`、双根离线启动通过；实现树以 `main@91becb9e74bfdc132ea9e1b0f48acbf622a2bf17` 合并，未推送远程 |
 | 试用就绪 | **PEP-6 已在本地完成 Builder 自验证并合并至 `main@396b3ac`**：运维查询、存储健康、零 PEP 依赖 Product Lifecycle Kit、不可变安装、显式激活/回滚和双版本离线纵向验收均已闭环；根解决方案 0 警告/0 错误，22 套程序 `253/253 PASS`。证据按 [DR-PEP-012](../../decisions/DR-PEP-012.md) 记录为 Human-approved role waiver + Builder self-verification，不是独立 Reviewer PASS，未推送远程 |
-| 下一阶段 | [Camera Viewer MVP 开工收口候选](../work-items/WI-CAMERA-VIEWER-MVP-START-CLOSURE-001.md)已选择相机查看器作为首个正式子产品方向，并补充[通用 Product Run/本地监督协议候选](./QiVision_Product_Run_Profile与本地监督协议_v0.1.md)；两者仍为 Proposed，Human Approval 前不得开始生产实现 |
+| 下一阶段 | [Camera Viewer MVP 开工收口候选](../work-items/WI-CAMERA-VIEWER-MVP-START-CLOSURE-001.md)已选择相机查看器作为首个正式子产品方向；经[成熟平台机制对照](./QiVision_PEP_成熟开发平台机制对照与收敛_v0.1.md)，交付启动、Engineering Kit、开发运行配置、Run Plan、Run Session 与监督协议已拆分；候选仍为 Proposed，Human Approval 前不得开始生产实现 |
 
 ## 阅读顺序
 
@@ -25,8 +25,9 @@
 | 8 | [examples/](./examples/README.md) | Mock Camera Viewer 输入/Plan/Manifest、真实摘要 Golden 与四种 Build Record 终态 |
 | 9 | [迁移执行方案](../architecture/drafts/QiVision_PEP_文档迁移执行方案_v0.1.md) | 已批准候选如何转为当前权威文档层 |
 | 10 | [WI-PEP-MOTHER-PRODUCT-V1-001](../work-items/WI-PEP-MOTHER-PRODUCT-V1-001.md) | 本候选集的工作卡（写集/验收/停止条件） |
-| 11 | [Product Run Profile 与本地监督协议候选](./QiVision_Product_Run_Profile与本地监督协议_v0.1.md) | PEP 如何以受验证、可复用的方式启动和监督派生产品顶层进程；不替代 Platform Protocol |
-| 12 | [Camera Viewer MVP 产品与架构候选](../products/camera-viewer/QiVision_Camera_Viewer_MVP_产品与架构候选_v0.1.md) | 首个真实子产品的目标、进程/模块、内部通信、PEP 资产映射和实施波次 |
+| 11 | [成熟开发平台机制对照与收敛](./QiVision_PEP_成熟开发平台机制对照与收敛_v0.1.md) | Qt Creator/Eclipse/VS Code DAP/Kubernetes/Backstage 的官方机制如何转为 QiVision 自己的对象与边界 |
+| 12 | [Product Launch、Development Run 与本地监督协议候选](./QiVision_Product_Run_Profile与本地监督协议_v0.1.md) | 交付入口、Kit、开发配置、Run Plan、Run Session、生命周期监督和未来调试边界 |
+| 13 | [Camera Viewer MVP 产品与架构候选](../products/camera-viewer/QiVision_Camera_Viewer_MVP_产品与架构候选_v0.1.md) | 首个真实子产品的目标、进程/模块、内部通信、PEP 资产映射和实施波次 |
 
 ## 命名纪律（速查）
 
