@@ -11,6 +11,10 @@ public static class ProjectionVersions
     public const string DistributionManifest = "pep.distribution-manifest/v1";
     public const string Candidate = "pep.candidate/v1";
     public const string BuildRecord = "pep.build-record/v1";
+    public const string ProductLaunch = "qivision.product-launch/v1";
+    public const string EngineeringKit = "pep.engineering-kit/v1";
+    public const string DevelopmentRunConfiguration = "pep.development-run-config/v1";
+    public const string ResolvedRunPlan = "pep.resolved-run-plan/v1";
 
     public static IReadOnlyList<string> All { get; } =
     [
@@ -22,6 +26,10 @@ public static class ProjectionVersions
         Distribution,
         DistributionManifest,
         Candidate,
-        BuildRecord
+        BuildRecord,
+        ProductLaunch,
+        EngineeringKit,
+        DevelopmentRunConfiguration,
+        ResolvedRunPlan
     ];
 }

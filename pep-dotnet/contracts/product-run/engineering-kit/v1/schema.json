@@ -1,0 +1,68 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "pep.engineering-kit/v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "kit_id", "version", "target", "build", "run", "debug"],
+  "properties": {
+    "schema": { "const": "pep.engineering-kit/v1" },
+    "kit_id": { "$ref": "#/$defs/id" },
+    "version": { "$ref": "#/$defs/semver" },
+    "target": { "type": "string", "pattern": "^[a-z0-9]+-[a-z0-9_]+$" },
+    "build": {
+      "oneOf": [
+        { "type": "null" },
+        {
+          "type": "object", "additionalProperties": false, "required": ["toolchains"],
+          "properties": { "toolchains": { "type": "array", "items": { "$ref": "#/$defs/versioned_capability" }, "uniqueItems": true } }
+        }
+      ]
+    },
+    "run": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["device_id", "runtime_capabilities", "supervision_profiles", "environment_policy", "resource_profiles"],
+      "properties": {
+        "device_id": { "$ref": "#/$defs/id" },
+        "runtime_capabilities": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "$ref": "#/$defs/id" } },
+        "supervision_profiles": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "const": "windows-inherited-duplex/v1" } },
+        "environment_policy": {
+          "type": "object", "additionalProperties": false, "required": ["inherit", "allowed_slots"],
+          "properties": {
+            "inherit": { "const": "none" },
+            "allowed_slots": { "type": "array", "items": { "$ref": "#/$defs/slot" } }
+          }
+        },
+        "resource_profiles": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "$ref": "#/$defs/id" } }
+      }
+    },
+    "debug": {
+      "oneOf": [
+        { "type": "null" },
+        {
+          "type": "object", "additionalProperties": false, "required": ["adapters"],
+          "properties": { "adapters": { "type": "array", "items": { "$ref": "#/$defs/versioned_capability" }, "uniqueItems": true } }
+        }
+      ]
+    }
+  },
+  "$defs": {
+    "id": { "type": "string", "pattern": "^[a-z][a-z0-9._-]{1,127}$" },
+    "semver": { "type": "string", "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(?:-[0-9A-Za-z-]+(?:\\.[0-9A-Za-z-]+)*)?(?:\\+[0-9A-Za-z-]+(?:\\.[0-9A-Za-z-]+)*)?$" },
+    "versioned_capability": {
+      "type": "object", "additionalProperties": false, "required": ["id", "version"],
+      "properties": { "id": { "$ref": "#/$defs/id" }, "version": { "$ref": "#/$defs/semver" } }
+    },
+    "slot": {
+      "type": "object", "additionalProperties": false, "required": ["slot_id", "sensitivity", "allowed_value_kind"],
+      "properties": {
+        "slot_id": { "$ref": "#/$defs/id" },
+        "sensitivity": { "enum": ["non_secret", "secret"] },
+        "allowed_value_kind": { "enum": ["literal", "secret_reference"] }
+      },
+      "allOf": [
+        { "if": { "properties": { "sensitivity": { "const": "secret" } } }, "then": { "properties": { "allowed_value_kind": { "const": "secret_reference" } } } }
+      ]
+    }
+  }
+}

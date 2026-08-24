@@ -6,9 +6,13 @@
     "pep.candidate/v1",
     "pep.definition-semantic/v1",
     "pep.definition-source/v1",
+    "pep.development-run-config/v1",
     "pep.distribution-manifest/v1",
     "pep.distribution/v1",
+    "pep.engineering-kit/v1",
     "pep.payload-manifest/v1",
-    "pep.plan-core/v1"
+    "pep.plan-core/v1",
+    "pep.resolved-run-plan/v1",
+    "qivision.product-launch/v1"
   ]
 }

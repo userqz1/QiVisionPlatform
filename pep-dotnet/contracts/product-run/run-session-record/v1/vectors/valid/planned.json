@@ -1,0 +1,21 @@
+{
+  "schema": "pep.run-session-record/v1",
+  "session_id": "run-11111111-1111-4111-8111-111111111111",
+  "candidate_id": "candidate-sha256-1111111111111111111111111111111111111111111111111111111111111111",
+  "distribution_id": "distribution-sha256-2222222222222222222222222222222222222222222222222222222222222222",
+  "request_digest": "sha256:6666666666666666666666666666666666666666666666666666666666666666",
+  "plan_digest": "sha256:7777777777777777777777777777777777777777777777777777777777777777",
+  "desired_state": "running",
+  "observed_state": "planned",
+  "generation": 0,
+  "next_event_sequence": 1,
+  "updated_utc": "2026-08-24T12:00:00Z",
+  "startup": "pending",
+  "readiness": { "state": "unknown", "reason_ids": [] },
+  "liveness": { "state": "unknown", "reason_ids": [] },
+  "process": null,
+  "stop_request": null,
+  "exit_code": null,
+  "cleanup": { "state": "pending", "reason_ids": [] },
+  "diagnostic_refs": []
+}

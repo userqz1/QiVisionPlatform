@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "pep.development-run-config/v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "config_id", "scope", "launch_id", "kit", "launch_mode", "restart_policy", "slot_bindings"],
+  "properties": {
+    "schema": { "const": "pep.development-run-config/v1" },
+    "config_id": { "$ref": "#/$defs/id" },
+    "scope": { "enum": ["team", "user"] },
+    "launch_id": { "$ref": "#/$defs/id" },
+    "kit": {
+      "type": "object", "additionalProperties": false, "required": ["kit_id", "version"],
+      "properties": { "kit_id": { "$ref": "#/$defs/id" }, "version": { "$ref": "#/$defs/semver" } }
+    },
+    "launch_mode": { "const": "launch_owned" },
+    "restart_policy": { "const": "disabled" },
+    "slot_bindings": { "type": "array", "items": { "$ref": "#/$defs/binding" } }
+  },
+  "$defs": {
+    "id": { "type": "string", "pattern": "^[a-z][a-z0-9._-]{1,127}$" },
+    "semver": { "type": "string", "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$" },
+    "binding": {
+      "oneOf": [
+        {
+          "type": "object", "additionalProperties": false, "required": ["slot_id", "value_kind", "literal"],
+          "properties": { "slot_id": { "$ref": "#/$defs/id" }, "value_kind": { "const": "literal" }, "literal": { "type": "string", "maxLength": 4096 } }
+        },
+        {
+          "type": "object", "additionalProperties": false, "required": ["slot_id", "value_kind", "secret_reference"],
+          "properties": { "slot_id": { "$ref": "#/$defs/id" }, "value_kind": { "const": "secret_reference" }, "secret_reference": { "type": "string", "pattern": "^secret-ref:[A-Za-z0-9._/-]+$" } }
+        }
+      ]
+    }
+  }
+}

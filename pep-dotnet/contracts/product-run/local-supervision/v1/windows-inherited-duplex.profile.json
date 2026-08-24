@@ -1,0 +1,12 @@
+{
+  "schema": "pep.local-supervision-transport-profile/v1",
+  "profile_id": "windows-inherited-duplex/v1",
+  "transport": "inherited_duplex_handles",
+  "framing": "u32_le_length_prefixed_utf8_canonical_json",
+  "maximum_frame_bytes": 262144,
+  "inheritance": "target_child_only",
+  "stdout_role": "bounded_diagnostics_only",
+  "stderr_role": "bounded_diagnostics_only",
+  "breakaway": "forbidden",
+  "job_close_behavior": "kill_process_tree"
+}
