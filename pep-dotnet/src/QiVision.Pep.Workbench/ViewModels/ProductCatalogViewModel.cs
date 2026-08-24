@@ -13,6 +13,7 @@ namespace QiVision.Pep.Workbench.ViewModels;
 public sealed class ProductCatalogViewModel : PageViewModel
 {
     private readonly Action<DefinitionSummary> _openInDesigner;
+    private readonly Action _createInDesigner;
     private string _filter = string.Empty;
     private string? _nextCursor;
     private DefinitionSummary? _selected;
@@ -20,10 +21,12 @@ public sealed class ProductCatalogViewModel : PageViewModel
     public ProductCatalogViewModel(
         IWorkbenchGateway gateway,
         IUiDispatcher dispatcher,
-        Action<DefinitionSummary> openInDesigner)
+        Action<DefinitionSummary> openInDesigner,
+        Action createInDesigner)
         : base(gateway, dispatcher)
     {
         _openInDesigner = openInDesigner ?? throw new ArgumentNullException(nameof(openInDesigner));
+        _createInDesigner = createInDesigner ?? throw new ArgumentNullException(nameof(createInDesigner));
 
         SearchCommand = new AsyncRelayCommand(dispatcher, _ => LoadAsync());
         LoadMoreCommand = new AsyncRelayCommand(dispatcher, LoadMoreAsync, () => _nextCursor is not null);
@@ -37,6 +40,7 @@ public sealed class ProductCatalogViewModel : PageViewModel
                 }
             },
             parameter => parameter is DefinitionSummary || Selected is not null);
+        NewCommand = new RelayCommand(_ => _createInDesigner());
     }
 
     public override string Title => "产品目录";
@@ -52,6 +56,9 @@ public sealed class ProductCatalogViewModel : PageViewModel
     public AsyncRelayCommand LoadMoreCommand { get; }
 
     public RelayCommand OpenCommand { get; }
+
+    /// <summary>Opens the Designer with its versioned minimal template; no definition is persisted yet.</summary>
+    public RelayCommand NewCommand { get; }
 
     public string Filter
     {
@@ -96,7 +103,7 @@ public sealed class ProductCatalogViewModel : PageViewModel
         });
 
         return page.Value.Items.Count == 0
-            ? new SurfaceStatus(WorkbenchSurfaceState.Empty, headline: "没有 Product Definition", detail: "在 Product Designer 中新建一个定义。")
+            ? new SurfaceStatus(WorkbenchSurfaceState.Empty, headline: "没有 Product Definition", detail: "使用上方“新建定义”进入 Product Designer。")
             : SurfaceStatus.Ready;
     }
 

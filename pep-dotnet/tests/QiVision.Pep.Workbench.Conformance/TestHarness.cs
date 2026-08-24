@@ -76,6 +76,17 @@ public sealed class WorkbenchHarness : IAsyncDisposable
         return harness;
     }
 
+    /// <summary>
+    /// Creates the same real file-backed Host without seeding Catalog assets or a Definition. Used
+    /// to prove the formal Workbench can leave its genuine first-run Empty state.
+    /// </summary>
+    public static WorkbenchHarness CreateEmpty()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "qivision-pep-alpha-first-run", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(root);
+        return Open(root, "pep-alpha-first-run", ownsRoot: true);
+    }
+
     /// <summary>Opens a SECOND Workbench over the same root — the "host restart" scenario.</summary>
     public WorkbenchHarness Reopen(string ownerIdentity = "pep4-workbench-conformance") =>
         Open(Root, ownerIdentity, ownsRoot: false);

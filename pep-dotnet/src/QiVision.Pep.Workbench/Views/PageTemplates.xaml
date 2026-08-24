@@ -22,6 +22,24 @@
         <controls:SurfaceStateHost Status="{Binding Status}">
             <ScrollViewer VerticalScrollBarVisibility="Auto">
                 <StackPanel>
+                    <controls:Card Header="第一次使用"
+                                   Description="这是显式、可重复的 Alpha 示例准备；不会自动派生、发布或覆盖已有定义。"
+                                   Visibility="{Binding DataContext.HasBundledSampleInstaller, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BoolToVisibility}}">
+                        <StackPanel>
+                            <StackPanel Orientation="Horizontal">
+                                <Button Style="{StaticResource Button.Primary}"
+                                        controls:KeyboardAudit.IsRequired="True"
+                                        Content="准备 Mock 示例"
+                                        Command="{Binding DataContext.InstallBundledSampleCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                        AutomationProperties.Name="显式准备 Mock Camera Viewer 示例，不会启动或发布" />
+                                <controls:StatusBadge Margin="10,0,0,0" VerticalAlignment="Center"
+                                                      Text="Mock · 非生产" Tone="Warning" Glyph="⚑" />
+                            </StackPanel>
+                            <TextBlock Style="{StaticResource Text.Caption}" Margin="0,8,0,0" TextWrapping="Wrap"
+                                       Text="{Binding DataContext.BundledSampleStatusText, RelativeSource={RelativeSource AncestorType=Window}}" />
+                        </StackPanel>
+                    </controls:Card>
+
                     <ItemsControl ItemsSource="{Binding Tiles}" ItemTemplate="{StaticResource Template.DashboardTile}">
                         <ItemsControl.ItemsPanel>
                             <ItemsPanelTemplate>
@@ -56,43 +74,91 @@
          Product Catalog
          =================================================================================== -->
     <DataTemplate DataType="{x:Type vm:ProductCatalogViewModel}">
-        <controls:SurfaceStateHost Status="{Binding Status}">
-            <controls:Card Header="Product Definition 清单">
-                <controls:Card.HeaderActions>
-                    <StackPanel Orientation="Horizontal">
-                        <controls:SearchBox Width="260" Text="{Binding Filter, Mode=TwoWay}"
-                                            controls:KeyboardAudit.IsRequired="True"
-                                            Placeholder="按 product_id 或名称筛选…" />
-                        <Button Style="{StaticResource Button.Default}" Margin="8,0,0,0"
-                                controls:KeyboardAudit.IsRequired="True"
-                                Content="搜索" Command="{Binding SearchCommand}"
-                                AutomationProperties.Name="按筛选条件重新列出定义" />
-                        <!-- 打开 is enabled only once a row is selected, so it is not declared as a
-                             gated required action. -->
-                        <Button Style="{StaticResource Button.Primary}" Margin="8,0,0,0"
-                                Content="打开" Command="{Binding OpenCommand}"
-                                AutomationProperties.Name="在 Designer 中打开所选定义" />
-                        <Button Style="{StaticResource Button.Subtle}" Margin="8,0,0,0"
-                                Content="加载更多" Command="{Binding LoadMoreCommand}"
-                                Visibility="{Binding HasMore, Converter={StaticResource BoolToVisibility}}"
-                                AutomationProperties.Name="按游标加载更多定义" />
-                    </StackPanel>
-                </controls:Card.HeaderActions>
-                <ListBox Style="{StaticResource List.Virtualized}"
-                         controls:KeyboardAudit.IsRequired="True"
-                         ItemsSource="{Binding Definitions}"
-                         SelectedItem="{Binding Selected, Mode=TwoWay}"
-                         ItemTemplate="{StaticResource Template.DefinitionRow}"
-                         AutomationProperties.Name="Product Definition 列表" />
-            </controls:Card>
-        </controls:SurfaceStateHost>
+        <!-- The first-run actions live OUTSIDE SurfaceStateHost. Empty is normal on a fresh root;
+             hiding these controls behind the Empty overlay would make “go to Designer to create”
+             impossible to follow. -->
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+
+            <Border Grid.Row="0" Background="{DynamicResource Brush.Background.Surface}"
+                    BorderBrush="{DynamicResource Brush.Border.Default}" BorderThickness="1"
+                    CornerRadius="{DynamicResource Radius.Large}"
+                    Padding="{DynamicResource Thickness.Inset.300}"
+                    Margin="{DynamicResource Thickness.Stack.300}">
+                <StackPanel Orientation="Horizontal">
+                    <controls:SearchBox Width="260" Text="{Binding Filter, Mode=TwoWay}"
+                                        controls:KeyboardAudit.IsRequired="True"
+                                        Placeholder="按 product_id 或名称筛选…" />
+                    <Button Style="{StaticResource Button.Default}" Margin="8,0,0,0"
+                            controls:KeyboardAudit.IsRequired="True"
+                            Content="搜索" Command="{Binding SearchCommand}"
+                            AutomationProperties.Name="按筛选条件重新列出定义" />
+                    <Button Style="{StaticResource Button.Primary}" Margin="8,0,0,0"
+                            controls:KeyboardAudit.IsRequired="True"
+                            Content="新建定义" Command="{Binding NewCommand}"
+                            AutomationProperties.Name="从最小模板新建 Product Definition" />
+                    <!-- 打开 is enabled only once a row is selected, so it is not declared as a
+                         gated required action. -->
+                    <Button Style="{StaticResource Button.Default}" Margin="8,0,0,0"
+                            Content="打开" Command="{Binding OpenCommand}"
+                            AutomationProperties.Name="在 Designer 中打开所选定义" />
+                    <Button Style="{StaticResource Button.Subtle}" Margin="8,0,0,0"
+                            Content="加载更多" Command="{Binding LoadMoreCommand}"
+                            Visibility="{Binding HasMore, Converter={StaticResource BoolToVisibility}}"
+                            AutomationProperties.Name="按游标加载更多定义" />
+                </StackPanel>
+            </Border>
+
+            <controls:SurfaceStateHost Grid.Row="1" Status="{Binding Status}">
+                <controls:Card Header="Product Definition 清单">
+                    <ListBox Style="{StaticResource List.Virtualized}"
+                             controls:KeyboardAudit.IsRequired="True"
+                             ItemsSource="{Binding Definitions}"
+                             SelectedItem="{Binding Selected, Mode=TwoWay}"
+                             ItemTemplate="{StaticResource Template.DefinitionRow}"
+                             AutomationProperties.Name="Product Definition 列表" />
+                </controls:Card>
+            </controls:SurfaceStateHost>
+        </Grid>
     </DataTemplate>
 
     <!-- ===================================================================================
          Product Designer
          =================================================================================== -->
     <DataTemplate DataType="{x:Type vm:ProductDesignerViewModel}">
-        <controls:SurfaceStateHost Status="{Binding Status}">
+        <!-- “从模板新建” is deliberately outside the state host. A fresh repository has no
+             selected definition, so Empty must not erase the only action that can leave Empty. -->
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+
+            <Border Grid.Row="0" Background="{DynamicResource Brush.Background.Surface}"
+                    BorderBrush="{DynamicResource Brush.Border.Default}" BorderThickness="1"
+                    CornerRadius="{DynamicResource Radius.Large}"
+                    Padding="{DynamicResource Thickness.Inset.300}"
+                    Margin="{DynamicResource Thickness.Stack.300}"
+                    Visibility="{Binding IsNewDefinition, Converter={StaticResource BoolToVisibility}}">
+                <StackPanel Orientation="Horizontal">
+                    <StackPanel Margin="0,0,18,0">
+                        <TextBlock Style="{StaticResource Text.BodyStrong}" Text="创建第一个 Product Definition" />
+                        <TextBlock Style="{StaticResource Text.Caption}" Text="先填入最小模板；只有点击“创建”才会写入 Forge。" />
+                    </StackPanel>
+                    <Button Style="{StaticResource Button.Primary}" Content="从模板新建"
+                            controls:KeyboardAudit.IsRequired="True"
+                            Command="{Binding NewFromTemplateCommand}"
+                            AutomationProperties.Name="填充最小定义模板" />
+                    <Button Style="{StaticResource Button.Default}" Content="创建当前定义" Margin="8,0,0,0"
+                            Command="{Binding CreateCommand}"
+                            AutomationProperties.Name="用编辑器内容创建新定义" />
+                </StackPanel>
+            </Border>
+
+          <controls:SurfaceStateHost Grid.Row="1" Status="{Binding Status}">
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="360" />
@@ -170,11 +236,6 @@
                             <Button Style="{StaticResource Button.Primary}" Content="条件保存" Margin="8,0,0,0"
                                     controls:KeyboardAudit.IsRequired="True"
                                     Command="{Binding SaveCommand}" AutomationProperties.Name="按 source_revision 条件保存" />
-                            <Button Style="{StaticResource Button.Default}" Content="创建" Margin="8,0,0,0"
-                                    controls:KeyboardAudit.IsRequired="True"
-                                    Command="{Binding CreateCommand}" AutomationProperties.Name="用编辑器内容创建新定义" />
-                            <Button Style="{StaticResource Button.Subtle}" Content="模板" Margin="8,0,0,0"
-                                    Command="{Binding NewFromTemplateCommand}" AutomationProperties.Name="填充最小定义模板" />
                             <Rectangle Width="1" Margin="12,2,12,2" Fill="{DynamicResource Brush.Border.Default}" />
                             <ToggleButton Style="{StaticResource ToggleButton.Segment}" Content="只读模式"
                                           controls:KeyboardAudit.IsRequired="True"
@@ -198,7 +259,8 @@
                     </controls:Card>
                 </Grid>
             </Grid>
-        </controls:SurfaceStateHost>
+          </controls:SurfaceStateHost>
+        </Grid>
     </DataTemplate>
 
     <!-- ===================================================================================

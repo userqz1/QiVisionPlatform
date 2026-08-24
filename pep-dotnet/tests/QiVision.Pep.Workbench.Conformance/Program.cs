@@ -12,6 +12,7 @@ using QiVision.Pep.Contracts.Errors;
 using QiVision.Pep.Domain.Canonicalization;
 using QiVision.Pep.Domain.Identity;
 using QiVision.Pep.Domain.Operations;
+using QiVision.Pep.Validator;
 using QiVision.Pep.Workbench;
 using QiVision.Pep.Workbench.Conformance;
 using QiVision.Pep.Workbench.Gateway;
@@ -27,6 +28,8 @@ var scenarios = new (string Name, Func<Task> Run)[]
     ("workbench_reference_graph_has_no_store_module_or_spike", ReferenceGraphAsync),
     ("gateway_operations_map_one_to_one_onto_the_application_api", GatewayMappingAsync),
     ("operation_history_is_never_reconstructed_by_scanning", NoHistoryScanAsync),
+    ("first_run_can_create_a_definition_without_hidden_or_circular_entry_points", FirstRunEntryAsync),
+    ("bundled_sample_is_explicit_idempotent_and_stops_before_derivation_or_publish", BundledSampleAsync),
 
     // --- state model / errors -------------------------------------------------------------
     ("eight_states_are_exclusive_and_modifiers_are_orthogonal", StateModelAsync),
@@ -140,6 +143,63 @@ static Task ReferenceGraphAsync()
         "The Workbench must have exactly one ProjectReference (the Application composition root).");
 
     return Task.CompletedTask;
+}
+
+static async Task FirstRunEntryAsync()
+{
+    await using var harness = WorkbenchHarness.CreateEmpty();
+    var dispatcher = new RecordingDispatcher();
+    var shell = new ShellViewModel(harness.Gateway, dispatcher, new WorkbenchSession(), harness.Controller);
+    var catalog = shell.Pages.OfType<ProductCatalogViewModel>().Single();
+
+    await catalog.LoadAsync();
+    Check.Equal(WorkbenchSurfaceState.Empty, catalog.Status.State, "A fresh root has an empty Product Catalog.");
+    Check.True(catalog.NewCommand.CanExecute(null), "The empty Catalog must keep its new-definition entry available.");
+
+    catalog.NewCommand.Execute(null);
+    Check.True(ReferenceEquals(shell.Designer, shell.CurrentPage), "New definition navigation reaches the Designer.");
+    Check.True(shell.Designer.SourceText.Contains("pep.product-definition/v0.1", StringComparison.Ordinal),
+        "The versioned minimal template is visible without reading a private fixture path.");
+    Check.Equal(WorkbenchSurfaceState.Ready, shell.Designer.Status.State,
+        "Filling the template leaves Empty before any persistence occurs.");
+    Check.True(shell.Designer.CreateCommand.CanExecute(null), "The prepared first definition can be created.");
+
+    await shell.Designer.CreateCommand.ExecuteAsync();
+    Check.Equal(WorkbenchHarness.ProductId, shell.Designer.ProductId, "The public create path reopens the created identity.");
+    Check.True(!shell.Designer.IsNewDefinition, "After creation the Designer is bound to the persisted definition.");
+
+    await catalog.LoadAsync();
+    Check.Equal(WorkbenchSurfaceState.Ready, catalog.Status.State, "The Catalog observes the new definition through the public query.");
+    Check.Equal(1, catalog.Definitions.Count, "Exactly the user-created Definition is listed.");
+}
+
+static async Task BundledSampleAsync()
+{
+    await using var harness = WorkbenchHarness.CreateEmpty();
+    var shell = new ShellViewModel(
+        harness.Gateway,
+        new RecordingDispatcher(),
+        new WorkbenchSession(),
+        harness.Controller);
+
+    var before = await harness.Gateway.ListAssetsAsync(ValidatorAssetKinds.Capability, null, null, default);
+    Check.Equal(0, before.Value!.Items.Count, "A fresh root contains no implicit sample assets.");
+
+    await shell.InstallBundledSampleCommand.ExecuteAsync();
+    Check.Equal(WorkbenchHarness.ProductId, shell.Designer.ProductId, "The explicit action opens the bundled sample Definition.");
+    Check.Equal(0, shell.Designer.Validation!.Findings.Count, "The installed sample validates without findings.");
+    Check.True(shell.Designer.Resolution?.Plan is not null, "The installed sample resolves to a real Plan.");
+
+    var operations = await harness.Gateway.ListDerivationOperationsAsync(null, null, 64, default);
+    var distributions = await harness.Gateway.ListDistributionsAsync(null, null, default);
+    Check.Equal(0, operations.Value!.Items.Count, "Preparing the sample must not start derivation.");
+    Check.Equal(0, distributions.Value!.Items.Count, "Preparing the sample must not publish.");
+
+    await shell.InstallBundledSampleCommand.ExecuteAsync();
+    Check.True(shell.BundledSampleStatusText.Contains("新增 0 项资产，复用 8 项", StringComparison.Ordinal),
+        "Repeating the explicit action reuses all immutable sample assets.");
+    Check.Equal(0, (await harness.Gateway.ListDistributionsAsync(null, null, default)).Value!.Items.Count,
+        "Idempotent preparation still must not publish.");
 }
 
 /// <summary>Every gateway member calls exactly its one Application counterpart, and nothing else.</summary>

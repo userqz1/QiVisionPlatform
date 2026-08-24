@@ -2,6 +2,7 @@ using QiVision.Pep.Contracts.Application;
 using QiVision.Pep.Workbench.Composition;
 using QiVision.Pep.Workbench.Gateway;
 using QiVision.Pep.Workbench.Mvvm;
+using QiVision.Pep.Workbench.Presentation;
 using QiVision.Pep.Workbench.UiModels;
 
 namespace QiVision.Pep.Workbench.ViewModels;
@@ -19,10 +20,15 @@ public enum AppTheme
 /// </summary>
 public sealed class ShellViewModel : ObservableObject
 {
+    private const string BundledSampleProductId = "mock.camera-viewer";
+    private const string BundledSampleProductVersion = "0.1.0";
+
+    private readonly IWorkbenchGateway _gateway;
     private readonly WorkbenchHostController? _hostController;
     private PageViewModel _currentPage;
     private AppTheme _theme = AppTheme.Dark;
     private bool _isNavigationExpanded = true;
+    private string _bundledSampleStatusText = "显式安装 8 项 Mock Catalog 资产，并创建、校验、求解示例；不会派生或发布。";
 
     public ShellViewModel(
         IWorkbenchGateway gateway,
@@ -36,6 +42,7 @@ public sealed class ShellViewModel : ObservableObject
 
         Dispatcher = dispatcher;
         Session = session;
+        _gateway = gateway;
         _hostController = hostController;
 
         Designer = new ProductDesignerViewModel(gateway, dispatcher, session);
@@ -45,7 +52,7 @@ public sealed class ShellViewModel : ObservableObject
         Pages =
         [
             new HomeDashboardViewModel(gateway, dispatcher, session),
-            new ProductCatalogViewModel(gateway, dispatcher, OpenInDesigner),
+            new ProductCatalogViewModel(gateway, dispatcher, OpenInDesigner, CreateInDesigner),
             Designer,
             new CapabilityBrowserViewModel(gateway, dispatcher),
             new DependencyConflictViewModel(gateway, dispatcher, session),
@@ -71,6 +78,10 @@ public sealed class ShellViewModel : ObservableObject
 
         StartProcessorCommand = new AsyncRelayCommand(dispatcher, StartProcessorAsync, () => _hostController is { IsProcessorRunning: false, IsAvailable: true });
         StopProcessorCommand = new AsyncRelayCommand(dispatcher, StopProcessorAsync, () => _hostController is { IsProcessorRunning: true });
+        InstallBundledSampleCommand = new AsyncRelayCommand(
+            dispatcher,
+            InstallBundledSampleAsync,
+            () => _hostController is { IsAvailable: true });
 
         if (_hostController is not null)
         {
@@ -106,6 +117,8 @@ public sealed class ShellViewModel : ObservableObject
 
     public AsyncRelayCommand StopProcessorCommand { get; }
 
+    public AsyncRelayCommand InstallBundledSampleCommand { get; }
+
     public PageViewModel CurrentPage
     {
         get => _currentPage;
@@ -140,9 +153,23 @@ public sealed class ShellViewModel : ObservableObject
     /// <summary>Signing in the first phase is the approved Mock signer; the shell says so.</summary>
     public string TrustBannerText => "Mock 签名 · 非受信 · 非生产";
 
+    public bool HasBundledSampleInstaller => _hostController is not null;
+
+    public string BundledSampleStatusText
+    {
+        get => _bundledSampleStatusText;
+        private set => SetProperty(ref _bundledSampleStatusText, value);
+    }
+
     private void OpenInDesigner(DefinitionSummary summary)
     {
         Designer.SelectDefinition(summary.ProductId, summary.ProductVersion);
+        CurrentPage = Designer;
+    }
+
+    private void CreateInDesigner()
+    {
+        Designer.BeginNewFromTemplate();
         CurrentPage = Designer;
     }
 
@@ -160,6 +187,48 @@ public sealed class ShellViewModel : ObservableObject
         {
             await _hostController.StopAsync(cancellationToken).ConfigureAwait(false);
         }
+    }
+
+    /// <summary>
+    /// Explicit, idempotent Alpha walkthrough setup. Catalog assets use the Host administration
+    /// surface; Definition creation, validation and resolution still use the same public gateway as
+    /// every normal Workbench action. Derivation and publication remain explicit user actions.
+    /// </summary>
+    private async Task InstallBundledSampleAsync(CancellationToken cancellationToken)
+    {
+        if (_hostController is null)
+        {
+            return;
+        }
+
+        var installed = await _hostController
+            .InstallBundledSampleCatalogAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        Dispatcher.OnUi(() =>
+        {
+            Designer.BeginNewFromTemplate();
+            CurrentPage = Designer;
+        });
+
+        await Designer.CreateCommand.ExecuteAsync().ConfigureAwait(false);
+        if (Designer.IsNewDefinition)
+        {
+            // The fixed sample identity may already exist. Never overwrite it: reopen it through
+            // the public API and leave user-owned bytes untouched.
+            Designer.SelectDefinition(BundledSampleProductId, BundledSampleProductVersion);
+            await Designer.LoadAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        if (Designer.Status.State == WorkbenchSurfaceState.Ready)
+        {
+            await Designer.ValidateCommand.ExecuteAsync().ConfigureAwait(false);
+            await Designer.ResolveCommand.ExecuteAsync().ConfigureAwait(false);
+        }
+
+        Dispatcher.OnUi(() => BundledSampleStatusText =
+            $"示例已就绪：新增 {installed.AddedAssets} 项资产，复用 {installed.ExistingAssets} 项；" +
+            "Definition 已打开并完成校验/求解。派生与发布仍需显式操作。");
     }
 
     /// <summary>
