@@ -6,5 +6,5 @@
   "kit": { "kit_id": "qivision.windows-msvc", "version": "1.0.0" },
   "launch_mode": "launch_owned",
   "restart_policy": "always",
-  "slot_bindings": []
+  "slot_bindings": {}
 }

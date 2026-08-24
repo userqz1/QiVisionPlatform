@@ -2,7 +2,7 @@
 
 | 项目 | 内容 |
 |---|---|
-| 状态 | **Builder complete · SELF-VERIFIED · AWAITING INDEPENDENT REVIEW** |
+| 状态 | **BUILDER SELF-REVIEW PASS · NOT AN INDEPENDENT REVIEWER PASS · AWAITING MERGE DECISION** |
 | Builder / Contract Editor | Codex（本卡单一写者） |
 | 基线 | `5d47f493754f7d9eabd19d9dbe85137df2454311` |
 | 分支 | `codex/cv-a1a-product-run-contract-001` |
@@ -88,12 +88,25 @@ Builder 的本地验证不得称为独立 Reviewer PASS，也不产生 CV-A1b �
 
 ## 8. Builder 验证记录
 
-- Product Run Conformance：`8/8 PASS`；
+- Product Run Conformance：`9/9 PASS`；
 - 根解决方案 Release 单进程构建：`0 warning / 0 error`（首次并行构建发生 MSBuild worker 异常退出，单进程复跑证明非代码错误）；
-- 23 个真实测试项目：`265/265 PASS`（含 Workbench 20 页离屏渲染及受控负向门）；
+- 23 个真实测试项目：`266/266 PASS`（含 Workbench 20 页离屏渲染及受控负向门）；
 - `dotnet format --verify-no-changes`：Domain、Contracts、新 Conformance 均 PASS；
 - UML 2.0：`85 diagrams / 34 files / parser=True`；
 - Governance：DOC/LAYOUT/SCOPE PASS；提交前的 GIT 检查按预期待提交后复跑。
+
+### 8.1 Human 授权的 Builder 自审
+
+Human Architecture Owner 在同一会话明确回复“你自己审查即可”。本轮因此由原 Builder 做实质语义复审；这是
+角色例外的事实记录，不得写成独立 Reviewer PASS。自审发现并关闭：
+
+| Finding | 严重度 | 问题 | 关闭方式 |
+|---|---|---|---|
+| `SR-CV-A1A-P1-01` | P1 | Resolved Run Plan 未绑定 Payload Manifest，且 workspace/session namespace/supervision endpoint/log budget 被压成一个模糊策略 | 增加精确摘要及四项独立策略字段，更新 Golden |
+| `SR-CV-A1A-P1-02` | P1 | 路径允许 `./` 等非规范别名；slot 数组允许同一 slot 多次出现；Kit toolchain 缺来源 | 收紧路径；slot 改为键唯一对象；增加 toolchain source 与负向向量 |
+| `SR-CV-A1A-P1-03` | P1 | post-start Session 可缺进程身份，outbox Event 不带 generation，Stop Port 丢 reason/deadline，absence evidence 类型不封闭 | DTO/Schema/Port 同步补齐并新增非法组合测试 |
+
+修复后根解决方案 `0 warning / 0 error`，Product Run `9/9`、全仓 `266/266`。新增 P0/P1：无。
 
 ## 9. 停止条件
 
@@ -110,8 +123,8 @@ Builder 的本地验证不得称为独立 Reviewer PASS，也不产生 CV-A1b �
 - [x] 四个不可变身份投影与 Registry 已同步，两个可变对象明确排除
 - [x] 配置作用域、Run Plan、Session、所有权、停止与 absence attestation DTO/Port 已落地
 - [x] 帧长度、canonical JSON、截断和越界输入失败关闭
-- [x] 新 Conformance `8/8 PASS`
+- [x] 新 Conformance `9/9 PASS`
 - [x] 根构建与 23 个真实测试项目回归通过
 - [x] 文档链接、UML 2.0、格式与写集检查通过
-- [ ] 独立 Reviewer 完成实质语义审查
+- [x] Human 明确授权 Builder 自审；三项 P1 已关闭（不称为独立 Reviewer PASS）
 - [ ] Human Architecture Owner 批准合并（本卡尚未请求）

@@ -8,7 +8,7 @@
     "device_id": "local-windows",
     "runtime_capabilities": ["runtime.camera.v1"],
     "supervision_profiles": ["windows-inherited-duplex/v1"],
-    "environment_policy": { "inherit": "all", "allowed_slots": [] },
+    "environment_policy": { "inherit": "all", "allowed_slots": {} },
     "resource_profiles": ["desktop.default"]
   },
   "debug": null

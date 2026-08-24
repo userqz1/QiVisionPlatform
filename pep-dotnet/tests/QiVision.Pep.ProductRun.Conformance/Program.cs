@@ -12,6 +12,7 @@ var tests = new (string Name, Action Run)[]
     ("six_machine_contracts_execute_positive_and_negative_vectors", SixMachineContractsExecutePositiveAndNegativeVectors),
     ("immutable_projection_registry_is_exact_and_mutable_objects_are_excluded", ImmutableProjectionRegistryIsExactAndMutableObjectsAreExcluded),
     ("immutable_identity_is_deterministic_and_change_sensitive", ImmutableIdentityIsDeterministicAndChangeSensitive),
+    ("document_wrappers_bind_projection_digest_and_configuration_scope", DocumentWrappersBindProjectionDigestAndConfigurationScope),
     ("run_session_dto_rejects_impossible_states", RunSessionDtoRejectsImpossibleStates),
     ("result_dtos_reject_illegal_outcome_payload_combinations", ResultDtosRejectIllegalOutcomePayloadCombinations),
     ("local_supervision_framing_is_bounded_canonical_and_exact", LocalSupervisionFramingIsBoundedCanonicalAndExact),
@@ -94,16 +95,38 @@ static void ImmutableIdentityIsDeterministicAndChangeSensitive()
     var plan = Canonical(ReadContract("resolved-run-plan/v1/vectors/valid/camera-viewer.json"));
 
     Assert(ProductRunIdentityProjection.ComputeProductLaunchDigest(launch).Tagged == "sha256:651374812a80c8c7712714c981ce0dcc481e465de2efb3504bf8ea17567d0e1f", "Product Launch digest drifted.");
-    Assert(ProductRunIdentityProjection.ComputeEngineeringKitSnapshotDigest(kit).Tagged == "sha256:fbff3eec7770cff89683ddb910d36052b337343b798686a0b77afecf3b18d185", "Engineering Kit digest drifted.");
-    Assert(ProductRunIdentityProjection.ComputeDevelopmentRunConfigurationDigest(config).Tagged == "sha256:070d892213773bec82e2d7ac6bae35a00da1b1a4f61ef1a860bc9e942d9dedb5", "Development Run Configuration digest drifted.");
+    Assert(ProductRunIdentityProjection.ComputeEngineeringKitSnapshotDigest(kit).Tagged == "sha256:f412bfe0a8146331bcef61e2d8dc431f1154b2d034f4c169ff4195d92c015f92", "Engineering Kit digest drifted.");
+    Assert(ProductRunIdentityProjection.ComputeDevelopmentRunConfigurationDigest(config).Tagged == "sha256:4f2b5b0d556d7598b03a9e16730382c15701761a4bcbb4d8e0091ca70f2bdd56", "Development Run Configuration digest drifted.");
     var planDigest = ProductRunIdentityProjection.ComputeResolvedRunPlanDigest(plan);
-    Assert(planDigest.Tagged == "sha256:5a0e574b5a36db30dabb2b400f59a8b44d6913bff84af3c5455c20623b1a6597", "Resolved Run Plan digest drifted.");
+    Assert(planDigest.Tagged == "sha256:8a82b3af716b0f85521541e893af676c7fcd65f291f9dcc0ea218287326693c6", "Resolved Run Plan digest drifted.");
     Assert(ProductRunIdentityProjection.ComputeResolvedRunPlanId(plan) == $"run-plan-sha256-{planDigest.Hex}", "Resolved Run Plan ID is not digest-derived.");
 
     var changed = Encoding.UTF8.GetBytes(Encoding.UTF8.GetString(launch).Replace("--product-mode", "--changed", StringComparison.Ordinal));
     changed = Canonical(changed);
     Assert(ProductRunIdentityProjection.ComputeProductLaunchDigest(changed) != ProductRunIdentityProjection.ComputeProductLaunchDigest(launch),
         "Changing the signed launch entrypoint arguments did not change launch identity.");
+}
+
+static void DocumentWrappersBindProjectionDigestAndConfigurationScope()
+{
+    var launchBytes = Canonical(ReadContract("product-launch/v1/vectors/valid/camera-viewer.json"));
+    var kitBytes = Canonical(ReadContract("engineering-kit/v1/vectors/valid/windows-msvc.json"));
+    var configBytes = Canonical(ReadContract("development-run-config/v1/vectors/valid/team-camera.json"));
+    var planBytes = Canonical(ReadContract("resolved-run-plan/v1/vectors/valid/camera-viewer.json"));
+    var launch = new CanonicalDocument(ProjectionVersions.ProductLaunch, ProductRunIdentityProjection.ComputeProductLaunchDigest(launchBytes), launchBytes);
+    var kit = new CanonicalDocument(ProjectionVersions.EngineeringKit, ProductRunIdentityProjection.ComputeEngineeringKitSnapshotDigest(kitBytes), kitBytes);
+    var config = new CanonicalDocument(ProjectionVersions.DevelopmentRunConfiguration, ProductRunIdentityProjection.ComputeDevelopmentRunConfigurationDigest(configBytes), configBytes);
+    var plan = new CanonicalDocument(ProjectionVersions.ResolvedRunPlan, ProductRunIdentityProjection.ComputeResolvedRunPlanDigest(planBytes), planBytes);
+    _ = new ProductRunResolutionRequest(
+        new CandidateId("candidate-sha256-" + new string('1', 64)),
+        new DistributionId("distribution-sha256-" + new string('2', 64)),
+        launch, kit, [new(DevelopmentRunConfigurationScope.Team, config)]);
+    _ = new ResolvedProductRunPlan(ProductRunIdentityProjection.ComputeResolvedRunPlanId(planBytes), plan);
+    Expect<ArgumentException>(() => new ScopedDevelopmentRunConfiguration(DevelopmentRunConfigurationScope.User, config));
+    var falseDigest = new CanonicalDocument(ProjectionVersions.ProductLaunch, new Sha256Digest(new string('0', 64)), launchBytes);
+    Expect<ArgumentException>(() => new ProductRunResolutionRequest(
+        new CandidateId("candidate-sha256-" + new string('1', 64)),
+        new DistributionId("distribution-sha256-" + new string('2', 64)), falseDigest, kit, []));
 }
 
 static void RunSessionDtoRejectsImpossibleStates()
@@ -126,6 +149,14 @@ static void RunSessionDtoRejectsImpossibleStates()
         ProductRunDesiredState.Running, ProductRunObservedState.Planned, 0, 1,
         DateTimeOffset.Parse("2026-08-24T12:00:00Z"), ProductRunStartupState.Pending,
         readiness, liveness, process, null, null, pending, []));
+    Expect<ArgumentException>(() => new ProductRunSessionSnapshot(
+        "run-11111111-1111-4111-8111-111111111111", candidate, distribution, digest, digest,
+        ProductRunDesiredState.Running, ProductRunObservedState.Ready, 1, 4,
+        DateTimeOffset.Parse("2026-08-24T12:00:03Z"), ProductRunStartupState.Complete,
+        new(ProductRunReadinessState.Accepting, []), new(ProductRunLivenessState.Progressing, []),
+        null, null, null, pending, []));
+    Expect<ArgumentOutOfRangeException>(() => new ProductRunSessionEvent(
+        "event-1", "run-11111111-1111-4111-8111-111111111111", -1, 1, "started", DateTimeOffset.Parse("2026-08-24T12:00:00Z")));
 }
 
 static void ResultDtosRejectIllegalOutcomePayloadCombinations()
@@ -171,6 +202,10 @@ static void PortsExposePlanningConfigurationAndFencedSessionOwnershipOnly()
     var takeover = typeof(IProductRunSessionStore).GetMethod("TryTakeoverExpiredOwnerAsync")!;
     Assert(takeover.GetParameters().Any(parameter => parameter.ParameterType == typeof(ProductRunAbsenceAttestation)),
         "Expired-owner takeover does not require exact absence evidence.");
+    var stop = typeof(IProductRunSessionStore).GetMethod("RequestStopAsync")!;
+    Assert(stop.GetParameters().Any(parameter => parameter.Name == "reasonId") &&
+           stop.GetParameters().Any(parameter => parameter.Name == "deadlineHintUtc"),
+        "Stop request lost its stable reason or deadline hint.");
     Assert(typeof(IProductRunSessionStore).Assembly.GetTypes().All(type => !type.Name.Contains("Runner", StringComparison.Ordinal) && !type.Name.Contains("JobObject", StringComparison.Ordinal)),
         "CV-A1a accidentally implemented a Runner or OS Job owner.");
 }
@@ -226,14 +261,24 @@ static class MiniJsonSchema
         if (value.ValueKind == JsonValueKind.Object)
         {
             var names = value.EnumerateObject().Select(property => property.Name).ToArray();
+            if (names.Distinct(StringComparer.Ordinal).Count() != names.Length) Fail();
             if (schema.TryGetProperty("required", out var required))
                 foreach (var item in required.EnumerateArray()) if (!names.Contains(item.GetString(), StringComparer.Ordinal)) Fail();
-            if (schema.TryGetProperty("properties", out var properties))
+            var hasProperties = schema.TryGetProperty("properties", out var properties);
+            foreach (var property in value.EnumerateObject())
             {
-                foreach (var property in value.EnumerateObject())
+                if (schema.TryGetProperty("propertyNames", out var propertyNameSchema))
                 {
-                    if (properties.TryGetProperty(property.Name, out var propertySchema)) Validate(propertySchema, property.Value, root);
-                    else if (schema.TryGetProperty("additionalProperties", out var additional) && additional.ValueKind == JsonValueKind.False) Fail();
+                    Validate(propertyNameSchema, JsonSerializer.SerializeToElement(property.Name), root);
+                }
+                if (hasProperties && properties.TryGetProperty(property.Name, out var propertySchema))
+                {
+                    Validate(propertySchema, property.Value, root);
+                }
+                else if (schema.TryGetProperty("additionalProperties", out var additional))
+                {
+                    if (additional.ValueKind == JsonValueKind.False) Fail();
+                    if (additional.ValueKind == JsonValueKind.Object) Validate(additional, property.Value, root);
                 }
             }
             if (schema.TryGetProperty("maxProperties", out var maxProperties) && names.Length > maxProperties.GetInt32()) Fail();

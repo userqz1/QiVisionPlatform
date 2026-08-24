@@ -44,6 +44,11 @@ public enum ProductRunCleanupState
     Failed
 }
 
+public enum ProductRunAbsenceEvidenceKind
+{
+    WindowsJobEmptyAndProcessIdentityAbsent
+}
+
 public enum ProductRunStartupState
 {
     Pending,
@@ -122,6 +127,17 @@ public sealed record ScopedDevelopmentRunConfiguration
         {
             throw new ArgumentException("Development Run Configuration uses the wrong projection.", nameof(document));
         }
+        ProductRunContractGuards.RequireVerifiedDocument(
+            document,
+            ProjectionVersions.DevelopmentRunConfiguration,
+            ProductRunIdentityProjection.ComputeDevelopmentRunConfigurationDigest);
+        using var parsed = JsonDocument.Parse(document.CanonicalBytes);
+        var machineScope = parsed.RootElement.GetProperty("scope").GetString();
+        var expectedScope = scope == DevelopmentRunConfigurationScope.Team ? "team" : "user";
+        if (!string.Equals(machineScope, expectedScope, StringComparison.Ordinal))
+        {
+            throw new ArgumentException("Configuration scope wrapper and canonical document disagree.", nameof(scope));
+        }
 
         Scope = scope;
         Document = document;
@@ -151,6 +167,14 @@ public sealed record ProductRunResolutionRequest
         {
             throw new ArgumentException("Engineering Kit uses the wrong projection.", nameof(engineeringKit));
         }
+        ProductRunContractGuards.RequireVerifiedDocument(
+            productLaunch,
+            ProjectionVersions.ProductLaunch,
+            ProductRunIdentityProjection.ComputeProductLaunchDigest);
+        ProductRunContractGuards.RequireVerifiedDocument(
+            engineeringKit,
+            ProjectionVersions.EngineeringKit,
+            ProductRunIdentityProjection.ComputeEngineeringKitSnapshotDigest);
 
         var copied = configurations.ToArray();
         if (copied.Select(item => item.Scope).Distinct().Count() != copied.Length)
@@ -182,8 +206,11 @@ public sealed record ResolvedProductRunPlan
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(planId);
         ArgumentNullException.ThrowIfNull(document);
-        if (document.Projection != ProjectionVersions.ResolvedRunPlan ||
-            planId != $"run-plan-sha256-{document.Digest.Hex}")
+        ProductRunContractGuards.RequireVerifiedDocument(
+            document,
+            ProjectionVersions.ResolvedRunPlan,
+            ProductRunIdentityProjection.ComputeResolvedRunPlanDigest);
+        if (planId != $"run-plan-sha256-{document.Digest.Hex}")
         {
             throw new ArgumentException("Resolved Run Plan identity and canonical document do not agree.", nameof(document));
         }
@@ -204,6 +231,8 @@ public sealed record ProductRunProcessIdentity
         if (processStartedUtc.Offset != TimeSpan.Zero) throw new ArgumentException("Process start time must be UTC.", nameof(processStartedUtc));
         ArgumentException.ThrowIfNullOrWhiteSpace(nonce);
         ArgumentException.ThrowIfNullOrWhiteSpace(jobIdentity);
+        if (nonce.Length is < 16 or > 256) throw new ArgumentException("Process nonce length is outside the v1 bound.", nameof(nonce));
+        if (jobIdentity.Length > 256) throw new ArgumentException("Job identity length is outside the v1 bound.", nameof(jobIdentity));
         ProcessId = processId;
         ProcessStartedUtc = processStartedUtc;
         Nonce = nonce;
@@ -240,7 +269,8 @@ public sealed record ProductRunSessionSnapshot
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(sessionId);
         if (!sessionId.StartsWith("run-", StringComparison.Ordinal) ||
-            !Guid.TryParse(sessionId["run-".Length..], out _))
+            !Guid.TryParseExact(sessionId["run-".Length..], "D", out var sessionGuid) ||
+            !string.Equals(sessionGuid.ToString("D"), sessionId["run-".Length..], StringComparison.Ordinal))
         {
             throw new ArgumentException("Run Session ID must use run-<uuid>.", nameof(sessionId));
         }
@@ -254,6 +284,10 @@ public sealed record ProductRunSessionSnapshot
         if (generation < 0) throw new ArgumentOutOfRangeException(nameof(generation));
         if (nextEventSequence < 1) throw new ArgumentOutOfRangeException(nameof(nextEventSequence));
         if (updatedUtc.Offset != TimeSpan.Zero) throw new ArgumentException("Session update time must be UTC.", nameof(updatedUtc));
+        ProductRunContractGuards.RequireTaggedIdentity(candidateId.Value, "candidate-sha256-");
+        ProductRunContractGuards.RequireTaggedIdentity(distributionId.Value, "distribution-sha256-");
+        ProductRunContractGuards.RequireDigest(requestDigest, nameof(requestDigest));
+        ProductRunContractGuards.RequireDigest(planDigest, nameof(planDigest));
         if (observedState == ProductRunObservedState.Cleaned && cleanup.State == ProductRunCleanupState.Pending)
         {
             throw new ArgumentException("A cleaned Session requires a completed or failed cleanup result.", nameof(cleanup));
@@ -261,6 +295,13 @@ public sealed record ProductRunSessionSnapshot
         if (observedState is ProductRunObservedState.Planned or ProductRunObservedState.Preparing && process is not null)
         {
             throw new ArgumentException("Pre-start Session states forbid a process identity.", nameof(process));
+        }
+        if (observedState is ProductRunObservedState.Started or ProductRunObservedState.Ready or
+            ProductRunObservedState.NotReady or ProductRunObservedState.Degraded or
+            ProductRunObservedState.Unresponsive or ProductRunObservedState.StopRequested or
+            ProductRunObservedState.Exited or ProductRunObservedState.Cleaned && process is null)
+        {
+            throw new ArgumentException("A post-start Session state requires the exact process identity.", nameof(process));
         }
         if (exitCode is not null && observedState is not (ProductRunObservedState.Exited or ProductRunObservedState.Failed or ProductRunObservedState.Cleaned))
         {
@@ -315,15 +356,17 @@ public sealed record ProductRunSessionSnapshot
 
 public sealed record ProductRunSessionEvent
 {
-    public ProductRunSessionEvent(string eventId, string sessionId, long sequence, string eventType, DateTimeOffset occurredUtc)
+    public ProductRunSessionEvent(string eventId, string sessionId, long generation, long sequence, string eventType, DateTimeOffset occurredUtc)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(eventId);
         ArgumentException.ThrowIfNullOrWhiteSpace(sessionId);
         ArgumentException.ThrowIfNullOrWhiteSpace(eventType);
+        if (generation < 0) throw new ArgumentOutOfRangeException(nameof(generation));
         if (sequence < 1) throw new ArgumentOutOfRangeException(nameof(sequence));
         if (occurredUtc.Offset != TimeSpan.Zero) throw new ArgumentException("Event time must be UTC.", nameof(occurredUtc));
         EventId = eventId;
         SessionId = sessionId;
+        Generation = generation;
         Sequence = sequence;
         EventType = eventType;
         OccurredUtc = occurredUtc;
@@ -331,6 +374,7 @@ public sealed record ProductRunSessionEvent
 
     public string EventId { get; }
     public string SessionId { get; }
+    public long Generation { get; }
     public long Sequence { get; }
     public string EventType { get; }
     public DateTimeOffset OccurredUtc { get; }
@@ -419,17 +463,20 @@ public sealed record ProductRunAbsenceAttestation
         long observedVersion,
         long observedOwnerEpoch,
         ProductRunProcessIdentity process,
+        ProductRunAbsenceEvidenceKind evidenceKind,
         DateTimeOffset confirmedUtc,
         string evidenceRef)
     {
         if (observedVersion < 0) throw new ArgumentOutOfRangeException(nameof(observedVersion));
         if (observedOwnerEpoch < 1) throw new ArgumentOutOfRangeException(nameof(observedOwnerEpoch));
         ArgumentNullException.ThrowIfNull(process);
+        if (!Enum.IsDefined(evidenceKind)) throw new ArgumentOutOfRangeException(nameof(evidenceKind));
         if (confirmedUtc.Offset != TimeSpan.Zero) throw new ArgumentException("Confirmation time must be UTC.", nameof(confirmedUtc));
         ArgumentException.ThrowIfNullOrWhiteSpace(evidenceRef);
         ObservedVersion = observedVersion;
         ObservedOwnerEpoch = observedOwnerEpoch;
         Process = process;
+        EvidenceKind = evidenceKind;
         ConfirmedUtc = confirmedUtc;
         EvidenceRef = evidenceRef;
     }
@@ -437,8 +484,48 @@ public sealed record ProductRunAbsenceAttestation
     public long ObservedVersion { get; }
     public long ObservedOwnerEpoch { get; }
     public ProductRunProcessIdentity Process { get; }
+    public ProductRunAbsenceEvidenceKind EvidenceKind { get; }
     public DateTimeOffset ConfirmedUtc { get; }
     public string EvidenceRef { get; }
+}
+
+internal delegate Sha256Digest ProductRunDigestComputer(ReadOnlySpan<byte> bytes);
+
+internal static class ProductRunContractGuards
+{
+    public static void RequireVerifiedDocument(
+        CanonicalDocument document,
+        string projection,
+        ProductRunDigestComputer computeDigest)
+    {
+        if (!string.Equals(document.Projection, projection, StringComparison.Ordinal))
+        {
+            throw new ArgumentException($"Document projection must be {projection}.", nameof(document));
+        }
+        var computed = computeDigest(document.CanonicalBytes.Span);
+        if (computed != document.Digest)
+        {
+            throw new ArgumentException("Canonical document digest does not match its bytes.", nameof(document));
+        }
+    }
+
+    public static void RequireTaggedIdentity(string value, string prefix)
+    {
+        if (string.IsNullOrWhiteSpace(value) || !value.StartsWith(prefix, StringComparison.Ordinal) ||
+            value.Length != prefix.Length + 64 ||
+            value[prefix.Length..].Any(character => character is not (>= '0' and <= '9') and not (>= 'a' and <= 'f')))
+        {
+            throw new ArgumentException($"Identity must use {prefix}<lowercase-sha256>.", nameof(value));
+        }
+    }
+
+    public static void RequireDigest(Sha256Digest digest, string parameterName)
+    {
+        if (digest.Hex is null || digest.Hex.Length != 64)
+        {
+            throw new ArgumentException("A non-default SHA-256 digest is required.", parameterName);
+        }
+    }
 }
 
 public static class LocalSupervisionFrameCodec

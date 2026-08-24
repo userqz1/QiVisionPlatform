@@ -36,7 +36,9 @@ public interface IProductRunSessionStore
     ValueTask<ProductRunStopRequestResult> RequestStopAsync(
         string sessionId,
         string requestId,
+        string reasonId,
         DateTimeOffset requestedUtc,
+        DateTimeOffset? deadlineHintUtc,
         CancellationToken cancellationToken);
     ValueTask<ProductRunSessionMutationResult> CompareExchangeWithOutboxAsync(
         string sessionId,
