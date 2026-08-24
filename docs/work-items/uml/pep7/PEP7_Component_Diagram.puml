@@ -1,0 +1,49 @@
+@startuml
+title PEP-7 生产工程候选 — 组件图
+skinparam componentStyle uml2
+
+package "PEP Authoring" {
+  [Workbench / CLI] as Frontends
+  [Forge Application] as App
+  [F-PIPELINE] as Pipeline
+  [Controlled Build Executor] as Executor
+  [F-PACKAGE] as Package
+  [Signer Provider] as Signer
+  [Build Provenance Owner] as Provenance
+  [F-PUBLISH / Export] as Publish
+}
+
+package "Security Administration" {
+  [Trust Root Authoring] as RootAuthoring
+  [OS Store / HSM / Managed Signer] as KeyBoundary
+}
+
+package "Target Machine" {
+  [Product Lifecycle Kit] as Lifecycle
+  [Trust Policy Verifier] as Verifier
+  [Immutable Version Store] as Versions
+  [Product Launcher] as Launcher
+}
+
+Frontends --> App
+App --> Pipeline
+Pipeline --> Executor : build-input + profile
+Executor --> Provenance : subjects + execution facts
+Pipeline --> Package
+Package --> Signer : exact canonical bytes
+Signer --> KeyBoundary : non-exportable key operation
+Package --> Publish
+RootAuthoring --> Verifier : signed root/update
+Publish --> Lifecycle : exported Distribution
+Lifecycle --> Verifier : envelope + payload + policy
+Verifier --> Versions : verified content only
+Versions --> Launcher : active generation
+
+note right of Signer
+Signer does not decide trust.
+end note
+note right of Verifier
+Trust is a local policy decision.
+end note
+@enduml
+

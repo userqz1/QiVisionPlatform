@@ -1,0 +1,78 @@
+@startuml
+title PEP-7 生产工程候选 — 信任静态关系图
+hide methods
+skinparam classAttributeIconSize 0
+
+class SignatureEnvelope <<machine contract>> {
+  schema
+  signed_projection
+  payload_digest
+  algorithm
+  key_id
+  signature
+  verification_material
+}
+
+class TrustRoot <<machine contract>> {
+  trust_domain
+  generation
+  previous_root_digest
+  roles
+  keys
+  thresholds
+  valid_from
+  valid_until
+}
+
+class TrustUpdate <<machine contract>> {
+  old_root_signatures
+  new_root_signatures
+  revoked_key_ids
+}
+
+class VerificationReport <<machine contract>> {
+  cryptographic_status
+  role_authorization
+  policy_status
+  time_status
+  local_root_generation
+  failure_code
+}
+
+class BuildInput <<machine contract>> {
+  input_digest
+  source_identity
+  content_manifest
+}
+
+class BuildProfile <<machine contract>> {
+  profile_id
+  version
+  adapter_identity
+  toolchain_digest
+  environment_policy
+  network_policy
+  output_contract
+}
+
+class BuildProvenance <<machine contract>> {
+  builder_identity
+  input_digest
+  profile_digest
+  toolchain_digest
+  invocation_digest
+  subjects
+}
+
+TrustRoot "1" o-- "1..*" SignatureEnvelope : authorizes role/key
+TrustUpdate "1" --> "1" TrustRoot : replaces with dual threshold
+SignatureEnvelope "1" --> "1" VerificationReport : verified against
+BuildInput "1" --> "1" BuildProvenance
+BuildProfile "1" --> "1" BuildProvenance
+BuildProvenance "1" --> "1..*" SignatureEnvelope : subject may be signed
+
+note bottom of VerificationReport
+  Trust verdict is produced here, never by ISigner.
+end note
+@enduml
+

@@ -10,6 +10,7 @@
 | 实现进度 | **PEP 第一阶段（PEP-0～PEP-5）已在本地完成**；PEP-5 按 [DR-PEP-010](../../decisions/DR-PEP-010.md) 以 Human-approved role waiver + Builder self-verification 收口：根解决方案 0 警告/0 错误、20 套程序 `228/228 PASS`、双根离线启动通过；实现树以 `main@91becb9e74bfdc132ea9e1b0f48acbf622a2bf17` 合并，未推送远程 |
 | 试用就绪 | **PEP-6 已在本地完成 Builder 自验证并合并至 `main@396b3ac`**：运维查询、存储健康、零 PEP 依赖 Product Lifecycle Kit、不可变安装、显式激活/回滚和双版本离线纵向验收均已闭环；根解决方案 0 警告/0 错误，22 套程序 `253/253 PASS`。证据按 [DR-PEP-012](../../decisions/DR-PEP-012.md) 记录为 Human-approved role waiver + Builder self-verification，不是独立 Reviewer PASS，未推送远程 |
 | 当前产品焦点 | [PEP 产品完成度与用户旅程](./QiVision_PEP_产品完成度与用户旅程_v0.1.md)：内部试用交付拆为 PEP Authoring 与 Product Lifecycle Kit，由精确 commit/tree、逐文件哈希与 package-only 旅程收口；Camera Viewer 产品代码暂停。CV-A1a 契约保留，CV-A1b、CV-A2 与后续产品波次仍锁定 |
+| 下一候选 | [PEP-7 生产候选开工收口](../work-items/WI-PEP7-PRODUCTION-CANDIDATE-START-CLOSURE-001.md)已由 [DR-PEP-013](../../decisions/DR-PEP-013.md) 批准；当前只解锁 **PEP7-A 契约与 Golden**，B1/B2/C0、安装实现和生产发布仍锁定 |
 
 ## 阅读顺序
 
@@ -29,6 +30,7 @@
 | 12 | [Product Launch、Development Run 与本地监督协议候选](./QiVision_Product_Run_Profile与本地监督协议_v0.1.md) | 交付入口、Kit、开发配置、Run Plan、Run Session、生命周期监督和未来调试边界 |
 | 13 | [Camera Viewer MVP 产品与架构候选](../products/camera-viewer/QiVision_Camera_Viewer_MVP_产品与架构候选_v0.1.md) | 首个真实子产品的目标、进程/模块、内部通信、PEP 资产映射和实施波次 |
 | 14 | [PEP 产品完成度与用户旅程](./QiVision_PEP_产品完成度与用户旅程_v0.1.md) | 当前哪些功能真实可用、哪些仍是 Mock、哪些缺失，以及一键验收/打包入口 |
+| 15 | [PEP-7 生产候选开工收口](../work-items/WI-PEP7-PRODUCTION-CANDIDATE-START-CLOSURE-001.md) | 从内部 Pilot 到生产工程候选所需的签名信任、真实构建、安装交付、UML 视图、波次和停止条件 |
 
 ## 命名纪律（速查）
 
