@@ -13,6 +13,7 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:controls="clr-namespace:QiVision.Pep.Workbench.Controls"
+                    xmlns:presentation="clr-namespace:QiVision.Pep.Workbench.Presentation"
                     xmlns:vm="clr-namespace:QiVision.Pep.Workbench.ViewModels">
 
     <!-- ===================================================================================
@@ -50,7 +51,7 @@
 
                     <controls:Card Header="Product Definition" Description="来自 IForgeApplication.ListDefinitions 的首页条目。">
                         <ListBox Style="{StaticResource List.Virtualized}"
-                                 controls:KeyboardAudit.IsRequired="True"
+                                 controls:KeyboardAudit.IsRequired="{Binding HasItems, RelativeSource={RelativeSource Self}}"
                                  ItemsSource="{Binding RecentDefinitions}"
                                  ItemTemplate="{StaticResource Template.DefinitionRow}"
                                  MaxHeight="240"
@@ -268,6 +269,16 @@
          =================================================================================== -->
     <DataTemplate DataType="{x:Type vm:CapabilityBrowserViewModel}">
         <controls:SurfaceStateHost Status="{Binding Status}">
+            <controls:SurfaceStateHost.Style>
+                <Style TargetType="{x:Type controls:SurfaceStateHost}"
+                       BasedOn="{StaticResource {x:Type controls:SurfaceStateHost}}">
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding Status.State}" Value="{x:Static presentation:WorkbenchSurfaceState.Empty}">
+                            <Setter Property="controls:KeyboardAudit.DeclaresNoActions" Value="True" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </controls:SurfaceStateHost.Style>
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
@@ -322,6 +333,16 @@
          =================================================================================== -->
     <DataTemplate DataType="{x:Type vm:DependencyConflictViewModel}">
         <controls:SurfaceStateHost Status="{Binding Status}">
+            <controls:SurfaceStateHost.Style>
+                <Style TargetType="{x:Type controls:SurfaceStateHost}"
+                       BasedOn="{StaticResource {x:Type controls:SurfaceStateHost}}">
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding Status.State}" Value="{x:Static presentation:WorkbenchSurfaceState.Empty}">
+                            <Setter Property="controls:KeyboardAudit.DeclaresNoActions" Value="True" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </controls:SurfaceStateHost.Style>
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
@@ -385,7 +406,7 @@
 
                         <StackPanel Grid.Column="0" Orientation="Horizontal">
                             <Button Style="{StaticResource Button.Primary}" Content="发起派生"
-                                    controls:KeyboardAudit.IsRequired="True"
+                                    controls:KeyboardAudit.IsRequired="{Binding CanStart}"
                                     Command="{Binding StartCommand}" AutomationProperties.Name="为当前定义发起派生" />
                             <!-- 请求取消 is enabled only while an attached operation is non-terminal, so it is
                                  deliberately NOT declared as a gated required action: the gate demands

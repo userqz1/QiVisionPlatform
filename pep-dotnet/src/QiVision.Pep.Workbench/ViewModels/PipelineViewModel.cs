@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 using QiVision.Pep.Contracts.Application;
 using QiVision.Pep.Domain.Identity;
 using QiVision.Pep.Domain.Operations;
@@ -61,6 +62,7 @@ public sealed class PipelineViewModel : PageViewModel
         AttachCommand = new AsyncRelayCommand(dispatcher, AttachTypedAsync, () => !string.IsNullOrWhiteSpace(_attachText));
 
         Stages = PipelineStageRows.Create();
+        _session.PropertyChanged += OnSessionPropertyChanged;
     }
 
     public override string Title => "构建流水线";
@@ -74,6 +76,13 @@ public sealed class PipelineViewModel : PageViewModel
     public AsyncRelayCommand CancelCommand { get; }
 
     public AsyncRelayCommand AttachCommand { get; }
+
+    /// <summary>
+    /// Independent presentation fact used by the declarative keyboard gate. It deliberately comes
+    /// from the shared session, not from Button.IsEnabled, so a broken Command binding or disabled
+    /// control cannot make the gate silently shrink its expected set.
+    /// </summary>
+    public bool CanStart => _session.CurrentDefinition is not null;
 
     /// <summary>The nine contract stage rows, contract order.</summary>
     public IReadOnlyList<PipelineStageRow> Stages { get; }
@@ -586,4 +595,18 @@ public sealed class PipelineViewModel : PageViewModel
 
     /// <summary>True when the attached operation is known non-terminal (shutdown cancel uses it).</summary>
     public bool HasLiveOperation => _operationId is not null && !(IsTerminal);
+
+    private void OnSessionPropertyChanged(object? sender, PropertyChangedEventArgs eventArgs)
+    {
+        if (eventArgs.PropertyName != nameof(WorkbenchSession.CurrentDefinition))
+        {
+            return;
+        }
+
+        Publish(() =>
+        {
+            RaisePropertyChanged(nameof(CanStart));
+            StartCommand.RaiseCanExecuteChanged();
+        });
+    }
 }

@@ -31,6 +31,7 @@ var scenarios = new (string Name, Func<Task> Run)[]
     ("operation_history_is_never_reconstructed_by_scanning", NoHistoryScanAsync),
     ("first_run_can_create_a_definition_without_hidden_or_circular_entry_points", FirstRunEntryAsync),
     ("bundled_sample_is_explicit_idempotent_and_stops_before_derivation_or_publish", BundledSampleAsync),
+    ("first_run_empty_root_render_and_keyboard_gates_pass", FirstRunRenderGatesAsync),
 
     // --- state model / errors -------------------------------------------------------------
     ("eight_states_are_exclusive_and_modifiers_are_orthogonal", StateModelAsync),
@@ -49,6 +50,7 @@ var scenarios = new (string Name, Func<Task> Run)[]
     ("stale_dispatcher_callback_cannot_repaint_a_newer_generation", StaleDispatcherCallbackAsync),
     ("all_status_writes_are_marshalled_to_the_dispatcher", MarshallingAsync),
     ("host_stop_then_start_still_processes_new_work", HostRestartAsync),
+    ("pipeline_start_activation_tracks_the_open_definition", PipelineStartActivationAsync),
 
     // --- pipeline / publish ----------------------------------------------------------------
     ("pipeline_shows_all_nine_contract_stages_exactly_once", NineStagesAsync),
@@ -203,6 +205,52 @@ static async Task BundledSampleAsync()
         "Repeating the explicit action reuses all immutable sample assets.");
     Check.Equal(0, (await harness.Gateway.ListDistributionsAsync(null, null, default)).Value!.Items.Count,
         "Idempotent preparation still must not publish.");
+}
+
+static async Task FirstRunRenderGatesAsync()
+{
+    await using var harness = WorkbenchHarness.CreateEmpty();
+    var output = Path.Combine(Path.GetTempPath(), "qivision-pep-first-run-gates", Guid.NewGuid().ToString("N"));
+    var startInfo = new ProcessStartInfo
+    {
+        FileName = Environment.GetEnvironmentVariable("DOTNET_HOST_PATH") ?? "dotnet",
+        UseShellExecute = false,
+        CreateNoWindow = true,
+        RedirectStandardOutput = true,
+        RedirectStandardError = true
+    };
+    startInfo.ArgumentList.Add(typeof(RenderGates).Assembly.Location);
+    startInfo.ArgumentList.Add("--render-gates");
+    startInfo.ArgumentList.Add(output);
+    startInfo.ArgumentList.Add("--theme");
+    startInfo.ArgumentList.Add("light");
+    startInfo.ArgumentList.Add("--root");
+    startInfo.ArgumentList.Add(harness.Root);
+
+    using var process = Process.Start(startInfo)
+        ?? throw new InvalidOperationException("The empty-root render-gate child process did not start.");
+    var standardOutput = process.StandardOutput.ReadToEndAsync();
+    var standardError = process.StandardError.ReadToEndAsync();
+    using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(3));
+    try
+    {
+        await process.WaitForExitAsync(timeout.Token);
+    }
+    catch (OperationCanceledException)
+    {
+        process.Kill(entireProcessTree: true);
+        throw new TimeoutException("The empty-root render-gate child process did not exit within three minutes.");
+    }
+
+    var stdout = await standardOutput;
+    var stderr = await standardError;
+    Check.Equal(0, process.ExitCode,
+        $"A published-style first run on an empty data root must pass every page gate. stderr={stderr} stdout={stdout}");
+    Check.True(stdout.Contains("Render gates: 10 page render(s)", StringComparison.Ordinal) &&
+               stdout.Contains("0 failure(s).", StringComparison.Ordinal),
+        "The empty-root child did not report the complete successful light-theme render run.");
+    Check.Equal(10, Directory.GetFiles(output, "*.png").Length,
+        "A fresh data root must render every page once in the selected theme.");
 }
 
 /// <summary>Every gateway member calls exactly its one Application counterpart, and nothing else.</summary>
@@ -741,6 +789,24 @@ static async Task HostRestartAsync()
         "The reattached page observes the terminal Operation.");
 }
 
+static async Task PipelineStartActivationAsync()
+{
+    await using var harness = await WorkbenchHarness.CreateAsync();
+    var session = new WorkbenchSession();
+    var pipeline = new PipelineViewModel(harness.Gateway, new RecordingDispatcher(), session);
+
+    Check.True(!pipeline.CanStart && !pipeline.StartCommand.CanExecute(null),
+        "A Pipeline without an open Definition must not offer derivation.");
+
+    session.CurrentDefinition = await harness.OpenDefinitionAsync();
+    Check.True(pipeline.CanStart && pipeline.StartCommand.CanExecute(null),
+        "Opening a Definition must activate the already-created Pipeline command without rebuilding the page.");
+
+    session.CurrentDefinition = null;
+    Check.True(!pipeline.CanStart && !pipeline.StartCommand.CanExecute(null),
+        "Closing the Definition must deactivate the same command again.");
+}
+
 // =================================================================================================
 // Pipeline / publish
 // =================================================================================================
@@ -941,7 +1007,8 @@ static async Task NoAutoPublishAsync()
     Check.True(SpinWait.SpinUntil(() => pipeline.IsTerminal, TimeSpan.FromSeconds(60)),
         "The derivation reached a terminal state.");
     Check.Equal(DerivationState.Succeeded, pipeline.State, "The derivation succeeded.");
-    Check.True(!string.IsNullOrEmpty(pipeline.CandidateIdText), "A sealed Candidate is visible after success.");
+    Check.True(SpinWait.SpinUntil(() => !string.IsNullOrEmpty(pipeline.CandidateIdText), TimeSpan.FromSeconds(10)),
+        "The terminal Record and its sealed Candidate become visible after the Operation reaches success.");
 
     // Give any (illegitimate) follow-up call a chance to appear before asserting.
     await Task.Delay(TimeSpan.FromMilliseconds(300));
