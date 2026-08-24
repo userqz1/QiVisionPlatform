@@ -4,7 +4,7 @@
 |---|---|
 | Decision Record ID | `DR-CV-001` |
 | Status | **DRAFT · NOT APPROVED** |
-| Candidate input | 待候选提交后填写 |
+| Candidate input | `ad3614730447f1a0546fcb9c14fccb7cf2401c43`（成熟平台机制对照后的规范性候选快照） |
 | Effective baseline | `main@47cd31526d00168c3f51a9bf9b63c8789fc06249` |
 | Human Approver / role | 待 Human Architecture Owner 明确批准 |
 | Decided at | 待批准 |
