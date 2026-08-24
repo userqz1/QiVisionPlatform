@@ -64,8 +64,16 @@ try {
             $text | Out-Host
             if ($LASTEXITCODE -ne 0) { throw "Formal test program failed: $($project.FullName)" }
             $total = $text | Select-String -Pattern 'TOTAL=(\d+) PASSED=(\d+) FAILED=0' | Select-Object -Last 1
-            if ($null -eq $total) { throw "Formal test program did not emit a closed total: $($project.FullName)" }
-            $aggregate += [int]$total.Matches[0].Groups[1].Value
+            if ($null -ne $total) {
+                $aggregate += [int]$total.Matches[0].Groups[1].Value
+            }
+            else {
+                $result = $text | Select-String -Pattern 'RESULT\s+(\d+)/(\d+)\s+PASS' | Select-Object -Last 1
+                if ($null -eq $result -or $result.Matches[0].Groups[1].Value -ne $result.Matches[0].Groups[2].Value) {
+                    throw "Formal test program did not emit a closed passing total: $($project.FullName)"
+                }
+                $aggregate += [int]$result.Matches[0].Groups[1].Value
+            }
             $programs++
         }
 
