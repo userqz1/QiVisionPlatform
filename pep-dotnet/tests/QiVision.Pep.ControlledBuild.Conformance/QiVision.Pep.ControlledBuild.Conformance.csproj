@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>$(QiVisionDevelopmentTargetFramework)</TargetFramework>
+    <RootNamespace>QiVision.Pep.ControlledBuild.Conformance</RootNamespace>
+    <AssemblyName>QiVision.Pep.ControlledBuild.Conformance</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/QiVision.Pep.ControlledBuild/QiVision.Pep.ControlledBuild.csproj" />
+    <ProjectReference Include="../../src/QiVision.Pep.Application/QiVision.Pep.Application.csproj" />
+    <ProjectReference Include="../../src/QiVision.Pep.Storage/QiVision.Pep.Storage.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="../../contracts/build-input/v1/**/*.json" Link="contracts/build-input/v1/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../contracts/build-profile/v1/**/*.json" Link="contracts/build-profile/v1/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../contracts/build-execution-request/v2/**/*.json" Link="contracts/build-execution-request/v2/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../reference-products/QiVision.ReferenceProduct/Program.cs" Link="reference-product/Program.cs" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../reference-products/QiVision.ReferenceProduct/QiVision.ReferenceProduct.csproj" Link="reference-product/QiVision.ReferenceProduct.csproj" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../contracts/product-definition/v0.1/vectors/valid/minimal.json" Link="fixtures/product-definition.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

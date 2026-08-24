@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "qivision.build-profile/v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "profile_id", "profile_version", "target", "adapter", "toolchain", "project_path", "network_policy", "environment_allowlist", "outputs"],
+  "properties": {
+    "schema": { "const": "qivision.build-profile/v1" },
+    "profile_id": { "$ref": "#/$defs/machineId" },
+    "profile_version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$" },
+    "target": { "const": "windows-x64" },
+    "adapter": {
+      "type": "object", "additionalProperties": false,
+      "required": ["adapter_id", "adapter_version"],
+      "properties": {
+        "adapter_id": { "const": "qivision.controlled-dotnet-publish" },
+        "adapter_version": { "const": "1.0.0" }
+      }
+    },
+    "toolchain": {
+      "type": "object", "additionalProperties": false,
+      "required": ["family", "version", "executable_digest"],
+      "properties": {
+        "family": { "const": "dotnet-sdk" },
+        "version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$" },
+        "executable_digest": { "$ref": "#/$defs/digest" }
+      }
+    },
+    "project_path": { "$ref": "#/$defs/path" },
+    "network_policy": { "const": "disabled" },
+    "environment_allowlist": {
+      "type": "array", "uniqueItems": true,
+      "items": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]*$" }
+    },
+    "outputs": {
+      "type": "array", "minItems": 1,
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["path", "media_type"],
+        "properties": {
+          "path": { "$ref": "#/$defs/path" },
+          "media_type": { "type": "string", "pattern": "^[a-z0-9!#$&^_.+-]+/[a-z0-9!#$&^_.+-]+$" }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "machineId": { "type": "string", "pattern": "^[a-z0-9]+(?:[._-][a-z0-9]+)*$" },
+    "digest": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" },
+    "path": { "type": "string", "minLength": 1, "pattern": "^(?!/)(?![A-Za-z]:)(?!.*(?:^|/)\\.\\.(?:/|$))(?!.*\\\\)[^/]+(?:/[^/]+)*$" }
+  }
+}

@@ -233,20 +233,43 @@ internal static class PipelineJson
         OperationId operationId,
         BuildRecordId buildRecordId,
         PlanBlobRef plan,
-        string target) =>
-        Encoding.UTF8.GetString(CanonicalJson.Serialize(new
-        {
-            schema = "pep.build-execution-request/v1",
-            operation_id = operationId.ToString(),
-            build_record_id = buildRecordId.Value,
-            // build-execution-request/v1 carries its own logical locator shape;
-            // it is not the PlanBlobStore physical/reference URI.
-            plan_ref = new { uri = $"pep://plans/{plan.Digest.Tagged}", projection = plan.Projection, digest = plan.Digest.Tagged },
-            target,
-            staging_scope_id = operationId.ToString(),
-            executor_profile_id = "mock.fixed-fixture",
-            executor_profile_version = "1"
-        }));
+        string target,
+        BuildExecutionContractBinding? binding = null) =>
+        binding is null
+            ? Encoding.UTF8.GetString(CanonicalJson.Serialize(new
+            {
+                schema = "pep.build-execution-request/v1",
+                operation_id = operationId.ToString(),
+                build_record_id = buildRecordId.Value,
+                // build-execution-request/v1 carries its own logical locator shape;
+                // it is not the PlanBlobStore physical/reference URI.
+                plan_ref = new { uri = $"pep://plans/{plan.Digest.Tagged}", projection = plan.Projection, digest = plan.Digest.Tagged },
+                target,
+                staging_scope_id = operationId.ToString(),
+                executor_profile_id = "mock.fixed-fixture",
+                executor_profile_version = "1"
+            }))
+            : Encoding.UTF8.GetString(CanonicalJson.Serialize(new
+            {
+                schema = "qivision.build-execution-request/v2",
+                operation_id = operationId.ToString(),
+                build_record_id = buildRecordId.Value,
+                plan_ref = new { uri = $"pep://plans/{plan.Digest.Tagged}", projection = plan.Projection, digest = plan.Digest.Tagged },
+                target,
+                staging_scope_id = operationId.ToString(),
+                build_input_ref = new
+                {
+                    uri = $"pep://build-inputs/{binding.BuildInputDigest.Tagged}",
+                    projection = "qivision.build-input/v1",
+                    digest = binding.BuildInputDigest.Tagged
+                },
+                build_profile_ref = new
+                {
+                    uri = $"pep://build-profiles/{binding.BuildProfileDigest.Tagged}",
+                    projection = "qivision.build-profile/v1",
+                    digest = binding.BuildProfileDigest.Tagged
+                }
+            }));
 
     private static IReadOnlyList<string> ReadIdentities(
         JsonElement root,

@@ -22,7 +22,10 @@ public sealed record DerivationRunResult(
 
 public sealed record DerivationPipelineOptions
 {
-    public DerivationPipelineOptions(TimeSpan executionPollInterval, int recoveryPageSize)
+    public DerivationPipelineOptions(
+        TimeSpan executionPollInterval,
+        int recoveryPageSize,
+        BuildExecutionContractBinding? buildExecutionContract = null)
     {
         if (executionPollInterval <= TimeSpan.Zero)
         {
@@ -31,10 +34,27 @@ public sealed record DerivationPipelineOptions
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(recoveryPageSize);
         ExecutionPollInterval = executionPollInterval;
         RecoveryPageSize = recoveryPageSize;
+        BuildExecutionContract = buildExecutionContract;
     }
 
     public TimeSpan ExecutionPollInterval { get; }
     public int RecoveryPageSize { get; }
+    public BuildExecutionContractBinding? BuildExecutionContract { get; }
+}
+
+public sealed record BuildExecutionContractBinding
+{
+    public BuildExecutionContractBinding(Sha256Digest buildInputDigest, Sha256Digest buildProfileDigest)
+    {
+        if (buildInputDigest == default || buildProfileDigest == default)
+        {
+            throw new ArgumentException("Build Execution v2 binding requires non-default input and profile digests.");
+        }
+        BuildInputDigest = buildInputDigest;
+        BuildProfileDigest = buildProfileDigest;
+    }
+    public Sha256Digest BuildInputDigest { get; }
+    public Sha256Digest BuildProfileDigest { get; }
 }
 
 public sealed record DerivationBackgroundOptions

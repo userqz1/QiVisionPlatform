@@ -1,4 +1,5 @@
 using QiVision.Pep.Contracts.Ports;
+using QiVision.Pep.ControlledBuild;
 using QiVision.Pep.Deployment;
 using QiVision.Pep.Domain.Identity;
 
@@ -73,6 +74,13 @@ public sealed record ForgeHostOptions
     /// export profile. The provider may call external signers but must not make trust decisions.
     /// </summary>
     public IDistributionSignatureEnvelopeProvider? DistributionSignatureEnvelopeProvider { get; init; }
+
+    /// <summary>
+    /// Optional approved Build Input/Profile binding and fixed Adapter. Null preserves the
+    /// internal-pilot fixture executor; a value selects qivision.build-execution-request/v2.
+    /// Definition, CLI and Workbench never receive an executable, argument or host path.
+    /// </summary>
+    public ControlledBuildHostConfiguration? ControlledBuild { get; init; }
 
     private static void ThrowIfNotPositive(TimeSpan value, string name)
     {
