@@ -152,14 +152,28 @@ try {
                 dotnet run --project $journey.Project --configuration $Configuration --no-build
             }
             $match = [regex]::Match($text, 'TOTAL=(\d+)\s+PASSED=(\d+)\s+FAILED=(\d+)')
-            if (-not $match.Success -or $match.Groups[1].Value -ne $match.Groups[2].Value -or $match.Groups[3].Value -ne '0') {
-                throw "$($journey.Name) did not emit a complete passing TOTAL/PASSED/FAILED summary."
+            if ($match.Success) {
+                $total = [int]$match.Groups[1].Value
+                $passed = [int]$match.Groups[2].Value
+                $failed = [int]$match.Groups[3].Value
+            }
+            else {
+                $match = [regex]::Match($text, 'RESULT\s+(\d+)/(\d+)\s+PASS')
+                if (-not $match.Success) {
+                    throw "$($journey.Name) did not emit a recognized complete test summary."
+                }
+                $passed = [int]$match.Groups[1].Value
+                $total = [int]$match.Groups[2].Value
+                $failed = $total - $passed
+            }
+            if ($total -ne $passed -or $failed -ne 0) {
+                throw "$($journey.Name) emitted a non-passing test summary."
             }
             $journeyEvidence += [ordered]@{
                 name = $journey.Name
-                total = [int]$match.Groups[1].Value
-                passed = [int]$match.Groups[2].Value
-                failed = [int]$match.Groups[3].Value
+                total = $total
+                passed = $passed
+                failed = $failed
                 log = [System.IO.Path]::GetRelativePath($OutputRoot, $logPath).Replace('\', '/')
             }
         }
