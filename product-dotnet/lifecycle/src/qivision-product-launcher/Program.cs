@@ -8,10 +8,12 @@ try
     var selfTest = options.Remove("--self-test");
     if (!options.Remove("--product", out var product))
     {
-        Console.Error.WriteLine("Usage: qivision-product-launcher --product <id> [--self-test]");
+        Console.Error.WriteLine("Usage: qivision-product-launcher --product <id> [--root <root>] [--self-test]");
         return 2;
     }
-    var root = FindRoot();
+    var root = options.Remove("--root", out var explicitRoot)
+        ? explicitRoot
+        : FindRoot();
 
     // Retain C1's explicit verification mode for diagnostic compatibility. C2's normal launch
     // path omits --distribution and always resolves the durable active pointer.

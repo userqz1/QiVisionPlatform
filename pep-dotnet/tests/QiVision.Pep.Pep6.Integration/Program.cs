@@ -152,12 +152,35 @@ internal sealed class PilotScenario
             Assert(!Directory.Exists(scenario._pepRoot), "The PEP root remained available to the pilot tools.");
             await scenario.RunOfflineLifecycleAsync(v1, v2);
             await scenario.RunFourCrashWindowsAsync(v1, v2);
+            if (kind == FrontendKind.Cli &&
+                Environment.GetEnvironmentVariable("QIVISION_PEP6_EXPORT_EVIDENCE_ROOT") is { Length: > 0 } evidenceRoot)
+            {
+                PreserveExportEvidence(v1.ExportRoot, Path.Combine(evidenceRoot, "export-v1"));
+                PreserveExportEvidence(v2.ExportRoot, Path.Combine(evidenceRoot, "export-v2"));
+            }
             return new PilotOutcome(v1, v2);
         }
         finally
         {
             await scenario.DisposeHostAsync();
             await DeleteWithRetryAsync(baseRoot);
+        }
+    }
+
+    private static void PreserveExportEvidence(string source, string destination)
+    {
+        if (Directory.Exists(destination) || File.Exists(destination))
+            throw new InvalidOperationException("PEP-6 export evidence destination already exists: " + destination);
+        Directory.CreateDirectory(destination);
+        foreach (var directory in Directory.EnumerateDirectories(source, "*", SearchOption.AllDirectories))
+        {
+            Directory.CreateDirectory(Path.Combine(destination, Path.GetRelativePath(source, directory)));
+        }
+        foreach (var file in Directory.EnumerateFiles(source, "*", SearchOption.AllDirectories))
+        {
+            var target = Path.Combine(destination, Path.GetRelativePath(source, file));
+            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+            File.Copy(file, target);
         }
     }
 

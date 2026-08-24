@@ -25,7 +25,8 @@ var tests = new (string Name, Func<Task> Run)[]
     ("activation_and_rollback_generations_are_monotonic_and_replayable", ActivationAndRollbackGenerationsAreMonotonicAndReplayable),
     ("activation_crash_windows_choose_exactly_old_or_new_pointer", ActivationCrashWindowsChooseExactlyOldOrNewPointer),
     ("active_pointer_operation_and_version_tamper_fail_closed", ActivePointerOperationAndVersionTamperFailClosed),
-    ("productctl_switches_versions_with_pep_offline", ProductCtlSwitchesVersionsWithPepOffline)
+    ("productctl_switches_versions_with_pep_offline", ProductCtlSwitchesVersionsWithPepOffline),
+    ("external_lifecycle_kit_uses_explicit_root_for_all_operations", ExternalLifecycleKitUsesExplicitRootForAllOperations)
 };
 
 var failures = new List<string>();
@@ -349,6 +350,40 @@ static async Task ProductCtlSwitchesVersionsWithPepOffline() => await InTemp(asy
     Equal(0, status.ExitCode, "offline status");
     True(status.Output.Contains(v1.DistributionId, StringComparison.Ordinal) && status.Output.Contains("\"Generation\": 3", StringComparison.Ordinal),
         "offline status did not expose the rolled-back generation");
+});
+
+static async Task ExternalLifecycleKitUsesExplicitRootForAllOperations() => await InTemp(async root =>
+{
+    var v1 = await CreateExportAsync(root, "v1", "payload-one");
+    var v2 = await CreateExportAsync(root, "v2", "payload-two");
+    var managedRoot = Path.Combine(root, "pilot-root");
+    var ctl = Path.Combine(AppContext.BaseDirectory, "qivision-productctl.exe");
+    var launcher = Path.Combine(AppContext.BaseDirectory, "qivision-product-launcher.exe");
+
+    Equal(0, (await RunProcessAsync(ctl,
+        ["install", "--source", v1.Path, "--root", managedRoot])).ExitCode, "external kit v1 install");
+    Equal(0, (await RunProcessAsync(ctl,
+        ["activate", "--product", v1.ProductId, "--distribution", v1.DistributionId, "--root", managedRoot])).ExitCode,
+        "external kit v1 activation");
+    Equal(0, (await RunProcessAsync(launcher,
+        ["--self-test", "--product", v1.ProductId, "--distribution", v1.DistributionId, "--root", managedRoot])).ExitCode,
+        "external kit v1 verification");
+    Equal(0, (await RunProcessAsync(ctl,
+        ["install", "--source", v2.Path, "--root", managedRoot])).ExitCode, "external kit v2 install");
+    Equal(0, (await RunProcessAsync(ctl,
+        ["activate", "--product", v2.ProductId, "--distribution", v2.DistributionId, "--root", managedRoot])).ExitCode,
+        "external kit v2 activation");
+    Equal(0, (await RunProcessAsync(ctl,
+        ["rollback", "--product", v1.ProductId, "--distribution", v1.DistributionId, "--root", managedRoot])).ExitCode,
+        "external kit v1 rollback");
+    var status = await RunProcessAsync(ctl, ["status", "--product", v1.ProductId, "--root", managedRoot]);
+    Equal(0, status.ExitCode, "external kit status");
+    True(status.Output.Contains(v1.DistributionId, StringComparison.Ordinal) &&
+         status.Output.Contains("\"Generation\": 3", StringComparison.Ordinal),
+        "external kit status did not expose rollback generation 3 and v1 identity");
+    Equal(0, (await RunProcessAsync(launcher,
+        ["--self-test", "--product", v1.ProductId, "--distribution", v1.DistributionId, "--root", managedRoot])).ExitCode,
+        "external kit rollback verification");
 });
 
 static async Task<Fixture> CreateExportAsync(string root, string name, string payloadText)

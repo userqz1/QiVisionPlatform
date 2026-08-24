@@ -17,24 +17,22 @@ internal static class ProductCtl
                 case "install":
                     {
                         var source = Required(options, "--source");
-                        ImmutableProductInstaller installer;
-                        if (options.Remove("--root", out var newRoot))
-                        {
-                            installer = await ImmutableProductInstaller.CreateAsync(newRoot).ConfigureAwait(false);
-                        }
-                        else
-                        {
-                            installer = await ImmutableProductInstaller.OpenAsync(FindManagedRoot()).ConfigureAwait(false);
-                        }
+                        var explicitRoot = OptionalRoot(options);
                         RejectUnexpected(options);
+                        var root = explicitRoot ?? FindManagedRoot();
+                        var installer = explicitRoot is not null &&
+                            !File.Exists(Path.Combine(Path.GetFullPath(root), "product-lifecycle-root.json"))
+                            ? await ImmutableProductInstaller.CreateAsync(root).ConfigureAwait(false)
+                            : await ImmutableProductInstaller.OpenAsync(root).ConfigureAwait(false);
                         var result = await installer.InstallAsync(source).ConfigureAwait(false);
                         Write(result);
                         return 0;
                     }
                 case "list":
                     {
+                        var root = OptionalRoot(options) ?? FindManagedRoot();
                         RejectUnexpected(options);
-                        var installer = await ImmutableProductInstaller.OpenAsync(FindManagedRoot()).ConfigureAwait(false);
+                        var installer = await ImmutableProductInstaller.OpenAsync(root).ConfigureAwait(false);
                         Write(await installer.ListAsync().ConfigureAwait(false));
                         return 0;
                     }
@@ -42,8 +40,9 @@ internal static class ProductCtl
                     {
                         var product = Required(options, "--product");
                         var distribution = Required(options, "--distribution");
+                        var root = OptionalRoot(options) ?? FindManagedRoot();
                         RejectUnexpected(options);
-                        var installer = await ImmutableProductInstaller.OpenAsync(FindManagedRoot()).ConfigureAwait(false);
+                        var installer = await ImmutableProductInstaller.OpenAsync(root).ConfigureAwait(false);
                         Write(await installer.VerifyInstalledAsync(product, distribution).ConfigureAwait(false));
                         return 0;
                     }
@@ -51,8 +50,9 @@ internal static class ProductCtl
                     {
                         var product = Required(options, "--product");
                         var distribution = Required(options, "--distribution");
+                        var root = OptionalRoot(options) ?? FindManagedRoot();
                         RejectUnexpected(options);
-                        var activation = await ProductActivationManager.OpenAsync(FindManagedRoot()).ConfigureAwait(false);
+                        var activation = await ProductActivationManager.OpenAsync(root).ConfigureAwait(false);
                         Write(await activation.ActivateAsync(product, distribution).ConfigureAwait(false));
                         return 0;
                     }
@@ -60,16 +60,18 @@ internal static class ProductCtl
                     {
                         var product = Required(options, "--product");
                         var distribution = Required(options, "--distribution");
+                        var root = OptionalRoot(options) ?? FindManagedRoot();
                         RejectUnexpected(options);
-                        var activation = await ProductActivationManager.OpenAsync(FindManagedRoot()).ConfigureAwait(false);
+                        var activation = await ProductActivationManager.OpenAsync(root).ConfigureAwait(false);
                         Write(await activation.RollbackAsync(product, distribution).ConfigureAwait(false));
                         return 0;
                     }
                 case "status":
                     {
                         var product = Required(options, "--product");
+                        var root = OptionalRoot(options) ?? FindManagedRoot();
                         RejectUnexpected(options);
-                        var activation = await ProductActivationManager.OpenAsync(FindManagedRoot()).ConfigureAwait(false);
+                        var activation = await ProductActivationManager.OpenAsync(root).ConfigureAwait(false);
                         Write(await activation.GetStatusAsync(product).ConfigureAwait(false));
                         return 0;
                     }
@@ -106,6 +108,13 @@ internal static class ProductCtl
         return value;
     }
 
+    private static string? OptionalRoot(IDictionary<string, string> options)
+    {
+        if (!options.Remove("--root", out var value)) return null;
+        if (string.IsNullOrWhiteSpace(value)) throw new ArgumentException("--root must not be empty.");
+        return value;
+    }
+
     private static void RejectUnexpected(IDictionary<string, string> options)
     {
         if (options.Count > 0) throw new ArgumentException("Unexpected option: " + options.Keys.Order().First());
@@ -125,7 +134,7 @@ internal static class ProductCtl
     private static int Usage(string message)
     {
         Console.Error.WriteLine(message);
-        Console.Error.WriteLine("Commands: install --source <verified-export> [--root <new-root>] | list | verify --product <id> --distribution <id> | activate --product <id> --distribution <id> | rollback --product <id> --distribution <id> | status --product <id>");
+        Console.Error.WriteLine("Commands: install --source <verified-export> [--root <root>] | list [--root <root>] | verify --product <id> --distribution <id> [--root <root>] | activate --product <id> --distribution <id> [--root <root>] | rollback --product <id> --distribution <id> [--root <root>] | status --product <id> [--root <root>]");
         return 2;
     }
 }
