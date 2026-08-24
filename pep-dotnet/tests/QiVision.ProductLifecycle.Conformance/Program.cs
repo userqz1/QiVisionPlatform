@@ -1,8 +1,11 @@
 using System.Reflection;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using QiVision.Pep.Contracts.Application;
+using QiVision.Pep.Contracts.Ports;
+using QiVision.Pep.Deployment;
 using QiVision.Pep.Domain.Canonicalization;
 using QiVision.Pep.Domain.Identity;
 using QiVision.Pep.Package;
@@ -11,6 +14,10 @@ using QiVision.ProductLifecycle;
 
 var tests = new (string Name, Func<Task> Run)[]
 {
+    ("formal_acceptance_threshold_enables_offline_lifecycle", FormalAcceptanceThresholdEnablesOfflineLifecycle),
+    ("formal_trust_failures_leave_no_visible_version", FormalTrustFailuresLeaveNoVisibleVersion),
+    ("root_rotation_requires_old_and_new_thresholds", RootRotationRequiresOldAndNewThresholds),
+    ("acceptance_provider_is_deterministic_and_owns_no_trust", AcceptanceProviderIsDeterministicAndOwnsNoTrust),
     ("authoritative_package_is_independently_verified", AuthoritativePackageIsIndependentlyVerified),
     ("payload_manifest_and_sidecar_tamper_fail_closed", PayloadManifestAndSidecarTamperFailClosed),
     ("extra_file_and_path_collision_fail_closed", ExtraFileAndPathCollisionFailClosed),
@@ -386,10 +393,303 @@ static async Task ExternalLifecycleKitUsesExplicitRootForAllOperations() => awai
         "external kit rollback verification");
 });
 
-static async Task<Fixture> CreateExportAsync(string root, string name, string payloadText)
+static async Task FormalAcceptanceThresholdEnablesOfflineLifecycle() => await InTemp(async root =>
+{
+    var now = new DateTimeOffset(2026, 8, 24, 18, 0, 0, TimeSpan.Zero);
+    using var rootA = new AcceptanceSigner("acceptance.root.1a");
+    using var rootB = new AcceptanceSigner("acceptance.root.1b");
+    using var targetA = new AcceptanceSigner("acceptance.targets.1a");
+    using var targetB = new AcceptanceSigner("acceptance.targets.1b");
+    var trustRoot = CreateTrustRoot(1, null, now.AddDays(-1), now.AddDays(30),
+        [(rootA, "active"), (rootB, "active"), (targetA, "active"), (targetB, "active")],
+        [("root", 2, new[] { rootA.KeyId, rootB.KeyId }), ("targets", 2, new[] { targetA.KeyId, targetB.KeyId })]);
+    var export = await CreateExportAsync(root, "formal-v1", "formal-payload");
+    await AddAcceptanceEnvelopeAsync(export.Path, 1, [targetA, targetB]);
+
+    var lifecycleRoot = Path.Combine(root, "formal-root");
+    var installer = await ImmutableProductInstaller.CreateAsync(
+        lifecycleRoot,
+        utcNow: () => now,
+        initialTrustRoot: trustRoot);
+    var localVerifier = await LocalArtifactTrustPolicyVerifier.OpenOrNullAsync(lifecycleRoot, () => now)
+        ?? throw new InvalidOperationException("Formal trust verifier was not persisted.");
+    var manifestBytes = await File.ReadAllBytesAsync(Path.Combine(export.Path, "distribution-manifest.json"));
+    var envelopeBytes = await File.ReadAllBytesAsync(Path.Combine(export.Path, "signature-envelope.json"));
+    var verification = localVerifier.Verify(manifestBytes, envelopeBytes);
+    using (var report = JsonDocument.Parse(verification.VerificationReport))
+    {
+        Equal("accept", report.RootElement.GetProperty("decision").GetString(), "verification report decision");
+        Equal("not_applicable", report.RootElement.GetProperty("authenticode_status").GetString(), "B1 Authenticode boundary");
+        Equal(1L, report.RootElement.GetProperty("local_root").GetProperty("generation").GetInt64(), "reported local generation");
+    }
+    var installed = await installer.InstallAsync(export.Path);
+    Equal(1L, installer.DescribeLocalTrust()!.RootGeneration, "formal root generation");
+    var activation = await ProductActivationManager.OpenAsync(lifecycleRoot, utcNow: () => now);
+    var active = await activation.ActivateAsync(export.ProductId, export.DistributionId);
+    Equal(export.DistributionId, active.Active.DistributionId, "formal activation identity");
+
+    Directory.Move(export.Path, export.Path + ".offline");
+    var reopened = await ImmutableProductInstaller.OpenAsync(lifecycleRoot, utcNow: () => now);
+    var verified = await reopened.VerifyInstalledAsync(export.ProductId, export.DistributionId);
+    Equal(installed.Version.TreeDigest, verified.TreeDigest, "offline formal tree identity");
+    var reopenedActivation = await ProductActivationManager.OpenAsync(lifecycleRoot, utcNow: () => now);
+    Equal(export.DistributionId, (await reopenedActivation.GetRequiredActiveAsync(export.ProductId)).DistributionId,
+        "offline active identity");
+});
+
+static async Task FormalTrustFailuresLeaveNoVisibleVersion() => await InTemp(async root =>
+{
+    var now = new DateTimeOffset(2026, 8, 24, 18, 0, 0, TimeSpan.Zero);
+    using var rootA = new AcceptanceSigner("acceptance.root.fail.a");
+    using var rootB = new AcceptanceSigner("acceptance.root.fail.b");
+    using var targetA = new AcceptanceSigner("acceptance.targets.fail.a");
+    using var targetB = new AcceptanceSigner("acceptance.targets.fail.b");
+    var current = CreateTrustRoot(1, null, now.AddDays(-1), now.AddDays(1),
+        [(rootA, "active"), (rootB, "active"), (targetA, "active"), (targetB, "active")],
+        [("root", 2, new[] { rootA.KeyId, rootB.KeyId }), ("targets", 2, new[] { targetA.KeyId, targetB.KeyId })]);
+
+    async Task ExpectNoVersion(string name, Action<string> prepare, Func<DateTimeOffset>? clock = null)
+    {
+        var export = await CreateExportAsync(root, name, "payload-" + name);
+        prepare(export.Path);
+        var lifecycleRoot = Path.Combine(root, "formal-" + name);
+        var installer = await ImmutableProductInstaller.CreateAsync(
+            lifecycleRoot,
+            utcNow: clock ?? (() => now),
+            initialTrustRoot: current);
+        await ThrowsCode(() => installer.InstallAsync(export.Path).AsTask(), LifecycleErrorCodes.TrustFailure);
+        False(Directory.Exists(installer.VersionPath(export.ProductId, export.DistributionId)), name + " exposed a version");
+    }
+
+    await ExpectNoVersion("missing-envelope", _ => { });
+    await ExpectNoVersion("one-signature", path => AddAcceptanceEnvelopeAsync(path, 1, [targetA]).GetAwaiter().GetResult());
+    await ExpectNoVersion("wrong-role", path => AddAcceptanceEnvelopeAsync(path, 1, [targetA, targetB], "root").GetAwaiter().GetResult());
+    await ExpectNoVersion("wrong-generation", path => AddAcceptanceEnvelopeAsync(path, 2, [targetA, targetB]).GetAwaiter().GetResult());
+    var expiredExport = await CreateExportAsync(root, "expired", "payload-expired");
+    await AddAcceptanceEnvelopeAsync(expiredExport.Path, 1, [targetA, targetB]);
+    var trustClock = now;
+    var expiredInstaller = await ImmutableProductInstaller.CreateAsync(
+        Path.Combine(root, "formal-expired"), utcNow: () => trustClock, initialTrustRoot: current);
+    trustClock = now.AddDays(2);
+    await ThrowsCode(() => expiredInstaller.InstallAsync(expiredExport.Path).AsTask(), LifecycleErrorCodes.TrustFailure);
+    False(Directory.Exists(expiredInstaller.VersionPath(expiredExport.ProductId, expiredExport.DistributionId)), "expired root exposed a version");
+
+    var revokedRoot = CreateTrustRoot(1, null, now.AddDays(-1), now.AddDays(30),
+        [(rootA, "active"), (rootB, "active"), (targetA, "revoked"), (targetB, "active")],
+        [("root", 2, new[] { rootA.KeyId, rootB.KeyId }), ("targets", 2, new[] { targetA.KeyId, targetB.KeyId })]);
+    var revokedExport = await CreateExportAsync(root, "revoked", "payload-revoked");
+    await AddAcceptanceEnvelopeAsync(revokedExport.Path, 1, [targetA, targetB]);
+    var revokedInstaller = await ImmutableProductInstaller.CreateAsync(
+        Path.Combine(root, "formal-revoked"), utcNow: () => now, initialTrustRoot: revokedRoot);
+    await ThrowsCode(() => revokedInstaller.InstallAsync(revokedExport.Path).AsTask(), LifecycleErrorCodes.TrustFailure);
+    False(Directory.Exists(revokedInstaller.VersionPath(revokedExport.ProductId, revokedExport.DistributionId)), "revoked key exposed a version");
+
+    var tampered = await CreateExportAsync(root, "envelope-tamper", "payload-envelope-tamper");
+    await AddAcceptanceEnvelopeAsync(tampered.Path, 1, [targetA, targetB]);
+    await MutateJsonAsync(Path.Combine(tampered.Path, "signature-envelope.json"), node =>
+        node["signatures"]![0]!["signature_base64"] = Convert.ToBase64String(new byte[256]));
+    var tamperInstaller = await ImmutableProductInstaller.CreateAsync(
+        Path.Combine(root, "formal-envelope-tamper"), utcNow: () => now, initialTrustRoot: current);
+    await ThrowsCode(() => tamperInstaller.InstallAsync(tampered.Path).AsTask(), LifecycleErrorCodes.TrustFailure);
+});
+
+static async Task RootRotationRequiresOldAndNewThresholds() => await InTemp(async root =>
+{
+    var now = new DateTimeOffset(2026, 8, 24, 18, 0, 0, TimeSpan.Zero);
+    using var oldRootA = new AcceptanceSigner("acceptance.root.old.a");
+    using var oldRootB = new AcceptanceSigner("acceptance.root.old.b");
+    using var oldTargetA = new AcceptanceSigner("acceptance.targets.old.a");
+    using var oldTargetB = new AcceptanceSigner("acceptance.targets.old.b");
+    using var newRootA = new AcceptanceSigner("acceptance.root.new.a");
+    using var newRootB = new AcceptanceSigner("acceptance.root.new.b");
+    using var newTargetA = new AcceptanceSigner("acceptance.targets.new.a");
+    using var newTargetB = new AcceptanceSigner("acceptance.targets.new.b");
+
+    var root1 = CreateTrustRoot(1, null, now.AddDays(-2), now.AddDays(30),
+        [(oldRootA, "active"), (oldRootB, "active"), (oldTargetA, "active"), (oldTargetB, "active")],
+        [("root", 2, new[] { oldRootA.KeyId, oldRootB.KeyId }), ("targets", 2, new[] { oldTargetA.KeyId, oldTargetB.KeyId })]);
+    var root1Digest = TaggedDigest(root1);
+    var root2 = CreateTrustRoot(2, root1Digest, now.AddDays(-1), now.AddDays(60),
+        [(newRootA, "active"), (newRootB, "active"), (newTargetA, "active"), (newTargetB, "active")],
+        [("root", 2, new[] { newRootA.KeyId, newRootB.KeyId }), ("targets", 2, new[] { newTargetA.KeyId, newTargetB.KeyId })]);
+
+    var installer = await ImmutableProductInstaller.CreateAsync(
+        Path.Combine(root, "formal-rotation"), utcNow: () => now, initialTrustRoot: root1);
+    var missingNew = await CreateTrustUpdateAsync(
+        root1, root2, "rotation", [oldRootA, oldRootB], [newRootA]);
+    var rejected = await installer.ApplyTrustUpdateAsync(missingNew);
+    False(rejected.Accepted, "single new-root signature was accepted");
+    Equal(1L, installer.DescribeLocalTrust()!.RootGeneration, "root changed after rejected update");
+
+    var valid = await CreateTrustUpdateAsync(
+        root1, root2, "rotation", [oldRootA, oldRootB], [newRootA, newRootB]);
+    var competingInstaller = await ImmutableProductInstaller.OpenAsync(installer.Root, utcNow: () => now);
+    var updates = await Task.WhenAll(
+        installer.ApplyTrustUpdateAsync(valid).AsTask(),
+        competingInstaller.ApplyTrustUpdateAsync(valid).AsTask());
+    Equal(1, updates.Count(value => value.Accepted), "concurrent root update winner count");
+    Equal(2L, updates.Single(value => value.Accepted).CurrentState.RootGeneration, "updated root generation");
+    installer = await ImmutableProductInstaller.OpenAsync(installer.Root, utcNow: () => now);
+
+    var oldExport = await CreateExportAsync(root, "old-generation", "old-generation-payload");
+    await AddAcceptanceEnvelopeAsync(oldExport.Path, 1, [oldTargetA, oldTargetB]);
+    await ThrowsCode(() => installer.InstallAsync(oldExport.Path).AsTask(), LifecycleErrorCodes.TrustFailure);
+
+    var newExport = await CreateExportAsync(root, "new-generation", "new-generation-payload");
+    await AddAcceptanceEnvelopeAsync(newExport.Path, 2, [newTargetA, newTargetB]);
+    _ = await installer.InstallAsync(newExport.Path);
+    True(Directory.Exists(installer.VersionPath(newExport.ProductId, newExport.DistributionId)), "new generation did not install");
+
+    var reopened = await ImmutableProductInstaller.OpenAsync(installer.Root, utcNow: () => now);
+    Equal(2L, reopened.DescribeLocalTrust()!.RootGeneration, "root generation did not survive restart");
+    var rollback = await reopened.ApplyTrustUpdateAsync(valid);
+    False(rollback.Accepted, "replayed or rollback trust update was accepted");
+    Equal(2L, rollback.CurrentState.RootGeneration, "root generation rolled back");
+});
+
+static async Task AcceptanceProviderIsDeterministicAndOwnsNoTrust() => await InTemp(async root =>
+{
+    using var targetA = new AcceptanceSigner("acceptance.targets.deterministic.a");
+    using var targetB = new AcceptanceSigner("acceptance.targets.deterministic.b");
+    var fixture = await CreateExportAsync(root, "deterministic", "deterministic-payload");
+    var manifest = await File.ReadAllBytesAsync(Path.Combine(fixture.Path, "distribution-manifest.json"));
+    var provider = new AcceptanceSignatureEnvelopeProvider("qivision.acceptance", 1, "targets", [targetA, targetB]);
+    var first = await provider.CreateAsync(manifest, default);
+    var second = await provider.CreateAsync(manifest, default);
+    True(first.CanonicalBytes.Span.SequenceEqual(second.CanonicalBytes.Span), "acceptance envelope is not deterministic");
+    var reversed = await new AcceptanceSignatureEnvelopeProvider(
+        "qivision.acceptance", 1, "targets", new ISigner[] { targetB, targetA }).CreateAsync(manifest, default);
+    True(first.CanonicalBytes.Span.SequenceEqual(reversed.CanonicalBytes.Span), "signer input order changed the acceptance envelope");
+    var text = Encoding.UTF8.GetString(first.CanonicalBytes.Span);
+    False(text.Contains("PRIVATE", StringComparison.OrdinalIgnoreCase), "private material entered the envelope");
+    False(typeof(AcceptanceSignatureEnvelopeProvider).GetProperties().Any(property =>
+        property.Name.Contains("Trust", StringComparison.OrdinalIgnoreCase) ||
+        property.Name.Contains("Production", StringComparison.OrdinalIgnoreCase)),
+        "acceptance provider exposes a trust assertion");
+    var exported = await CreateExportAsync(root, "provider-export", "provider-export-payload", provider);
+    var exportedEnvelope = await File.ReadAllBytesAsync(Path.Combine(exported.Path, "signature-envelope.json"));
+    True(exportedEnvelope.Length > 0, "formal exporter omitted the signature envelope");
+    True(Directory.EnumerateFiles(exported.Path, "*", SearchOption.AllDirectories)
+        .Select(File.ReadAllText)
+        .All(value => !value.Contains("PRIVATE KEY", StringComparison.OrdinalIgnoreCase)),
+        "formal export contains private key material");
+});
+
+static async Task AddAcceptanceEnvelopeAsync(
+    string exportPath,
+    long generation,
+    IReadOnlyList<AcceptanceSigner> signers,
+    string role = "targets")
+{
+    var manifest = await File.ReadAllBytesAsync(Path.Combine(exportPath, "distribution-manifest.json"));
+    var provider = new AcceptanceSignatureEnvelopeProvider(
+        "qivision.acceptance",
+        generation,
+        role,
+        signers.Cast<ISigner>().ToArray());
+    var envelope = await provider.CreateAsync(manifest, default);
+    await File.WriteAllBytesAsync(Path.Combine(exportPath, "signature-envelope.json"), envelope.CanonicalBytes.ToArray());
+}
+
+static byte[] CreateTrustRoot(
+    long generation,
+    string? previousDigest,
+    DateTimeOffset validFrom,
+    DateTimeOffset expires,
+    IReadOnlyList<(AcceptanceSigner Signer, string Status)> keys,
+    IReadOnlyList<(string Role, int Threshold, string[] KeyIds)> roles)
+{
+    var node = new JsonObject
+    {
+        ["schema"] = "qivision.trust-root/v1",
+        ["trust_domain"] = "qivision.acceptance",
+        ["root_generation"] = generation,
+        ["previous_root_digest"] = previousDigest,
+        ["valid_from_utc"] = validFrom.UtcDateTime.ToString("O"),
+        ["expires_utc"] = expires.UtcDateTime.ToString("O"),
+        ["keys"] = new JsonArray(keys.OrderBy(value => value.Signer.KeyId, StringComparer.Ordinal).Select(value => (JsonNode?)new JsonObject
+        {
+            ["key_id"] = value.Signer.KeyId,
+            ["algorithm"] = AcceptanceSigner.Algorithm,
+            ["public_key_format"] = "spki-der",
+            ["public_key_base64"] = Convert.ToBase64String(value.Signer.PublicKey),
+            ["status"] = value.Status
+        }).ToArray()),
+        ["roles"] = new JsonArray(roles.OrderBy(value => value.Role, StringComparer.Ordinal).Select(value => (JsonNode?)new JsonObject
+        {
+            ["role"] = value.Role,
+            ["threshold"] = value.Threshold,
+            ["key_ids"] = new JsonArray(value.KeyIds.Order(StringComparer.Ordinal).Select(id => (JsonNode?)JsonValue.Create(id)).ToArray())
+        }).ToArray())
+    };
+    return CanonicalJsonForTest(node);
+}
+
+static async Task<byte[]> CreateTrustUpdateAsync(
+    byte[] previousRoot,
+    byte[] nextRoot,
+    string reason,
+    IReadOnlyList<AcceptanceSigner> oldSigners,
+    IReadOnlyList<AcceptanceSigner> newSigners)
+{
+    var previous = JsonNode.Parse(previousRoot)!.AsObject();
+    var next = JsonNode.Parse(nextRoot)!.AsObject();
+    var previousGeneration = previous["root_generation"]!.GetValue<long>();
+    var nextGeneration = next["root_generation"]!.GetValue<long>();
+    var previousDigest = TaggedDigest(previousRoot);
+    var nextDigest = TaggedDigest(nextRoot);
+    var projection = CanonicalJsonForTest(new JsonObject
+    {
+        ["projection"] = "qivision.trust-update/v1",
+        ["trust_domain"] = "qivision.acceptance",
+        ["previous_root"] = new JsonObject { ["generation"] = previousGeneration, ["digest"] = previousDigest },
+        ["next_root"] = new JsonObject { ["generation"] = nextGeneration, ["digest"] = nextDigest },
+        ["reason"] = reason
+    });
+
+    async Task<JsonArray> SignAll(IReadOnlyList<AcceptanceSigner> signers)
+    {
+        var result = new JsonArray();
+        foreach (var signer in signers)
+        {
+            var signature = await signer.SignAsync(projection, default);
+            result.Add(new JsonObject
+            {
+                ["key_id"] = signature.SignerKeyId,
+                ["algorithm"] = signature.Algorithm,
+                ["signature_base64"] = Convert.ToBase64String(signature.Signature.Span)
+            });
+        }
+        return result;
+    }
+
+    return CanonicalJsonForTest(new JsonObject
+    {
+        ["schema"] = "qivision.trust-update/v1",
+        ["trust_domain"] = "qivision.acceptance",
+        ["previous_root"] = new JsonObject { ["generation"] = previousGeneration, ["digest"] = previousDigest },
+        ["next_root"] = new JsonObject
+        {
+            ["generation"] = nextGeneration,
+            ["digest"] = nextDigest,
+            ["canonical_bytes_base64"] = Convert.ToBase64String(nextRoot)
+        },
+        ["reason"] = reason,
+        ["signed_projection"] = new JsonObject { ["projection"] = "qivision.trust-update/v1", ["digest"] = TaggedDigest(projection) },
+        ["old_root_signatures"] = await SignAll(oldSigners),
+        ["new_root_signatures"] = await SignAll(newSigners)
+    });
+}
+
+static string TaggedDigest(ReadOnlySpan<byte> bytes) => "sha256:" + Convert.ToHexStringLower(SHA256.HashData(bytes));
+
+static async Task<Fixture> CreateExportAsync(
+    string root,
+    string name,
+    string payloadText,
+    IDistributionSignatureEnvelopeProvider? envelopeProvider = null)
 {
     var path = Path.Combine(root, "export-" + name);
-    Directory.CreateDirectory(Path.Combine(path, "bin"));
     var operationId = OperationId.New();
     var bytes = Encoding.UTF8.GetBytes(payloadText);
     var digest = Sha256Digest.Compute(bytes);
@@ -411,20 +711,18 @@ static async Task<Fixture> CreateExportAsync(string root, string name, string pa
         [],
         [new PackagePayloadSelection(relative, "executable")],
         new DateTimeOffset(2026, 8, 23, 12, 0, 0, TimeSpan.Zero)), default);
-    await File.WriteAllBytesAsync(Path.Combine(path, "distribution-manifest.json"), result.DistributionManifest.CanonicalBytes.ToArray());
-    await File.WriteAllBytesAsync(Path.Combine(path, "bin", "mock-camera-viewer.dll"), bytes);
     var publicationHex = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(result.Candidate.CandidateId.ToString())));
     var publicationId = "publication-sha256-" + publicationHex;
-    var sidecar = new PublicationBindingSidecar(
-        PublicationBindingSidecarCodec.Schema,
+    var binding = new PublicationBinding(
         "mock-camera/stable",
-        result.Candidate.CandidateId.ToString(),
-        result.Candidate.DistributionId.ToString(),
-        publicationId,
+        result.Candidate.CandidateId,
+        result.Candidate.DistributionId,
+        new PublicationId(publicationId),
         new DateTimeOffset(2026, 8, 23, 12, 1, 0, TimeSpan.Zero),
-        1,
-        result.DistributionManifest.Digest.Tagged);
-    await File.WriteAllBytesAsync(Path.Combine(path, "publication-binding.json"), PublicationBindingSidecarCodec.WriteCanonical(sidecar));
+        1);
+    _ = await new FileDistributionExporter(envelopeProvider).ExportAsync(
+        new DistributionExportRequest(binding, new SealedCandidateContent(result.Candidate, result.DistributionBytes), path),
+        default);
     return new Fixture(path, "mock.camera-viewer", result.Candidate.CandidateId.ToString(), result.Candidate.DistributionId.ToString(), publicationId);
 }
 
@@ -485,6 +783,32 @@ static async Task Throws<T>(Func<Task> action) where T : Exception
 static void True(bool value, string message) { if (!value) throw new InvalidOperationException(message); }
 static void False(bool value, string message) => True(!value, message);
 static void Equal<T>(T expected, T actual, string label) { if (!EqualityComparer<T>.Default.Equals(expected, actual)) throw new InvalidOperationException($"{label}: expected '{expected}', got '{actual}'."); }
+
+internal sealed class AcceptanceSigner : ISigner, IDisposable
+{
+    public const string Algorithm = "rsa-pkcs1-sha256";
+    private readonly RSA _key = RSA.Create(2048);
+
+    public AcceptanceSigner(string keyId) => KeyId = keyId;
+
+    public string KeyId { get; }
+    public byte[] PublicKey => _key.ExportSubjectPublicKeyInfo();
+
+    public ValueTask<SignatureResult> SignAsync(ReadOnlyMemory<byte> exactProjectionBytes, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var signature = _key.SignData(exactProjectionBytes.Span, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
+        return ValueTask.FromResult(new SignatureResult(Algorithm, KeyId, signature, Sha256Digest.Compute(exactProjectionBytes.Span)));
+    }
+
+    public ValueTask<string> DescribeIdentityAsync(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        return ValueTask.FromResult(KeyId);
+    }
+
+    public void Dispose() => _key.Dispose();
+}
 
 internal sealed record Fixture(string Path, string ProductId, string CandidateId, string DistributionId, string PublicationId);
 internal sealed record ProcessResult(int ExitCode, string Output, string Error);

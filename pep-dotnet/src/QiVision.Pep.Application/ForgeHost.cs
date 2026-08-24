@@ -144,7 +144,7 @@ public sealed class ForgeHost : IAsyncDisposable
             publishOperations,
             releases,
             idempotency,
-            new FileDistributionExporter());
+            new FileDistributionExporter(options.DistributionSignatureEnvelopeProvider));
     }
 
     /// <summary>The single public application entry point for every frontend.</summary>

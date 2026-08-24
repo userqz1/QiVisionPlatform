@@ -18,6 +18,11 @@ public sealed class FileDistributionExporter : IDistributionExporter
 {
     private const string ManifestPath = "distribution-manifest.json";
     private const string PublicationSidecarPath = "publication-binding.json";
+    private const string SignatureEnvelopePath = "signature-envelope.json";
+    private readonly IDistributionSignatureEnvelopeProvider? _signatureEnvelopeProvider;
+
+    public FileDistributionExporter(IDistributionSignatureEnvelopeProvider? signatureEnvelopeProvider = null) =>
+        _signatureEnvelopeProvider = signatureEnvelopeProvider;
 
     public async ValueTask<DistributionExportResult> ExportAsync(
         DistributionExportRequest request,
@@ -32,7 +37,7 @@ public sealed class FileDistributionExporter : IDistributionExporter
             var destination = NormalizeDestination(request.DestinationDirectory);
             ValidateBinding(request.Binding, request.Candidate);
             var verified = ReadAndCrossCheck(request.Binding, request.Candidate);
-            var expected = BuildExpectedFiles(request.Binding, verified);
+            var expected = await BuildExpectedFilesAsync(request.Binding, verified, cancellationToken).ConfigureAwait(false);
 
             if (File.Exists(destination))
             {
@@ -150,9 +155,10 @@ public sealed class FileDistributionExporter : IDistributionExporter
         return verified;
     }
 
-    private static IReadOnlyDictionary<string, ReadOnlyMemory<byte>> BuildExpectedFiles(
+    private async ValueTask<IReadOnlyDictionary<string, ReadOnlyMemory<byte>>> BuildExpectedFilesAsync(
         PublicationBinding binding,
-        VerifiedPackagedDistribution verified)
+        VerifiedPackagedDistribution verified,
+        CancellationToken cancellationToken)
     {
         var comparer = OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
         var expected = new Dictionary<string, ReadOnlyMemory<byte>>(comparer)
@@ -160,6 +166,15 @@ public sealed class FileDistributionExporter : IDistributionExporter
             [ManifestPath] = verified.DistributionManifest.CanonicalBytes,
             [PublicationSidecarPath] = WritePublicationSidecar(binding, verified.DistributionManifest.Digest)
         };
+        if (_signatureEnvelopeProvider is not null)
+        {
+            var envelope = await _signatureEnvelopeProvider.CreateAsync(
+                verified.DistributionManifest.CanonicalBytes,
+                cancellationToken).ConfigureAwait(false);
+            if (!string.Equals(envelope.Projection, "qivision.signature-envelope/v1", StringComparison.Ordinal))
+                throw Integrity("The signature provider returned an unsupported envelope projection.");
+            expected[SignatureEnvelopePath] = envelope.CanonicalBytes;
+        }
         foreach (var payload in verified.Payloads)
         {
             var path = payload.RelativePath.Value;
