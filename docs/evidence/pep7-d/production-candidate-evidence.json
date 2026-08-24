@@ -1,0 +1,61 @@
+{
+  "schema": "qivision.pep7-production-candidate-committed-evidence/v1",
+  "acceptance_input_commit": "c7ff017e3000dfa56948691059dc701f49dd1b55",
+  "source_archive": {
+    "file": "source-c7ff017e3000dfa56948691059dc701f49dd1b55.zip",
+    "size": 7910552,
+    "sha256": "c036bbe7bcff7173b7192bcc433a8c1a913e430e6d37bc7c392e2b75ae3ce9b6"
+  },
+  "formal_acceptance": {
+    "test_programs": 25,
+    "test_scenarios": 287,
+    "failed_scenarios": 0,
+    "self_contained_file_count": 1054,
+    "evidence_pack_manifest_sha256": "15942aa41d47ce77b7229a4fadcc33a761f07c27f7b0e4757b1c37e68ef3c7f1",
+    "self_contained_build_evidence_sha256": "005d348a74a85bba57f6ea5f8574ef3f5a31087ab10c78eb93788f8f37c13c60",
+    "windows_delivery_evidence_sha256": "86e3301e6fdeccb0ad7d005f45876072147aaa5475d125ed2e5eb22cbb1129a8",
+    "acceptance_log_sha256": "868886c911585538fcc5da3fd8e87175b3bfea3057bb8bddeab3d4910bfe7b9e"
+  },
+  "packages": [
+    {
+      "file": "qivision-pep-authoring-1.0.0.msi",
+      "size": 59498496,
+      "sha256": "1aaa23e4cb00d8d92bc4815d6a86844aa879814959bf28acef5247881f8bacca"
+    },
+    {
+      "file": "qivision-pep-authoring-2.0.0.msi",
+      "size": 59498496,
+      "sha256": "c996fe129b5cc65859ddb5c02905194b3c6b75fb5b7349591e2aa232d0712d5f"
+    },
+    {
+      "file": "qivision-product-lifecycle-kit-1.0.0.msi",
+      "size": 31100928,
+      "sha256": "8bb252b797578358599ede1725a2746375f7b2c4f29ccd6169c385c28840dfa9"
+    },
+    {
+      "file": "qivision-product-lifecycle-kit-2.0.0.msi",
+      "size": 31100928,
+      "sha256": "18bf717575015e837903c641f612e82820a94ec5fae30df1b11e8b1f485fa065"
+    }
+  ],
+  "verified": [
+    "exact clean source commit and source archive",
+    "controlled Release build and build provenance",
+    "2-of-2 target-local acceptance trust",
+    "explicit publish and formal export",
+    "package-only per-user install, repair, upgrade, explicit rollback and uninstall",
+    "offline Reference Product startup with source, PEP, exporter and signing authority unavailable",
+    "all committed evidence files matched their recorded SHA-256",
+    "temporary acceptance certificate and installer registry residue were both zero"
+  ],
+  "not_verified": [
+    "commercial certificate chain",
+    "RFC 3161 timestamp",
+    "all-users install",
+    "automatic update",
+    "system service",
+    "driver",
+    "independent clean VM"
+  ],
+  "role_statement": "Codex Builder/Integrator self-verification under DR-PEP-014; not independent Reviewer PASS"
+}
