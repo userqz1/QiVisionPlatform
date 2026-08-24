@@ -248,7 +248,16 @@ This kit accepts the current Mock trust profile only and is not a production tru
     if (-not [string]::IsNullOrWhiteSpace($postStatus)) {
         throw "Tracked or untracked repository content changed during acceptance:`n$postStatus"
     }
-    $totalJourneyTests = ($journeyEvidence | Measure-Object -Property total -Sum).Sum
+    # Entries are ordered dictionaries so their JSON field order stays stable.  Windows
+    # PowerShell does not expose dictionary keys as properties to Measure-Object, which
+    # previously made an all-green run report a misleading aggregate of zero.
+    $totalJourneyTests = ($journeyEvidence | ForEach-Object { [int]$_['total'] } | Measure-Object -Sum).Sum
+    $totalPassedJourneyTests = ($journeyEvidence | ForEach-Object { [int]$_['passed'] } | Measure-Object -Sum).Sum
+    if ($journeyEvidence.Count -ne $journeys.Count -or
+        $totalJourneyTests -le 0 -or
+        $totalPassedJourneyTests -ne $totalJourneyTests) {
+        throw 'User-journey evidence aggregation is incomplete or internally inconsistent.'
+    }
     $acceptanceManifest = [ordered]@{
         schema = 'qivision.pep-product-acceptance/v2'
         source = [ordered]@{
