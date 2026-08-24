@@ -9,6 +9,8 @@ Repository Bootstrap and the approved Gate A contract snapshots are complete. Th
 Start here:
 
 - [QiVision PEP mother-product architecture](./docs/pep/README.md)
+- [QiVision PEP product completeness and user journeys](./docs/pep/QiVision_PEP_产品完成度与用户旅程_v0.1.md)
+- [QiVision PEP runnable implementation and quick start](./pep-dotnet/README.md)
 - [Architecture and document index](./docs/architecture/README.md)
 - [UML 2.0 diagram profile](./docs/architecture/QiVision_UML2_图示规范_v1.0.md)
 - [Implementation architecture and interface overview](./docs/architecture/QiVision_平台实现架构与接口总览_v0.1.md)
@@ -36,6 +38,17 @@ dotnet build studio-dotnet/platform-client/QiVision.Platform.Client.csproj --con
 ```
 
 The .NET target framework is a provisional development baseline recorded in `Directory.Build.props`; it does not approve architecture decision D10 or create a deployment/support promise.
+
+## PEP internal-pilot acceptance
+
+On Windows, the following command builds the repository, executes the six product-level PEP journeys,
+publishes Workbench/CLI and emits an ignored internal-pilot ZIP under `out/`:
+
+```powershell
+.\pep-dotnet\Invoke-PepProductAcceptance.ps1
+```
+
+The result is an internal pilot using the Mock build/signing/product fixture, not a commercial release.
 
 ## Integrator review
 
