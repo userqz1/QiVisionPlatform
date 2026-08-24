@@ -7,6 +7,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
+using QiVision.Pep.Application;
 using QiVision.Pep.Contracts.Application;
 using QiVision.Pep.Contracts.Errors;
 using QiVision.Pep.Domain.Canonicalization;
@@ -55,6 +56,8 @@ var scenarios = new (string Name, Func<Task> Run)[]
     ("event_stream_is_deduplicated_and_the_cursor_is_monotonic", EventDedupAsync),
     ("reattach_rejects_delayed_events_before_cursor_mutation", ReattachEventIsolationAsync),
     ("successful_build_does_not_publish", NoAutoPublishAsync),
+    ("sealed_candidate_runs_locally_before_publish_or_export", LocalRunBeforePublishAsync),
+    ("tampered_candidate_is_rejected_before_local_process_start", TamperedLocalRunAsync),
     ("publish_happens_only_on_the_explicit_user_command", ExplicitPublishAsync),
     ("identities_are_stable_across_page_reload_and_host_restart", IdentityStabilityAsync),
     ("provenance_lookup_accepts_five_locators_and_fails_decidably", ProvenanceAsync),
@@ -948,6 +951,102 @@ static async Task NoAutoPublishAsync()
 
     var distributions = await harness.Gateway.ListDistributionsAsync(null, null, default);
     Check.Equal(0, distributions.Value!.Items.Count, "No Release binding may exist without an explicit publish.");
+}
+
+static async Task LocalRunBeforePublishAsync()
+{
+    await using var harness = await WorkbenchHarness.CreateAsync();
+    await harness.Controller.StartAsync();
+    var terminal = await harness.RunDerivationAsync("local-run-before-publish");
+    Check.Equal(DerivationState.Succeeded, terminal.State, "The Candidate source derivation succeeded.");
+
+    var record = await harness.Gateway.GetBuildRecordAsync(terminal.BuildRecordId, default);
+    var candidateId = record.Value!.Candidate!.CandidateId;
+    var packaging = new PackagingPublishingViewModel(
+        harness.Gateway,
+        new RecordingDispatcher(),
+        new WorkbenchSession(),
+        harness.Controller);
+    packaging.PrefillCandidate(candidateId.Value);
+    await packaging.InspectCommand.ExecuteAsync();
+    Check.True(packaging.StartLocalRunCommand.CanExecute(null), "An inspected sealed Candidate can be run locally.");
+
+    Check.Equal(0, (await harness.Gateway.ListDistributionsAsync(null, null, default)).Value!.Items.Count,
+        "No Release binding exists before local run.");
+    await packaging.StartLocalRunCommand.ExecuteAsync();
+
+    using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+    LocalRunSessionSnapshot observed;
+    while (true)
+    {
+        var current = packaging.LocalRun
+            ?? throw new InvalidOperationException("The Workbench did not expose the local-run session.");
+        observed = await harness.Controller.GetLocalRunAsync(current.SessionId, timeout.Token)
+            ?? throw new InvalidOperationException("The Host forgot the local-run session.");
+        if (observed.State == LocalRunState.Running &&
+            observed.Logs.Any(line => line.Text == "MOCK_CAMERA_VIEWER_READY"))
+        {
+            break;
+        }
+        await Task.Delay(TimeSpan.FromMilliseconds(20), timeout.Token);
+    }
+
+    Check.Equal(candidateId, observed.CandidateId, "The child process runs the exact inspected Candidate.");
+    Check.True(observed.ProcessId is > 0, "A real independent child-process PID is observable.");
+    Check.True(Directory.Exists(observed.WorkspacePath), "The verified Candidate was materialized into a managed run workspace.");
+    Check.True(!File.Exists(Path.Combine(observed.WorkspacePath, "publication-binding.json")),
+        "Local run must not forge an export/publication sidecar.");
+    Check.Equal(0, (await harness.Gateway.ListDistributionsAsync(null, null, default)).Value!.Items.Count,
+        "Running locally must not publish the Candidate.");
+
+    await packaging.StopLocalRunCommand.ExecuteAsync();
+    var stopped = await harness.Controller.GetLocalRunAsync(observed.SessionId, timeout.Token)
+        ?? throw new InvalidOperationException("The stopped session disappeared.");
+    Check.Equal(LocalRunState.Stopped, stopped.State, "Explicit stop reaches the cooperative stopped state.");
+    Check.Equal(0, stopped.ExitCode, "The child product exits cleanly after explicit stop.");
+    Check.True(stopped.Logs.Any(line => line.Text == "MOCK_CAMERA_VIEWER_STOPPED"),
+        "The child product acknowledged the fixed cooperative stop command.");
+    var replay = await harness.Controller.StopLocalRunAsync(observed.SessionId, timeout.Token);
+    Check.Equal(stopped.SessionId, replay!.SessionId, "Repeated stop keeps the same session identity.");
+    Check.Equal(stopped.State, replay.State, "Repeated stop keeps the same terminal state.");
+    Check.Equal(stopped.ExitCode, replay.ExitCode, "Repeated stop keeps the same exit code.");
+
+    var accepted = await harness.Gateway.PublishCandidateAsync(candidateId, "local-run-release", "local-run-publish", default);
+    var published = await harness.Gateway.GetPublishOperationAsync(accepted.Value!.OperationId, default);
+    Check.Equal(candidateId, published.Value!.CommittedBinding!.CandidateId,
+        "A later explicit Publish binds the same Candidate that was locally run.");
+}
+
+static async Task TamperedLocalRunAsync()
+{
+    await using var harness = await WorkbenchHarness.CreateAsync();
+    await harness.Controller.StartAsync();
+    var terminal = await harness.RunDerivationAsync("local-run-tamper");
+    var record = await harness.Gateway.GetBuildRecordAsync(terminal.BuildRecordId, default);
+    var candidateId = record.Value!.Candidate!.CandidateId;
+
+    var stored = Directory.EnumerateFiles(
+        Path.Combine(harness.Root, "candidates"),
+        "distribution.bin",
+        SearchOption.AllDirectories).Single();
+    var bytes = await File.ReadAllBytesAsync(stored);
+    bytes[^1] ^= 0x01;
+    await File.WriteAllBytesAsync(stored, bytes);
+
+    try
+    {
+        _ = await harness.Controller.StartLocalRunAsync(candidateId, default);
+        throw new InvalidOperationException("A tampered sealed Candidate started a child process.");
+    }
+    catch (LocalRunException exception)
+    {
+        Check.Equal("PEP.LOCAL_RUN.CANDIDATE_UNAVAILABLE", exception.Code,
+            "Store-level Candidate integrity failure is preserved as a fail-closed local-run rejection.");
+    }
+
+    var localRoot = Path.Combine(harness.Root, "local-runs");
+    Check.True(!Directory.Exists(localRoot) || !Directory.EnumerateFiles(localRoot, "mock-camera-viewer.exe", SearchOption.AllDirectories).Any(),
+        "No child-product executable is materialized after Candidate integrity failure.");
 }
 
 static async Task ExplicitPublishAsync()

@@ -1,5 +1,6 @@
 using QiVision.Pep.Application;
 using QiVision.Pep.Contracts.Application;
+using QiVision.Pep.Domain.Identity;
 using QiVision.Pep.Workbench.Gateway;
 
 namespace QiVision.Pep.Workbench.Composition;
@@ -65,6 +66,30 @@ public sealed class WorkbenchHostController : IHostAvailability, IAsyncDisposabl
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         return _host.InstallBundledSampleCatalogAsync(cancellationToken);
+    }
+
+    public ValueTask<LocalRunSessionSnapshot> StartLocalRunAsync(
+        CandidateId candidateId,
+        CancellationToken cancellationToken = default)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        return _host.StartLocalRunAsync(candidateId, cancellationToken);
+    }
+
+    public ValueTask<LocalRunSessionSnapshot?> GetLocalRunAsync(
+        string sessionId,
+        CancellationToken cancellationToken = default)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        return _host.GetLocalRunAsync(sessionId, cancellationToken);
+    }
+
+    public ValueTask<LocalRunSessionSnapshot?> StopLocalRunAsync(
+        string sessionId,
+        CancellationToken cancellationToken = default)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        return _host.StopLocalRunAsync(sessionId, cancellationToken);
     }
 
     public async ValueTask DisposeAsync()
