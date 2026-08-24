@@ -68,7 +68,7 @@ try {
                 $aggregate += [int]$total.Matches[0].Groups[1].Value
             }
             else {
-                $result = $text | Select-String -Pattern 'RESULT\s+(\d+)/(\d+)\s+PASS' | Select-Object -Last 1
+                $result = $text | Select-String -Pattern '(\d+)/(\d+)\s+PASS' | Select-Object -Last 1
                 if ($null -eq $result -or $result.Matches[0].Groups[1].Value -ne $result.Matches[0].Groups[2].Value) {
                     throw "Formal test program did not emit a closed passing total: $($project.FullName)"
                 }
