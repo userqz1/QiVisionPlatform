@@ -1,0 +1,43 @@
+@startuml
+title PEP-7 生产工程候选 — 用例图
+left to right direction
+skinparam packageStyle rectangle
+
+actor "Product Engineer" as ProductEngineer
+actor "Build/Release Engineer" as ReleaseEngineer
+actor "Security Administrator" as SecurityAdmin
+actor "Target Operator" as TargetOperator
+actor "Support Engineer" as SupportEngineer
+
+rectangle "QiVision PEP Production Candidate" {
+  usecase "提交不可变构建输入" as UC1
+  usecase "按批准 Build Profile 构建" as UC2
+  usecase "生成 Build Provenance" as UC3
+  usecase "签名 Distribution Envelope" as UC4
+  usecase "轮换/撤销 Trust Root" as UC5
+  usecase "生成 self-contained 双包" as UC6
+  usecase "离线验证并安装产品" as UC7
+  usecase "升级/回滚" as UC8
+  usecase "审计签名、来源与安装证据" as UC9
+}
+
+ProductEngineer --> UC1
+ProductEngineer --> UC2
+ReleaseEngineer --> UC2
+UC2 .> UC3 : <<include>>
+ReleaseEngineer --> UC4
+SecurityAdmin --> UC5
+ReleaseEngineer --> UC6
+TargetOperator --> UC7
+TargetOperator --> UC8
+UC7 .> UC4 : <<include>>
+UC8 .> UC7 : <<include>>
+SupportEngineer --> UC9
+SecurityAdmin --> UC9
+
+note bottom
+  正式 License、Plugin、业务子产品和自动更新不属于 PEP-7。
+  Acceptance root 不等于 commercial trust。
+end note
+@enduml
+

@@ -1,0 +1,47 @@
+@startuml
+title PEP-7 生产工程候选 — 部署图
+
+node "Product Engineering Workstation / Build Host" as BuildHost {
+  artifact "PEP Authoring\nself-contained package" as Authoring
+  component "Forge Host" as Forge
+  component "Controlled Adapter" as Adapter
+  folder "Ephemeral Workspace" as Workspace
+  database "PEP Repositories" as Repo
+}
+
+node "Signing Boundary" as Signing {
+  component "Signer Provider" as Provider
+  artifact "Non-exportable Private Key" as PrivateKey
+}
+
+node "Security Administration" as Security {
+  artifact "Trust Root / Trust Update" as Root
+}
+
+node "Offline Target Machine" as Target {
+  artifact "Product Lifecycle Kit\nself-contained package" as Kit
+  component "Trust Policy Verifier" as Verifier
+  folder "Immutable Product Versions" as Versions
+  artifact "Activation Pointer" as Pointer
+  component "Product Launcher" as Launcher
+}
+
+Authoring --> Forge
+Forge --> Repo
+Forge --> Adapter
+Adapter --> Workspace
+Forge --> Provider : canonical digest/sign request
+Provider --> PrivateKey
+Forge --> Kit : exported Distribution [file transfer]
+Root --> Verifier : controlled offline transfer
+Kit --> Verifier
+Verifier --> Versions : verified bytes only
+Versions --> Pointer
+Pointer --> Launcher
+
+note bottom of Target
+  PEP root, source input and signing boundary may be offline.
+  Target contains no Forge, Definition, Plan or private key.
+end note
+@enduml
+

@@ -1,0 +1,40 @@
+@startuml
+title PEP-7 生产工程候选 — 安全发布与离线安装时序
+autonumber
+actor "Release Engineer" as RE
+participant "Forge Application" as App
+participant "Controlled Build Executor" as Build
+participant "Provenance Owner" as Prov
+participant "F-PACKAGE" as Pack
+participant "Signer Provider" as Signer
+participant "F-PUBLISH / Export" as Pub
+actor "Target Operator" as TO
+participant "Product Lifecycle Kit" as Kit
+participant "Trust Policy Verifier" as Verify
+participant "Version Store" as Store
+
+RE -> App : derive(exact input/profile/target)
+App -> Build : BuildExecutionRequest v2
+Build -> Build : isolated workspace + fixed adapter
+Build --> App : staged output subjects
+App -> Prov : finalize BuildProvenance
+App -> Pack : package(outputs, provenance)
+Pack -> Signer : sign(exact canonical projection)
+Signer --> Pack : SignatureEnvelope (no trust verdict)
+Pack -> Pub : sealed Candidate + envelope
+RE -> Pub : explicit publish/export
+Pub --> TO : transferable Distribution
+
+TO -> Kit : install(export, explicit root)
+Kit -> Verify : payload + envelope + local TrustRoot
+Verify -> Verify : crypto + role + threshold + time + rollback
+alt verification PASS
+  Verify --> Kit : VerificationReport(PASS)
+  Kit -> Store : fsync + atomic version visibility
+  Kit --> TO : installed, not implicitly activated
+else verification FAIL
+  Verify --> Kit : stable failure + evidence
+  Kit --> TO : rejected; zero activation
+end
+@enduml
+

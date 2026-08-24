@@ -1,0 +1,30 @@
+@startuml
+title PEP-7 生产工程候选 — Distribution 信任与安装状态机
+
+[*] --> Built
+Built --> ProvenanceBound : provenance finalized
+ProvenanceBound --> EnvelopeSigned : exact projection signed
+EnvelopeSigned --> Published : explicit release binding visible
+Published --> VerificationPending : operator requests install
+
+VerificationPending --> Rejected : crypto/role/threshold/time/root/rollback failure
+VerificationPending --> Verified : all applicable trust gates pass
+Verified --> InstalledInactive : version directory atomically visible
+InstalledInactive --> Active : explicit activate + self-test
+Active --> InstalledInactive : another verified version activated
+InstalledInactive --> Quarantined : later integrity failure
+Active --> Quarantined : verification failure before next launch
+
+Rejected --> [*]
+Quarantined --> [*]
+
+note right of VerificationPending
+  Signer output alone cannot enter Verified.
+  Local trust policy is authoritative.
+end note
+note right of Active
+  Upgrade and rollback both select an already
+  installed, reverified immutable version.
+end note
+@enduml
+
