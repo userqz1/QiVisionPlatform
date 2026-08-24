@@ -1,0 +1,14 @@
+{
+  "schema": "qivision.verification-report/v1",
+  "trust_domain": "qivision.acceptance",
+  "subject": { "projection": "pep.distribution-manifest/v1", "digest": "sha256:1111111111111111111111111111111111111111111111111111111111111111" },
+  "local_root": { "generation": 1, "digest": "sha256:fcb07780aef3a3c4359e0ace0810a9b828dff924d62a7d41cb37b9730718ce4f" },
+  "cryptographic_status": "valid",
+  "role_authorization": "authorized",
+  "policy_trust": "trusted",
+  "temporal_status": "current",
+  "authenticode_status": "not_applicable",
+  "decision": "accept",
+  "reasons": [],
+  "verified_utc": "2026-08-24T12:00:00Z"
+}

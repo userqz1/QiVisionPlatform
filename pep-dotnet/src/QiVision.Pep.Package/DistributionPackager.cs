@@ -48,17 +48,15 @@ public sealed partial class DistributionPackager
 
         var unsignedBytes = Canonicalize(manifest);
         var signature = await _signer.SignAsync(unsignedBytes, cancellationToken).ConfigureAwait(false);
-        if (signature.IsTrusted ||
-            signature.IsProduction ||
-            !string.Equals(signature.Algorithm, MockSha256Signer.Algorithm, StringComparison.Ordinal) ||
+        if (!string.Equals(signature.Algorithm, MockSha256Signer.Algorithm, StringComparison.Ordinal) ||
             !string.Equals(signature.SignerKeyId, MockSha256Signer.KeyId, StringComparison.Ordinal) ||
             signature.Signature.Length != 32 ||
             signature.InputDigest != Sha256Digest.Compute(unsignedBytes) ||
-            !await _signer.VerifyAsync(unsignedBytes, signature, cancellationToken).ConfigureAwait(false))
+            !MockSha256Signer.VerifySignature(unsignedBytes, signature))
         {
             throw new PackageException(
                 PackageErrorCodes.SignerRejected,
-                "PEP-3 accepts only a verifiable, explicitly untrusted and non-production Mock Signer result.");
+                "The internal-pilot profile accepts only the exact legacy Mock Signer identity and signature shape.");
         }
 
         var signatureText = $"mock-sha256-{Convert.ToHexStringLower(signature.Signature.Span)}";

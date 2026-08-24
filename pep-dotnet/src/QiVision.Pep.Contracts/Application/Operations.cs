@@ -354,6 +354,4 @@ public sealed record SignatureResult(
     string Algorithm,
     string SignerKeyId,
     ReadOnlyMemory<byte> Signature,
-    Sha256Digest InputDigest,
-    bool IsTrusted,
-    bool IsProduction);
+    Sha256Digest InputDigest);

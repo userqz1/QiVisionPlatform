@@ -1,0 +1,20 @@
+{
+  "schema": "qivision.build-provenance/v1",
+  "builder": { "builder_id": "qivision.reference-builder", "builder_version": "1.0.0", "adapter_digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" },
+  "invocation": {
+    "build_input_digest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "build_profile_digest": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+    "plan_digest": "sha256:070ca9b4f1698cee72424076891ef652cf60858704f36b75b7c416e7490a749e",
+    "target": "windows-x64",
+    "toolchain_digest": "sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+  },
+  "started_utc": "2026-08-24T12:00:00Z",
+  "finished_utc": "2026-08-24T12:00:05Z",
+  "result": "succeeded",
+  "subjects": [{ "path": "bin/reference-product.exe", "digest": "sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee", "size_bytes": 1024, "media_type": "application/vnd.microsoft.portable-executable" }],
+  "network_policy": "disabled",
+  "inherited_environment": false,
+  "environment_allowlist": ["DOTNET_CLI_HOME", "NUGET_PACKAGES"],
+  "diagnostics": { "stdout_digest": "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff", "stderr_digest": null },
+  "failure_reason": null
+}

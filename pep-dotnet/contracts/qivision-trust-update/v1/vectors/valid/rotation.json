@@ -1,0 +1,10 @@
+{
+  "schema": "qivision.trust-update/v1",
+  "trust_domain": "qivision.acceptance",
+  "previous_root": { "generation": 1, "digest": "sha256:fcb07780aef3a3c4359e0ace0810a9b828dff924d62a7d41cb37b9730718ce4f" },
+  "next_root": { "generation": 2, "digest": "sha256:88954ef3ddfe66df8ce40214ffbc73ea86d3924e7f319f8696aaa31c6751fe56", "canonical_bytes_base64": "eyJleHBpcmVzX3V0YyI6IjIwMjgtMDEtMDFUMDA6MDA6MDBaIiwia2V5cyI6W3siYWxnb3JpdGhtIjoiZWNkc2EtcDI1Ni1zaGEyNTYiLCJrZXlfaWQiOiJhY2NlcHRhbmNlLnJvb3QuMiIsInB1YmxpY19rZXlfYmFzZTY0IjoiY0hWaWJHbGpMV3RsZVMweSIsInB1YmxpY19rZXlfZm9ybWF0Ijoic3BraS1kZXIiLCJzdGF0dXMiOiJhY3RpdmUifSx7ImFsZ29yaXRobSI6ImVjZHNhLXAyNTYtc2hhMjU2Iiwia2V5X2lkIjoiYWNjZXB0YW5jZS50YXJnZXRzLjIiLCJwdWJsaWNfa2V5X2Jhc2U2NCI6ImRHRnlaMlYwTFd0bGVTMHkiLCJwdWJsaWNfa2V5X2Zvcm1hdCI6InNwa2ktZGVyIiwic3RhdHVzIjoiYWN0aXZlIn1dLCJwcmV2aW91c19yb290X2RpZ2VzdCI6InNoYTI1NjpmY2IwNzc4MGFlZjNhM2M0MzU5ZTBhY2UwODEwYTliODI4ZGZmOTI0ZDYyYTdkNDFjYjM3Yjk3MzA3MThjZTRmIiwicm9sZXMiOlt7ImtleV9pZHMiOlsiYWNjZXB0YW5jZS5yb290LjIiXSwicm9sZSI6InJvb3QiLCJ0aHJlc2hvbGQiOjF9LHsia2V5X2lkcyI6WyJhY2NlcHRhbmNlLnRhcmdldHMuMiJdLCJyb2xlIjoidGFyZ2V0cyIsInRocmVzaG9sZCI6MX1dLCJyb290X2dlbmVyYXRpb24iOjIsInNjaGVtYSI6InFpdmlzaW9uLnRydXN0LXJvb3QvdjEiLCJ0cnVzdF9kb21haW4iOiJxaXZpc2lvbi5hY2NlcHRhbmNlIiwidmFsaWRfZnJvbV91dGMiOiIyMDI2LTA3LTAxVDAwOjAwOjAwWiJ9" },
+  "reason": "rotation",
+  "signed_projection": { "projection": "qivision.trust-update/v1", "digest": "sha256:4444444444444444444444444444444444444444444444444444444444444444" },
+  "old_root_signatures": [{ "key_id": "acceptance.root.1", "algorithm": "ecdsa-p256-sha256", "signature_base64": "b2xkLXNpZw==" }],
+  "new_root_signatures": [{ "key_id": "acceptance.root.2", "algorithm": "ecdsa-p256-sha256", "signature_base64": "bmV3LXNpZw==" }]
+}

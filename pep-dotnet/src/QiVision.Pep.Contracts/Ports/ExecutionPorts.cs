@@ -19,8 +19,21 @@ public interface IConformanceProvider
 public interface ISigner
 {
     ValueTask<SignatureResult> SignAsync(ReadOnlyMemory<byte> exactProjectionBytes, CancellationToken cancellationToken);
-    ValueTask<bool> VerifyAsync(ReadOnlyMemory<byte> exactProjectionBytes, SignatureResult signature, CancellationToken cancellationToken);
     ValueTask<string> DescribeIdentityAsync(CancellationToken cancellationToken);
+}
+
+public interface ITrustPolicyVerifier
+{
+    ValueTask<TrustVerificationResult> VerifyAsync(
+        ReadOnlyMemory<byte> exactProjectionBytes,
+        ReadOnlyMemory<byte> signatureEnvelopeBytes,
+        CancellationToken cancellationToken);
+
+    ValueTask<TrustUpdateResult> ApplyUpdateAsync(
+        ReadOnlyMemory<byte> trustUpdateBytes,
+        CancellationToken cancellationToken);
+
+    ValueTask<LocalTrustState> DescribeLocalTrustAsync(CancellationToken cancellationToken);
 }
 
 public interface IUtcClock

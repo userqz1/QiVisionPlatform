@@ -1,0 +1,63 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "qivision.build-provenance/v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "builder", "invocation", "started_utc", "finished_utc", "result", "subjects", "network_policy", "inherited_environment", "environment_allowlist", "diagnostics", "failure_reason"],
+  "properties": {
+    "schema": { "const": "qivision.build-provenance/v1" },
+    "builder": {
+      "type": "object", "additionalProperties": false,
+      "required": ["builder_id", "builder_version", "adapter_digest"],
+      "properties": {
+        "builder_id": { "$ref": "#/$defs/machineId" },
+        "builder_version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+(?:-[0-9A-Za-z.-]+)?$" },
+        "adapter_digest": { "$ref": "#/$defs/digest" }
+      }
+    },
+    "invocation": {
+      "type": "object", "additionalProperties": false,
+      "required": ["build_input_digest", "build_profile_digest", "plan_digest", "target", "toolchain_digest"],
+      "properties": {
+        "build_input_digest": { "$ref": "#/$defs/digest" },
+        "build_profile_digest": { "$ref": "#/$defs/digest" },
+        "plan_digest": { "$ref": "#/$defs/digest" },
+        "target": { "type": "string", "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)+$" },
+        "toolchain_digest": { "$ref": "#/$defs/digest" }
+      }
+    },
+    "started_utc": { "$ref": "#/$defs/utc" },
+    "finished_utc": { "$ref": "#/$defs/utc" },
+    "result": { "enum": ["succeeded", "failed", "canceled", "process_lost"] },
+    "subjects": {
+      "type": "array",
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["path", "digest", "size_bytes", "media_type"],
+        "properties": {
+          "path": { "type": "string", "minLength": 1, "pattern": "^(?!/)(?![A-Za-z]:)(?!.*(?:^|/)\\.\\.(?:/|$))(?!.*\\\\)[^/]+(?:/[^/]+)*$" },
+          "digest": { "$ref": "#/$defs/digest" },
+          "size_bytes": { "type": "integer", "minimum": 0 },
+          "media_type": { "type": "string", "pattern": "^[a-z0-9!#$&^_.+-]+/[a-z0-9!#$&^_.+-]+$" }
+        }
+      }
+    },
+    "network_policy": { "enum": ["disabled", "approved-profile"] },
+    "inherited_environment": { "const": false },
+    "environment_allowlist": { "type": "array", "uniqueItems": true, "items": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]*$" } },
+    "diagnostics": {
+      "type": "object", "additionalProperties": false,
+      "required": ["stdout_digest", "stderr_digest"],
+      "properties": {
+        "stdout_digest": { "oneOf": [{ "$ref": "#/$defs/digest" }, { "type": "null" }] },
+        "stderr_digest": { "oneOf": [{ "$ref": "#/$defs/digest" }, { "type": "null" }] }
+      }
+    },
+    "failure_reason": { "oneOf": [{ "$ref": "#/$defs/machineId" }, { "type": "null" }] }
+  },
+  "$defs": {
+    "machineId": { "type": "string", "pattern": "^[a-z0-9]+(?:[._-][a-z0-9]+)*$" },
+    "digest": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" },
+    "utc": { "type": "string", "format": "date-time", "pattern": "Z$" }
+  }
+}
