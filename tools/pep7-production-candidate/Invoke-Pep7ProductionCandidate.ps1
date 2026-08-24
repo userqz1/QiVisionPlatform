@@ -53,9 +53,16 @@ try {
     try {
         Invoke-Checked 'dotnet' @('build','QiVisionPlatform.sln','-c','Release','-v:q','-m:1') 'clean source solution build'
         $projects = @(
-            Get-ChildItem -LiteralPath (Join-Path $sourceRoot 'pep-dotnet\tests') -Recurse -Filter '*.csproj' -File
-            Get-ChildItem -LiteralPath (Join-Path $sourceRoot 'product-dotnet') -Recurse -Filter '*.csproj' -File |
-                Where-Object FullName -Match '[\\/]tests[\\/]'
+            Get-ChildItem -LiteralPath (Join-Path $sourceRoot 'pep-dotnet\tests') -Directory |
+                ForEach-Object { Get-ChildItem -LiteralPath $_.FullName -Filter '*.csproj' -File }
+            Get-ChildItem -LiteralPath (Join-Path $sourceRoot 'product-dotnet') -Directory |
+                ForEach-Object {
+                    $tests = Join-Path $_.FullName 'tests'
+                    if (Test-Path -LiteralPath $tests) {
+                        Get-ChildItem -LiteralPath $tests -Directory |
+                            ForEach-Object { Get-ChildItem -LiteralPath $_.FullName -Filter '*.csproj' -File }
+                    }
+                }
         ) | Sort-Object FullName -Unique
         $aggregate = 0
         $programs = 0
