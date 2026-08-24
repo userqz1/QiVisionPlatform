@@ -47,7 +47,7 @@ public sealed class ShellViewModel : ObservableObject
 
         Designer = new ProductDesignerViewModel(gateway, dispatcher, session);
         Pipeline = new PipelineViewModel(gateway, dispatcher, session);
-        Packaging = new PackagingPublishingViewModel(gateway, dispatcher, session);
+        Packaging = new PackagingPublishingViewModel(gateway, dispatcher, session, hostController);
 
         Pages =
         [
@@ -260,6 +260,7 @@ public sealed class ShellViewModel : ObservableObject
         finally
         {
             Pipeline.DetachForShutdown();
+            Packaging.DetachForShutdown();
 
             if (_hostController is not null)
             {

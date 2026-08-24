@@ -42,6 +42,7 @@ public sealed class ForgeHost : IAsyncDisposable
     private readonly DerivationCoordinator _coordinator;
     private readonly ForgeApplication _application;
     private readonly ForgeHealthReader _health;
+    private readonly ForgeLocalRunManager _localRuns;
     private readonly SemaphoreSlim _lifecycle = new(1, 1);
     // The processor of the CURRENT started lifecycle (RV-PEP4A-P1-01). A processor's signal
     // channel completes permanently on shutdown, so every StartAsync creates a fresh instance and
@@ -92,6 +93,7 @@ public sealed class ForgeHost : IAsyncDisposable
                 ["staging"] = Sub("staging")
             }),
             clock);
+        _localRuns = new ForgeLocalRunManager(candidates, Sub("local-runs"));
 
         _executor = new FixedFixtureBuildExecutor(
             staging,
@@ -246,6 +248,34 @@ public sealed class ForgeHost : IAsyncDisposable
             cancellationToken);
     }
 
+    /// <summary>
+    /// Starts the approved first-phase child-product profile from an exact sealed Candidate.
+    /// This Host administration surface does not publish, export, install or activate anything.
+    /// </summary>
+    public ValueTask<LocalRunSessionSnapshot> StartLocalRunAsync(
+        CandidateId candidateId,
+        CancellationToken cancellationToken = default)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        return _localRuns.StartAsync(candidateId, cancellationToken);
+    }
+
+    public ValueTask<LocalRunSessionSnapshot?> GetLocalRunAsync(
+        string sessionId,
+        CancellationToken cancellationToken = default)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        return _localRuns.GetAsync(sessionId, cancellationToken);
+    }
+
+    public ValueTask<LocalRunSessionSnapshot?> StopLocalRunAsync(
+        string sessionId,
+        CancellationToken cancellationToken = default)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        return _localRuns.StopAsync(sessionId, cancellationToken);
+    }
+
     private bool SignalCurrentProcessor(OperationId operationId) =>
         _processor?.TrySignal(operationId) ?? false;
 
@@ -267,6 +297,7 @@ public sealed class ForgeHost : IAsyncDisposable
             // stores stay authoritative and the next start recovers any non-terminal work.
         }
         Volatile.Write(ref _lifecycleState, 2);
+        await _localRuns.DisposeAsync().ConfigureAwait(false);
         await _executor.DisposeAsync().ConfigureAwait(false);
         _shutdown?.Dispose();
         _lifecycle.Dispose();

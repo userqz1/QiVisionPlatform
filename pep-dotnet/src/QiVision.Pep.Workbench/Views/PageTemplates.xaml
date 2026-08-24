@@ -526,7 +526,8 @@
                     <ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
 
-                <StackPanel Grid.Column="0" Margin="0,0,7,0">
+                <ScrollViewer Grid.Column="0" Margin="0,0,7,0" VerticalScrollBarVisibility="Auto">
+                  <StackPanel>
                     <controls:Card Header="Candidate" Description="密封状态与两个 Manifest 摘要均来自 CandidateSnapshot。">
                         <StackPanel>
                             <controls:PropertyRow Label="candidate_id" Value="{Binding Candidate.CandidateId.Value}" IsMonospace="True" />
@@ -535,6 +536,29 @@
                             <controls:PropertyRow Label="unsigned_manifest_digest" Value="{Binding Candidate.UnsignedManifestDigest.Tagged}" IsMonospace="True" />
                             <controls:PropertyRow Label="payload_manifest_digest" Value="{Binding Candidate.PayloadManifestDigest.Tagged}" IsMonospace="True" />
                             <controls:PropertyRow Label="build_record_id" Value="{Binding Candidate.BuildRecordId.Value}" IsMonospace="True" />
+                        </StackPanel>
+                    </controls:Card>
+
+                    <controls:Card Header="本地运行与实时观察"
+                                   Description="直接运行已密封 Candidate；不发布、不导出。第一版仅支持内置 Mock Camera Viewer 固定配置。"
+                                   Visibility="{Binding HasLocalRunHost, Converter={StaticResource BoolToVisibility}}">
+                        <StackPanel>
+                            <StackPanel Orientation="Horizontal">
+                                <Button Style="{StaticResource Button.Primary}" Content="本地运行" Command="{Binding StartLocalRunCommand}"
+                                        AutomationProperties.Name="在 Forge 管理目录中启动所检视 Candidate 的独立子进程" />
+                                <Button Style="{StaticResource Button.Default}" Margin="8,0,0,0" Content="停止" Command="{Binding StopLocalRunCommand}"
+                                        AutomationProperties.Name="停止当前本地运行子进程" />
+                                <Button Style="{StaticResource Button.Subtle}" Margin="8,0,0,0" Content="刷新" Command="{Binding RefreshLocalRunCommand}"
+                                        AutomationProperties.Name="刷新本地运行状态和日志" />
+                            </StackPanel>
+                            <controls:PropertyRow Label="run session" Value="{Binding LocalRunSessionId}" IsMonospace="True" />
+                            <controls:PropertyRow Label="state" Value="{Binding LocalRunStateText}" />
+                            <controls:PropertyRow Label="pid" Value="{Binding LocalRunProcessIdText}" IsMonospace="True" />
+                            <controls:PropertyRow Label="exit code" Value="{Binding LocalRunExitCodeText}" IsMonospace="True" />
+                            <TextBlock Style="{StaticResource Text.Caption}" Margin="0,8,0,4" Text="实时日志（有界缓冲）" />
+                            <TextBox Style="{StaticResource TextField.Editor}" MinHeight="120" IsReadOnly="True"
+                                     Text="{Binding LocalRunLogText, Mode=OneWay}"
+                                     AutomationProperties.Name="本地运行标准输出和错误日志" />
                         </StackPanel>
                     </controls:Card>
 
@@ -547,7 +571,8 @@
                             <controls:PropertyRow Label="publication_id" Value="{Binding CommittedBinding.PublicationId.Value}" IsMonospace="True" />
                         </StackPanel>
                     </controls:Card>
-                </StackPanel>
+                  </StackPanel>
+                </ScrollViewer>
 
                 <controls:Card Grid.Column="1" Header="Manifest 预览" Margin="7,0,0,0"
                                Description="预览不发布、不重新签名；第一阶段签名为 Mock 签名（非受信、非生产）。">
