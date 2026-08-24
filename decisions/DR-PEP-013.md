@@ -3,24 +3,24 @@
 | 项目 | 内容 |
 |---|---|
 | Decision Record ID | `DR-PEP-013` |
-| Status | **DRAFT · NOT APPROVED** |
-| Candidate input | `<由候选提交的完整 commit SHA 填入；不得预填>` |
+| Status | **APPROVED · PEP7-A AUTHORIZED** |
+| Candidate input | `cb1db31fc87fcae998df5302aed867cb46874270` |
 | Effective baseline | `main@4e89618e63893a5816d01cc2f6d8f46b1c5b9f68` |
-| Human Approver / role | `<未批准>` |
-| Decided at | `<未批准>` |
+| Human Approver / role | `zqfly` / QiVision Architecture Owner |
+| Decided at | `2026-08-24T16:10:52.0808516Z`（批准转录时间） |
 | Relation | additive 扩展 DR-PEP-001/005/010～012；既有 Mock/Pilot profile 保持兼容，其余决定不变 |
 
 ## 1. 候选结果
 
 | # | 候选 | Outcome |
 |---|---|---|
-| 1 | 信任由目标机 policy verifier 裁决；Signer 不得自报 trusted/production | **CANDIDATE** |
-| 2 | 版本化 Signature Envelope、Trust Root/Update、Verification Report 与 Build Provenance | **CANDIDATE** |
-| 3 | 私钥只经 OS Store/HSM/托管 Provider 边界使用；仓库、Definition、日志和包内零私钥 | **CANDIDATE** |
-| 4 | 受控 Build Profile + 不可变 Build Input + 固定 Adapter；禁止任意命令、路径、环境与默认联网 | **CANDIDATE** |
-| 5 | PEP Authoring/Lifecycle Kit self-contained Windows x64 交付；安装技术先比较再选 | **CANDIDATE** |
-| 6 | Manifest trust、Windows Authenticode 与安装包信任为独立适用门 | **CANDIDATE** |
-| 7 | PEP7-A→B1/B2/C0→C1→D 的解锁顺序、Conformance、Evidence Pack 与停止条件 | **CANDIDATE** |
+| 1 | 信任由目标机 policy verifier 裁决；Signer 不得自报 trusted/production | **APPROVED** |
+| 2 | 版本化 Signature Envelope、Trust Root/Update、Verification Report 与 Build Provenance | **APPROVED** |
+| 3 | 私钥只经 OS Store/HSM/托管 Provider 边界使用；仓库、Definition、日志和包内零私钥 | **APPROVED** |
+| 4 | 受控 Build Profile + 不可变 Build Input + 固定 Adapter；禁止任意命令、路径、环境与默认联网 | **APPROVED** |
+| 5 | PEP Authoring/Lifecycle Kit self-contained Windows x64 交付；安装技术先比较再选 | **APPROVED** |
+| 6 | Manifest trust、Windows Authenticode 与安装包信任为独立适用门 | **APPROVED** |
+| 7 | PEP7-A→B1/B2/C0→C1→D 的解锁顺序、Conformance、Evidence Pack 与停止条件 | **APPROVED** |
 
 完整范围、术语、成熟机制参照、波次和不批准项以
 [WI-PEP7-PRODUCTION-CANDIDATE-START-CLOSURE-001](../docs/work-items/WI-PEP7-PRODUCTION-CANDIDATE-START-CLOSURE-001.md)为准。
@@ -50,14 +50,11 @@ PEP-5/6 的旧 Waiver 不得沿用，也不得把 Builder self-verification 称�
 
 ## 5. Human Approval
 
-当前为空。只有 Human Architecture Owner 对候选完整 commit 发出明确批准后，才能把本记录改为 `APPROVED`。
-
-建议批准语句（仅供人类选择，不构成批准）：
+Human Architecture Owner 在 Builder 会话中对精确候选提交发出以下明确批准：
 
 ```text
-我批准 DR-PEP-013：PEP-7 生产工程候选边界，批准输入为 commit <FULL_SHA>；批准范围、实施波次、
-Conformance、安全边界与不批准项以 WI-PEP7-PRODUCTION-CANDIDATE-START-CLOSURE-001 和
-DR-PEP-013 候选为准。本次只立即解锁 PEP7-A 单一 Contract Editor。
-批准人 zqfly，角色 QiVision Architecture Owner。
+批准 `DR-PEP-013@cb1db31fc87fcae998df5302aed867cb46874270`，
 ```
 
+本记录只按 §2 的既定批准效果解锁 PEP7-A 单一 Contract Editor；简短批准消息不扩大候选提交中的任何范围，
+也不构成 PEP-7 Builder/Integrator/Reviewer 角色合并 Waiver。

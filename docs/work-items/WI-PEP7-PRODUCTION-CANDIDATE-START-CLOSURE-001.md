@@ -2,11 +2,11 @@
 
 | 项目 | 内容 |
 |---|---|
-| 状态 | **PROPOSED · NOT APPROVED · NO PEP-7 PRODUCTION CODE UNLOCKED** |
+| 状态 | **APPROVED BY DR-PEP-013 · PEP7-A CONTRACT EDITOR AUTHORIZED** |
 | 输入基线 | `main@4e89618e63893a5816d01cc2f6d8f46b1c5b9f68`；内部 Pilot 双包、package-only 验收与 `269/269` 全回归已闭合 |
 | 目的 | 把 PEP 从“Mock 内部试用就绪”推进到 Windows x64、离线可验证、可安装的生产工程候选；不开始 Camera Viewer 或其他正式子产品 |
 | 审查级别 | `F3-Security`：公共机器契约、密钥边界、构建隔离、供应链来源、安装信任和故障恢复 |
-| 审批卫生 | 本文件与 DR-PEP-013 只是候选；Human Approval 前不得修改生产签名/构建/安装公共语义或实现 |
+| 审批卫生 | [DR-PEP-013](../../decisions/DR-PEP-013.md) 已批准精确候选 `cb1db31fc87fcae998df5302aed867cb46874270`；当前只解锁 PEP7-A 单一 Contract Editor，B1/B2/C0 及以后仍锁定 |
 
 ## 1. 为什么 PEP-7 是下一步
 
