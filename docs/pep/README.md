@@ -9,7 +9,7 @@
 | 权威地位 | 本目录为最高产品/架构文档层；Platform Core 及长期契约按各自领域继续权威 |
 | 实现进度 | **PEP 第一阶段（PEP-0～PEP-5）已在本地完成**；PEP-5 按 [DR-PEP-010](../../decisions/DR-PEP-010.md) 以 Human-approved role waiver + Builder self-verification 收口：根解决方案 0 警告/0 错误、20 套程序 `228/228 PASS`、双根离线启动通过；实现树以 `main@91becb9e74bfdc132ea9e1b0f48acbf622a2bf17` 合并，未推送远程 |
 | 试用就绪 | **PEP-6 已在本地完成 Builder 自验证并合并至 `main@396b3ac`**：运维查询、存储健康、零 PEP 依赖 Product Lifecycle Kit、不可变安装、显式激活/回滚和双版本离线纵向验收均已闭环；根解决方案 0 警告/0 错误，22 套程序 `253/253 PASS`。证据按 [DR-PEP-012](../../decisions/DR-PEP-012.md) 记录为 Human-approved role waiver + Builder self-verification，不是独立 Reviewer PASS，未推送远程 |
-| 当前产品焦点 | [PEP 产品完成度与用户旅程](./QiVision_PEP_产品完成度与用户旅程_v0.1.md)：先把母产品的真实入口、可执行包和完成度边界收口；Camera Viewer 产品代码暂停。CV-A1a 契约保留，CV-A1b、CV-A2 与后续产品波次仍锁定 |
+| 当前产品焦点 | [PEP 产品完成度与用户旅程](./QiVision_PEP_产品完成度与用户旅程_v0.1.md)：内部试用交付拆为 PEP Authoring 与 Product Lifecycle Kit，由精确 commit/tree、逐文件哈希与 package-only 旅程收口；Camera Viewer 产品代码暂停。CV-A1a 契约保留，CV-A1b、CV-A2 与后续产品波次仍锁定 |
 
 ## 阅读顺序
 

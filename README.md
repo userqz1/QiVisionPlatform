@@ -41,14 +41,17 @@ The .NET target framework is a provisional development baseline recorded in `Dir
 
 ## PEP internal-pilot acceptance
 
-On Windows, the following command builds the repository, executes the six product-level PEP journeys,
-publishes Workbench/CLI and emits an ignored internal-pilot ZIP under `out/`:
+On Windows, the following command requires an exact clean commit, performs a non-incremental build,
+executes the six product-level PEP journeys, and emits two separately deployable pilot packages:
 
 ```powershell
-.\pep-dotnet\Invoke-PepProductAcceptance.ps1
+$commit = (git rev-parse HEAD).Trim()
+.\pep-dotnet\Invoke-PepProductAcceptance.ps1 -ExpectedCommit $commit
 ```
 
-The result is an internal pilot using the Mock build/signing/product fixture, not a commercial release.
+The result contains a PEP Authoring package and a separate Product Lifecycle Kit. The acceptance
+re-extracts both archives and proves install, activation, v2 upgrade, rollback and offline launch
+without using build-output tools. It remains a Mock internal pilot, not a commercial release.
 
 ## Integrator review
 

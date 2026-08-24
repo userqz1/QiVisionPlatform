@@ -28,18 +28,21 @@ Workbench 首次启动后，显式点击“准备 Mock 示例”。该操作只�
 ## 一键产品验收与打包
 
 ```powershell
-.\pep-dotnet\Invoke-PepProductAcceptance.ps1
+$commit = (git rev-parse HEAD).Trim()
+.\pep-dotnet\Invoke-PepProductAcceptance.ps1 -ExpectedCommit $commit
 ```
 
 脚本执行以下真实入口：
 
 - 根解决方案 Release 构建；
 - Host/Application、CLI、Workbench、PEP-6 离线试用、Product Lifecycle 和 Product Run 验收；
-- 发布 framework-dependent 的 Workbench 与 CLI；
-- 从发布目录执行 CLI `--help` 和 Workbench Light 主题渲染/键盘/虚拟化门；
-- 在 `out/pep-product-acceptance/` 生成可运行目录、ZIP 和机器摘要。
+- 拒绝 dirty 工作树、错误 commit 和增量构建复用，记录 commit + tree SHA；
+- 分别生成 framework-dependent 的 PEP Authoring 包与 Product Lifecycle Kit；
+- 解压两个 ZIP，从解压目录执行 CLI/Workbench 和 Product Lifecycle 工具；
+- 完成 v1 安装/激活、v2 安装/激活、离线回滚 v1 与 launcher 自检；
+- 为每个包内文件和两个 ZIP 记录长度与 SHA-256。
 
-`out/` 是本地生成物并被 Git 忽略。该 ZIP 是内部试用包，不是商业安装器，也不包含 .NET Runtime。
+`out/` 是本地生成物并被 Git 忽略。两个 ZIP 都是内部试用包，不是商业安装器，也不包含 .NET Runtime。
 
 ## 主要项目
 
