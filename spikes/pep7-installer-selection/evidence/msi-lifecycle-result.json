@@ -1,0 +1,45 @@
+{
+  "schema": "qivision.pep7-msi-lifecycle-probe/v1",
+  "generated_utc": "2026-08-24T17:51:53.9961493+00:00",
+  "source_selection_result_sha256": "478c9a2b64f3557d41db3c188dfa32e6998c0a417f1cf41fce04d036d34dd6d7",
+  "process_elevated": false,
+  "windows_installer_version": "5.0.26100.8875 (WinBuild.160101.0800)",
+  "wix_version": "5.0.2+aa65968c",
+  "products": [
+    {
+      "product": "authoring",
+      "scope": "per-user",
+      "v1_sha256": "ca1668fdd99c5d1a5279c3ee67daa9bce328f4592b7428b95898f04c56449c4b",
+      "v2_sha256": "a59097a4bf2af822927c0e0dc94783c455025fdf653c1eb1c23be39d19c058b0",
+      "accepted_payload_files": 82,
+      "install": "passed",
+      "payload_equivalence": "passed",
+      "cli_discovery": "passed_by_stable_install_root",
+      "repair": "passed_exact_file_restore",
+      "upgrade": "passed_1.0.0_to_2.0.0",
+      "rollback": "passed_explicit_remove_then_install_1.0.0",
+      "uninstall": "passed_no_install_root_residue"
+    },
+    {
+      "product": "lifecycle-kit",
+      "scope": "per-user",
+      "v1_sha256": "349b93c32d10f496ca9f18c559caa8c704f7f4429c322de4dfa1b1e4f9d3dbb1",
+      "v2_sha256": "4bbd0f77f4f0d7d23356fa6385b128228887388e629aa294b75b5a0336b798cb",
+      "accepted_payload_files": 14,
+      "install": "passed",
+      "payload_equivalence": "passed",
+      "cli_discovery": "passed_by_stable_install_root",
+      "repair": "passed_exact_file_restore",
+      "upgrade": "passed_1.0.0_to_2.0.0",
+      "rollback": "passed_explicit_remove_then_install_1.0.0",
+      "uninstall": "passed_no_install_root_residue"
+    }
+  ],
+  "not_verified": [
+    "authenticode",
+    "commercial_certificate_chain",
+    "all_users_install",
+    "failed_transaction_rollback",
+    "clean_vm"
+  ]
+}

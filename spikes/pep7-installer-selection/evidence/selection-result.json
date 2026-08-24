@@ -1,0 +1,66 @@
+{
+  "schema": "qivision.pep7-installer-selection-evidence/v1",
+  "generated_utc": "2026-08-24T17:36:59.8655914+00:00",
+  "accepted_input": {
+    "source_commit": "478dcc0a627c603cd74b2c5515a51b6d612fbf4d",
+    "authoring_sha256": "e889c5e5015140b72e7df25316695745fef6283d7a6d5ceba908705cf0e26c72",
+    "authoring_files": 82,
+    "lifecycle_sha256": "dd29373b4abf49886e7494a780a8c35506a5ca62de412d275a72d90a92463c66",
+    "lifecycle_files": 14
+  },
+  "host": {
+    "os": "Microsoft Windows NT 10.0.26200.0",
+    "makeappx_version": "10.0.26100.7705 (WinBuild.160101.0800)",
+    "makeappx_sha256": "00fff202b71c1266b8c3899701e42b5468ea153b2b33a0a47215fe27695f16d0",
+    "signtool_version": "4.00 (WinBuild.160101.0800)",
+    "signtool_sha256": "431ee314c83988cacda86606356fd321b75ae0093481b97e3b738e99c412f2a0",
+    "wix_version": "5.0.2+aa65968c",
+    "wix_sha256": "2f0b8242e2f7127d284b88111227e4a54406da9a0370b1edf572f36180e74af9",
+    "windows_installer_version": "5.0.26100.8875 (WinBuild.160101.0800)",
+    "windows_installer_sha256": "954d7d13a11827116cc88a12b1e12ce34604264948cc32e4a3ef6d6d6afa2913"
+  },
+  "packages": [
+    {
+      "format": "msix",
+      "product": "authoring",
+      "sha256": "5ab3a30a4ae68c33dd6e0d90c30aa31eee600cdda51d4cc19faead973907cf13",
+      "size": 2127327,
+      "payload_files": 82,
+      "static_payload_equivalence": "passed"
+    },
+    {
+      "format": "msix",
+      "product": "lifecycle-kit",
+      "sha256": "d602861a714d4a3845abb1ca0f3126ab0d869300d55b8826701a0449b5fcfa56",
+      "size": 255540,
+      "payload_files": 14,
+      "static_payload_equivalence": "passed"
+    },
+    {
+      "format": "msi",
+      "product": "authoring",
+      "sha256": "a76e470c7571ac669b941e1b28ba9e88b7fc8b6c0f40d2956e8d5dd87ee3abda",
+      "size": 1130496,
+      "payload_files": 82,
+      "decompiled_file_table": 82,
+      "ice_validation": "not_verified_environment_wix0217"
+    },
+    {
+      "format": "msi",
+      "product": "lifecycle-kit",
+      "sha256": "f17467e65a122c18a5550809c3452ff08115cb5987157825b846647d2cd8e54e",
+      "size": 245760,
+      "payload_files": 14,
+      "decompiled_file_table": 14,
+      "ice_validation": "not_verified_environment_wix0217"
+    }
+  ],
+  "not_verified": [
+    "authenticode",
+    "commercial_certificate_chain",
+    "msix_install_lifecycle",
+    "msi_ice_validation",
+    "all_users_install",
+    "clean_vm"
+  ]
+}

@@ -2,7 +2,9 @@
 
 ## Status
 
-Isolated evidence only. This Spike does not select the production installer and does not unlock PEP7-C.
+Isolated evidence only. The Spike itself does not approve a production installer; its evidence is consumed by
+[ADR-PEP7-C0-INSTALLER-001](../../docs/architecture/decisions/ADR-PEP7-C0-INSTALLER-001.md), which selects MSI/WiX 5
+for PEP7-C1 under DR-PEP-013/014.
 
 ## Question
 
@@ -46,6 +48,15 @@ The script accepts only the Pilot packages already verified at source commit `47
 
 The output directory is intentionally untracked. A successful run writes `result.json` and prints `PEP7_INSTALLER_SELECTION_SPIKE_PASS`.
 
+After that static run, execute the current-user MSI lifecycle probe from a **non-elevated** PowerShell:
+
+```powershell
+./Invoke-Pep7MsiLifecycleProbe.ps1 -SelectionOutputRoot <selection-output-directory>
+```
+
+It creates versioned probe MSIs for both products and executes install v1, exact repair, upgrade v2, explicit rollback to
+v1, and uninstall. Its output is also intentionally untracked.
+
 ## Observed result — 2026-08-24
 
 The Spike completed on the local Windows host with Windows SDK `10.0.26100.0` packaging tools and WiX `5.0.2`:
@@ -61,6 +72,30 @@ WiX ICE validation could not run because the host reported that the Windows Inst
 
 The run result retained outside Git records the four candidate hashes. Those hashes identify that single run only; this Spike does not claim reproducible installer bytes because neither packaging format has yet received a production reproducibility contract.
 
+## MSI lifecycle result — 2026-08-24
+
+The lifecycle probe ran from a non-elevated process and passed for both product boundaries:
+
+| Product | Install | Exact repair | Upgrade | Explicit rollback | Uninstall residue |
+|---|---|---|---|---|---|
+| PEP Authoring | PASS | PASS | `1.0.0 → 2.0.0` PASS | remove v2 + install v1 PASS | install root absent |
+| Product Lifecycle Kit | PASS | PASS | `1.0.0 → 2.0.0` PASS | remove v2 + install v1 PASS | install root absent |
+
+At every installed version the original 82/82 or 14/14 payload files matched by path, size and SHA-256. A private
+`.qivision-installer-version` file is probe metadata and is excluded from that accepted payload comparison.
+
+MSIX installation remains `NOT_VERIFIED`: the unsigned executable package was correctly rejected by Windows because it
+lacked the special unsigned OID/publisher identity, and the temporary signing attempt did not produce a stable lifecycle
+result. The package and temporary certificate stores were checked after the attempt: no test Appx package or temporary
+certificate remained. This is not classified as an MSIX product defect.
+
+Normalized run facts are retained in [`evidence/selection-result.json`](./evidence/selection-result.json) and
+[`evidence/msi-lifecycle-result.json`](./evidence/msi-lifecycle-result.json). Packages and verbose logs remain outside Git.
+
 ## Interpretation rule
 
-Successful static packaging answers only the Spike question. It is not evidence that Windows accepts the package identity or certificate, that install/upgrade/rollback works, or that MSIX/MSI is the final QiVision choice. If the local Windows Installer service is unavailable, ICE validation is recorded as `NOT_VERIFIED`, not silently treated as a package pass or failure. Those claims remain blocked on DR-PEP-013 approval and the PEP7-C implementation and clean-environment acceptance waves.
+Successful static packaging answers only the original Spike question. The separate lifecycle probe adds local MSI
+install/repair/upgrade/rollback/uninstall evidence, but it still does not prove commercial certificate trust, clean-machine
+acceptance, all-users deployment or transaction-failure rollback. If ICE validation is unavailable, it remains
+`NOT_VERIFIED`, not silently treated as a package pass or failure. PEP7-C1 must close Authenticode, self-contained runtime,
+ICE and clean-environment acceptance before PEP7-D.
