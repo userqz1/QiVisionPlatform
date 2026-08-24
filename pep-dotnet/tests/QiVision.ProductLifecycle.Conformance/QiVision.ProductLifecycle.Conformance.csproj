@@ -10,6 +10,7 @@
     <ProjectReference Include="../../../product-dotnet/lifecycle/src/qivision-productctl/qivision-productctl.csproj" />
     <ProjectReference Include="../../../product-dotnet/lifecycle/src/qivision-product-launcher/qivision-product-launcher.csproj" />
     <ProjectReference Include="../../src/QiVision.Pep.Package/QiVision.Pep.Package.csproj" />
+    <ProjectReference Include="../../src/QiVision.Pep.Deployment/QiVision.Pep.Deployment.csproj" />
     <ProjectReference Include="../../testing/QiVision.Pep.Testing/QiVision.Pep.Testing.csproj" />
   </ItemGroup>
 </Project>

@@ -1,4 +1,5 @@
 using QiVision.Pep.Contracts.Ports;
+using QiVision.Pep.Deployment;
 using QiVision.Pep.Domain.Identity;
 
 namespace QiVision.Pep.Application;
@@ -66,6 +67,12 @@ public sealed record ForgeHostOptions
 
     /// <summary>Optional diagnostics sink for startup/on-demand recovery scan failures.</summary>
     public Action<Exception>? RecoveryFailureObserver { get; init; }
+
+    /// <summary>
+    /// Optional acceptance-only Distribution envelope provider. Null preserves the internal-pilot
+    /// export profile. The provider may call external signers but must not make trust decisions.
+    /// </summary>
+    public IDistributionSignatureEnvelopeProvider? DistributionSignatureEnvelopeProvider { get; init; }
 
     private static void ThrowIfNotPositive(TimeSpan value, string name)
     {

@@ -25,7 +25,8 @@ public sealed class ImmutableProductInstaller
     public static async ValueTask<ImmutableProductInstaller> CreateAsync(
         string newRoot,
         CancellationToken cancellationToken = default,
-        Func<DateTimeOffset>? utcNow = null)
+        Func<DateTimeOffset>? utcNow = null,
+        ReadOnlyMemory<byte>? initialTrustRoot = null)
     {
         var root = FileSafety.NormalizeNewRoot(newRoot);
         try
@@ -34,12 +35,16 @@ public sealed class ImmutableProductInstaller
             FileSafety.RejectReparse(new DirectoryInfo(root));
             Directory.CreateDirectory(FileSafety.ResolveContained(root, "products"));
             Directory.CreateDirectory(FileSafety.ResolveContained(root, "operations"));
+            var clock = utcNow ?? (() => DateTimeOffset.UtcNow);
+            var trust = initialTrustRoot is null
+                ? null
+                : await LocalArtifactTrustPolicyVerifier.BootstrapAsync(root, initialTrustRoot.Value, clock, cancellationToken).ConfigureAwait(false);
             var marker = CanonicalJson.Canonicalize(JsonSerializer.SerializeToUtf8Bytes(new Dictionary<string, object?>
             {
                 ["schema"] = RootSchema
             }));
             await WriteNewThroughAsync(FileSafety.ResolveContained(root, RootMarkerName), marker, cancellationToken).ConfigureAwait(false);
-            return new ImmutableProductInstaller(root, new ExportVerifier(), utcNow ?? (() => DateTimeOffset.UtcNow));
+            return new ImmutableProductInstaller(root, trust is null ? new ExportVerifier() : new ExportVerifier(trust), clock);
         }
         catch (LifecycleException) { throw; }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
@@ -67,7 +72,9 @@ public sealed class ImmutableProductInstaller
                 throw FileSafety.Integrity("Lifecycle root marker is invalid.");
             FileSafety.RejectReparse(new DirectoryInfo(FileSafety.ResolveContained(root, "products")));
             FileSafety.RejectReparse(new DirectoryInfo(FileSafety.ResolveContained(root, "operations")));
-            return new ImmutableProductInstaller(root, new ExportVerifier(), utcNow ?? (() => DateTimeOffset.UtcNow));
+            var clock = utcNow ?? (() => DateTimeOffset.UtcNow);
+            var trust = await LocalArtifactTrustPolicyVerifier.OpenOrNullAsync(root, clock, cancellationToken).ConfigureAwait(false);
+            return new ImmutableProductInstaller(root, trust is null ? new ExportVerifier() : new ExportVerifier(trust), clock);
         }
         catch (LifecycleException) { throw; }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or JsonException)
@@ -91,6 +98,13 @@ public sealed class ImmutableProductInstaller
             throw new LifecycleException(LifecycleErrorCodes.IoFailure, "The immutable install file operation failed.", exception);
         }
     }
+
+    public LocalArtifactTrustState? DescribeLocalTrust() => _verifier.DescribeLocalTrust();
+
+    public ValueTask<ArtifactTrustUpdateResult> ApplyTrustUpdateAsync(
+        ReadOnlyMemory<byte> trustUpdateBytes,
+        CancellationToken cancellationToken = default) =>
+        _verifier.ApplyTrustUpdateAsync(trustUpdateBytes, cancellationToken);
 
     private async ValueTask<InstallResult> InstallCoreAsync(
         string sourceDirectory,

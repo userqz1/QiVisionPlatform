@@ -10,6 +10,22 @@ public sealed partial class ExportVerifier
 {
     private const string ManifestName = "distribution-manifest.json";
     private const string SidecarName = "publication-binding.json";
+    private const string SignatureEnvelopeName = "signature-envelope.json";
+    private readonly LocalArtifactTrustPolicyVerifier? _trustVerifier;
+
+    public ExportVerifier() { }
+
+    internal ExportVerifier(LocalArtifactTrustPolicyVerifier trustVerifier) =>
+        _trustVerifier = trustVerifier ?? throw new ArgumentNullException(nameof(trustVerifier));
+
+    internal LocalArtifactTrustState? DescribeLocalTrust() => _trustVerifier?.DescribeLocalTrust();
+
+    internal ValueTask<ArtifactTrustUpdateResult> ApplyTrustUpdateAsync(
+        ReadOnlyMemory<byte> trustUpdateBytes,
+        CancellationToken cancellationToken) =>
+        _trustVerifier?.ApplyUpdateAsync(trustUpdateBytes, cancellationToken)
+        ?? ValueTask.FromException<ArtifactTrustUpdateResult>(
+            new LifecycleException(LifecycleErrorCodes.TrustFailure, "This lifecycle root has no formal Trust Root."));
 
     public async ValueTask<VerifiedExport> VerifyAsync(string sourceDirectory, CancellationToken cancellationToken = default)
     {
@@ -47,11 +63,28 @@ public sealed partial class ExportVerifier
             var manifestDigest = Digest(manifestBytes);
             CrossCheckSidecar(sidecar, candidateId, distributionId, manifestDigest);
 
+            byte[]? signatureEnvelope = null;
+            var signatureEnvelopePath = FileSafety.ResolveContained(source, SignatureEnvelopeName);
+            if (File.Exists(signatureEnvelopePath))
+            {
+                signatureEnvelope = await ReadFileAsync(source, SignatureEnvelopeName, cancellationToken).ConfigureAwait(false);
+                if (_trustVerifier is null)
+                    throw new LifecycleException(LifecycleErrorCodes.TrustFailure, "A formal Signature Envelope requires a target-local Trust Root.");
+                var trust = _trustVerifier.Verify(manifestBytes, signatureEnvelope);
+                if (!trust.Accepted)
+                    throw new LifecycleException(LifecycleErrorCodes.TrustFailure, "Target-local trust rejected the Distribution: " + string.Join(',', trust.Reasons));
+            }
+            else if (_trustVerifier is not null)
+            {
+                throw new LifecycleException(LifecycleErrorCodes.TrustFailure, "This formal lifecycle root rejects an internal-pilot Distribution without a Signature Envelope.");
+            }
+
             var files = new Dictionary<string, ReadOnlyMemory<byte>>(PathComparer)
             {
                 [ManifestName] = manifestBytes,
                 [SidecarName] = sidecarBytes
             };
+            if (signatureEnvelope is not null) files[SignatureEnvelopeName] = signatureEnvelope;
             foreach (var payload in payloads)
             {
                 if (!files.TryAdd(payload.Key, payload.Value)) throw FileSafety.Integrity("Export paths collide on the target file system.");

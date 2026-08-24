@@ -7,7 +7,28 @@ public static class LifecycleErrorCodes
     public const string VersionConflict = "PRODUCT.LIFECYCLE.VERSION_CONFLICT";
     public const string NotFound = "PRODUCT.LIFECYCLE.NOT_FOUND";
     public const string IoFailure = "PRODUCT.LIFECYCLE.IO_FAILURE";
+    public const string TrustFailure = "PRODUCT.LIFECYCLE.TRUST_FAILURE";
 }
+
+public sealed record LocalArtifactTrustState(
+    string TrustDomain,
+    long RootGeneration,
+    string RootDigest,
+    DateTimeOffset ValidFromUtc,
+    DateTimeOffset ExpiresUtc);
+
+public sealed record ArtifactTrustVerification(
+    bool Accepted,
+    string Decision,
+    IReadOnlyList<string> Reasons,
+    long LocalRootGeneration,
+    ReadOnlyMemory<byte> VerificationReport);
+
+public sealed record ArtifactTrustUpdateResult(
+    bool Accepted,
+    IReadOnlyList<string> Reasons,
+    LocalArtifactTrustState CurrentState,
+    ReadOnlyMemory<byte> VerificationReport);
 
 public sealed class LifecycleException : Exception
 {
