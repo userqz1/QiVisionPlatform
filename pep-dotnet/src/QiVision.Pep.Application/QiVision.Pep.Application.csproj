@@ -8,6 +8,7 @@
     <ProjectReference Include="..\QiVision.Pep.Catalog\QiVision.Pep.Catalog.csproj" />
     <ProjectReference Include="..\QiVision.Pep.Conformance\QiVision.Pep.Conformance.csproj" />
     <ProjectReference Include="..\QiVision.Pep.Contracts\QiVision.Pep.Contracts.csproj" />
+    <ProjectReference Include="..\QiVision.Pep.ControlledBuild\QiVision.Pep.ControlledBuild.csproj" />
     <ProjectReference Include="..\QiVision.Pep.Domain\QiVision.Pep.Domain.csproj" />
     <ProjectReference Include="..\QiVision.Pep.Deployment\QiVision.Pep.Deployment.csproj" />
     <ProjectReference Include="..\QiVision.Pep.Materializer\QiVision.Pep.Materializer.csproj" />

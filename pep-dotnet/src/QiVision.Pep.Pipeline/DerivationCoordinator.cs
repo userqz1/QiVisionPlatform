@@ -465,7 +465,12 @@ public sealed class DerivationCoordinator
 
             context.Current = await AdvanceAsync(context, DerivationStage.Build, "derivation.stage.build", cancellationToken).ConfigureAwait(false);
             if (await ObserveCancellationAsync(context, execution, cancellationToken).ConfigureAwait(false) is { } cancelBeforeBuild) return cancelBeforeBuild;
-            var buildRequest = PipelineJson.BuildExecutionRequest(context.Current.Value.OperationId, context.Current.Value.BuildRecordId, planRef, derivation.Target);
+            var buildRequest = PipelineJson.BuildExecutionRequest(
+                context.Current.Value.OperationId,
+                context.Current.Value.BuildRecordId,
+                planRef,
+                derivation.Target,
+                _options.BuildExecutionContract);
             execution = await _executor.StartAsync(buildRequest, cancellationToken).ConfigureAwait(false);
             await _provenance.AppendFactAsync(
                 context.Current.Value.BuildRecordId,

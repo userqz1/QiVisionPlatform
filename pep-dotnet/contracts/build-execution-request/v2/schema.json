@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "qivision.build-execution-request/v2",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "operation_id", "build_record_id", "plan_ref", "target", "staging_scope_id", "build_input_ref", "build_profile_ref"],
+  "properties": {
+    "schema": { "const": "qivision.build-execution-request/v2" },
+    "operation_id": { "type": "string", "pattern": "^op-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$" },
+    "build_record_id": { "type": "string", "minLength": 1 },
+    "plan_ref": { "$ref": "#/$defs/ref" },
+    "target": { "const": "windows-x64" },
+    "staging_scope_id": { "type": "string", "pattern": "^op-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$" },
+    "build_input_ref": { "$ref": "#/$defs/ref" },
+    "build_profile_ref": { "$ref": "#/$defs/ref" }
+  },
+  "$defs": {
+    "digest": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" },
+    "ref": {
+      "type": "object", "additionalProperties": false,
+      "required": ["uri", "projection", "digest"],
+      "properties": {
+        "uri": { "type": "string", "minLength": 1, "pattern": "^pep://" },
+        "projection": { "type": "string", "pattern": "^[a-z0-9]+(?:[._/-][a-z0-9]+)*$" },
+        "digest": { "$ref": "#/$defs/digest" }
+      }
+    }
+  }
+}

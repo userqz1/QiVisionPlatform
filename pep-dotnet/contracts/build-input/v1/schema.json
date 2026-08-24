@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "qivision.build-input/v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "source_id", "source_revision", "files"],
+  "properties": {
+    "schema": { "const": "qivision.build-input/v1" },
+    "source_id": { "$ref": "#/$defs/machineId" },
+    "source_revision": { "$ref": "#/$defs/machineId" },
+    "files": {
+      "type": "array", "minItems": 1,
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["path", "digest", "size_bytes", "media_type"],
+        "properties": {
+          "path": { "$ref": "#/$defs/path" },
+          "digest": { "$ref": "#/$defs/digest" },
+          "size_bytes": { "type": "integer", "minimum": 0 },
+          "media_type": { "type": "string", "pattern": "^[a-z0-9!#$&^_.+-]+/[a-z0-9!#$&^_.+-]+$" }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "machineId": { "type": "string", "pattern": "^[a-z0-9]+(?:[._-][a-z0-9]+)*$" },
+    "digest": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" },
+    "path": { "type": "string", "minLength": 1, "pattern": "^(?!/)(?![A-Za-z]:)(?!.*(?:^|/)\\.\\.(?:/|$))(?!.*\\\\)[^/]+(?:/[^/]+)*$" }
+  }
+}

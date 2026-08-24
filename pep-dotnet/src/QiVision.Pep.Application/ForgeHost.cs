@@ -3,6 +3,7 @@ using QiVision.Pep.Catalog;
 using QiVision.Pep.Conformance;
 using QiVision.Pep.Contracts.Application;
 using QiVision.Pep.Contracts.Ports;
+using QiVision.Pep.ControlledBuild;
 using QiVision.Pep.Domain.Identity;
 using QiVision.Pep.Deployment;
 using QiVision.Pep.Materializer;
@@ -38,7 +39,8 @@ namespace QiVision.Pep.Application;
 public sealed class ForgeHost : IAsyncDisposable
 {
     private readonly ForgeHostOptions _options;
-    private readonly FixedFixtureBuildExecutor _executor;
+    private readonly IBuildExecutor _executor;
+    private readonly IAsyncDisposable _executorLifetime;
     private readonly DerivationCoordinator _coordinator;
     private readonly ForgeApplication _application;
     private readonly ForgeHealthReader _health;
@@ -95,9 +97,29 @@ public sealed class ForgeHost : IAsyncDisposable
             clock);
         _localRuns = new ForgeLocalRunManager(candidates, Sub("local-runs"));
 
-        _executor = new FixedFixtureBuildExecutor(
-            staging,
-            new MockBuildExecutorOptions(options.CooperativeCancelWindow));
+        BuildExecutionContractBinding? buildBinding = null;
+        if (options.ControlledBuild is { } controlled)
+        {
+            var executor = new ControlledBuildExecutor(
+                controlled.ContractStore,
+                controlled.Adapter,
+                staging,
+                controlled.WorkspaceRoot,
+                options.CooperativeCancelWindow);
+            _executor = executor;
+            _executorLifetime = executor;
+            buildBinding = new BuildExecutionContractBinding(
+                controlled.BuildInputDigest,
+                controlled.BuildProfileDigest);
+        }
+        else
+        {
+            var executor = new FixedFixtureBuildExecutor(
+                staging,
+                new MockBuildExecutorOptions(options.CooperativeCancelWindow));
+            _executor = executor;
+            _executorLifetime = executor;
+        }
         var provenance = new BuildRecordProvenance(records);
         _coordinator = new DerivationCoordinator(
             definitions,
@@ -118,7 +140,7 @@ public sealed class ForgeHost : IAsyncDisposable
             idempotency,
             events,
             clock,
-            new DerivationPipelineOptions(options.ExecutionPollInterval, options.RecoveryPageSize));
+            new DerivationPipelineOptions(options.ExecutionPollInterval, options.RecoveryPageSize, buildBinding));
         var publisher = new CandidatePublisher(
             candidates,
             records,
@@ -298,7 +320,7 @@ public sealed class ForgeHost : IAsyncDisposable
         }
         Volatile.Write(ref _lifecycleState, 2);
         await _localRuns.DisposeAsync().ConfigureAwait(false);
-        await _executor.DisposeAsync().ConfigureAwait(false);
+        await _executorLifetime.DisposeAsync().ConfigureAwait(false);
         _shutdown?.Dispose();
         _lifecycle.Dispose();
     }

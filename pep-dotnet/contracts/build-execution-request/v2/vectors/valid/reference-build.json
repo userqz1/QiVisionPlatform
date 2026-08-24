@@ -1,0 +1,10 @@
+{
+  "schema": "qivision.build-execution-request/v2",
+  "operation_id": "op-11111111-1111-1111-1111-111111111111",
+  "build_record_id": "br-example",
+  "plan_ref": { "uri": "pep://plans/sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "projection": "pep.plan-core/v1", "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" },
+  "target": "windows-x64",
+  "staging_scope_id": "op-11111111-1111-1111-1111-111111111111",
+  "build_input_ref": { "uri": "pep://build-inputs/sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "projection": "qivision.build-input/v1", "digest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb" },
+  "build_profile_ref": { "uri": "pep://build-profiles/sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc", "projection": "qivision.build-profile/v1", "digest": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc" }
+}
