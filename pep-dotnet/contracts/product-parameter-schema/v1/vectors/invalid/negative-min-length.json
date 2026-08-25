@@ -1,0 +1,4 @@
+{
+  "schema":"pep.product-parameter-schema/v1","schema_id":"schema.reference.invalid-length","version":"1.0.0","owner_component_id":"component.reference.shell",
+  "parameters":[{"parameter_id":"operator-label","value_type":"string","required":true,"default_value":{"kind":"string","string_value":"ok"},"constraints":{"min_length":-1},"exposure":"operator-write","update_policy":"hot-reloadable"}]
+}

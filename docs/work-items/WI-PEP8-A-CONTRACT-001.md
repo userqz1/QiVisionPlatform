@@ -124,6 +124,8 @@ protected:
 | `PEP8A-R1-P1-003` | 七份 JSON Schema 的 SemVer 收紧到 Domain 同一语法；Component/Definition 使用共享 Version Range 正负向向量验证 Schema pattern 与 Domain 同构；规范小数 pattern 同步收紧 |
 | `PEP8A-R1-P2-001` | 新增迁移负向场景：v0.1 可解析但不属于 `pep.version-range/v1` 的 `*` 必须安全拒绝，不修改原 v0.1 字节，不暗中改写范围 |
 
+第二次有限复审补强：单独出现的 `min_length`/`max_length` 也必须非负；公开 Resolution `Value` 每次从验证时的规范字节产生防御性快照；Version Range 同时锁定单空格、无首尾空白以及“裸 SemVer 只能单独出现”，并以额外负向探针验证 Schema 与 Domain 同构。
+
 修复后必须对 `a40f16a..<repair-head>` 做有限独立复审；本表是 Builder 修复记录，不是 Reviewer PASS。
 
 ## 8. 完成定义

@@ -104,7 +104,7 @@ public static partial class ProductCompositionContractParser
         }
 
         var canonicalBytes = CanonicalJson.Serialize(resolution, SerializerOptions);
-        return new VerifiedProductCompositionResolution(resolution, canonicalBytes);
+        return new VerifiedProductCompositionResolution(canonicalBytes);
     }
 
     internal static JsonSerializerOptions JsonOptions => SerializerOptions;
@@ -299,13 +299,13 @@ public static partial class ProductCompositionContractParser
     private static void ValidateVersionRange(string value, string field)
     {
         Require(!string.IsNullOrWhiteSpace(value), $"{field} is required.");
-        var trimmed = value.Trim();
-        Require(!trimmed.Contains("||", StringComparison.Ordinal) &&
-            !trimmed.Contains(',') &&
-            trimmed is not "*" and not "x" and not "X", $"Unsupported {field}: {value}");
+        Require(string.Equals(value, value.Trim(), StringComparison.Ordinal), $"Unsupported {field}: {value}");
+        Require(!value.Contains("||", StringComparison.Ordinal) &&
+            !value.Contains(',') &&
+            value is not "*" and not "x" and not "X", $"Unsupported {field}: {value}");
 
-        var tokens = trimmed.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        Require(tokens.Length > 0, $"Unsupported {field}: {value}");
+        var tokens = value.Split(' ');
+        Require(tokens.Length > 0 && tokens.All(static token => token.Length > 0), $"Unsupported {field}: {value}");
         foreach (var token in tokens)
         {
             var operatorLength = token.StartsWith(">=", StringComparison.Ordinal) ||
@@ -358,8 +358,10 @@ public static partial class ProductCompositionContractParser
         }
         if (constraints.MinLength.HasValue && constraints.MaxLength.HasValue)
         {
-            Require(constraints.MinLength >= 0 && constraints.MinLength <= constraints.MaxLength, "String length constraints are invalid.");
+            Require(constraints.MinLength <= constraints.MaxLength, "String length constraints are invalid.");
         }
+        Require(!constraints.MinLength.HasValue || constraints.MinLength >= 0, "min_length must be non-negative.");
+        Require(!constraints.MaxLength.HasValue || constraints.MaxLength >= 0, "max_length must be non-negative.");
         if (constraints.AllowedValues is not null)
         {
             RequireSortedUnique(constraints.AllowedValues, "allowed_values", value => ValidateId(value, "allowed value"));

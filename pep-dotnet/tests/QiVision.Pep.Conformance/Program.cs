@@ -231,6 +231,7 @@ static Task Pep8MachineContractsAreExecutable()
     Expect<PepCanonicalizationException>(() => ProductCompositionContractParser.ParseParameterSchema(ReadContract("product-parameter-schema/v1/vectors/invalid/unknown-value-type.json")));
     Expect<PepCanonicalizationException>(() => ProductCompositionContractParser.ParseParameterSchema(ReadContract("product-parameter-schema/v1/vectors/invalid/default-outside-range.json")));
     Expect<PepCanonicalizationException>(() => ProductCompositionContractParser.ParseParameterSchema(ReadContract("product-parameter-schema/v1/vectors/invalid/noncanonical-number.json")));
+    Expect<PepCanonicalizationException>(() => ProductCompositionContractParser.ParseParameterSchema(ReadContract("product-parameter-schema/v1/vectors/invalid/negative-min-length.json")));
     Expect<PepCanonicalizationException>(() => ProductCompositionContractParser.ParseComposition(ReadContract("product-composition/v1/vectors/invalid/arbitrary-command.json")));
     Expect<PepCanonicalizationException>(() => ProductCompositionContractParser.ParseComposition(ReadContract("product-composition/v1/vectors/invalid/duplicate-instance.json")));
     Expect<PepCanonicalizationException>(() => ProductCompositionContractParser.ParseUiComposition(ReadContract("product-ui-composition/v1/vectors/invalid/arbitrary-xaml.json")));
@@ -287,6 +288,11 @@ static Task Pep8SchemaSyntaxMatchesDomain()
     {
         var value = rejected.GetString()!;
         Assert(!Regex.IsMatch(value, componentPattern, RegexOptions.CultureInvariant) && !Regex.IsMatch(value, definitionPattern, RegexOptions.CultureInvariant), $"Schema version range accepted shared rejected vector: {value}");
+    }
+    foreach (var value in new[] { " >=1.0.0 <2.0.0", ">=1.0.0  <2.0.0", "1.2.3 =2.0.0" })
+    {
+        Assert(!Regex.IsMatch(value, componentPattern, RegexOptions.CultureInvariant) && !Regex.IsMatch(value, definitionPattern, RegexOptions.CultureInvariant), $"Schema version range accepted non-canonical syntax: {value}");
+        Expect<PepCanonicalizationException>(() => ProductCompositionContractParser.ParseComponentManifest(ComponentManifestWithDependencyRange(value)));
     }
     return Task.CompletedTask;
 }
@@ -397,6 +403,7 @@ static Task Pep8IdentityChangesFollowSchemaParameterAndManifest()
     var mutableAssignments = resolution.Value.Components[0].Parameters as IList<ProductParameterAssignment>
         ?? throw new InvalidOperationException("Resolution fixture did not deserialize to a mutable collection for the post-verification mutation probe.");
     mutableAssignments[0] = changedResolution.Value.Components[0].Parameters[0];
+    Assert(resolution.Value.Components[0].Parameters[0].Value.EnumValue == "theme.system", "Verified Resolution exposed a mutable semantic value instead of a defensive snapshot.");
     Assert(Pep8IdentityProjection.ComputeResolutionDigest(resolution) == verifiedDigest, "Verified Resolution identity did not remain bound to the bytes validated at verification time.");
     return Task.CompletedTask;
 }

@@ -440,15 +440,16 @@ public sealed class VerifiedProductCompositionResolution
 {
     private readonly byte[] _canonicalBytes;
 
-    internal VerifiedProductCompositionResolution(
-        ResolvedProductComposition value,
-        ReadOnlySpan<byte> canonicalBytes)
+    internal VerifiedProductCompositionResolution(ReadOnlySpan<byte> canonicalBytes)
     {
-        Value = value;
         _canonicalBytes = canonicalBytes.ToArray();
     }
 
-    public ResolvedProductComposition Value { get; }
+    public ResolvedProductComposition Value =>
+        JsonSerializer.Deserialize<ResolvedProductComposition>(
+            _canonicalBytes,
+            ProductCompositionContractParser.JsonOptions)
+        ?? throw new InvalidOperationException("Verified Resolution bytes are empty.");
 
     internal byte[] GetCanonicalBytes() => _canonicalBytes.ToArray();
 }
