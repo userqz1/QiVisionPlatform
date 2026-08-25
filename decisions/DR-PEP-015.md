@@ -4,7 +4,7 @@
 |---|---|
 | Decision Record ID | `DR-PEP-015` |
 | Status | **DRAFT · NOT APPROVED** |
-| Candidate input | 待本候选提交后填写精确 commit；批准不得引用工作树或缩写 SHA |
+| Candidate input | `3e3953a2aa17ee923efb18486eeba47ff8f32834`（规范性候选：架构、Work Item、DRAFT DR 与索引） |
 | Effective baseline | `49eb8a181437770504de5812b221e3344b4f359c`；PEP-7 修复对象尚不因本记录自动合并 |
 | Human Approver / role | 未填写 |
 | Decided at | 未填写 |
