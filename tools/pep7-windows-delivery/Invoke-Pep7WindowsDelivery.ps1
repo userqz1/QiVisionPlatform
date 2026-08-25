@@ -439,7 +439,15 @@ try {
     $flowInputs = Join-Path $flowRoot 'inputs'
     $acceptanceWorkspace = Join-Path $env:TEMP ('qvp7-ws-' + [Guid]::NewGuid().ToString('N'))
     $dotnetPath = (Get-Command dotnet).Source
-    $sourceRevision = (& git -C $repositoryRoot rev-parse HEAD).Trim()
+    $sourceRevision = if ($env:QIVISION_PEP7_SOURCE_COMMIT -match '^[0-9a-f]{40}$') {
+        $env:QIVISION_PEP7_SOURCE_COMMIT
+    }
+    elseif (Test-Path -LiteralPath (Join-Path $repositoryRoot '.git')) {
+        (& git -C $repositoryRoot rev-parse HEAD).Trim()
+    }
+    else {
+        throw 'The immutable source revision was not supplied to the package-only acceptance flow.'
+    }
     $profileTool = Join-Path $repositoryRoot 'tools\pep7-production-candidate\QiVision.Pep7.AcceptanceProfileTool\QiVision.Pep7.AcceptanceProfileTool.csproj'
     $profileOutput = Invoke-CapturedJson $dotnetPath @(
         'run','--project',$profileTool,'-c','Release','--no-build','--',
