@@ -110,7 +110,9 @@ public sealed class ForgeHost : IAsyncDisposable
             _executorLifetime = executor;
             buildBinding = new BuildExecutionContractBinding(
                 controlled.BuildInputDigest,
-                controlled.BuildProfileDigest);
+                controlled.BuildProfileDigest,
+                controlled.ExpectedAdapterDigest,
+                controlled.ExpectedToolchainClosureDigest);
         }
         else
         {

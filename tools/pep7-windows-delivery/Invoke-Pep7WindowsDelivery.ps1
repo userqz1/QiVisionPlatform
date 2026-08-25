@@ -6,8 +6,11 @@ param(
     [Parameter(Mandatory = $true)]
     [string]$OutputRoot,
 
-    [string]$Wix = 'C:\Users\zqfly\.dotnet\tools\wix.exe',
-    [string]$SignTool = 'C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\signtool.exe'
+    [Parameter(Mandatory = $true)]
+    [string]$Wix,
+
+    [Parameter(Mandatory = $true)]
+    [string]$SignTool
 )
 
 $ErrorActionPreference = 'Stop'
@@ -25,7 +28,15 @@ function Clear-VerifiedChild([string]$Path, [string]$RepositoryRoot) {
     New-Item -ItemType Directory -Force -Path $target | Out-Null
 }
 function Invoke-Checked([string]$FilePath, [string[]]$Arguments, [string]$Description, [int[]]$AllowedExitCodes = @(0)) {
-    $process = Start-Process -FilePath $FilePath -ArgumentList $Arguments -Wait -PassThru -NoNewWindow
+    $info = [Diagnostics.ProcessStartInfo]::new()
+    $info.FileName = $FilePath
+    $info.UseShellExecute = $false
+    foreach ($argument in $Arguments) { [void]$info.ArgumentList.Add($argument) }
+    $process = [Diagnostics.Process]::Start($info)
+    if (-not $process.WaitForExit(300000)) {
+        try { $process.Kill($true) } catch { }
+        throw "$Description exceeded the five-minute acceptance bound."
+    }
     if ($process.ExitCode -notin $AllowedExitCodes) { throw "$Description failed with exit code $($process.ExitCode)." }
     return $process.ExitCode
 }
@@ -41,7 +52,7 @@ function Get-Inventory([string]$Root, [string[]]$Excluded = @()) {
     )
 }
 function Assert-Inventory([object[]]$Expected, [string]$ActualRoot, [string]$Stage) {
-    $actual = Get-Inventory $ActualRoot @('.qivision-installer-version')
+    $actual = Get-Inventory $ActualRoot
     if (($Expected | ConvertTo-Json -Depth 5 -Compress) -ne ($actual | ConvertTo-Json -Depth 5 -Compress)) {
         throw "$Stage payload differs by path, size, or SHA-256."
     }
@@ -96,12 +107,80 @@ function Sign-And-Verify([string[]]$Files, [string]$Thumbprint) {
     }
     finally { if (Test-Path -LiteralPath $stageRoot) { Remove-Item -LiteralPath $stageRoot -Recurse -Force } }
 }
-function New-PackageManifest([string]$ProductId, [string]$Version, [string]$PayloadRoot, [string]$BuildEvidenceSha256) {
+function Invoke-CapturedJson([string]$FilePath, [string[]]$Arguments, [string]$Description, [string]$EvidencePath) {
+    $info = [Diagnostics.ProcessStartInfo]::new()
+    $info.FileName = $FilePath
+    $info.UseShellExecute = $false
+    $info.RedirectStandardOutput = $true
+    $info.RedirectStandardError = $true
+    foreach ($argument in $Arguments) { [void]$info.ArgumentList.Add($argument) }
+    $process = [Diagnostics.Process]::Start($info)
+    $stdout = $process.StandardOutput.ReadToEnd()
+    $stderr = $process.StandardError.ReadToEnd()
+    $process.WaitForExit()
+    [ordered]@{ command=$Description; exit_code=$process.ExitCode; stdout=$stdout; stderr=$stderr } |
+        ConvertTo-Json -Depth 6 | Set-Content -LiteralPath $EvidencePath -Encoding utf8NoBOM
+    if ($process.ExitCode -ne 0) { throw "$Description failed with exit code $($process.ExitCode): $stderr" }
+    try { return $stdout | ConvertFrom-Json -Depth 50 }
+    catch { throw "$Description did not emit one JSON response: $stdout" }
+}
+function Invoke-Captured([string]$FilePath, [string[]]$Arguments, [string]$Description, [string]$EvidencePath) {
+    $info = [Diagnostics.ProcessStartInfo]::new()
+    $info.FileName = $FilePath
+    $info.UseShellExecute = $false
+    $info.RedirectStandardOutput = $true
+    $info.RedirectStandardError = $true
+    foreach ($argument in $Arguments) { [void]$info.ArgumentList.Add($argument) }
+    $process = [Diagnostics.Process]::Start($info)
+    $stdout = $process.StandardOutput.ReadToEnd()
+    $stderr = $process.StandardError.ReadToEnd()
+    $process.WaitForExit()
+    [ordered]@{ command=$Description; exit_code=$process.ExitCode; stdout=$stdout; stderr=$stderr } |
+        ConvertTo-Json -Depth 6 | Set-Content -LiteralPath $EvidencePath -Encoding utf8NoBOM
+    if ($process.ExitCode -ne 0) { throw "$Description failed with exit code $($process.ExitCode): $stderr" }
+    return $stdout
+}
+function Remove-AcceptanceCertificateAndKey([string]$Thumbprint) {
+    $store = [Security.Cryptography.X509Certificates.X509Store]::new(
+        [Security.Cryptography.X509Certificates.StoreName]::My,
+        [Security.Cryptography.X509Certificates.StoreLocation]::CurrentUser)
+    $keys = @()
+    try {
+        $store.Open([Security.Cryptography.X509Certificates.OpenFlags]::ReadWrite)
+        $matches = @($store.Certificates.Find(
+            [Security.Cryptography.X509Certificates.X509FindType]::FindByThumbprint,
+            $Thumbprint,
+            $false))
+        foreach ($match in $matches) {
+            $rsa = [Security.Cryptography.X509Certificates.RSACertificateExtensions]::GetRSAPrivateKey($match)
+            try {
+                if ($rsa -is [Security.Cryptography.RSACng]) {
+                    $keys += [ordered]@{ name=$rsa.Key.KeyName; provider=$rsa.Key.Provider.Provider }
+                }
+            }
+            finally { if ($null -ne $rsa) { $rsa.Dispose() } }
+            $store.Remove($match)
+            $match.Dispose()
+        }
+    }
+    finally { $store.Dispose() }
+    foreach ($identity in @($keys | Sort-Object name,provider -Unique)) {
+        $provider = [Security.Cryptography.CngProvider]::new([string]$identity.provider)
+        $key = [Security.Cryptography.CngKey]::Open([string]$identity.name, $provider)
+        try { $key.Delete() }
+        finally { $key.Dispose() }
+    }
+    if (Get-ChildItem 'Cert:\CurrentUser\My' | Where-Object Thumbprint -eq $Thumbprint) {
+        throw 'The acceptance certificate remained after explicit store removal.'
+    }
+}
+function New-PackageManifest([string]$ProductId, [string]$Version, [string]$PayloadVersion, [string]$PayloadRoot, [string]$BuildEvidenceSha256) {
     $inventory = Get-Inventory $PayloadRoot @('package-manifest.json')
     [ordered]@{
         schema='qivision.pep7-windows-package/v1'
         product_id=$ProductId
         version=$Version
+        payload_version=$PayloadVersion
         architecture='win-x64'
         self_contained=$true
         source_build_evidence_sha256=$BuildEvidenceSha256
@@ -122,7 +201,7 @@ function New-WixSource(
     $xml = @"
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
   <Package ProductCode="$ProductCode" Name="$DisplayName" Manufacturer="QiVision" Version="$Version" UpgradeCode="$UpgradeCode" Scope="perUser">
-    <MajorUpgrade DowngradeErrorMessage="A newer version is already installed." />
+    <MajorUpgrade Schedule="afterInstallExecute" DowngradeErrorMessage="A newer version is already installed." />
     <MediaTemplate EmbedCab="yes" />
     <StandardDirectory Id="LocalAppDataFolder">
       <Directory Id="QIROOT" Name="QiVision">
@@ -135,14 +214,18 @@ function New-WixSource(
 $($entryXml -join [Environment]::NewLine)
       </RegistryKey>
     </Component>
+    <CustomAction Id="InjectedRollbackFailure" Error="QiVision injected pre-commit rollback failure." />
+    <InstallExecuteSequence>
+      <Custom Action="InjectedRollbackFailure" Before="InstallFinalize" Condition="QIVISION_INJECT_FAILURE = 1" />
+    </InstallExecuteSequence>
   </Package>
 </Wix>
 "@
     Set-Content -LiteralPath $SourcePath -Value $xml -Encoding utf8NoBOM
 }
-function Build-Msi([hashtable]$Product, [string]$Version, [string]$ProductCode, [string]$PayloadRoot, [string]$PackageRoot) {
-    $source = Join-Path $PackageRoot "$($Product.Id)-$Version.wxs"
-    $msi = Join-Path $PackageRoot "$($Product.Id)-$Version.msi"
+function Build-Msi([hashtable]$Product, [string]$Version, [string]$ProductCode, [string]$PayloadRoot, [string]$PackageRoot, [string]$PackageLabel = $Version) {
+    $source = Join-Path $PackageRoot "$($Product.Id)-$PackageLabel.wxs"
+    $msi = Join-Path $PackageRoot "$($Product.Id)-$PackageLabel.msi"
     $entries = @{
         ProductId=$Product.Id; ProductCode=$ProductCode; Version=$Version; InstallRoot='[INSTALLFOLDER]'
     }
@@ -234,6 +317,12 @@ $lifecyclePayload = Join-Path $payloadRoot 'lifecycle'
 
 $certificate = $null
 $installed = @()
+$pendingEvidence = $null
+$finalPackages = @{}
+$acceptanceWorkspace = $null
+$acceptanceLifecycleRoot = $null
+$certificateInventoryBefore = @(Get-ChildItem 'Cert:\CurrentUser\My' | ForEach-Object Thumbprint | Sort-Object)
+$keyInventoryBefore = @(& certutil.exe -user -key 2>&1)
 try {
     $certificate = New-SelfSignedCertificate -Type CodeSigningCert -Subject 'CN=QiVision PEP-7 Acceptance Only' `
         -CertStoreLocation 'Cert:\CurrentUser\My' -HashAlgorithm SHA256 -KeyAlgorithm RSA -KeyLength 3072 `
@@ -244,9 +333,6 @@ try {
     Sign-And-Verify @($owned.FullName) $certificate.Thumbprint
     Write-Host "PEP7_DELIVERY_STAGE=owned-pe-signed count=$($owned.Count)"
     $buildEvidenceHash = Get-Sha256 (Join-Path $buildRoot 'self-contained-build.json')
-    New-PackageManifest 'qivision-pep-authoring' '1.0.0' $authoringPayload $buildEvidenceHash
-    New-PackageManifest 'qivision-product-lifecycle-kit' '1.0.0' $lifecyclePayload $buildEvidenceHash
-
     $products = @(
         @{
             Id='qivision-pep-authoring'; DisplayName='QiVision PEP Authoring'; Payload=$authoringPayload
@@ -266,25 +352,41 @@ try {
         Write-Host "PEP7_DELIVERY_STAGE=package-start product=$($product.Id)"
         $v1Payload = Join-Path $packageRoot "$($product.Id)-1.0.0-payload"
         $v2Payload = Join-Path $packageRoot "$($product.Id)-2.0.0-payload"
+        $v3Payload = Join-Path $packageRoot "$($product.Id)-3.0.0-rollback-payload"
         Copy-Item -LiteralPath $product.Payload -Destination $v1Payload -Recurse
         Copy-Item -LiteralPath $product.Payload -Destination $v2Payload -Recurse
+        Copy-Item -LiteralPath $product.Payload -Destination $v3Payload -Recurse
         Set-Content -LiteralPath (Join-Path $v1Payload '.qivision-installer-version') -Value '1.0.0' -Encoding ascii -NoNewline
         Set-Content -LiteralPath (Join-Path $v2Payload '.qivision-installer-version') -Value '2.0.0' -Encoding ascii -NoNewline
+        Set-Content -LiteralPath (Join-Path $v3Payload '.qivision-installer-version') -Value '2.0.0' -Encoding ascii -NoNewline
+        [ordered]@{ schema='qivision.installed-release/v1'; installer_version='1.0.0'; payload_version='1.0.0' } | ConvertTo-Json -Compress | Set-Content -LiteralPath (Join-Path $v1Payload 'installed-release.json') -Encoding utf8NoBOM
+        [ordered]@{ schema='qivision.installed-release/v1'; installer_version='2.0.0'; payload_version='2.0.0' } | ConvertTo-Json -Compress | Set-Content -LiteralPath (Join-Path $v2Payload 'installed-release.json') -Encoding utf8NoBOM
+        [ordered]@{ schema='qivision.installed-release/v1'; installer_version='2.0.0'; payload_version='1.0.0'; lifecycle_operation='rollback' } | ConvertTo-Json -Compress | Set-Content -LiteralPath (Join-Path $v3Payload 'installed-release.json') -Encoding utf8NoBOM
+        New-PackageManifest $product.Id '1.0.0' '1.0.0' $v1Payload $buildEvidenceHash
+        New-PackageManifest $product.Id '2.0.0' '2.0.0' $v2Payload $buildEvidenceHash
+        New-PackageManifest $product.Id '2.0.0' '1.0.0' $v3Payload $buildEvidenceHash
         $v1 = Build-Msi $product '1.0.0' $product.V1Code $v1Payload $packageRoot
         $v2 = Build-Msi $product '2.0.0' $product.V2Code $v2Payload $packageRoot
+        # Rollback is a same-ProductCode small update: Windows Installer replaces the v2 payload
+        # and can restore it within the same transaction if any deferred action fails.
+        $v3 = Build-Msi $product '2.0.0' $product.V2Code $v3Payload $packageRoot '2.0.0-rollback'
+        $finalPackages[$product.Id] = $v3
         Write-Host "PEP7_DELIVERY_STAGE=msi-built product=$($product.Id)"
         Test-ComponentStability $v1 $v2
-        Sign-And-Verify @($v1,$v2) $certificate.Thumbprint
-        foreach ($msi in @($v1,$v2)) {
+        Test-ComponentStability $v2 $v3
+        Sign-And-Verify @($v1,$v2,$v3) $certificate.Thumbprint
+        foreach ($msi in @($v1,$v2,$v3)) {
             & $Wix msi validate -sice ICE38 -sice ICE64 -sice ICE91 $msi | Out-Host
             if ($LASTEXITCODE -ne 0) { throw "Standard ICE validation failed: $msi" }
         }
 
         $installRoot = Join-Path $env:LOCALAPPDATA "QiVision\$($product.Id)"
-        $expected = Get-Inventory $product.Payload
+        $expectedV1 = Get-Inventory $v1Payload
+        $expectedV2 = Get-Inventory $v2Payload
+        $expectedV3 = Get-Inventory $v3Payload
         Invoke-Msi @('/i',$v1,'/qn','/norestart','/l*v',(Join-Path $logRoot "$($product.Id)-install-v1.log")) "$($product.Id) install"
         $installed += $v1
-        Assert-Inventory $expected $installRoot "$($product.Id) install"
+        Assert-Inventory $expectedV1 $installRoot "$($product.Id) install"
         Assert-Registry $product '1.0.0' $installRoot
         Test-InstalledEntrypoints $product $installRoot (Join-Path $smokeRoot $product.Id)
         $repairTarget = Join-Path $installRoot 'package-manifest.json'
@@ -295,33 +397,134 @@ try {
 
         Invoke-Msi @('/i',$v2,'/qn','/norestart','/l*v',(Join-Path $logRoot "$($product.Id)-upgrade-v2.log")) "$($product.Id) upgrade"
         $installed = @($installed | Where-Object { $_ -ne $v1 }) + $v2
-        Assert-Inventory $expected $installRoot "$($product.Id) upgrade"
+        Assert-Inventory $expectedV2 $installRoot "$($product.Id) upgrade"
         Assert-Registry $product '2.0.0' $installRoot
-        Invoke-Msi @('/x',$v2,'/qn','/norestart','/l*v',(Join-Path $logRoot "$($product.Id)-remove-v2.log")) "$($product.Id) remove v2"
-        $installed = @($installed | Where-Object { $_ -ne $v2 })
-        Invoke-Msi @('/i',$v1,'/qn','/norestart','/l*v',(Join-Path $logRoot "$($product.Id)-rollback-v1.log")) "$($product.Id) rollback"
-        $installed += $v1
-        Assert-Inventory $expected $installRoot "$($product.Id) rollback"
-        Invoke-Msi @('/x',$v1,'/qn','/norestart','/l*v',(Join-Path $logRoot "$($product.Id)-uninstall-v1.log")) "$($product.Id) uninstall"
-        $installed = @($installed | Where-Object { $_ -ne $v1 })
+        Invoke-Checked 'msiexec.exe' @('/fvamus',$v3,'QIVISION_INJECT_FAILURE=1','/qn','/norestart','/l*v',(Join-Path $logRoot "$($product.Id)-rollback-injected-failure.log")) "$($product.Id) injected rollback failure" @(1603) | Out-Null
+        Assert-Inventory $expectedV2 $installRoot "$($product.Id) failed rollback retained v2"
+        Assert-Registry $product '2.0.0' $installRoot
+        Invoke-Msi @('/fvamus',$v3,'/qn','/norestart','/l*v',(Join-Path $logRoot "$($product.Id)-rollback-v3.log")) "$($product.Id) transactional rollback"
+        $installed = @($installed | Where-Object { $_ -ne $v2 }) + $v3
+        Assert-Inventory $expectedV3 $installRoot "$($product.Id) rollback"
+        Assert-Registry $product '2.0.0' $installRoot
+        Invoke-Msi @('/x',$v3,'/qn','/norestart','/l*v',(Join-Path $logRoot "$($product.Id)-uninstall-v3.log")) "$($product.Id) uninstall"
+        $installed = @($installed | Where-Object { $_ -ne $v3 })
         if ((Test-Path -LiteralPath $installRoot) -or (Test-Path -LiteralPath "HKCU:\Software\QiVision\Products\$($product.Id)")) {
             throw "$($product.Id) uninstall left managed residue."
         }
         $results += [ordered]@{
             product_id=$product.Id; scope='per-user'; elevated=$false
             v1_msi_sha256=Get-Sha256 $v1; v2_msi_sha256=Get-Sha256 $v2
+            rollback_msi_sha256=Get-Sha256 $v3
             signed_owned_pe_count=(Get-OwnedPeFiles $product.Payload).Count
             install='passed'; payload_equivalence='passed'; registry_discovery='passed'
-            offline_startup='passed'; repair='passed'; upgrade='passed'; rollback='passed'; uninstall='passed'
+            offline_startup='passed'; repair='passed'; upgrade='passed'; rollback='single-transaction-passed'; rollback_precommit_failure='old-version-complete'; uninstall='passed'
             component_guid_stability='passed'
         }
         Write-Host "PEP7_DELIVERY_STAGE=lifecycle-passed product=$($product.Id)"
     }
 
-    [ordered]@{
+    # Package-only vertical acceptance. Both MSIs are installed again at their rolled-back
+    # payload, then every Product operation is performed through executables from those installed
+    # packages. Repository code only prepares signed immutable input material and checks evidence.
+    Write-Host 'PEP7_DELIVERY_STAGE=installed-formal-flow-start'
+    $authoringMsi = [string]$finalPackages['qivision-pep-authoring']
+    $lifecycleMsi = [string]$finalPackages['qivision-product-lifecycle-kit']
+    Invoke-Msi @('/i',$authoringMsi,'/qn','/norestart','/l*v',(Join-Path $logRoot 'formal-authoring-install.log')) 'formal Authoring install'
+    Invoke-Msi @('/i',$lifecycleMsi,'/qn','/norestart','/l*v',(Join-Path $logRoot 'formal-lifecycle-install.log')) 'formal Lifecycle Kit install'
+    $installed += $authoringMsi,$lifecycleMsi
+    $authoringRoot = Join-Path $env:LOCALAPPDATA 'QiVision\qivision-pep-authoring'
+    $lifecycleInstallRoot = Join-Path $env:LOCALAPPDATA 'QiVision\qivision-product-lifecycle-kit'
+    $flowRoot = Join-Path $smokeRoot 'installed-formal-flow'
+    New-Item -ItemType Directory -Force -Path $flowRoot | Out-Null
+    $flowInputs = Join-Path $flowRoot 'inputs'
+    $acceptanceWorkspace = Join-Path $env:TEMP ('qvp7-ws-' + [Guid]::NewGuid().ToString('N'))
+    $dotnetPath = (Get-Command dotnet).Source
+    $sourceRevision = (& git -C $repositoryRoot rev-parse HEAD).Trim()
+    $profileTool = Join-Path $repositoryRoot 'tools\pep7-production-candidate\QiVision.Pep7.AcceptanceProfileTool\QiVision.Pep7.AcceptanceProfileTool.csproj'
+    $profileOutput = Invoke-CapturedJson $dotnetPath @(
+        'run','--project',$profileTool,'-c','Release','--no-build','--',
+        '--source',(Join-Path $repositoryRoot 'pep-dotnet\reference-products\QiVision.ReferenceProduct'),
+        '--source-revision',$sourceRevision,'--output',$flowInputs,'--workspace-root',$acceptanceWorkspace,
+        '--certificate-thumbprint',$certificate.Thumbprint,'--dotnet',$dotnetPath,
+        '--adapter-assembly',(Join-Path $authoringRoot 'workbench\QiVision.Pep.ControlledBuild.dll')
+    ) 'prepare signed installed-flow inputs' (Join-Path $flowRoot 'input-tool.json')
+    $profilePath = [string]$profileOutput.host_profile
+    $trustRootPath = [string]$profileOutput.trust_root
+    $definitionPath = [string]$profileOutput.definition
+    $forgeRoot = Join-Path $flowRoot 'forge'
+    $cli = Join-Path $authoringRoot 'cli\qivision-pep.exe'
+    $workbench = Join-Path $authoringRoot 'workbench\QiVision.Pep.Workbench.exe'
+    $productctl = Join-Path $lifecycleInstallRoot 'tools\productctl\qivision-productctl.exe'
+    $launcher = Join-Path $lifecycleInstallRoot 'tools\launcher\qivision-product-launcher.exe'
+    $hostArguments = @('--root',$forgeRoot,'--host-profile',$profilePath,'--host-profile-signer',$certificate.Thumbprint)
+    Invoke-Checked $workbench @($hostArguments + @('--host-smoke','--install-bundled-sample')) 'installed Workbench signed Host smoke' @(0) | Out-Null
+    $cliPrefix = @($hostArguments + @('--json'))
+    $created = Invoke-CapturedJson $cli @($cliPrefix + @('definition','create',$definitionPath,'--actor','pep7-installed-acceptance','--idempotency','installed-create-v1')) 'installed CLI create' (Join-Path $flowRoot 'cli-create.json')
+    $opened = Invoke-CapturedJson $cli @($cliPrefix + @('definition','open','qivision.reference-product','0.1.0')) 'installed CLI open' (Join-Path $flowRoot 'cli-open.json')
+    $sourceRevisionDigest = [string]$opened.value.summary.source_revision
+    if ([string]::IsNullOrWhiteSpace($sourceRevisionDigest)) { throw 'Installed CLI did not return the Definition source revision.' }
+    $derived = Invoke-CapturedJson $cli @($cliPrefix + @(
+        'derive','start','qivision.reference-product','0.1.0','--expected',$sourceRevisionDigest,
+        '--target','windows-x64','--actor','pep7-installed-acceptance','--idempotency','installed-derive-v1'
+    )) 'installed CLI derive' (Join-Path $flowRoot 'cli-derive.json')
+    $recordId = [string]$derived.value.build_record_id
+    $record = Invoke-CapturedJson $cli @($cliPrefix + @('record','get',$recordId)) 'installed CLI record' (Join-Path $flowRoot 'cli-record.json')
+    $candidateId = [string]$record.value.candidate.candidate_id
+    if ([string]::IsNullOrWhiteSpace($candidateId)) { throw 'Installed derivation did not produce a Candidate.' }
+    $releaseKey = 'reference-stable'
+    $published = Invoke-CapturedJson $cli @($cliPrefix + @(
+        'publish','start',$candidateId,$releaseKey,'--actor','pep7-installed-acceptance','--idempotency','installed-publish-v1'
+    )) 'installed CLI publish' (Join-Path $flowRoot 'cli-publish.json')
+    $exportRoot = Join-Path $flowRoot 'verified-export'
+    $exported = Invoke-CapturedJson $cli @($cliPrefix + @(
+        'distribution','export',$releaseKey,'--candidate',$candidateId,'--destination',$exportRoot,
+        '--actor','pep7-installed-acceptance','--idempotency','installed-export-v1'
+    )) 'installed CLI export' (Join-Path $flowRoot 'cli-export.json')
+    $distributionId = [string]$exported.value.distribution_id
+    if ([string]::IsNullOrWhiteSpace($distributionId)) { throw 'Installed export did not return a Distribution identity.' }
+
+    $acceptanceLifecycleRoot = Join-Path $env:TEMP ('qvp7-life-' + [Guid]::NewGuid().ToString('N'))
+    $lifecycleRoot = $acceptanceLifecycleRoot
+    $trust = Invoke-CapturedJson $productctl @('trust-bootstrap','--root',$lifecycleRoot,'--trust-root',$trustRootPath) 'installed productctl trust bootstrap' (Join-Path $flowRoot 'trust-bootstrap.json')
+    $trustStatus = Invoke-CapturedJson $productctl @('trust-status','--root',$lifecycleRoot) 'installed productctl trust status' (Join-Path $flowRoot 'trust-status.json')
+    $installedProduct = Invoke-CapturedJson $productctl @('install','--source',$exportRoot,'--root',$lifecycleRoot) 'installed productctl product install' (Join-Path $flowRoot 'product-install.json')
+    if ([string]$installedProduct.Version.DistributionId -ne $distributionId) { throw 'Lifecycle install identity differs from the Authoring export.' }
+    $activated = Invoke-CapturedJson $productctl @('activate','--product','qivision.reference-product','--distribution',$distributionId,'--root',$lifecycleRoot) 'installed productctl activation' (Join-Path $flowRoot 'product-activate.json')
+
+    # No signer, Forge state, profile, Build Input, or export is available from this point onward.
+    # The installed Lifecycle root is the sole authority used by the launcher.
+    $acceptanceThumbprint = $certificate.Thumbprint
+    Remove-AcceptanceCertificateAndKey $acceptanceThumbprint
+    $certificate.Dispose()
+    $certificate = $null
+    Remove-Item -LiteralPath $forgeRoot -Recurse -Force
+    Remove-Item -LiteralPath $flowInputs -Recurse -Force
+    Remove-Item -LiteralPath $exportRoot -Recurse -Force
+    if (Test-Path -LiteralPath $acceptanceWorkspace) { Remove-Item -LiteralPath $acceptanceWorkspace -Recurse -Force }
+    $acceptanceWorkspace = $null
+    $launchOutput = Invoke-Captured $launcher @('--root',$lifecycleRoot,'--product','qivision.reference-product','--self-test') 'installed offline Reference Product launch' (Join-Path $flowRoot 'launcher.json')
+    if ($launchOutput -notmatch 'qivision\.product-ready/v1' -or $launchOutput -notmatch [regex]::Escape($distributionId)) {
+        throw 'Offline launcher output did not bind readiness to the installed Distribution.'
+    }
+    $installedTree = Get-Inventory $lifecycleRoot
+    $installedTree | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath (Join-Path $flowRoot 'installed-lifecycle-inventory.json') -Encoding utf8NoBOM
+    $installedFlowEvidence = [ordered]@{
+        schema='qivision.pep7-installed-formal-flow/v1'; package_only_executables=$true
+        product_id='qivision.reference-product'; distribution_id=$distributionId; candidate_id=$candidateId
+        build_record_id=$recordId; release_key=$releaseKey
+        build_input_digest=[string]$profileOutput.build_input_digest; build_profile_digest=[string]$profileOutput.build_profile_digest
+        host_profile_signer=$acceptanceThumbprint.ToLowerInvariant(); signer_removed_before_launch=$true
+        forge_profile_and_export_removed_before_launch=$true; ready_protocol='qivision.product-ready/v1'
+    }
+    $installedFlowEvidence | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath (Join-Path $flowRoot 'installed-formal-flow.json') -Encoding utf8NoBOM
+    Remove-Item -LiteralPath $lifecycleRoot -Recurse -Force
+    $acceptanceLifecycleRoot = $null
+    Write-Host 'PEP7_DELIVERY_STAGE=installed-formal-flow-passed'
+
+    $pendingEvidence = [ordered]@{
         schema='qivision.pep7-windows-delivery-evidence/v1'
         generated_utc=[DateTimeOffset]::UtcNow.ToString('O')
-        acceptance_certificate_thumbprint=$certificate.Thumbprint.ToLowerInvariant()
+        acceptance_certificate_thumbprint=$acceptanceThumbprint.ToLowerInvariant()
         certificate_class='acceptance-self-signed-nonexportable-private-key'
         authenticode_verification='exact signer thumbprint for owned PE and MSI; PE tamper digest negative control; commercial trust chain not asserted'
         signtool_sha256=Get-Sha256 $SignTool
@@ -330,14 +533,34 @@ try {
         ice_validation='passed; ICE38/ICE64/ICE91 suppressed only for fixed LocalAppData per-user scope with real no-residue uninstall evidence'
         build_evidence_sha256=$buildEvidenceHash
         products=$results
+        installed_formal_flow=$installedFlowEvidence
         not_verified=@('commercial-certificate-chain','rfc3161-timestamp','all-users-install','automatic-update','system-service','driver')
-    } | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath (Join-Path $output 'windows-delivery-evidence.json') -Encoding utf8NoBOM
+    }
 }
 finally {
     foreach ($msi in $installed) { Start-Process -FilePath 'msiexec.exe' -ArgumentList @('/x',$msi,'/qn','/norestart') -Wait | Out-Null }
+    if ($null -ne $acceptanceWorkspace -and (Test-Path -LiteralPath $acceptanceWorkspace)) {
+        Remove-Item -LiteralPath $acceptanceWorkspace -Recurse -Force
+    }
+    if ($null -ne $acceptanceLifecycleRoot -and (Test-Path -LiteralPath $acceptanceLifecycleRoot)) {
+        Remove-Item -LiteralPath $acceptanceLifecycleRoot -Recurse -Force
+    }
     if ($null -ne $certificate) {
-        Get-ChildItem 'Cert:\CurrentUser\My' | Where-Object Thumbprint -eq $certificate.Thumbprint | Remove-Item -Force
+        Remove-AcceptanceCertificateAndKey $certificate.Thumbprint
     }
 }
+
+$certificateInventoryAfter = @(Get-ChildItem 'Cert:\CurrentUser\My' | ForEach-Object Thumbprint | Sort-Object)
+$keyInventoryAfter = @(& certutil.exe -user -key 2>&1)
+if (($certificateInventoryBefore -join "`n") -ne ($certificateInventoryAfter -join "`n")) {
+    throw 'The acceptance certificate store did not return to its exact pre-run state.'
+}
+if (($keyInventoryBefore -join "`n") -ne ($keyInventoryAfter -join "`n")) {
+    throw 'The CurrentUser private-key container inventory did not return to its exact pre-run state.'
+}
+if ($null -eq $pendingEvidence) { throw 'Windows delivery did not produce an evidence object.' }
+$pendingEvidence['certificate_store_delta'] = 'zero-after-delete-key'
+$pendingEvidence['private_key_container_delta'] = 'zero-after-delete-key'
+$pendingEvidence | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath (Join-Path $output 'windows-delivery-evidence.json') -Encoding utf8NoBOM
 
 Write-Host "PEP7_WINDOWS_DELIVERY_PASS evidence=$(Join-Path $output 'windows-delivery-evidence.json')"

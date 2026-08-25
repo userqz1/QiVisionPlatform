@@ -1,7 +1,17 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory = $true)]
-    [string]$RuntimePackCache
+    [string]$RuntimePackCache,
+
+    [Parameter(Mandatory = $true)]
+    [ValidatePattern('^[0-9a-f]{40}$')]
+    [string]$ExpectedCommit,
+
+    [Parameter(Mandatory = $true)]
+    [string]$Wix,
+
+    [Parameter(Mandatory = $true)]
+    [string]$SignTool
 )
 
 $ErrorActionPreference = 'Stop'
@@ -41,12 +51,12 @@ $repositoryRoot = [IO.Path]::GetFullPath((Join-Path $toolRoot '..\..'))
 $runtimeCache = [IO.Path]::GetFullPath($RuntimePackCache)
 $head = (& git -C $repositoryRoot rev-parse HEAD).Trim()
 if ($LASTEXITCODE -ne 0 -or $head -notmatch '^[0-9a-f]{40}$') { throw 'The exact source commit is unavailable.' }
+if ($head -ne $ExpectedCommit) { throw "Formal acceptance HEAD $head does not match -ExpectedCommit $ExpectedCommit." }
 $status = @(& git -C $repositoryRoot status --porcelain=v1 --untracked-files=all)
 if ($LASTEXITCODE -ne 0 -or $status.Count -ne 0) { throw 'Formal PEP7-D acceptance requires a completely clean worktree.' }
 
 $output = Join-Path $repositoryRoot 'out\pep7-d'
 Clear-VerifiedOutput $output $repositoryRoot
-$sourceZip = Join-Path $output ("source-$head.zip")
 $temporaryBase = [IO.Path]::GetFullPath($env:TEMP)
 $sourceRoot = [IO.Path]::GetFullPath((Join-Path $temporaryBase ("qv-p7d-" + $head.Substring(0, 8))))
 if (-not $sourceRoot.StartsWith($temporaryBase + [IO.Path]::DirectorySeparatorChar, [StringComparison]::OrdinalIgnoreCase)) {
@@ -54,6 +64,7 @@ if (-not $sourceRoot.StartsWith($temporaryBase + [IO.Path]::DirectorySeparatorCh
 }
 if (Test-Path -LiteralPath $sourceRoot) { Remove-Item -LiteralPath $sourceRoot -Recurse -Force }
 $evidenceRoot = Join-Path $output 'evidence-pack'
+$sourceZip = Join-Path $evidenceRoot ("source-$head.zip")
 $logRoot = Join-Path $evidenceRoot 'logs'
 New-Item -ItemType Directory -Force -Path $sourceRoot,$evidenceRoot,$logRoot | Out-Null
 
@@ -71,7 +82,7 @@ try {
     Push-Location $sourceRoot
     try {
         Invoke-Checked 'dotnet' @('build','QiVisionPlatform.sln','-c','Release','-v:q','-m:1') 'clean source solution build'
-        $projects = @(
+        $discoveredProjects = @(
             Get-ChildItem -LiteralPath (Join-Path $sourceRoot 'pep-dotnet\tests') -Directory |
                 ForEach-Object { Get-ChildItem -LiteralPath $_.FullName -Filter '*.csproj' -File }
             Get-ChildItem -LiteralPath (Join-Path $sourceRoot 'product-dotnet') -Directory |
@@ -83,6 +94,24 @@ try {
                     }
                 }
         ) | Sort-Object FullName -Unique
+        $testManifestPath = Join-Path $sourceRoot 'tools\pep7-production-candidate\test-program-manifest.json'
+        $testManifest = Get-Content -LiteralPath $testManifestPath -Raw -Encoding utf8 | ConvertFrom-Json
+        if ($testManifest.schema -ne 'qivision.pep7-test-program-manifest/v1') { throw 'The formal test program manifest schema is invalid.' }
+        $expectedProjectPaths = @($testManifest.projects | Sort-Object -Unique)
+        $actualProjectPaths = @($discoveredProjects | ForEach-Object {
+            $_.FullName.Substring($sourceRoot.Length).TrimStart('\').Replace('\','/')
+        } | Sort-Object -Unique)
+        if (($expectedProjectPaths -join "`n") -ne ($actualProjectPaths -join "`n")) {
+            throw 'Discovered test programs differ from the committed closed test-program manifest.'
+        }
+        $projects = @($expectedProjectPaths | ForEach-Object { Get-Item -LiteralPath (Join-Path $sourceRoot $_) })
+        $testProjectEvidence = @($projects | ForEach-Object {
+            [ordered]@{
+                path=$_.FullName.Substring($sourceRoot.Length).TrimStart('\').Replace('\','/')
+                size=$_.Length
+                sha256=Get-Sha256 $_.FullName
+            }
+        })
         $aggregate = 0
         $programs = 0
         foreach ($project in $projects) {
@@ -109,7 +138,7 @@ try {
             -RuntimePackCache $runtimeCache -OutputRoot $selfContainedRoot
         if ($LASTEXITCODE -ne 0) { throw 'PEP7-D self-contained build failed.' }
         & (Join-Path $sourceRoot 'tools\pep7-windows-delivery\Invoke-Pep7WindowsDelivery.ps1') `
-            -SelfContainedBuildRoot $selfContainedRoot -OutputRoot $deliveryRoot
+            -SelfContainedBuildRoot $selfContainedRoot -OutputRoot $deliveryRoot -Wix $Wix -SignTool $SignTool
         if ($LASTEXITCODE -ne 0) { throw 'PEP7-D Windows delivery lifecycle failed.' }
 
         $packageEvidence = Join-Path $evidenceRoot 'packages'
@@ -119,6 +148,7 @@ try {
         Copy-Item -LiteralPath (Join-Path $selfContainedRoot 'self-contained-build.json') -Destination $evidenceRoot
         Copy-Item -LiteralPath (Join-Path $deliveryRoot 'windows-delivery-evidence.json') -Destination $evidenceRoot
         Copy-Item -LiteralPath (Join-Path $deliveryRoot 'logs') -Destination (Join-Path $evidenceRoot 'installer-logs') -Recurse
+        Copy-Item -LiteralPath (Join-Path $deliveryRoot 'smoke\installed-formal-flow') -Destination (Join-Path $evidenceRoot 'installed-formal-flow') -Recurse
 
         $manifest = [ordered]@{
             schema='qivision.pep7-production-candidate-evidence-pack/v1'
@@ -129,6 +159,8 @@ try {
             build_configuration='Release'
             test_programs=$programs
             test_scenarios=$aggregate
+            test_program_manifest_sha256=Get-Sha256 $testManifestPath
+            test_projects=$testProjectEvidence
             runtime_pack_cache='externally supplied; every package reverified by frozen provenance before use'
             vertical_flow=@('immutable-input-profile','controlled-adapter','build-provenance','2-of-2-acceptance-envelope','explicit-publish','formal-export','target-local-trust','immutable-install','offline-reference-product')
             crash_evidence=@{
@@ -180,4 +212,18 @@ $closedManifest.files = @(
 $closedManifest | ConvertTo-Json -Depth 12 | Set-Content -LiteralPath $manifestPath -Encoding utf8NoBOM
 if (Test-Path -LiteralPath $sourceRoot) { Remove-Item -LiteralPath $sourceRoot -Recurse -Force }
 
-Write-Host "PEP7_D_PRODUCTION_CANDIDATE_PASS commit=$head evidence=$manifestPath"
+$archivePath = Join-Path $output ("pep7-d-evidence-$head.zip")
+Compress-Archive -Path (Join-Path $evidenceRoot '*') -DestinationPath $archivePath -CompressionLevel Optimal
+$archiveDigest = Get-Sha256 $archivePath
+$archiveReceipt = [ordered]@{
+    schema='qivision.pep7-evidence-archive-receipt/v1'
+    source_commit=$head
+    archive_file=(Split-Path -Leaf $archivePath)
+    archive_size=(Get-Item -LiteralPath $archivePath).Length
+    archive_sha256=$archiveDigest
+}
+$archiveReceipt | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath ($archivePath + '.sha256.json') -Encoding utf8NoBOM
+& (Join-Path $toolRoot 'Test-Pep7EvidenceArchive.ps1') -ArchivePath $archivePath -ExpectedSha256 $archiveDigest
+if ($LASTEXITCODE -ne 0) { throw 'Closed Evidence Archive verification failed.' }
+
+Write-Host "PEP7_D_PRODUCTION_CANDIDATE_PASS commit=$head evidence=$manifestPath archive=$archivePath sha256=$archiveDigest"

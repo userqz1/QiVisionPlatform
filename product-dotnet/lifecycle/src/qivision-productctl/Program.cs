@@ -14,6 +14,34 @@ internal static class ProductCtl
             var options = ParseOptions(args[1..]);
             switch (command)
             {
+                case "trust-bootstrap":
+                    {
+                        var root = Required(options, "--root");
+                        var trustRoot = Required(options, "--trust-root");
+                        RejectUnexpected(options);
+                        if (File.Exists(Path.Combine(Path.GetFullPath(root), "product-lifecycle-root.json")))
+                            throw new LifecycleException(LifecycleErrorCodes.IntegrityFailure, "Trust bootstrap is allowed only while creating a new Lifecycle root.");
+                        var installer = await ImmutableProductInstaller.CreateAsync(root, initialTrustRoot: await File.ReadAllBytesAsync(trustRoot)).ConfigureAwait(false);
+                        Write(installer.DescribeLocalTrust() ?? throw new LifecycleException(LifecycleErrorCodes.TrustFailure, "Trust bootstrap produced no local Trust Root."));
+                        return 0;
+                    }
+                case "trust-status":
+                    {
+                        var root = OptionalRoot(options) ?? FindManagedRoot();
+                        RejectUnexpected(options);
+                        var installer = await ImmutableProductInstaller.OpenAsync(root).ConfigureAwait(false);
+                        Write(installer.DescribeLocalTrust() ?? throw new LifecycleException(LifecycleErrorCodes.NotFound, "This Lifecycle root has no local Trust Root."));
+                        return 0;
+                    }
+                case "trust-apply-update":
+                    {
+                        var update = Required(options, "--update");
+                        var root = OptionalRoot(options) ?? FindManagedRoot();
+                        RejectUnexpected(options);
+                        var installer = await ImmutableProductInstaller.OpenAsync(root).ConfigureAwait(false);
+                        Write(await installer.ApplyTrustUpdateAsync(await File.ReadAllBytesAsync(update)).ConfigureAwait(false));
+                        return 0;
+                    }
                 case "install":
                     {
                         var source = Required(options, "--source");
@@ -134,7 +162,7 @@ internal static class ProductCtl
     private static int Usage(string message)
     {
         Console.Error.WriteLine(message);
-        Console.Error.WriteLine("Commands: install --source <verified-export> [--root <root>] | list [--root <root>] | verify --product <id> --distribution <id> [--root <root>] | activate --product <id> --distribution <id> [--root <root>] | rollback --product <id> --distribution <id> [--root <root>] | status --product <id> [--root <root>]");
+        Console.Error.WriteLine("Commands: trust-bootstrap --root <new-root> --trust-root <root.json> | trust-status [--root <root>] | trust-apply-update --update <update.json> [--root <root>] | install --source <verified-export> [--root <root>] | list [--root <root>] | verify --product <id> --distribution <id> [--root <root>] | activate --product <id> --distribution <id> [--root <root>] | rollback --product <id> --distribution <id> [--root <root>] | status --product <id> [--root <root>]");
         return 2;
     }
 }

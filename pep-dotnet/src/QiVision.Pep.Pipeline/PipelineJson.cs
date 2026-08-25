@@ -11,13 +11,20 @@ namespace QiVision.Pep.Pipeline;
 
 internal static class PipelineJson
 {
-    public static string ComputeStartRequestDigest(StartDerivationCommand command) =>
+    public static string ComputeStartRequestDigest(StartDerivationCommand command, BuildExecutionContractBinding? binding) =>
         Sha256Digest.Compute(CanonicalJson.Serialize(new
         {
             product_id = command.Identity.ProductId,
             product_version = command.Identity.ProductVersion,
             expected_source_revision = command.ExpectedSourceRevision.Tagged,
-            target = command.Target
+            target = command.Target,
+            build_execution_binding = binding is null ? null : new
+            {
+                build_input_digest = binding.BuildInputDigest.Tagged,
+                build_profile_digest = binding.BuildProfileDigest.Tagged,
+                expected_adapter_digest = binding.ExpectedAdapterDigest.Tagged,
+                expected_toolchain_closure_digest = binding.ExpectedToolchainClosureDigest.Tagged
+            }
         })).Tagged;
 
     public static string ComputeCancelRequestDigest(CancelDerivationCommand command) =>

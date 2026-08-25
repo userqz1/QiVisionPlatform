@@ -44,17 +44,25 @@ public sealed record DerivationPipelineOptions
 
 public sealed record BuildExecutionContractBinding
 {
-    public BuildExecutionContractBinding(Sha256Digest buildInputDigest, Sha256Digest buildProfileDigest)
+    public BuildExecutionContractBinding(
+        Sha256Digest buildInputDigest,
+        Sha256Digest buildProfileDigest,
+        Sha256Digest expectedAdapterDigest,
+        Sha256Digest expectedToolchainClosureDigest)
     {
-        if (buildInputDigest == default || buildProfileDigest == default)
+        if (buildInputDigest == default || buildProfileDigest == default || expectedAdapterDigest == default || expectedToolchainClosureDigest == default)
         {
-            throw new ArgumentException("Build Execution v2 binding requires non-default input and profile digests.");
+            throw new ArgumentException("Build Execution v2 binding requires non-default input, profile, Adapter and toolchain closure digests.");
         }
         BuildInputDigest = buildInputDigest;
         BuildProfileDigest = buildProfileDigest;
+        ExpectedAdapterDigest = expectedAdapterDigest;
+        ExpectedToolchainClosureDigest = expectedToolchainClosureDigest;
     }
     public Sha256Digest BuildInputDigest { get; }
     public Sha256Digest BuildProfileDigest { get; }
+    public Sha256Digest ExpectedAdapterDigest { get; }
+    public Sha256Digest ExpectedToolchainClosureDigest { get; }
 }
 
 public sealed record DerivationBackgroundOptions
@@ -137,4 +145,5 @@ internal sealed record DerivationFact(
     Sha256Digest DefinitionSourceRevision,
     string Target,
     string Actor,
-    DateTimeOffset StartedUtc);
+    DateTimeOffset StartedUtc,
+    BuildExecutionContractBinding? BuildExecutionContract);

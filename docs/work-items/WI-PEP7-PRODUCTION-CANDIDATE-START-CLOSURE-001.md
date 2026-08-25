@@ -2,11 +2,11 @@
 
 | 项目 | 内容 |
 |---|---|
-| 状态 | **PEP-7 IMPLEMENTED · BUILDER SELF-VERIFIED** |
+| 状态 | **PEP-7 IMPLEMENTED · EXTERNAL PRO P1 REMEDIATION COMPLETE · ACCEPTANCE IS COMMIT-SPECIFIC** |
 | 输入基线 | `main@4e89618e63893a5816d01cc2f6d8f46b1c5b9f68`；内部 Pilot 双包、package-only 验收与 `269/269` 全回归已闭合 |
 | 目的 | 把 PEP 从“Mock 内部试用就绪”推进到 Windows x64、离线可验证、可安装的生产工程候选；不开始 Camera Viewer 或其他正式子产品 |
 | 审查级别 | `F3-Security`：公共机器契约、密钥边界、构建隔离、供应链来源、安装信任和故障恢复 |
-| 审批卫生 | [DR-PEP-013](../../decisions/DR-PEP-013.md) 批准范围；[DR-PEP-014](../../decisions/DR-PEP-014.md) 授权 A～D 的 Builder/Integrator 自验证。PEP7-D 验收输入为 `c7ff017e3000dfa56948691059dc701f49dd1b55`，证据不得称为独立 Reviewer PASS |
+| 审批卫生 | [DR-PEP-013](../../decisions/DR-PEP-013.md) 批准范围；[DR-PEP-014](../../decisions/DR-PEP-014.md) 授权 A～D 的 Builder/Integrator 自验证。外部 Pro 对 `e0a3a1a…` 的 8 项 P1 由 [WI-PEP7-PRO-REVIEW-CLOSURE-001](./WI-PEP7-PRO-REVIEW-CLOSURE-001.md) 收口；证据不得称为独立 Reviewer PASS |
 
 ## 1. 为什么 PEP-7 是下一步
 
@@ -190,5 +190,6 @@ Signer 自报 trusted；目标机隐式信任新 root；降级、过期、撤销
 - [x] 用例、静态、组件、时序、状态、部署六类 UML 2.0 视图齐备
 - [x] 波次、保护面、Conformance 和停止条件成文
 - [x] DR-PEP-013 绑定精确候选并获 Human Approval
-- [x] PEP7-A～D 完成；PEP7-D 输入 `c7ff017e3000dfa56948691059dc701f49dd1b55`，25 个程序 `287/287 PASS`
+- [x] PEP7-A～D 完成；每个候选提交由 `-ExpectedCommit`、固定 25 项测试清单和封闭 Evidence Archive 独立约束
+- [x] 外部 Pro 对 `e0a3a1a…` 的 8 项 P1 已进入机器关闭路径；精确自验证数字和摘要以对应提交生成的 Evidence Archive 为准
 - [x] 未修改生产代码、未推送远程

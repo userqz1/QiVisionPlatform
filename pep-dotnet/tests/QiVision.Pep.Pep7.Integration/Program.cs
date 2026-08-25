@@ -6,6 +6,7 @@ using System.Text.Json.Nodes;
 using QiVision.Pep.Application;
 using QiVision.Pep.Contracts.Application;
 using QiVision.Pep.Contracts.Ports;
+using QiVision.Pep.Contracts.Serialization;
 using QiVision.Pep.ControlledBuild;
 using QiVision.Pep.Deployment;
 using QiVision.Pep.Domain.Canonicalization;
@@ -53,10 +54,11 @@ static async Task ProductionCandidateAsync()
     Assert(result.LocalTrust.RootGeneration == 1, "Installed target did not retain the exact local Trust Root generation.");
 
     await fixture.MakePepSourceAndSigningUnavailableAsync(result.ExportRoot);
-    var installedExe = Path.Combine(result.InstalledVersionPath, "bin", "QiVision.ReferenceProduct.exe");
-    var probe = await RunAsync(installedExe, ["--probe"]);
-    Assert(probe.ExitCode == 0 && probe.Output.Contains("\"status\":\"ready\"", StringComparison.Ordinal),
-        "The installed Reference Product did not start after PEP, source, signers and export became unavailable.");
+    var launcher = ResolveLifecycleLauncher();
+    var probe = await RunAsync(launcher, ["--root", result.LifecycleRoot, "--product", result.ProductId, "--self-test"]);
+    Assert(probe.ExitCode == 0 && probe.Output.Contains("\"status\":\"ready\"", StringComparison.Ordinal) &&
+           probe.Output.Contains("\"status\":\"started_and_verified\"", StringComparison.Ordinal),
+        $"The installed Reference Product did not complete the Lifecycle launch/readiness protocol after PEP, source, signers and export became unavailable. exit={probe.ExitCode} stdout={probe.Output} stderr={probe.Error}");
     var reopened = await ImmutableProductInstaller.OpenAsync(result.LifecycleRoot, utcNow: () => fixture.Now);
     var installed = await reopened.VerifyInstalledAsync(result.ProductId, result.DistributionId);
     Assert(installed.TreeDigest == result.InstalledTreeDigest, "Offline installed tree identity drifted.");
@@ -229,17 +231,23 @@ file sealed class Pep7Fixture : IAsyncDisposable
             string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("QIVISION_PEP7_SOURCE_ROOT"))
                 ? Path.Combine("fixtures", "product-definition.json")
                 : Path.Combine("pep-dotnet", "contracts", "product-definition", "v0.1", "vectors", "valid", "minimal.json")));
+        var definitionNode = JsonNode.Parse(source)!.AsObject();
+        var identityNode = definitionNode["identity"]!.AsObject();
+        identityNode["product_id"] = "qivision.reference-product";
+        identityNode["display_name"] = "QiVision Reference Product";
+        definitionNode["extensions"] = new JsonArray();
+        source = CanonicalJson.Canonicalize(Encoding.UTF8.GetBytes(definitionNode.ToJsonString()));
         _ = Require<DefinitionSaveResult>(await _host.Application.CreateDefinitionAsync(new CommandEnvelope<CreateDefinitionCommand>(
             "pep7-d-create", "pep7-d", Now, new(source), IdempotencyKey: "pep7-d-create"), default));
         var opened = Require<OpenedDefinition>(await _host.Application.OpenDefinitionAsync(
-            new(new DefinitionIdentity("mock.camera-viewer", "0.1.0")), default));
+            new(new DefinitionIdentity("qivision.reference-product", "0.1.0")), default));
         await _host.StartAsync();
         var accepted = Require<DerivationAccepted>(await _host.Application.StartDerivationAsync(new CommandEnvelope<StartDerivationCommand>(
             "pep7-d-derive", "pep7-d", Now,
             new(new DefinitionIdentity(opened.Summary.ProductId, opened.Summary.ProductVersion), opened.Summary.SourceRevision, "windows-x64"),
             IdempotencyKey: "pep7-d-derive"), default));
         var terminal = await WaitDerivationAsync(_host.Application, accepted.OperationId);
-        Assert(terminal.State == DerivationState.Succeeded, "Production candidate derivation failed.");
+        Assert(terminal.State == DerivationState.Succeeded, $"Production candidate derivation failed at {terminal.Stage} with state {terminal.State}.");
         var record = Require<BuildRecordView>(await _host.Application.GetBuildRecordAsync(new(accepted.BuildRecordId), default));
         var candidate = record.Candidate?.CandidateId ?? throw new InvalidOperationException("Succeeded Record has no Candidate.");
         var publish = Require<PublishAccepted>(await _host.Application.PublishCandidateAsync(new CommandEnvelope<PublishCandidateCommand>(
@@ -311,6 +319,29 @@ file sealed class Pep7Fixture : IAsyncDisposable
         Directory.CreateDirectory(evidenceRoot);
         await File.WriteAllBytesAsync(Path.Combine(evidenceRoot, "build-provenance.json"), result.ProvenanceBytes);
         await File.WriteAllBytesAsync(Path.Combine(evidenceRoot, "trust-root.json"), ValidTrustRoot);
+        var inputRoot = Path.Combine(evidenceRoot, "build-input");
+        Directory.CreateDirectory(Path.Combine(inputRoot, "blobs"));
+        await File.WriteAllBytesAsync(Path.Combine(inputRoot, "manifest.json"), Input.CanonicalManifest.ToArray());
+        foreach (var file in Input.Files)
+            await File.WriteAllBytesAsync(Path.Combine(inputRoot, "blobs", file.Digest.Hex + ".bin"), Store.ReadInputFile(Input, file));
+        await File.WriteAllBytesAsync(Path.Combine(evidenceRoot, "build-profile.json"), Profile.CanonicalDocument.ToArray());
+        var closure = await Adapter.DescribeToolchainClosureAsync();
+        await File.WriteAllBytesAsync(Path.Combine(evidenceRoot, "toolchain-closure.json"), closure.CanonicalDocument.ToArray());
+        var unavailableExport = Directory.Exists(result.ExportRoot) ? result.ExportRoot : result.ExportRoot + ".offline";
+        CopyDirectory(unavailableExport, Path.Combine(evidenceRoot, "formal-export"));
+        var installedEvidence = Path.Combine(evidenceRoot, "installed-tree");
+        CopyDirectory(result.InstalledVersionPath, installedEvidence);
+        await File.WriteAllTextAsync(Path.Combine(evidenceRoot, "launcher-stdout.txt"), probe.Output, new UTF8Encoding(false));
+        await File.WriteAllTextAsync(Path.Combine(evidenceRoot, "launcher-stderr.txt"), probe.Error, new UTF8Encoding(false));
+        await File.WriteAllBytesAsync(Path.Combine(evidenceRoot, "build-record-view.json"), JsonSerializer.SerializeToUtf8Bytes(result.Record, PepContractJson.Options));
+        await File.WriteAllBytesAsync(Path.Combine(evidenceRoot, "publication-binding.json"), CanonicalJson.Serialize(new
+        {
+            result.Export.ReleaseKey,
+            candidate_id = result.Export.CandidateId.ToString(),
+            distribution_id = result.Export.DistributionId.Value,
+            publication_id = result.Export.PublicationId.ToString(),
+            distribution_manifest_digest = result.Export.DistributionManifestDigest.Tagged
+        }));
         var summary = CanonicalJson.Serialize(new
         {
             schema = "qivision.pep7-production-candidate-evidence/v1",
@@ -386,56 +417,71 @@ file sealed record ProcessResult(int ExitCode, string Output, string Error);
 
 file static class Helpers
 {
-public static async Task<DerivationOperationSnapshot> WaitDerivationAsync(IForgeApplication app, OperationId id)
-{
-    using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(60));
-    while (true)
+    public static string ResolveLifecycleLauncher()
     {
-        var value = Require(await app.GetOperationAsync(new(id), timeout.Token));
-        if (value.State.IsTerminal()) return value;
-        await Task.Delay(20, timeout.Token);
+        var name = OperatingSystem.IsWindows() ? "qivision-product-launcher.exe" : "qivision-product-launcher";
+        var sourceRoot = Environment.GetEnvironmentVariable("QIVISION_PEP7_SOURCE_ROOT");
+        var root = string.IsNullOrWhiteSpace(sourceRoot) ? FindRepositoryRoot(AppContext.BaseDirectory) : Path.GetFullPath(sourceRoot);
+        var direct = Path.Combine(root, "product-dotnet", "lifecycle", "src", "qivision-product-launcher", "bin", "Release", "net10.0", name);
+        if (!File.Exists(direct)) throw new InvalidOperationException("The Lifecycle launcher project was not built for the installed-entry launch test: " + direct);
+        return direct;
     }
-}
-
-public static async Task<PublishOperationSnapshot> WaitPublishAsync(IForgeApplication app, PublishOperationId id)
-{
-    using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
-    while (true)
+    private static string FindRepositoryRoot(string start)
     {
-        var value = Require(await app.GetPublishOperationAsync(new(id), timeout.Token));
-        if (value.State is PublishState.Succeeded or PublishState.Failed) return value;
-        await Task.Delay(20, timeout.Token);
+        for (var current = new DirectoryInfo(start); current is not null; current = current.Parent)
+            if (File.Exists(Path.Combine(current.FullName, "QiVisionPlatform.sln"))) return current.FullName;
+        throw new InvalidOperationException("Repository root is unavailable for the Lifecycle launch test.");
     }
-}
+    public static async Task<DerivationOperationSnapshot> WaitDerivationAsync(IForgeApplication app, OperationId id)
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+        while (true)
+        {
+            var value = Require(await app.GetOperationAsync(new(id), timeout.Token));
+            if (value.State.IsTerminal()) return value;
+            await Task.Delay(20, timeout.Token);
+        }
+    }
 
-public static T Require<T>(ResponseEnvelope<T> response) => response.Value
-    ?? throw new InvalidOperationException($"Forge API returned {response.Disposition}: {response.Error?.Code}/{response.Error?.RuleId} {response.Error?.Message}");
+    public static async Task<PublishOperationSnapshot> WaitPublishAsync(IForgeApplication app, PublishOperationId id)
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        while (true)
+        {
+            var value = Require(await app.GetPublishOperationAsync(new(id), timeout.Token));
+            if (value.State is PublishState.Succeeded or PublishState.Failed) return value;
+            await Task.Delay(20, timeout.Token);
+        }
+    }
 
-public static async Task<ProcessResult> RunAsync(string executable, IReadOnlyList<string> arguments)
-{
-    var start = new ProcessStartInfo(executable) { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true, CreateNoWindow = true };
-    foreach (var argument in arguments) start.ArgumentList.Add(argument);
-    using var process = Process.Start(start) ?? throw new InvalidOperationException("Could not start " + executable);
-    var output = process.StandardOutput.ReadToEndAsync(); var error = process.StandardError.ReadToEndAsync();
-    await process.WaitForExitAsync();
-    return new ProcessResult(process.ExitCode, await output, await error);
-}
+    public static T Require<T>(ResponseEnvelope<T> response) => response.Value
+        ?? throw new InvalidOperationException($"Forge API returned {response.Disposition}: {response.Error?.Code}/{response.Error?.RuleId} {response.Error?.Message}");
 
-public static async Task ExpectControlledAsync(string code, Func<Task> action)
-{
-    try { await action(); }
-    catch (ControlledBuildException exception) when (exception.Code == code) { return; }
-    throw new InvalidOperationException("Expected controlled build error " + code);
-}
+    public static async Task<ProcessResult> RunAsync(string executable, IReadOnlyList<string> arguments)
+    {
+        var start = new ProcessStartInfo(executable) { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true, CreateNoWindow = true };
+        foreach (var argument in arguments) start.ArgumentList.Add(argument);
+        using var process = Process.Start(start) ?? throw new InvalidOperationException("Could not start " + executable);
+        var output = process.StandardOutput.ReadToEndAsync(); var error = process.StandardError.ReadToEndAsync();
+        await process.WaitForExitAsync();
+        return new ProcessResult(process.ExitCode, await output, await error);
+    }
 
-public static void CopyDirectory(string source, string destination, bool recursive = false)
-{
-    Directory.CreateDirectory(destination);
-    foreach (var file in Directory.EnumerateFiles(source)) File.Copy(file, Path.Combine(destination, Path.GetFileName(file)));
-    if (!recursive) return;
-    foreach (var directory in Directory.EnumerateDirectories(source))
-        CopyDirectory(directory, Path.Combine(destination, Path.GetFileName(directory)), true);
-}
+    public static async Task ExpectControlledAsync(string code, Func<Task> action)
+    {
+        try { await action(); }
+        catch (ControlledBuildException exception) when (exception.Code == code) { return; }
+        throw new InvalidOperationException("Expected controlled build error " + code);
+    }
 
-public static void Assert(bool value, string message) { if (!value) throw new InvalidOperationException(message); }
+    public static void CopyDirectory(string source, string destination, bool recursive = false)
+    {
+        Directory.CreateDirectory(destination);
+        foreach (var file in Directory.EnumerateFiles(source)) File.Copy(file, Path.Combine(destination, Path.GetFileName(file)));
+        if (!recursive) return;
+        foreach (var directory in Directory.EnumerateDirectories(source))
+            CopyDirectory(directory, Path.Combine(destination, Path.GetFileName(directory)), true);
+    }
+
+    public static void Assert(bool value, string message) { if (!value) throw new InvalidOperationException(message); }
 }

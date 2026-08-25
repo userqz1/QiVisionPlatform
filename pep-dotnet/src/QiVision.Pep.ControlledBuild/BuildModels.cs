@@ -27,8 +27,10 @@ public sealed record StoredBuildProfile(
     string ProfileVersion,
     string Target,
     string ProjectPath,
+    Sha256Digest ExpectedAdapterDigest,
     string ToolchainVersion,
     Sha256Digest ToolchainExecutableDigest,
+    Sha256Digest ExpectedToolchainClosureDigest,
     IReadOnlyList<string> EnvironmentAllowlist,
     IReadOnlyList<BuildProfileOutput> Outputs);
 
@@ -46,6 +48,18 @@ public sealed record BuildAdapterIdentity(
     string BuilderVersion,
     Sha256Digest AdapterDigest,
     Sha256Digest ToolchainDigest);
+
+public sealed record ToolchainClosureFile(
+    CanonicalRelativePath Path,
+    Sha256Digest Digest,
+    long SizeBytes);
+
+public sealed record ToolchainClosure(
+    Sha256Digest Digest,
+    ReadOnlyMemory<byte> CanonicalDocument,
+    string Version,
+    Sha256Digest ExecutableDigest,
+    IReadOnlyList<ToolchainClosureFile> Files);
 
 public interface IBuildToolAdapter
 {
@@ -74,6 +88,9 @@ public sealed record ControlledBuildHostConfiguration
         ArgumentException.ThrowIfNullOrWhiteSpace(workspaceRoot);
         BuildInputDigest = buildInputDigest;
         BuildProfileDigest = buildProfileDigest;
+        var profile = ContractStore.ReadProfile(buildProfileDigest);
+        ExpectedAdapterDigest = profile.ExpectedAdapterDigest;
+        ExpectedToolchainClosureDigest = profile.ExpectedToolchainClosureDigest;
         WorkspaceRoot = Path.GetFullPath(workspaceRoot);
     }
 
@@ -81,6 +98,8 @@ public sealed record ControlledBuildHostConfiguration
     public IBuildToolAdapter Adapter { get; }
     public Sha256Digest BuildInputDigest { get; }
     public Sha256Digest BuildProfileDigest { get; }
+    public Sha256Digest ExpectedAdapterDigest { get; }
+    public Sha256Digest ExpectedToolchainClosureDigest { get; }
     public string WorkspaceRoot { get; }
 }
 

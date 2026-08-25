@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../../pep-dotnet/src/QiVision.Pep.ControlledBuild/QiVision.Pep.ControlledBuild.csproj" />
+    <ProjectReference Include="../../../pep-dotnet/src/QiVision.Pep.Deployment/QiVision.Pep.Deployment.csproj" />
+  </ItemGroup>
+</Project>

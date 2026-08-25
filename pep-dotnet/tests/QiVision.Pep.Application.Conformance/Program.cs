@@ -1,4 +1,6 @@
 using System.Reflection;
+using System.Security.Cryptography;
+using System.Security.Cryptography.X509Certificates;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -8,10 +10,13 @@ using QiVision.Pep.Contracts.Application;
 using QiVision.Pep.Contracts.Errors;
 using QiVision.Pep.Contracts.Ports;
 using QiVision.Pep.Contracts.Serialization;
+using QiVision.Pep.ControlledBuild;
+using QiVision.Pep.Deployment;
 using QiVision.Pep.Domain.Canonicalization;
 using QiVision.Pep.Domain.Identity;
 using QiVision.Pep.Domain.Operations;
 using QiVision.Pep.Materializer;
+using QiVision.Pep.Package;
 using QiVision.Pep.Resolver;
 using QiVision.Pep.Validator;
 
@@ -26,6 +31,7 @@ var tests = new (string Name, Func<Task> Run)[]
     ("application_contract_vectors_are_executable", ApplicationContractVectorsAreExecutable),
     ("forge_health_is_lifecycle_aware_read_only_and_failure_closed", ForgeHealthIsLifecycleAwareReadOnlyAndFailureClosed),
     ("storage_io_error_mapping_is_stable_and_sanitized", StorageIoErrorMappingIsStableAndSanitized),
+    ("signed_production_host_profile_is_pinned_and_tamper_evident", SignedProductionHostProfileIsPinnedAndTamperEvidentAsync),
     ("host_public_surface_exposes_no_stores_or_modules", HostPublicSurfaceExposesNoStoresOrModules)
 };
 
@@ -223,6 +229,128 @@ static async Task ValidationFindingsCarryClosedErrorSeverity()
         "First-phase Validator findings must all carry severity=error.");
     Assert(validation.Findings.All(finding => Enum.IsDefined(finding.Severity)),
         "Findings carried an undefined severity value.");
+}
+
+static async Task SignedProductionHostProfileIsPinnedAndTamperEvidentAsync()
+{
+    if (!OperatingSystem.IsWindows()) return;
+    var root = Path.Combine(Path.GetTempPath(), "qivision-host-profile-" + Guid.NewGuid().ToString("N"));
+    Directory.CreateDirectory(root);
+    try
+    {
+        using var ecdsa = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        var request = new CertificateRequest("CN=QiVision PEP Host Profile Conformance", ecdsa, HashAlgorithmName.SHA256);
+        using var certificate = request.CreateSelfSigned(DateTimeOffset.UtcNow.AddMinutes(-1), DateTimeOffset.UtcNow.AddHours(1));
+        var thumbprint = WindowsCertificateStoreSigner.NormalizeThumbprint(certificate.Thumbprint);
+
+        var contractRoot = Path.Combine(root, "contracts");
+        var source = Path.Combine(root, "source");
+        Directory.CreateDirectory(source);
+        await File.WriteAllTextAsync(Path.Combine(source, "Program.cs"), "internal static class Program { public static void Main() { } }");
+        var contractStore = new FileBuildContractStore(contractRoot);
+        var input = await contractStore.CaptureInputAsync(
+            "qivision.host-profile-probe",
+            "v1",
+            source,
+            new Dictionary<string, string>(StringComparer.Ordinal) { ["Program.cs"] = "text/x-csharp" });
+        var profile = await contractStore.PutProfileAsync(CanonicalJson.Serialize(new
+        {
+            schema = "qivision.build-profile/v1",
+            profile_id = "qivision.host-profile-probe",
+            profile_version = "1.0.0",
+            target = "windows-x64",
+            adapter = new { adapter_id = "qivision.controlled-dotnet-publish", adapter_version = "1.0.0", assembly_digest = "sha256:" + new string('1', 64) },
+            toolchain = new { family = "dotnet-sdk", version = "10.0.100", executable_digest = "sha256:" + new string('2', 64), closure_digest = "sha256:" + new string('3', 64) },
+            project_path = "Probe.csproj",
+            network_policy = "disabled",
+            environment_allowlist = FixedDotnetBuildToolAdapter.RequiredEnvironment,
+            outputs = new[] { new { path = "bin/probe.dll", media_type = "application/vnd.microsoft.portable-executable" } }
+        }));
+        var dotnet = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "dotnet", "dotnet.exe");
+        var workspace = Path.Combine(root, "workspace");
+        var payload = new
+        {
+            build_contract_root = contractRoot,
+            build_input_digest = input.Digest.Tagged,
+            build_profile_digest = profile.Digest.Tagged,
+            workspace_root = workspace,
+            dotnet_path = dotnet,
+            trust_domain = "qivision.acceptance.conformance",
+            root_generation = 1,
+            role = "release-signer",
+            signers = new[] { new { key_id = "acceptance-signer", certificate_thumbprint = thumbprint } }
+        };
+        var payloadBytes = CanonicalJson.Serialize(payload);
+        var signature = ecdsa.SignData(payloadBytes, HashAlgorithmName.SHA256);
+        var profilePath = Path.Combine(root, "host-profile.json");
+        await File.WriteAllBytesAsync(profilePath, CanonicalJson.Serialize(new
+        {
+            schema = "qivision.production-candidate-host-profile/v1",
+            payload,
+            profile_signature = new
+            {
+                certificate_thumbprint = thumbprint,
+                algorithm = "ecdsa-p256-sha256",
+                signature_base64 = Convert.ToBase64String(signature)
+            }
+        }));
+        var baseOptions = new ForgeHostOptions(
+            Path.Combine(root, "pep"), "host-profile-conformance", 1, 8,
+            TimeSpan.FromMilliseconds(20), 8, TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(5),
+            TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(2));
+        X509Certificate2 Resolve(string requested) =>
+            string.Equals(requested, thumbprint, StringComparison.Ordinal)
+                ? X509CertificateLoader.LoadCertificate(certificate.Export(X509ContentType.Cert))
+                : throw new CryptographicException("Unexpected certificate identity.");
+        var applied = ProductionCandidateHostProfile.ApplyForConformance(
+            baseOptions, profilePath, thumbprint, Resolve, (_, _) => new MockSha256Signer());
+        Assert(applied.ControlledBuild?.BuildInputDigest == input.Digest &&
+               applied.ControlledBuild.BuildProfileDigest == profile.Digest &&
+               applied.DistributionSignatureEnvelopeProvider is not null,
+            "Signed Host profile did not bind both the controlled build and Distribution signer envelope.");
+
+        await ExpectAsync<CryptographicException>(() => Task.Run(() =>
+            ProductionCandidateHostProfile.ApplyForConformance(
+                baseOptions, profilePath, new string('0', 40), Resolve, (_, _) => new MockSha256Signer())));
+        var tamperedPayload = new
+        {
+            payload.build_contract_root,
+            payload.build_input_digest,
+            payload.build_profile_digest,
+            workspace_root = workspace + "-tampered",
+            payload.dotnet_path,
+            payload.trust_domain,
+            payload.root_generation,
+            payload.role,
+            payload.signers
+        };
+        var tamperedPath = Path.Combine(root, "host-profile-tampered.json");
+        await File.WriteAllBytesAsync(tamperedPath, CanonicalJson.Serialize(new
+        {
+            schema = "qivision.production-candidate-host-profile/v1",
+            payload = tamperedPayload,
+            profile_signature = new
+            {
+                certificate_thumbprint = thumbprint,
+                algorithm = "ecdsa-p256-sha256",
+                signature_base64 = Convert.ToBase64String(signature)
+            }
+        }));
+        await ExpectAsync<CryptographicException>(() => Task.Run(() =>
+            ProductionCandidateHostProfile.ApplyForConformance(
+                baseOptions, tamperedPath, thumbprint, Resolve, (_, _) => new MockSha256Signer())));
+    }
+    finally
+    {
+        try { Directory.Delete(root, true); } catch (IOException) { }
+    }
+}
+
+static async Task ExpectAsync<TException>(Func<Task> action) where TException : Exception
+{
+    try { await action(); }
+    catch (TException) { return; }
+    throw new InvalidOperationException("Expected " + typeof(TException).Name + ".");
 }
 
 static async Task ProvenanceLookupRejectsUnknownMalformedAndTampered()

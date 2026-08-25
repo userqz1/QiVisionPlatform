@@ -26,14 +26,15 @@ public sealed class FixedDotnetBuildToolAdapter : IBuildToolAdapter
     public async ValueTask<ReadOnlyMemory<byte>> CreateReferenceProfileAsync(CancellationToken cancellationToken = default)
     {
         var identity = await ObserveToolchainAsync(cancellationToken).ConfigureAwait(false);
+        var adapterDigest = await ReadAdapterDigestAsync(cancellationToken).ConfigureAwait(false);
         return CanonicalJson.Serialize(new
         {
             schema = "qivision.build-profile/v1",
             profile_id = "qivision.reference-dotnet-fdd",
             profile_version = "1.0.0",
             target = "windows-x64",
-            adapter = new { adapter_id = "qivision.controlled-dotnet-publish", adapter_version = "1.0.0" },
-            toolchain = new { family = "dotnet-sdk", version = identity.Version, executable_digest = identity.ExecutableDigest.Tagged },
+            adapter = new { adapter_id = "qivision.controlled-dotnet-publish", adapter_version = "1.0.0", assembly_digest = adapterDigest.Tagged },
+            toolchain = new { family = "dotnet-sdk", version = identity.Version, executable_digest = identity.ExecutableDigest.Tagged, closure_digest = identity.Digest.Tagged },
             project_path = "QiVision.ReferenceProduct.csproj",
             network_policy = "disabled",
             environment_allowlist = RequiredEnvironment,
@@ -54,14 +55,19 @@ public sealed class FixedDotnetBuildToolAdapter : IBuildToolAdapter
             throw new ControlledBuildException(ControlledBuildErrorCodes.UnsupportedProfile, "The fixed dotnet adapter only accepts the approved Reference Product profile.");
         }
         var toolchain = await ObserveToolchainAsync(cancellationToken).ConfigureAwait(false);
-        if (!string.Equals(profile.ToolchainVersion, toolchain.Version, StringComparison.Ordinal) || profile.ToolchainExecutableDigest != toolchain.ExecutableDigest)
+        var adapterDigest = await ReadAdapterDigestAsync(cancellationToken).ConfigureAwait(false);
+        if (profile.ExpectedAdapterDigest != adapterDigest ||
+            !string.Equals(profile.ToolchainVersion, toolchain.Version, StringComparison.Ordinal) ||
+            profile.ToolchainExecutableDigest != toolchain.ExecutableDigest ||
+            profile.ExpectedToolchainClosureDigest != toolchain.Digest)
         {
-            throw new ControlledBuildException(ControlledBuildErrorCodes.IntegrityFailure, "Observed dotnet toolchain identity differs from the approved Build Profile.");
+            throw new ControlledBuildException(ControlledBuildErrorCodes.IntegrityFailure, "Observed Adapter or dotnet toolchain closure differs from the approved Build Profile.");
         }
-        var adapterBytes = await File.ReadAllBytesAsync(typeof(FixedDotnetBuildToolAdapter).Assembly.Location, cancellationToken).ConfigureAwait(false);
-        var toolchainBytes = CanonicalJson.Serialize(new { family = "dotnet-sdk", version = toolchain.Version, executable_digest = toolchain.ExecutableDigest.Tagged });
-        return new BuildAdapterIdentity("qivision.reference-builder", "1.0.0", Sha256Digest.Compute(adapterBytes), Sha256Digest.Compute(toolchainBytes));
+        return new BuildAdapterIdentity("qivision.reference-builder", "1.0.0", adapterDigest, toolchain.Digest);
     }
+
+    public ValueTask<ToolchainClosure> DescribeToolchainClosureAsync(CancellationToken cancellationToken = default) =>
+        ObserveToolchainAsync(cancellationToken);
 
     public ProcessStartInfo CreateStartInfo(StoredBuildProfile profile, string workspacePath, string publishPath)
     {
@@ -115,16 +121,60 @@ public sealed class FixedDotnetBuildToolAdapter : IBuildToolAdapter
         return info;
     }
 
-    private async ValueTask<(string Version, Sha256Digest ExecutableDigest)> ObserveToolchainAsync(CancellationToken cancellationToken)
+    private async ValueTask<ToolchainClosure> ObserveToolchainAsync(CancellationToken cancellationToken)
     {
         var info = new ProcessStartInfo(_dotnetPath, "--version") { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true, CreateNoWindow = true };
         using var process = Process.Start(info) ?? throw new ControlledBuildException(ControlledBuildErrorCodes.BuildFailed, "Could not query fixed dotnet toolchain.");
         var output = await process.StandardOutput.ReadToEndAsync(cancellationToken).ConfigureAwait(false);
         await process.WaitForExitAsync(cancellationToken).ConfigureAwait(false);
         if (process.ExitCode != 0) throw new ControlledBuildException(ControlledBuildErrorCodes.BuildFailed, "Fixed dotnet toolchain version query failed.");
-        var bytes = await File.ReadAllBytesAsync(_dotnetPath, cancellationToken).ConfigureAwait(false);
-        return (output.Trim(), Sha256Digest.Compute(bytes));
+        var version = output.Trim();
+        var dotnetRoot = Path.GetDirectoryName(_dotnetPath)!;
+        var roots = new[]
+        {
+            Path.Combine(dotnetRoot, "sdk", version),
+            Path.Combine(dotnetRoot, "host", "fxr"),
+            Path.Combine(dotnetRoot, "shared", "Microsoft.NETCore.App"),
+            Path.Combine(dotnetRoot, "packs", "Microsoft.NETCore.App.Ref"),
+            Path.Combine(dotnetRoot, "packs", "Microsoft.NETCore.App.Host.win-x64")
+        };
+        if (!Directory.Exists(roots[0]))
+            throw new ControlledBuildException(ControlledBuildErrorCodes.MissingContract, "The selected SDK directory is missing from the dotnet toolchain.");
+
+        var paths = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { _dotnetPath };
+        foreach (var root in roots.Where(Directory.Exists))
+        {
+            ControlledBuildPathSafety.RejectAttributes(File.GetAttributes(root));
+            foreach (var file in Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories))
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                ControlledBuildPathSafety.RejectAttributes(File.GetAttributes(file));
+                _ = paths.Add(Path.GetFullPath(file));
+            }
+        }
+
+        var files = new List<ToolchainClosureFile>(paths.Count);
+        foreach (var path in paths.Order(StringComparer.OrdinalIgnoreCase))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var bytes = await File.ReadAllBytesAsync(path, cancellationToken).ConfigureAwait(false);
+            var relative = Path.GetRelativePath(dotnetRoot, path).Replace('\\', '/');
+            files.Add(new ToolchainClosureFile(new CanonicalRelativePath(relative), Sha256Digest.Compute(bytes), bytes.LongLength));
+        }
+        files.Sort((left, right) => string.CompareOrdinal(left.Path.Value, right.Path.Value));
+        var executable = files.Single(item => string.Equals(item.Path.Value, Path.GetFileName(_dotnetPath), StringComparison.OrdinalIgnoreCase)).Digest;
+        var canonical = CanonicalJson.Serialize(new
+        {
+            schema = "qivision.dotnet-toolchain-closure/v1",
+            version,
+            executable_path = Path.GetFileName(_dotnetPath),
+            files = files.Select(file => new { path = file.Path.Value, digest = file.Digest.Tagged, size_bytes = file.SizeBytes }).ToArray()
+        });
+        return new ToolchainClosure(Sha256Digest.Compute(canonical), canonical, version, executable, files);
     }
+
+    private static async ValueTask<Sha256Digest> ReadAdapterDigestAsync(CancellationToken cancellationToken) =>
+        Sha256Digest.Compute(await File.ReadAllBytesAsync(typeof(FixedDotnetBuildToolAdapter).Assembly.Location, cancellationToken).ConfigureAwait(false));
 
     private static readonly IReadOnlyList<BuildProfileOutput> ReferenceOutputs =
     [

@@ -18,6 +18,7 @@ var scenarios = new (string Name, Func<Task> Run)[]
     ("cancellation_kills_the_controlled_process_tree", CancellationAsync),
     ("recovered_handle_can_terminate_an_orphan", RecoveryAsync)
     ,("forge_host_uses_v2_binding_and_real_adapter", HostIntegrationAsync)
+    ,("accepted_build_binding_rejects_host_profile_drift", AcceptedBuildBindingRejectsHostProfileDriftAsync)
 };
 var passed = 0;
 foreach (var scenario in scenarios)
@@ -108,8 +109,8 @@ static async Task ProfileBoundaryAsync()
         profile_id = "qivision.reference-dotnet-fdd",
         profile_version = "1.0.0",
         target = "windows-x64",
-        adapter = new { adapter_id = "qivision.controlled-dotnet-publish", adapter_version = "1.0.0" },
-        toolchain = new { family = "dotnet-sdk", version = fixture.Profile.ToolchainVersion, executable_digest = "sha256:" + new string('0', 64) },
+        adapter = new { adapter_id = "qivision.controlled-dotnet-publish", adapter_version = "1.0.0", assembly_digest = fixture.Profile.ExpectedAdapterDigest.Tagged },
+        toolchain = new { family = "dotnet-sdk", version = fixture.Profile.ToolchainVersion, executable_digest = "sha256:" + new string('0', 64), closure_digest = fixture.Profile.ExpectedToolchainClosureDigest.Tagged },
         project_path = "QiVision.ReferenceProduct.csproj",
         network_policy = "disabled",
         environment_allowlist = FixedDotnetBuildToolAdapter.RequiredEnvironment,
@@ -118,11 +119,44 @@ static async Task ProfileBoundaryAsync()
     var wrongProfile = await fixture.Store.PutProfileAsync(wrong);
     await ExpectCodeAsync(ControlledBuildErrorCodes.IntegrityFailure, () => fixture.BuildAsync(OperationId.New(), fixture.Input, wrongProfile));
 
+    var adapterDrift = await fixture.Store.PutProfileAsync(ProfileBytes(
+        fixture,
+        adapterDigest: "sha256:" + new string('1', 64),
+        closureDigest: fixture.Profile.ExpectedToolchainClosureDigest.Tagged));
+    var adapterOperation = OperationId.New();
+    await ExpectCodeAsync(ControlledBuildErrorCodes.IntegrityFailure, () => fixture.BuildAsync(adapterOperation, fixture.Input, adapterDrift));
+    Assert((await fixture.Staging.ListAsync(adapterOperation, default)).Count == 0,
+        "Adapter drift created staging evidence, so rejection did not precede process start.");
+
+    var closureDrift = await fixture.Store.PutProfileAsync(ProfileBytes(
+        fixture,
+        adapterDigest: fixture.Profile.ExpectedAdapterDigest.Tagged,
+        closureDigest: "sha256:" + new string('2', 64)));
+    var closureOperation = OperationId.New();
+    await ExpectCodeAsync(ControlledBuildErrorCodes.IntegrityFailure, () => fixture.BuildAsync(closureOperation, fixture.Input, closureDrift));
+    Assert((await fixture.Staging.ListAsync(closureOperation, default)).Count == 0,
+        "Toolchain closure drift created staging evidence, so rejection did not precede process start.");
+
     var validRequest = fixture.Request(OperationId.New(), fixture.Input, fixture.Profile);
     using var requestDoc = JsonDocument.Parse(validRequest);
     var command = validRequest.TrimEnd('}') + ",\"command\":\"cmd /c arbitrary\"}";
     await ExpectCodeAsync(ControlledBuildErrorCodes.InvalidRequest, () => fixture.Executor.StartAsync(command, default).AsTask());
 }
+
+static ReadOnlyMemory<byte> ProfileBytes(Fixture fixture, string adapterDigest, string closureDigest) =>
+    CanonicalJson.Serialize(new
+    {
+        schema = "qivision.build-profile/v1",
+        profile_id = "qivision.reference-dotnet-fdd",
+        profile_version = "1.0.0",
+        target = "windows-x64",
+        adapter = new { adapter_id = "qivision.controlled-dotnet-publish", adapter_version = "1.0.0", assembly_digest = adapterDigest },
+        toolchain = new { family = "dotnet-sdk", version = fixture.Profile.ToolchainVersion, executable_digest = fixture.Profile.ToolchainExecutableDigest.Tagged, closure_digest = closureDigest },
+        project_path = "QiVision.ReferenceProduct.csproj",
+        network_policy = "disabled",
+        environment_allowlist = FixedDotnetBuildToolAdapter.RequiredEnvironment,
+        outputs = fixture.Profile.Outputs.Select(output => new { path = output.Path.Value, media_type = output.MediaType }).ToArray()
+    });
 
 static async Task CancellationAsync()
 {
@@ -191,6 +225,98 @@ static async Task HostIntegrationAsync()
     Assert(record.Value?.Outputs.Any(item => item.Path == "bin/QiVision.ReferenceProduct.exe") == true,
         "Host did not carry the real Reference Product output into the public Build Record.");
 }
+
+static async Task AcceptedBuildBindingRejectsHostProfileDriftAsync()
+{
+    await using var fixture = await Fixture.CreateAsync();
+    var pepRoot = Path.Combine(fixture.Root, "binding-drift-host");
+    var firstOptions = HostOptions(
+        pepRoot,
+        "binding-host-a",
+        fixture,
+        fixture.Profile,
+        Path.Combine(fixture.Root, "binding-workspaces-a"));
+    OperationId operationId;
+    BuildRecordId buildRecordId;
+    await using (var first = new ForgeHost(firstOptions))
+    {
+        _ = await first.InstallBundledSampleCatalogAsync();
+        var create = await first.Application.CreateDefinitionAsync(new CommandEnvelope<CreateDefinitionCommand>(
+            "binding-create", "binding-drift-conformance", DateTimeOffset.UtcNow,
+            new CreateDefinitionCommand(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "fixtures", "product-definition.json"))),
+            IdempotencyKey: "binding-create"), default);
+        Assert(create.Disposition == ResponseDisposition.Completed, "Binding fixture Definition seed failed.");
+        var opened = await first.Application.OpenDefinitionAsync(new(new DefinitionIdentity("mock.camera-viewer", "0.1.0")), default);
+        var accepted = await first.Application.StartDerivationAsync(new CommandEnvelope<StartDerivationCommand>(
+            "binding-start", "binding-drift-conformance", DateTimeOffset.UtcNow,
+            new StartDerivationCommand(
+                new DefinitionIdentity("mock.camera-viewer", "0.1.0"),
+                opened.Value!.Summary.SourceRevision,
+                "windows-x64"),
+            IdempotencyKey: "binding-start"), default);
+        Assert(accepted.Value is not null, "First Host did not durably accept the binding fixture.");
+        operationId = accepted.Value!.OperationId;
+        buildRecordId = accepted.Value.BuildRecordId;
+        // Deliberately never Start the first Host: accepted work must remain durable and queued.
+    }
+
+    var driftedProfile = await fixture.Store.PutProfileAsync(CanonicalJson.Serialize(new
+    {
+        schema = "qivision.build-profile/v1",
+        profile_id = "qivision.reference-dotnet-fdd-drifted",
+        profile_version = "1.0.0",
+        target = "windows-x64",
+        adapter = new { adapter_id = "qivision.controlled-dotnet-publish", adapter_version = "1.0.0", assembly_digest = fixture.Profile.ExpectedAdapterDigest.Tagged },
+        toolchain = new { family = "dotnet-sdk", version = fixture.Profile.ToolchainVersion, executable_digest = fixture.Profile.ToolchainExecutableDigest.Tagged, closure_digest = fixture.Profile.ExpectedToolchainClosureDigest.Tagged },
+        project_path = "QiVision.ReferenceProduct.csproj",
+        network_policy = "disabled",
+        environment_allowlist = FixedDotnetBuildToolAdapter.RequiredEnvironment,
+        outputs = fixture.Profile.Outputs.Select(output => new { path = output.Path.Value, media_type = output.MediaType }).ToArray()
+    }));
+    var failures = new List<string>();
+    await using var second = new ForgeHost(HostOptions(
+        pepRoot,
+        "binding-host-b",
+        fixture,
+        driftedProfile,
+        Path.Combine(fixture.Root, "binding-workspaces-b")) with
+    {
+        DerivationFailureObserver = (operation, exception) => failures.Add(operation + ":" + exception.Message),
+        RecoveryFailureObserver = exception => failures.Add("recovery:" + exception.Message)
+    });
+    await second.StartAsync();
+    using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+    DerivationOperationSnapshot? terminal = null;
+    while (!timeout.IsCancellationRequested)
+    {
+        var response = await second.Application.GetOperationAsync(new(operationId), timeout.Token);
+        if (response.Value?.State.IsTerminal() == true) { terminal = response.Value; break; }
+        await Task.Delay(25, timeout.Token);
+    }
+    Assert(terminal?.State == DerivationState.Failed,
+        "A Host with a different Build Profile did not fail the accepted operation closed: " + string.Join(" | ", failures));
+    var record = await second.Application.GetBuildRecordAsync(new(buildRecordId), default);
+    Assert(record.Value?.Failure?.Code == "pipeline_failed" &&
+           record.Value.Failure.Message.Contains("Build Input/Profile/Adapter/toolchain binding", StringComparison.Ordinal) &&
+           record.Value.Outputs.All(output => !output.Path.StartsWith("bin/", StringComparison.Ordinal)),
+        "Build profile drift reached execution or did not preserve the store-conflict failure: code=" +
+        record.Value?.Failure?.Code + " outputs=" + string.Join(',', record.Value?.Outputs.Select(output => output.Path) ?? []) +
+        " message=" + record.Value?.Failure?.Message + " observer=" + string.Join(" | ", failures));
+}
+
+static ForgeHostOptions HostOptions(
+    string pepRoot,
+    string owner,
+    Fixture fixture,
+    StoredBuildProfile profile,
+    string workspace) =>
+    new ForgeHostOptions(
+        pepRoot, owner, 1, 8, TimeSpan.FromMilliseconds(10), 16,
+        TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(5))
+    {
+        ControlledBuild = new ControlledBuildHostConfiguration(
+            fixture.Store, fixture.Adapter, fixture.Input.Digest, profile.Digest, workspace)
+    };
 
 static async Task ExpectCodeAsync(string code, Func<Task> action)
 {

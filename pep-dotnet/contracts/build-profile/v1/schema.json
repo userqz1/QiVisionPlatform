@@ -11,19 +11,21 @@
     "target": { "const": "windows-x64" },
     "adapter": {
       "type": "object", "additionalProperties": false,
-      "required": ["adapter_id", "adapter_version"],
+      "required": ["adapter_id", "adapter_version", "assembly_digest"],
       "properties": {
         "adapter_id": { "const": "qivision.controlled-dotnet-publish" },
-        "adapter_version": { "const": "1.0.0" }
+        "adapter_version": { "const": "1.0.0" },
+        "assembly_digest": { "$ref": "#/$defs/digest" }
       }
     },
     "toolchain": {
       "type": "object", "additionalProperties": false,
-      "required": ["family", "version", "executable_digest"],
+      "required": ["family", "version", "executable_digest", "closure_digest"],
       "properties": {
         "family": { "const": "dotnet-sdk" },
         "version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$" },
-        "executable_digest": { "$ref": "#/$defs/digest" }
+        "executable_digest": { "$ref": "#/$defs/digest" },
+        "closure_digest": { "$ref": "#/$defs/digest" }
       }
     },
     "project_path": { "$ref": "#/$defs/path" },
