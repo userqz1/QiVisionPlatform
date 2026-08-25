@@ -56,3 +56,16 @@ tools/pep7-production-candidate/Invoke-Pep7ProductionCandidate.ps1 `
 
 本卡只允许 PEP-7 已批准的 Host Profile、受控构建、Reference Product、Windows delivery、Lifecycle、
 Evidence 与直接状态文档。不得修改 Camera Viewer、正式业务契约、License、C-PLUGIN、Platform Core、Runtime 或 Studio。
+
+## 6. 精确提交正式验收加固
+
+正式验收必须从 `git archive` 的无 Git 元数据源码副本执行。该路径额外暴露并关闭两项仅在隔离归档中可复现的问题：
+
+- Windows delivery 不得在归档内调用 `git rev-parse`；源码提交身份只接受正式脚本注入的
+  `QIVISION_PEP7_SOURCE_COMMIT`，缺失时失败关闭；
+- Operation 终态可在 durable outbox 完全重放到 Event Store 之前短暂可见。PEP4 纵向验收必须按
+  `NextEventSequence - 1` 经公共 API 等待事件流收敛，再比较 CLI 与 Workbench 的事件和制品身份；
+  不得把短暂滞后误判为身份漂移，也不得放宽 durable outbox 产品语义。
+
+第二项修复经相同 PEP4 Integration 套件连续 10 次复跑通过。最终正式结果仍只以冻结提交生成的外部 Evidence Pack
+及其 SHA-256 receipt 为准，本节不预填尚未生成的提交或制品摘要。
