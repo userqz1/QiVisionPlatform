@@ -1,0 +1,4 @@
+{
+  "projection":"pep.product-composition-resolution/v1","definition_semantic_digest":"sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff","composition_digest":"sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd","ui_composition_digest":"sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+  "components":[{"instance_id":"shell","component_id":"component.reference.shell","version":"1.0.0","manifest_digest":"sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","parameter_schema_digest":"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","parameters":[]}]
+}

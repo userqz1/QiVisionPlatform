@@ -1,0 +1,35 @@
+{
+  "schema": "pep.product-parameter-schema/v1",
+  "schema_id": "schema.reference.shell-parameters",
+  "version": "1.0.0",
+  "owner_component_id": "component.reference.shell",
+  "parameters": [
+    {
+      "parameter_id": "accent-mode",
+      "value_type": "enum",
+      "required": true,
+      "default_value": {"kind":"enum","enum_value":"theme.system"},
+      "constraints": {"allowed_values":["theme.dark","theme.light","theme.system"]},
+      "exposure": "operator-write",
+      "update_policy": "hot-reloadable"
+    },
+    {
+      "parameter_id": "operator-enabled",
+      "value_type": "boolean",
+      "required": true,
+      "default_value": {"kind":"boolean","boolean_value":true},
+      "constraints": {},
+      "exposure": "operator-read",
+      "update_policy": "restart-required"
+    },
+    {
+      "parameter_id": "secret-slot",
+      "value_type": "secret-reference",
+      "required": true,
+      "default_value": {"kind":"secret-reference","secret_slot":"secret.reference.product"},
+      "constraints": {},
+      "exposure": "engineering-only",
+      "update_policy": "design-time-only"
+    }
+  ]
+}

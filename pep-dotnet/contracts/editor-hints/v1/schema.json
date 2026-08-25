@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://qivision.local/schemas/pep/editor-hints/v1",
+  "title": "QiVision PEP Editor Hints v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "target_parameter_schema", "groups"],
+  "properties": {
+    "schema": { "const": "pep.editor-hints/v1" },
+    "target_parameter_schema": { "$ref": "#/$defs/exactAsset" },
+    "groups": { "type": "array", "items": { "$ref": "#/$defs/group" } }
+  },
+  "$defs": {
+    "dottedId": { "type": "string", "pattern": "^[a-z][a-z0-9]*(?:[.-][a-z0-9]+)*$" },
+    "localizationKey": { "type": "string", "pattern": "^[a-z][a-z0-9]*(?:[._-][a-z0-9]+)+$" },
+    "semver": { "type": "string", "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(?:-[0-9A-Za-z.-]+)?(?:\\+[0-9A-Za-z.-]+)?$" },
+    "digest": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" },
+    "exactAsset": {
+      "type": "object", "additionalProperties": false, "required": ["asset_id", "version", "content_digest"],
+      "properties": { "asset_id": { "$ref": "#/$defs/dottedId" }, "version": { "$ref": "#/$defs/semver" }, "content_digest": { "$ref": "#/$defs/digest" } }
+    },
+    "parameterHint": {
+      "type": "object", "additionalProperties": false, "required": ["parameter_id", "editor_kind", "help_key", "order"],
+      "properties": {
+        "parameter_id": { "$ref": "#/$defs/dottedId" },
+        "editor_kind": { "enum": ["checkbox", "combo-box", "numeric", "resource-selector", "secret-slot-selector", "text"] },
+        "help_key": { "$ref": "#/$defs/localizationKey" },
+        "order": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "group": {
+      "type": "object", "additionalProperties": false, "required": ["group_id", "title_key", "order", "parameters"],
+      "properties": {
+        "group_id": { "$ref": "#/$defs/dottedId" },
+        "title_key": { "$ref": "#/$defs/localizationKey" },
+        "order": { "type": "integer", "minimum": 0 },
+        "parameters": { "type": "array", "items": { "$ref": "#/$defs/parameterHint" } }
+      }
+    }
+  }
+}

@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://qivision.local/schemas/pep/product-ui-composition/v1",
+  "title": "QiVision PEP Product UI Composition v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "ui_composition_id", "version", "shell_template", "pages"],
+  "properties": {
+    "schema": { "const": "pep.product-ui-composition/v1" },
+    "ui_composition_id": { "$ref": "#/$defs/dottedId" },
+    "version": { "$ref": "#/$defs/semver" },
+    "shell_template": { "$ref": "#/$defs/exactAsset" },
+    "pages": { "type": "array", "items": { "$ref": "#/$defs/page" } }
+  },
+  "$defs": {
+    "dottedId": { "type": "string", "pattern": "^[a-z][a-z0-9]*(?:[.-][a-z0-9]+)*$" },
+    "localizationKey": { "type": "string", "pattern": "^[a-z][a-z0-9]*(?:[._-][a-z0-9]+)+$" },
+    "semver": { "type": "string", "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(?:-[0-9A-Za-z.-]+)?(?:\\+[0-9A-Za-z.-]+)?$" },
+    "digest": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" },
+    "exactAsset": {
+      "type": "object", "additionalProperties": false, "required": ["asset_id", "version", "content_digest"],
+      "properties": { "asset_id": { "$ref": "#/$defs/dottedId" }, "version": { "$ref": "#/$defs/semver" }, "content_digest": { "$ref": "#/$defs/digest" } }
+    },
+    "binding": {
+      "type": "object", "additionalProperties": false, "required": ["binding_kind", "source_id", "field_id"],
+      "properties": {
+        "binding_kind": { "enum": ["product-parameter", "public-command", "public-result", "public-status"] },
+        "source_id": { "$ref": "#/$defs/dottedId" },
+        "field_id": { "$ref": "#/$defs/dottedId" }
+      }
+    },
+    "widget": {
+      "type": "object", "additionalProperties": false, "required": ["widget_id", "widget_type", "binding", "access"],
+      "properties": {
+        "widget_id": { "$ref": "#/$defs/dottedId" },
+        "widget_type": { "enum": ["alarm-list", "command-button", "image-view", "parameter-selector", "recipe-selector", "result-text", "status-indicator"] },
+        "binding": { "$ref": "#/$defs/binding" },
+        "access": { "enum": ["invoke", "read", "read-write"] }
+      }
+    },
+    "region": {
+      "type": "object", "additionalProperties": false, "required": ["region_id", "widgets"],
+      "properties": { "region_id": { "$ref": "#/$defs/dottedId" }, "widgets": { "type": "array", "items": { "$ref": "#/$defs/widget" } } }
+    },
+    "page": {
+      "type": "object", "additionalProperties": false, "required": ["page_id", "title_key", "regions"],
+      "properties": { "page_id": { "$ref": "#/$defs/dottedId" }, "title_key": { "$ref": "#/$defs/localizationKey" }, "regions": { "type": "array", "items": { "$ref": "#/$defs/region" } } }
+    }
+  }
+}

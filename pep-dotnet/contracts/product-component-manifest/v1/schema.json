@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://qivision.local/schemas/pep/product-component-manifest/v1",
+  "title": "QiVision PEP Product Component Manifest v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "component_id", "version", "component_kind", "owner", "targets", "payloads", "dependencies", "conflicts", "parameter_schema", "conformance_profiles", "required_signer_roles"],
+  "properties": {
+    "schema": { "const": "pep.product-component-manifest/v1" },
+    "component_id": { "$ref": "#/$defs/dottedId" },
+    "version": { "$ref": "#/$defs/semver" },
+    "component_kind": { "enum": ["branding", "device-manager", "documentation", "localization", "operator-ui-template", "product-extension", "product-shell", "recipe-manager", "runtime-capability-set", "studio-feature", "viewer"] },
+    "owner": { "$ref": "#/$defs/dottedId" },
+    "targets": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "type": "string", "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$" } },
+    "payloads": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/payload" } },
+    "dependencies": { "type": "array", "items": { "$ref": "#/$defs/requirement" } },
+    "conflicts": { "type": "array", "items": { "$ref": "#/$defs/requirement" } },
+    "parameter_schema": { "$ref": "#/$defs/exactAsset" },
+    "conformance_profiles": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/exactAsset" } },
+    "required_signer_roles": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "$ref": "#/$defs/dottedId" } }
+  },
+  "$defs": {
+    "dottedId": { "type": "string", "pattern": "^[a-z][a-z0-9]*(?:[.-][a-z0-9]+)*$" },
+    "semver": { "type": "string", "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(?:-[0-9A-Za-z.-]+)?(?:\\+[0-9A-Za-z.-]+)?$" },
+    "digest": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" },
+    "relativePath": { "type": "string", "pattern": "^(?!/)(?![A-Za-z]:)(?!.*(?:^|/)\\.\\.(?:/|$))(?!.*\\\\)[^/]+(?:/[^/]+)*$" },
+    "exactAsset": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["asset_id", "version", "content_digest"],
+      "properties": {
+        "asset_id": { "$ref": "#/$defs/dottedId" },
+        "version": { "$ref": "#/$defs/semver" },
+        "content_digest": { "$ref": "#/$defs/digest" }
+      }
+    },
+    "payload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["artifact_id", "version", "relative_path", "content_digest"],
+      "properties": {
+        "artifact_id": { "$ref": "#/$defs/dottedId" },
+        "version": { "$ref": "#/$defs/semver" },
+        "relative_path": { "$ref": "#/$defs/relativePath" },
+        "content_digest": { "$ref": "#/$defs/digest" }
+      }
+    },
+    "requirement": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["component_id", "version_range"],
+      "properties": {
+        "component_id": { "$ref": "#/$defs/dottedId" },
+        "version_range": { "type": "string", "minLength": 1 }
+      }
+    }
+  }
+}

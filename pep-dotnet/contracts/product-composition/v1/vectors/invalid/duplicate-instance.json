@@ -1,0 +1,7 @@
+{
+  "schema":"pep.product-composition/v1","composition_id":"composition.reference.product","version":"1.0.0",
+  "instances":[
+    {"instance_id":"shell","component_id":"component.reference.shell","version":"1.0.0","manifest_digest":"sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","parameter_schema_digest":"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","parameter_values":[]},
+    {"instance_id":"shell","component_id":"component.reference.shell","version":"1.0.0","manifest_digest":"sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","parameter_schema_digest":"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","parameter_values":[]}
+  ],"relations":[]
+}

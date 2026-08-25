@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://qivision.local/schemas/pep/product-definition/v0.2",
+  "title": "QiVision PEP Product Definition v0.2",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "identity", "platform_release", "capabilities", "extensions", "template", "brand", "licensing", "product_composition", "product_ui_composition"],
+  "properties": {
+    "schema": { "const": "pep.product-definition/v0.2" },
+    "identity": {
+      "type": "object", "additionalProperties": false,
+      "required": ["product_id", "product_version", "display_name", "family", "owner_team"],
+      "properties": {
+        "product_id": { "$ref": "#/$defs/dottedId" }, "product_version": { "$ref": "#/$defs/semver" },
+        "display_name": { "type": "string", "minLength": 1 }, "family": { "$ref": "#/$defs/dottedId" }, "owner_team": { "$ref": "#/$defs/dottedId" }
+      }
+    },
+    "platform_release": {
+      "type": "object", "additionalProperties": false, "required": ["compat_range"],
+      "properties": { "compat_range": { "type": "string", "minLength": 1 } }
+    },
+    "capabilities": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "$ref": "#/$defs/dottedId" } },
+    "extensions": { "type": "array", "items": { "$ref": "#/$defs/extension" } },
+    "template": { "$ref": "#/$defs/dottedId" },
+    "brand": { "$ref": "#/$defs/dottedId" },
+    "licensing": {
+      "type": "object", "additionalProperties": false, "required": ["feature_map"],
+      "properties": { "feature_map": { "type": "array", "items": { "$ref": "#/$defs/featureBinding" } } }
+    },
+    "product_composition": { "$ref": "#/$defs/exactAsset" },
+    "product_ui_composition": { "$ref": "#/$defs/exactAsset" }
+  },
+  "$defs": {
+    "dottedId": { "type": "string", "pattern": "^[a-z][a-z0-9]*(?:[.-][a-z0-9]+)*$" },
+    "semver": { "type": "string", "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(?:-[0-9A-Za-z.-]+)?(?:\\+[0-9A-Za-z.-]+)?$" },
+    "digest": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" },
+    "extension": {
+      "type": "object", "additionalProperties": false, "required": ["extension_id", "version_range"],
+      "properties": { "extension_id": { "$ref": "#/$defs/dottedId" }, "version_range": { "type": "string", "minLength": 1 } }
+    },
+    "featureBinding": {
+      "type": "object", "additionalProperties": false, "required": ["owner_id", "feature_id"],
+      "properties": { "owner_id": { "$ref": "#/$defs/dottedId" }, "feature_id": { "$ref": "#/$defs/dottedId" } }
+    },
+    "exactAsset": {
+      "type": "object", "additionalProperties": false, "required": ["asset_id", "version", "content_digest"],
+      "properties": { "asset_id": { "$ref": "#/$defs/dottedId" }, "version": { "$ref": "#/$defs/semver" }, "content_digest": { "$ref": "#/$defs/digest" } }
+    }
+  }
+}

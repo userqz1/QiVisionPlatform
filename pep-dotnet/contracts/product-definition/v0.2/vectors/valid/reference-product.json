@@ -1,0 +1,18 @@
+{
+  "schema": "pep.product-definition/v0.2",
+  "identity": {
+    "product_id": "mock.camera-viewer",
+    "product_version": "0.2.0",
+    "display_name": "Reference Component Product",
+    "family": "mock",
+    "owner_team": "mock-product-team"
+  },
+  "platform_release": {"compat_range":">=1.0.0 <2.0.0"},
+  "capabilities": ["cap.device.acquisition.core", "cap.studio.shell", "cap.viewer.2d.basic"],
+  "extensions": [{"extension_id":"ext.mock.devices-panel","version_range":">=0.1.0 <0.2.0"}],
+  "template": "tpl.mock.viewer-workspace",
+  "brand": "brand.mock.default",
+  "licensing": {"feature_map":[{"owner_id":"cap.device.acquisition.core","feature_id":"feature.mock.camera-basic"}]},
+  "product_composition": {"asset_id":"composition.reference.product","version":"1.0.0","content_digest":"sha256:1e0ce21c9207988aab3e4b2d4c005eea55d986dcd36a69f457c77b38ac078941"},
+  "product_ui_composition": {"asset_id":"ui.reference.product","version":"1.0.0","content_digest":"sha256:bd2ebc023e189ad9670fb7550b2b95ed17b36cf033325167f0856638763c2a54"}
+}
