@@ -1,0 +1,30 @@
+{
+  "schema": "qivision.pep7-test-program-manifest/v1",
+  "projects": [
+    "pep-dotnet/tests/QiVision.Pep.Application.Conformance/QiVision.Pep.Application.Conformance.csproj",
+    "pep-dotnet/tests/QiVision.Pep.Catalog.Conformance/QiVision.Pep.Catalog.Conformance.csproj",
+    "pep-dotnet/tests/QiVision.Pep.Cli.Conformance/QiVision.Pep.Cli.Conformance.csproj",
+    "pep-dotnet/tests/QiVision.Pep.Conformance/QiVision.Pep.Conformance.csproj",
+    "pep-dotnet/tests/QiVision.Pep.ConformanceEngine.Conformance/QiVision.Pep.ConformanceEngine.Conformance.csproj",
+    "pep-dotnet/tests/QiVision.Pep.ControlledBuild.Conformance/QiVision.Pep.ControlledBuild.Conformance.csproj",
+    "pep-dotnet/tests/QiVision.Pep.Materializer.Conformance/QiVision.Pep.Materializer.Conformance.csproj",
+    "pep-dotnet/tests/QiVision.Pep.MockBuildExecutor.Conformance/QiVision.Pep.MockBuildExecutor.Conformance.csproj",
+    "pep-dotnet/tests/QiVision.Pep.Package.Conformance/QiVision.Pep.Package.Conformance.csproj",
+    "pep-dotnet/tests/QiVision.Pep.Pep1.Integration/QiVision.Pep.Pep1.Integration.csproj",
+    "pep-dotnet/tests/QiVision.Pep.Pep2.Integration/QiVision.Pep.Pep2.Integration.csproj",
+    "pep-dotnet/tests/QiVision.Pep.Pep3.Integration/QiVision.Pep.Pep3.Integration.csproj",
+    "pep-dotnet/tests/QiVision.Pep.Pep4.Integration/QiVision.Pep.Pep4.Integration.csproj",
+    "pep-dotnet/tests/QiVision.Pep.Pep5.Integration/QiVision.Pep.Pep5.Integration.csproj",
+    "pep-dotnet/tests/QiVision.Pep.Pep6.Integration/QiVision.Pep.Pep6.Integration.csproj",
+    "pep-dotnet/tests/QiVision.Pep.Pep7.Integration/QiVision.Pep.Pep7.Integration.csproj",
+    "pep-dotnet/tests/QiVision.Pep.Pipeline.Conformance/QiVision.Pep.Pipeline.Conformance.csproj",
+    "pep-dotnet/tests/QiVision.Pep.ProductRun.Conformance/QiVision.Pep.ProductRun.Conformance.csproj",
+    "pep-dotnet/tests/QiVision.Pep.Provenance.Conformance/QiVision.Pep.Provenance.Conformance.csproj",
+    "pep-dotnet/tests/QiVision.Pep.Publish.Conformance/QiVision.Pep.Publish.Conformance.csproj",
+    "pep-dotnet/tests/QiVision.Pep.Resolver.Conformance/QiVision.Pep.Resolver.Conformance.csproj",
+    "pep-dotnet/tests/QiVision.Pep.Storage.Conformance/QiVision.Pep.Storage.Conformance.csproj",
+    "pep-dotnet/tests/QiVision.Pep.Validator.Conformance/QiVision.Pep.Validator.Conformance.csproj",
+    "pep-dotnet/tests/QiVision.Pep.Workbench.Conformance/QiVision.Pep.Workbench.Conformance.csproj",
+    "pep-dotnet/tests/QiVision.ProductLifecycle.Conformance/QiVision.ProductLifecycle.Conformance.csproj"
+  ]
+}

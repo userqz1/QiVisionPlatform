@@ -1,0 +1,31 @@
+{
+  "schema": "pep.product-component-manifest/v1",
+  "component_id": "component.reference.shell",
+  "version": "1.0.0",
+  "component_kind": "product-shell",
+  "owner": "team.pep",
+  "targets": ["windows-x64"],
+  "payloads": [
+    {
+      "artifact_id": "artifact.reference.shell",
+      "version": "1.0.0",
+      "relative_path": "components/reference/shell.json",
+      "content_digest": "sha256:1111111111111111111111111111111111111111111111111111111111111111"
+    }
+  ],
+  "dependencies": [],
+  "conflicts": [],
+  "parameter_schema": {
+    "asset_id": "schema.reference.shell-parameters",
+    "version": "1.0.0",
+    "content_digest": "sha256:83f271e79ec8437746c92cf2910b0381281203eddd5b37bd2dff5b714d32d781"
+  },
+  "conformance_profiles": [
+    {
+      "asset_id": "conformance.product-shell",
+      "version": "1.0.0",
+      "content_digest": "sha256:2222222222222222222222222222222222222222222222222222222222222222"
+    }
+  ],
+  "required_signer_roles": ["role.product-component-publisher"]
+}

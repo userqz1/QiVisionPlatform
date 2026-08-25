@@ -147,6 +147,12 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "QiVision.Pep.ControlledBuil
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "QiVision.Pep.Pep7.Integration", "pep-dotnet\tests\QiVision.Pep.Pep7.Integration\QiVision.Pep.Pep7.Integration.csproj", "{F108E882-375F-4875-A368-29474F7FA927}"
 EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tools", "tools", "{07C2787E-EAC7-C090-1BA3-A61EC2A24D84}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "pep7-production-candidate", "pep7-production-candidate", "{FBD93960-17C0-1B86-AC4F-CA00228F2166}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "QiVision.Pep7.AcceptanceProfileTool", "tools\pep7-production-candidate\QiVision.Pep7.AcceptanceProfileTool\QiVision.Pep7.AcceptanceProfileTool.csproj", "{04EECEA3-BA40-4232-85A3-C24C7FA0753F}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -829,6 +835,18 @@ Global
 		{F108E882-375F-4875-A368-29474F7FA927}.Release|x64.Build.0 = Release|Any CPU
 		{F108E882-375F-4875-A368-29474F7FA927}.Release|x86.ActiveCfg = Release|Any CPU
 		{F108E882-375F-4875-A368-29474F7FA927}.Release|x86.Build.0 = Release|Any CPU
+		{04EECEA3-BA40-4232-85A3-C24C7FA0753F}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{04EECEA3-BA40-4232-85A3-C24C7FA0753F}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{04EECEA3-BA40-4232-85A3-C24C7FA0753F}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{04EECEA3-BA40-4232-85A3-C24C7FA0753F}.Debug|x64.Build.0 = Debug|Any CPU
+		{04EECEA3-BA40-4232-85A3-C24C7FA0753F}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{04EECEA3-BA40-4232-85A3-C24C7FA0753F}.Debug|x86.Build.0 = Debug|Any CPU
+		{04EECEA3-BA40-4232-85A3-C24C7FA0753F}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{04EECEA3-BA40-4232-85A3-C24C7FA0753F}.Release|Any CPU.Build.0 = Release|Any CPU
+		{04EECEA3-BA40-4232-85A3-C24C7FA0753F}.Release|x64.ActiveCfg = Release|Any CPU
+		{04EECEA3-BA40-4232-85A3-C24C7FA0753F}.Release|x64.Build.0 = Release|Any CPU
+		{04EECEA3-BA40-4232-85A3-C24C7FA0753F}.Release|x86.ActiveCfg = Release|Any CPU
+		{04EECEA3-BA40-4232-85A3-C24C7FA0753F}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -903,5 +921,7 @@ Global
 		{1800811C-09C1-4716-A8B7-730654061CB3} = {0715B1BB-E58C-4218-3464-FF4D6384F794}
 		{7C21CB69-24AD-4A34-9ACC-4FAA401D2802} = {60FEBDB5-1E9B-1C4F-E191-91DEE424358E}
 		{F108E882-375F-4875-A368-29474F7FA927} = {60FEBDB5-1E9B-1C4F-E191-91DEE424358E}
+		{FBD93960-17C0-1B86-AC4F-CA00228F2166} = {07C2787E-EAC7-C090-1BA3-A61EC2A24D84}
+		{04EECEA3-BA40-4232-85A3-C24C7FA0753F} = {FBD93960-17C0-1B86-AC4F-CA00228F2166}
 	EndGlobalSection
 EndGlobal

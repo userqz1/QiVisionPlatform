@@ -90,7 +90,7 @@ public sealed class DerivationCoordinator
     {
         ValidateStart(envelope);
         var command = envelope.Command;
-        var requestDigest = PipelineJson.ComputeStartRequestDigest(command);
+        var requestDigest = PipelineJson.ComputeStartRequestDigest(command, _options.BuildExecutionContract);
         var proposedOperation = _ids.NewOperationId();
         var begin = await _idempotency.BeginAsync(
             new IdempotencyEntry(
@@ -198,7 +198,14 @@ public sealed class DerivationCoordinator
                         definition_source_revision = definition.Summary.SourceRevision.Tagged,
                         target = command.Target,
                         actor,
-                        started_utc = _clock.UtcNow.UtcDateTime.ToString("O")
+                        started_utc = _clock.UtcNow.UtcDateTime.ToString("O"),
+                        build_execution_binding = _options.BuildExecutionContract is null ? null : new
+                        {
+                            build_input_digest = _options.BuildExecutionContract.BuildInputDigest.Tagged,
+                            build_profile_digest = _options.BuildExecutionContract.BuildProfileDigest.Tagged,
+                            expected_adapter_digest = _options.BuildExecutionContract.ExpectedAdapterDigest.Tagged,
+                            expected_toolchain_closure_digest = _options.BuildExecutionContract.ExpectedToolchainClosureDigest.Tagged
+                        }
                     }),
                     cancellationToken).ConfigureAwait(false);
             }
@@ -214,7 +221,8 @@ public sealed class DerivationCoordinator
         if (!string.Equals(persisted.ProductId, command.Identity.ProductId, StringComparison.Ordinal) ||
             !string.Equals(persisted.ProductVersion, command.Identity.ProductVersion, StringComparison.Ordinal) ||
             persisted.DefinitionSourceRevision != command.ExpectedSourceRevision ||
-            !string.Equals(persisted.Target, command.Target, StringComparison.Ordinal))
+            !string.Equals(persisted.Target, command.Target, StringComparison.Ordinal) ||
+            persisted.BuildExecutionContract != _options.BuildExecutionContract)
         {
             throw new PipelineException(PipelineErrorCodes.StoreConflict, "Persisted derivation fact disagrees with its idempotency request.");
         }
@@ -371,6 +379,16 @@ public sealed class DerivationCoordinator
         CandidateSnapshot? candidate = null;
         try
         {
+            // The accepted Build Input/Profile/Adapter/toolchain binding is an authorization
+            // boundary, not merely a Build-stage consistency check.  Validate it before the
+            // first stage transition, Definition read, Plan write, materialization, event, or
+            // child-process action so recovery under a drifted Host fails with no pre-build
+            // side effects.
+            var derivation = await ReadDerivationFactAsync(
+                context.Current.Value.BuildRecordId,
+                cancellationToken).ConfigureAwait(false);
+            var acceptedBuildBinding = RequireAcceptedBuildBinding(derivation);
+
             context.Current = await TransitionAsync(
                 context.Current,
                 DerivationState.Running,
@@ -381,7 +399,6 @@ public sealed class DerivationCoordinator
                 cancellationToken).ConfigureAwait(false);
             if (await ObserveCancellationAsync(context, execution, cancellationToken).ConfigureAwait(false) is { } canceled) return canceled;
 
-            var derivation = await ReadDerivationFactAsync(context.Current.Value.BuildRecordId, cancellationToken).ConfigureAwait(false);
             var definition = await _definitions.OpenAsync(derivation.ProductId, derivation.ProductVersion, cancellationToken).ConfigureAwait(false)
                 ?? throw new PipelineException(PipelineErrorCodes.DefinitionChanged, "Product Definition disappeared before validation.");
             if (definition.Summary.SourceRevision != derivation.DefinitionSourceRevision ||
@@ -470,7 +487,7 @@ public sealed class DerivationCoordinator
                 context.Current.Value.BuildRecordId,
                 planRef,
                 derivation.Target,
-                _options.BuildExecutionContract);
+                acceptedBuildBinding);
             execution = await _executor.StartAsync(buildRequest, cancellationToken).ConfigureAwait(false);
             await _provenance.AppendFactAsync(
                 context.Current.Value.BuildRecordId,
@@ -1268,6 +1285,15 @@ public sealed class DerivationCoordinator
             ?? throw new PipelineException(PipelineErrorCodes.StoreConflict, "Build Record does not exist.");
         var node = PipelineJson.FindFact(snapshot, "/derivation")?.AsObject()
             ?? throw new PipelineException(PipelineErrorCodes.StoreConflict, "Build Record lacks the derivation identity fact.");
+        BuildExecutionContractBinding? binding = null;
+        if (node.TryGetPropertyValue("build_execution_binding", out var bindingNode) && bindingNode is JsonObject bindingObject)
+        {
+            binding = new BuildExecutionContractBinding(
+                new Sha256Digest(RequiredString(bindingObject, "build_input_digest")),
+                new Sha256Digest(RequiredString(bindingObject, "build_profile_digest")),
+                new Sha256Digest(RequiredString(bindingObject, "expected_adapter_digest")),
+                new Sha256Digest(RequiredString(bindingObject, "expected_toolchain_closure_digest")));
+        }
         return new DerivationFact(
             RequiredString(node, "product_id"),
             RequiredString(node, "product_version"),
@@ -1275,7 +1301,15 @@ public sealed class DerivationCoordinator
             new Sha256Digest(RequiredString(node, "definition_source_revision")),
             RequiredString(node, "target"),
             RequiredString(node, "actor"),
-            DateTimeOffset.Parse(RequiredString(node, "started_utc"), null, System.Globalization.DateTimeStyles.RoundtripKind));
+            DateTimeOffset.Parse(RequiredString(node, "started_utc"), null, System.Globalization.DateTimeStyles.RoundtripKind),
+            binding);
+    }
+
+    private BuildExecutionContractBinding? RequireAcceptedBuildBinding(DerivationFact derivation)
+    {
+        if (derivation.BuildExecutionContract != _options.BuildExecutionContract)
+            throw new PipelineException(PipelineErrorCodes.StoreConflict, "The current Host cannot reproduce the Build Input/Profile/Adapter/toolchain binding accepted by this derivation.");
+        return derivation.BuildExecutionContract;
     }
 
     private async ValueTask<bool> HasPlanAsync(BuildRecordId recordId, CancellationToken cancellationToken)

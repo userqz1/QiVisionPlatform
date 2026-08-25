@@ -1,0 +1,4 @@
+{
+  "schema":"pep.editor-hints/v1","target_parameter_schema":{"asset_id":"schema.reference.shell-parameters","version":"1.0.0","content_digest":"sha256:83f271e79ec8437746c92cf2910b0381281203eddd5b37bd2dff5b714d32d781"},
+  "groups":[{"group_id":"general","title_key":"editor.general.title","order":0,"parameters":[{"parameter_id":"accent-mode","editor_kind":"script","help_key":"editor.accent.help","order":0}]}]
+}

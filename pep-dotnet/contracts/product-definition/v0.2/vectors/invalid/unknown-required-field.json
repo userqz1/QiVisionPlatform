@@ -1,0 +1,7 @@
+{
+  "schema":"pep.product-definition/v0.2","identity":{"product_id":"mock.camera-viewer","product_version":"0.2.0","display_name":"Reference","family":"mock","owner_team":"mock-product-team"},
+  "platform_release":{"compat_range":">=1.0.0 <2.0.0"},"capabilities":["cap.studio.shell"],"extensions":[],"template":"tpl.mock.viewer-workspace","brand":"brand.mock.default","licensing":{"feature_map":[]},
+  "product_composition":{"asset_id":"composition.reference.product","version":"1.0.0","content_digest":"sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"},
+  "product_ui_composition":{"asset_id":"ui.reference.product","version":"1.0.0","content_digest":"sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"},
+  "migration_behavior":"ignore_unknown"
+}

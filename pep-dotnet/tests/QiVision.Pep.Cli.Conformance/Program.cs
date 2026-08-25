@@ -1,5 +1,6 @@
 using System.Reflection;
 using System.Text.Json;
+using QiVision.Pep.Application;
 using QiVision.Pep.Cli;
 using QiVision.Pep.Contracts.Application;
 using QiVision.Pep.Contracts.Errors;
@@ -168,9 +169,25 @@ static Task ExitCodesUseOnlyDispositionCategoryAndTerminalState()
 static async Task GlobalInvocationIsExplicitAndHelpIsHostFree()
 {
     AssertThrows<CliUsageException>(() => CliInvocation.Parse(["catalog", "snapshot"]));
-    var parsed = CliInvocation.Parse(["--root", "r", "--json", "catalog", "snapshot"]);
+    AssertThrows<System.Security.SecurityException>(() =>
+        CliInvocation.Parse(["--root", "r", "catalog", "snapshot"]).CreateHostOptions());
+    var parsed = CliInvocation.Parse(["--root", "r", "--internal-pilot", "--json", "catalog", "snapshot"]);
     Assert(parsed.Json && parsed.RootPath == "r" && parsed.CommandArguments.SequenceEqual(["catalog", "snapshot"]),
         "Global parsing changed command arguments.");
+    Assert(parsed.CreateHostOptions().ControlledBuild is null, "Explicit internal-pilot mode did not preserve the development fixture Host.");
+
+    var policyRoot = Path.Combine(Path.GetTempPath(), "qivision-cli-policy-" + Guid.NewGuid().ToString("N"));
+    var executableDirectory = Path.Combine(policyRoot, "cli");
+    Directory.CreateDirectory(executableDirectory);
+    try
+    {
+        await File.WriteAllTextAsync(Path.Combine(policyRoot, ProductionHostLaunchPolicy.FileName),
+            "{\"schema\":\"qivision.production-host-launch-policy/v1\",\"require_signed_host_profile\":true,\"allow_internal_pilot\":false}");
+        var options = parsed.CreateHostOptions();
+        AssertThrows<System.Security.SecurityException>(() => ProductionHostLaunchPolicy.Apply(
+            options, null, null, internalPilot: true, executableDirectory));
+    }
+    finally { Directory.Delete(policyRoot, recursive: true); }
     using var output = new StringWriter();
     using var error = new StringWriter();
     var exit = await ForgeCliProgram.RunAsync(["--help"], output, error);
@@ -189,14 +206,14 @@ static async Task RealHostReopensTheSamePersistedDefinition()
         using var createOutput = new StringWriter();
         using var createError = new StringWriter();
         var createExit = await ForgeCliProgram.RunAsync([
-            "--root", root, "--json", "definition", "create", fixture,
+            "--root", root, "--internal-pilot", "--json", "definition", "create", fixture,
             "--actor", "conformance", "--idempotency", "create-1"], createOutput, createError);
         Assert(createExit == CliExitCodes.Success, "Real Host create failed: " + createError);
 
         using var listOutput = new StringWriter();
         using var listError = new StringWriter();
         var listExit = await ForgeCliProgram.RunAsync(
-            ["--root", root, "--json", "definition", "list"], listOutput, listError);
+            ["--root", root, "--internal-pilot", "--json", "definition", "list"], listOutput, listError);
         Assert(listExit == CliExitCodes.Success, "Real Host list failed: " + listError);
         using var listed = JsonDocument.Parse(listOutput.ToString());
         Assert(listed.RootElement.GetProperty("value").GetProperty("items")[0]
@@ -206,7 +223,7 @@ static async Task RealHostReopensTheSamePersistedDefinition()
         using var openOutput = new StringWriter();
         using var openError = new StringWriter();
         var openExit = await ForgeCliProgram.RunAsync([
-            "--root", root, "--json", "definition", "open", "mock.camera-viewer", "0.1.0"], openOutput, openError);
+            "--root", root, "--internal-pilot", "--json", "definition", "open", "mock.camera-viewer", "0.1.0"], openOutput, openError);
         Assert(openExit == CliExitCodes.Success, "Real Host open failed: " + openError);
         using var opened = JsonDocument.Parse(openOutput.ToString());
         Assert(opened.RootElement.GetProperty("value").GetProperty("summary")

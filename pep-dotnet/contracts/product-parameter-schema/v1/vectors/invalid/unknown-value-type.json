@@ -1,0 +1,4 @@
+{
+  "schema":"pep.product-parameter-schema/v1","schema_id":"schema.reference.shell-parameters","version":"1.0.0","owner_component_id":"component.reference.shell",
+  "parameters":[{"parameter_id":"script","value_type":"script","required":true,"default_value":{"kind":"string","string_value":"run()"},"constraints":{},"exposure":"engineering-only","update_policy":"design-time-only"}]
+}

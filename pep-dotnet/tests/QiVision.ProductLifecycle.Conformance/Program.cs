@@ -33,7 +33,8 @@ var tests = new (string Name, Func<Task> Run)[]
     ("activation_crash_windows_choose_exactly_old_or_new_pointer", ActivationCrashWindowsChooseExactlyOldOrNewPointer),
     ("active_pointer_operation_and_version_tamper_fail_closed", ActivePointerOperationAndVersionTamperFailClosed),
     ("productctl_switches_versions_with_pep_offline", ProductCtlSwitchesVersionsWithPepOffline),
-    ("external_lifecycle_kit_uses_explicit_root_for_all_operations", ExternalLifecycleKitUsesExplicitRootForAllOperations)
+    ("external_lifecycle_kit_uses_explicit_root_for_all_operations", ExternalLifecycleKitUsesExplicitRootForAllOperations),
+    ("productctl_bootstraps_reports_and_updates_local_trust", ProductCtlBootstrapsReportsAndUpdatesLocalTrust)
 };
 
 var failures = new List<string>();
@@ -391,6 +392,52 @@ static async Task ExternalLifecycleKitUsesExplicitRootForAllOperations() => awai
     Equal(0, (await RunProcessAsync(launcher,
         ["--self-test", "--product", v1.ProductId, "--distribution", v1.DistributionId, "--root", managedRoot])).ExitCode,
         "external kit rollback verification");
+});
+
+static async Task ProductCtlBootstrapsReportsAndUpdatesLocalTrust() => await InTemp(async root =>
+{
+    var now = DateTimeOffset.UtcNow;
+    using var oldRootA = new AcceptanceSigner("acceptance.root.productctl.old.a");
+    using var oldRootB = new AcceptanceSigner("acceptance.root.productctl.old.b");
+    using var oldTargetA = new AcceptanceSigner("acceptance.targets.productctl.old.a");
+    using var oldTargetB = new AcceptanceSigner("acceptance.targets.productctl.old.b");
+    using var newRootA = new AcceptanceSigner("acceptance.root.productctl.new.a");
+    using var newRootB = new AcceptanceSigner("acceptance.root.productctl.new.b");
+    using var newTargetA = new AcceptanceSigner("acceptance.targets.productctl.new.a");
+    using var newTargetB = new AcceptanceSigner("acceptance.targets.productctl.new.b");
+    var root1 = CreateTrustRoot(1, null, now.AddHours(-1), now.AddDays(30),
+        [(oldRootA, "active"), (oldRootB, "active"), (oldTargetA, "active"), (oldTargetB, "active")],
+        [("root", 2, new[] { oldRootA.KeyId, oldRootB.KeyId }), ("targets", 2, new[] { oldTargetA.KeyId, oldTargetB.KeyId })]);
+    var root2 = CreateTrustRoot(2, TaggedDigest(root1), now.AddHours(-1), now.AddDays(60),
+        [(newRootA, "active"), (newRootB, "active"), (newTargetA, "active"), (newTargetB, "active")],
+        [("root", 2, new[] { newRootA.KeyId, newRootB.KeyId }), ("targets", 2, new[] { newTargetA.KeyId, newTargetB.KeyId })]);
+    var update = await CreateTrustUpdateAsync(root1, root2, "rotation", [oldRootA, oldRootB], [newRootA, newRootB]);
+    var rootFile = Path.Combine(root, "trust-root.json");
+    var updateFile = Path.Combine(root, "trust-update.json");
+    await File.WriteAllBytesAsync(rootFile, root1);
+    await File.WriteAllBytesAsync(updateFile, update);
+    var managedRoot = Path.Combine(root, "lifecycle-root");
+    var ctl = Path.Combine(AppContext.BaseDirectory, "qivision-productctl.exe");
+
+    var bootstrap = await RunProcessAsync(ctl, ["trust-bootstrap", "--root", managedRoot, "--trust-root", rootFile]);
+    Equal(0, bootstrap.ExitCode, "productctl trust bootstrap exit code");
+    True(bootstrap.Output.Contains("\"RootGeneration\": 1", StringComparison.Ordinal),
+        "productctl trust bootstrap did not report generation 1");
+    var status1 = await RunProcessAsync(ctl, ["trust-status", "--root", managedRoot]);
+    Equal(0, status1.ExitCode, "productctl trust status generation 1 exit code");
+    True(status1.Output.Contains("\"RootGeneration\": 1", StringComparison.Ordinal),
+        "productctl trust status did not report generation 1");
+    var applied = await RunProcessAsync(ctl, ["trust-apply-update", "--root", managedRoot, "--update", updateFile]);
+    Equal(0, applied.ExitCode, "productctl trust update exit code");
+    True(applied.Output.Contains("\"Accepted\": true", StringComparison.Ordinal) &&
+         applied.Output.Contains("\"RootGeneration\": 2", StringComparison.Ordinal),
+        "productctl trust update did not report an accepted generation 2");
+    var status2 = await RunProcessAsync(ctl, ["trust-status", "--root", managedRoot]);
+    Equal(0, status2.ExitCode, "productctl trust status generation 2 exit code");
+    True(status2.Output.Contains("\"RootGeneration\": 2", StringComparison.Ordinal),
+        "productctl trust status did not persist generation 2");
+    False((await RunProcessAsync(ctl, ["trust-bootstrap", "--root", managedRoot, "--trust-root", rootFile])).ExitCode == 0,
+        "productctl allowed trust bootstrap over an existing Lifecycle root");
 });
 
 static async Task FormalAcceptanceThresholdEnablesOfflineLifecycle() => await InTemp(async root =>

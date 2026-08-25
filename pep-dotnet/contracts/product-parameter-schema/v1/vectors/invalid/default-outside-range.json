@@ -1,0 +1,4 @@
+{
+  "schema":"pep.product-parameter-schema/v1","schema_id":"schema.reference.invalid-range","version":"1.0.0","owner_component_id":"component.reference.shell",
+  "parameters":[{"parameter_id":"exposure","value_type":"integer","required":true,"default_value":{"kind":"integer","integer_value":1},"constraints":{"minimum":10,"maximum":20},"exposure":"operator-write","update_policy":"hot-reloadable"}]
+}

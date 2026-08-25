@@ -13,6 +13,7 @@
     <ProjectReference Include="../../src/QiVision.Pep.Deployment/QiVision.Pep.Deployment.csproj" />
     <ProjectReference Include="../../src/QiVision.Pep.Storage/QiVision.Pep.Storage.csproj" />
     <ProjectReference Include="../../../product-dotnet/lifecycle/src/QiVision.ProductLifecycle.Core/QiVision.ProductLifecycle.Core.csproj" />
+    <ProjectReference Include="../../../product-dotnet/lifecycle/src/qivision-product-launcher/qivision-product-launcher.csproj" ReferenceOutputAssembly="false" />
   </ItemGroup>
   <ItemGroup>
     <None Include="../../reference-products/QiVision.ReferenceProduct/Program.cs" Link="reference-product/Program.cs" CopyToOutputDirectory="PreserveNewest" />

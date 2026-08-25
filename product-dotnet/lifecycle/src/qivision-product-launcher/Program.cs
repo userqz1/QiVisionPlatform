@@ -53,51 +53,105 @@ try
     if (!executable.StartsWith(versionPrefix, StringComparison.OrdinalIgnoreCase) || !File.Exists(executable))
         throw new LifecycleException(LifecycleErrorCodes.IntegrityFailure, "The active executable path is invalid.");
 
+    var manifestPath = Path.Combine(active.Version.VersionDirectory, "distribution-manifest.json");
+    if (!File.Exists(manifestPath))
+        throw new LifecycleException(LifecycleErrorCodes.IntegrityFailure, "The active product has no Distribution Manifest for launch binding.");
+
     var start = new ProcessStartInfo(executable)
     {
         WorkingDirectory = active.Version.VersionDirectory,
         UseShellExecute = false,
-        CreateNoWindow = selfTest,
-        RedirectStandardOutput = selfTest,
-        RedirectStandardError = selfTest
+        CreateNoWindow = true,
+        RedirectStandardOutput = true,
+        RedirectStandardError = true
     };
-    if (selfTest)
+    start.ArgumentList.Add("--manifest");
+    start.ArgumentList.Add(manifestPath);
+    if (selfTest) start.ArgumentList.Add("--self-test");
+    Process process;
+    try
     {
-        start.ArgumentList.Add("--self-test");
-        start.ArgumentList.Add("--manifest");
-        start.ArgumentList.Add("distribution-manifest.json");
+        process = Process.Start(start)
+            ?? throw new LifecycleException(LifecycleErrorCodes.IoFailure, "The active product process could not be started.");
     }
-    using var process = Process.Start(start)
-        ?? throw new LifecycleException(LifecycleErrorCodes.IoFailure, "The active product process could not be started.");
-    if (!selfTest)
+    catch (System.ComponentModel.Win32Exception exception) when (exception.NativeErrorCode == 2)
     {
-        Console.WriteLine(JsonSerializer.Serialize(new
+        // Framework-dependent Reference Products retain a managed DLL beside their apphost. The
+        // fallback remains explicit and is evidence-visible; clean targets without a compatible
+        // runtime stay NOT_VERIFIED until the product profile becomes self-contained.
+        var managed = Path.ChangeExtension(executable, ".dll");
+        if (!File.Exists(managed)) throw;
+        var fallback = new ProcessStartInfo("dotnet")
         {
-            status = "started",
-            active.ProductId,
-            active.DistributionId,
-            active.Generation,
-            process_id = process.Id
-        }));
-        return 0;
+            WorkingDirectory = active.Version.VersionDirectory,
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true
+        };
+        fallback.ArgumentList.Add(managed);
+        foreach (var argument in start.ArgumentList) fallback.ArgumentList.Add(argument);
+        process = Process.Start(fallback)
+            ?? throw new LifecycleException(LifecycleErrorCodes.IoFailure, "The managed product fallback could not be started.", exception);
     }
-    var output = await process.StandardOutput.ReadToEndAsync();
-    var error = await process.StandardError.ReadToEndAsync();
-    await process.WaitForExitAsync();
-    Console.Write(output);
-    if (process.ExitCode != 0)
+    using (process)
     {
-        Console.Error.Write(error);
-        return process.ExitCode;
+        using var readyTimeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        string ready;
+        try { ready = await process.StandardOutput.ReadLineAsync(readyTimeout.Token) ?? string.Empty; }
+        catch (OperationCanceledException)
+        {
+            if (!process.HasExited) process.Kill(entireProcessTree: true);
+            throw new LifecycleException(LifecycleErrorCodes.IoFailure, "The active product did not publish readiness within the bounded launch window.");
+        }
+        if (string.IsNullOrWhiteSpace(ready))
+        {
+            var startupError = await process.StandardError.ReadToEndAsync();
+            await process.WaitForExitAsync();
+            throw new LifecycleException(
+                LifecycleErrorCodes.IntegrityFailure,
+                $"The active product exited without readiness (exit={process.ExitCode}): {startupError}");
+        }
+        JsonDocument readyDocument;
+        try { readyDocument = JsonDocument.Parse(ready); }
+        catch (JsonException exception)
+        {
+            if (!process.HasExited) process.Kill(entireProcessTree: true);
+            throw new LifecycleException(LifecycleErrorCodes.IntegrityFailure, "The active product readiness message is not valid JSON.", exception);
+        }
+        using (readyDocument)
+        {
+            var readyRoot = readyDocument.RootElement;
+            if (readyRoot.GetProperty("schema").GetString() != "qivision.product-ready/v1" ||
+                readyRoot.GetProperty("status").GetString() != "ready" ||
+                readyRoot.GetProperty("product").GetString() != active.ProductId ||
+                readyRoot.GetProperty("distribution_id").GetString() != active.DistributionId)
+                throw new LifecycleException(LifecycleErrorCodes.IntegrityFailure, "The active product published an invalid readiness identity.");
+
+            if (selfTest)
+            {
+                var remainingOutput = await process.StandardOutput.ReadToEndAsync();
+                var error = await process.StandardError.ReadToEndAsync();
+                await process.WaitForExitAsync();
+                Console.WriteLine(ready);
+                if (!string.IsNullOrEmpty(remainingOutput)) Console.Write(remainingOutput);
+                if (process.ExitCode != 0)
+                {
+                    Console.Error.Write(error);
+                    return process.ExitCode;
+                }
+            }
+            Console.WriteLine(JsonSerializer.Serialize(new
+            {
+                status = selfTest ? "started_and_verified" : "started_and_ready",
+                active.ProductId,
+                active.DistributionId,
+                active.Generation,
+                process_id = process.Id
+            }));
+            return 0;
+        }
     }
-    Console.WriteLine(JsonSerializer.Serialize(new
-    {
-        status = "started_and_verified",
-        active.ProductId,
-        active.DistributionId,
-        active.Generation
-    }));
-    return 0;
 }
 catch (LifecycleException exception)
 {

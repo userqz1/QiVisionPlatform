@@ -111,6 +111,7 @@ static async Task CliAndWorkbenchShareOperationEvidenceAndExplicitPublication()
     Assert(cliOperation == workbenchOperation && cliOperation == operation,
         "CLI and Workbench did not observe the same durable Operation.");
 
+    await harness.WaitForEventStreamAsync(operation);
     var cliEvents = RequireCli<Page<OperationEvent>>(await harness.Cli.ExecuteAsync([
         "operation", "events", "derivation", accepted.OperationId.ToString(), "--page-size", "100"]));
     var workbenchEvents = RequireGateway(await harness.Gateway.GetOperationEventsAsync(
@@ -285,6 +286,31 @@ internal sealed class Pep4Harness : IAsyncDisposable
         {
             var operation = RequireGateway(await Gateway.GetOperationAsync(operationId, timeout.Token));
             if (operation.State.IsTerminal()) return operation;
+            await Task.Delay(20, timeout.Token);
+        }
+    }
+
+    public async Task WaitForEventStreamAsync(DerivationOperationSnapshot operation)
+    {
+        var expectedEventCount = checked(operation.NextEventSequence - 1);
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        while (true)
+        {
+            var page = RequireGateway(await Gateway.GetOperationEventsAsync(
+                OperationKind.Derivation,
+                operation.OperationId.ToString(),
+                0,
+                100,
+                timeout.Token));
+            if (page.Items.Count == expectedEventCount && page.NextCursor is null)
+            {
+                return;
+            }
+            if (page.Items.Count > expectedEventCount)
+            {
+                throw new InvalidDataException(
+                    $"Event stream contains {page.Items.Count} events but Operation expects {expectedEventCount}.");
+            }
             await Task.Delay(20, timeout.Token);
         }
     }

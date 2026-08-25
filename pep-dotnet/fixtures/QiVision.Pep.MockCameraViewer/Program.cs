@@ -5,6 +5,7 @@ using System.Text.RegularExpressions;
 return args switch
 {
     ["--self-test", "--manifest", var manifest] => SelfTest(manifest),
+    ["--manifest", var manifest, "--self-test"] => SelfTest(manifest),
     ["--debug-run", "--manifest", var manifest] => DebugRun(manifest),
     _ => Usage()
 };
@@ -13,7 +14,16 @@ static int SelfTest(string manifestArgument)
 {
     try
     {
-        Validate(manifestArgument);
+        var identity = Validate(manifestArgument);
+        Console.WriteLine(JsonSerializer.Serialize(new
+        {
+            schema = "qivision.product-ready/v1",
+            product = identity.ProductId,
+            distribution_id = identity.DistributionId,
+            capability = "legacy-mock-camera-viewer",
+            mode = "self_test",
+            status = "ready"
+        }));
         Console.WriteLine("MOCK_CAMERA_VIEWER_SELF_TEST_PASS");
         return 0;
     }
@@ -48,16 +58,16 @@ static int DebugRun(string manifestArgument)
     }
 }
 
-static void Validate(string manifestArgument)
+static (string ProductId, string DistributionId) Validate(string manifestArgument)
 {
-    if (Path.IsPathFullyQualified(manifestArgument) ||
-        !string.Equals(manifestArgument, "distribution-manifest.json", StringComparison.Ordinal))
+    var root = Path.GetFullPath(Environment.CurrentDirectory);
+    var manifestPath = Path.GetFullPath(Path.Combine(root, manifestArgument));
+    var expectedManifest = Path.Combine(root, "distribution-manifest.json");
+    if (!string.Equals(manifestPath, expectedManifest, StringComparison.OrdinalIgnoreCase))
     {
         throw new InvalidDataException("The manifest must be the local distribution-manifest.json.");
     }
 
-    var root = Path.GetFullPath(Environment.CurrentDirectory);
-    var manifestPath = Path.Combine(root, manifestArgument);
     using var document = JsonDocument.Parse(File.ReadAllBytes(manifestPath));
     var value = document.RootElement;
     RequireExact(value,
@@ -104,6 +114,9 @@ static void Validate(string manifestArgument)
     RequireExact(product.RootElement, ["product_id", "version"]);
     Require(product.RootElement, "product_id", "mock.camera-viewer");
     Require(product.RootElement, "version", "0.1.0");
+    return (
+        value.GetProperty("product_id").GetString()!,
+        value.GetProperty("distribution_id").GetString()!);
 }
 
 static int Usage()

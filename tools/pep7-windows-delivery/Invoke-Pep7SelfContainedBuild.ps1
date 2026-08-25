@@ -60,23 +60,25 @@ $publish = Join-Path $output 'publish'
 New-Item -ItemType Directory -Force -Path $packages,$publish | Out-Null
 
 $projects = @(
-    [ordered]@{ project='pep-dotnet/src/QiVision.Pep.Cli/QiVision.Pep.Cli.csproj'; output='authoring/cli' },
-    [ordered]@{ project='pep-dotnet/src/QiVision.Pep.Workbench/QiVision.Pep.Workbench.csproj'; output='authoring/workbench' },
-    [ordered]@{ project='product-dotnet/lifecycle/src/qivision-productctl/qivision-productctl.csproj'; output='lifecycle/tools/productctl' },
-    [ordered]@{ project='product-dotnet/lifecycle/src/qivision-product-launcher/qivision-product-launcher.csproj'; output='lifecycle/tools/launcher' }
+    [ordered]@{ project='pep-dotnet/src/QiVision.Pep.Cli/QiVision.Pep.Cli.csproj'; output='authoring/cli'; productionCandidate=$true },
+    [ordered]@{ project='pep-dotnet/src/QiVision.Pep.Workbench/QiVision.Pep.Workbench.csproj'; output='authoring/workbench'; productionCandidate=$true },
+    [ordered]@{ project='product-dotnet/lifecycle/src/qivision-productctl/qivision-productctl.csproj'; output='lifecycle/tools/productctl'; productionCandidate=$false },
+    [ordered]@{ project='product-dotnet/lifecycle/src/qivision-product-launcher/qivision-product-launcher.csproj'; output='lifecycle/tools/launcher'; productionCandidate=$false }
 )
 
 Push-Location $repositoryRoot
 try {
     foreach ($entry in $projects) {
-        Invoke-DotNet @('restore', $entry.project, '-r', $provenance.runtime_identifier,
+        $property = if ($entry.productionCandidate) { '-p:QiVisionProductionCandidate=true' } else { '-p:QiVisionProductionCandidate=false' }
+        Invoke-DotNet @('restore', $entry.project, '-r', $provenance.runtime_identifier, $property,
             '--packages', $packages, '--source', $cache, '--ignore-failed-sources', '--force', '--no-cache', '-v:q') "offline restore $($entry.project)"
     }
     foreach ($entry in $projects) {
+        $property = if ($entry.productionCandidate) { '-p:QiVisionProductionCandidate=true' } else { '-p:QiVisionProductionCandidate=false' }
         Invoke-DotNet @('build', $entry.project, '-c', 'Release', '-r', $provenance.runtime_identifier,
-            '--self-contained', 'true', '--no-restore', '-v:q') "RID build $($entry.project)"
+            '--self-contained', 'true', '--no-restore', $property, '-v:q') "RID build $($entry.project)"
         Invoke-DotNet @('publish', $entry.project, '-c', 'Release', '-r', $provenance.runtime_identifier,
-            '--self-contained', 'true', '--no-restore', '--no-build', '-p:BuildProjectReferences=false',
+            '--self-contained', 'true', '--no-restore', '--no-build', '-p:BuildProjectReferences=false', $property,
             '-o', (Join-Path $publish $entry.output), '-v:q') "self-contained publish $($entry.project)"
     }
 }
@@ -95,6 +97,14 @@ foreach ($relative in $required) {
         throw "Self-contained output is incomplete: $relative"
     }
 }
+
+# Installed Authoring executables are production-candidate entry points.  They fail closed without
+# a signed Host Profile and cannot be switched to fixtures with --internal-pilot.
+[ordered]@{
+    schema = 'qivision.production-host-launch-policy/v1'
+    require_signed_host_profile = $true
+    allow_internal_pilot = $false
+} | ConvertTo-Json -Compress | Set-Content -LiteralPath (Join-Path $publish 'authoring/production-launch-policy.json') -Encoding utf8NoBOM
 
 $inventory = @(
     Get-ChildItem -LiteralPath $publish -Recurse -File | ForEach-Object {

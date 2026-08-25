@@ -4,6 +4,9 @@
     <RootNamespace>QiVision.Pep.Application</RootNamespace>
     <AssemblyName>QiVision.Pep.Application</AssemblyName>
   </PropertyGroup>
+  <PropertyGroup Condition="'$(QiVisionProductionCandidate)' == 'true'">
+    <DefineConstants>$(DefineConstants);QIVISION_PRODUCTION_CANDIDATE</DefineConstants>
+  </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\QiVision.Pep.Catalog\QiVision.Pep.Catalog.csproj" />
     <ProjectReference Include="..\QiVision.Pep.Conformance\QiVision.Pep.Conformance.csproj" />

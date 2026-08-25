@@ -1,0 +1,92 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://qivision.local/schemas/pep/product-parameter-schema/v1",
+  "title": "QiVision PEP Product Parameter Schema v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "schema_id", "version", "owner_component_id", "parameters"],
+  "properties": {
+    "schema": { "const": "pep.product-parameter-schema/v1" },
+    "schema_id": { "$ref": "#/$defs/dottedId" },
+    "version": { "$ref": "#/$defs/semver" },
+    "owner_component_id": { "$ref": "#/$defs/dottedId" },
+    "parameters": { "type": "array", "items": { "$ref": "#/$defs/parameter" } }
+  },
+  "$defs": {
+    "dottedId": { "type": "string", "pattern": "^[a-z][a-z0-9]*(?:[.-][a-z0-9]+)*$" },
+    "semver": { "type": "string", "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(?:-(?:(?:0|[1-9][0-9]*)|[0-9A-Za-z-]*[A-Za-z-][0-9A-Za-z-]*)(?:\\.(?:(?:0|[1-9][0-9]*)|[0-9A-Za-z-]*[A-Za-z-][0-9A-Za-z-]*))*)?(?:\\+[0-9A-Za-z-]+(?:\\.[0-9A-Za-z-]+)*)?$" },
+    "digest": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" },
+    "value": {
+      "oneOf": [
+        { "$ref": "#/$defs/booleanValue" },
+        { "$ref": "#/$defs/integerValue" },
+        { "$ref": "#/$defs/numberValue" },
+        { "$ref": "#/$defs/stringValue" },
+        { "$ref": "#/$defs/enumValue" },
+        { "$ref": "#/$defs/resourceValue" },
+        { "$ref": "#/$defs/secretValue" }
+      ]
+    },
+    "booleanValue": {
+      "type": "object", "additionalProperties": false, "required": ["kind", "boolean_value"],
+      "properties": { "kind": { "const": "boolean" }, "boolean_value": { "type": "boolean" } }
+    },
+    "integerValue": {
+      "type": "object", "additionalProperties": false, "required": ["kind", "integer_value"],
+      "properties": { "kind": { "const": "integer" }, "integer_value": { "type": "integer", "minimum": -9007199254740991, "maximum": 9007199254740991 } }
+    },
+    "numberValue": {
+      "type": "object", "additionalProperties": false, "required": ["kind", "number_value"],
+      "properties": { "kind": { "const": "number" }, "number_value": { "type": "string", "pattern": "^(?:0|-?(?:0\\.[0-9]*[1-9]|[1-9][0-9]*(?:\\.[0-9]*[1-9])?))$" } }
+    },
+    "stringValue": {
+      "type": "object", "additionalProperties": false, "required": ["kind", "string_value"],
+      "properties": { "kind": { "const": "string" }, "string_value": { "type": "string" } }
+    },
+    "enumValue": {
+      "type": "object", "additionalProperties": false, "required": ["kind", "enum_value"],
+      "properties": { "kind": { "const": "enum" }, "enum_value": { "$ref": "#/$defs/dottedId" } }
+    },
+    "resourceValue": {
+      "type": "object", "additionalProperties": false, "required": ["kind", "resource_reference"],
+      "properties": {
+        "kind": { "const": "resource-reference" },
+        "resource_reference": {
+          "type": "object", "additionalProperties": false, "required": ["resource_id", "content_digest"],
+          "properties": { "resource_id": { "$ref": "#/$defs/dottedId" }, "content_digest": { "$ref": "#/$defs/digest" } }
+        }
+      }
+    },
+    "secretValue": {
+      "type": "object", "additionalProperties": false, "required": ["kind", "secret_slot"],
+      "properties": { "kind": { "const": "secret-reference" }, "secret_slot": { "$ref": "#/$defs/dottedId" } }
+    },
+    "constraints": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "minimum": { "type": "integer", "minimum": -9007199254740991, "maximum": 9007199254740991 },
+        "maximum": { "type": "integer", "minimum": -9007199254740991, "maximum": 9007199254740991 },
+        "min_length": { "type": "integer", "minimum": 0 },
+        "max_length": { "type": "integer", "minimum": 0 },
+        "pattern": { "type": "string" },
+        "allowed_values": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/dottedId" } }
+      }
+    },
+    "parameter": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["parameter_id", "value_type", "required", "constraints", "exposure", "update_policy"],
+      "properties": {
+        "parameter_id": { "$ref": "#/$defs/dottedId" },
+        "value_type": { "enum": ["boolean", "enum", "integer", "number", "resource-reference", "secret-reference", "string"] },
+        "required": { "type": "boolean" },
+        "default_value": { "$ref": "#/$defs/value" },
+        "constraints": { "$ref": "#/$defs/constraints" },
+        "unit": { "type": "string", "minLength": 1 },
+        "exposure": { "enum": ["engineering-only", "operator-read", "operator-write"] },
+        "update_policy": { "enum": ["design-time-only", "hot-reloadable", "restart-required"] }
+      }
+    }
+  }
+}

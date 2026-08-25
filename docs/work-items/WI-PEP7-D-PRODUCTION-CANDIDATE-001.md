@@ -2,7 +2,7 @@
 
 | 项目 | 内容 |
 |---|---|
-| 状态 | **IMPLEMENTED · BUILDER SELF-VERIFIED** |
+| 状态 | **HISTORICAL SELF-VERIFICATION · EXTERNAL REVIEW BLOCKED THIS BASELINE · SUPERSEDED BY WI-PEP7-PRO-REVIEW-CLOSURE-001** |
 | 授权 | [DR-PEP-013](../../decisions/DR-PEP-013.md)、[DR-PEP-014](../../decisions/DR-PEP-014.md) |
 | 基线 | `main@340b8c379a19b713e3defb13f4bd9cee331a28ae`（PEP7-C1 已本地合并） |
 | 角色 | Codex Builder、Integrator 与自验证 Waiver；不得称为独立 Reviewer PASS |
@@ -14,6 +14,10 @@
 直到 PEP、捕获源码、签名器和导出源全部不可用后，已安装 Reference Product 仍能离线启动。
 
 正式入口：`tools/pep7-production-candidate/Invoke-Pep7ProductionCandidate.ps1`。
+
+> 外部 ChatGPT Pro 随后对 `e0a3a1a…` 给出 8×P1 `BLOCK`。本卡的 `c7ff017e…`、`287/287` 与摘要文件
+> 只保留为历史自验证事实，不再代表当前生产候选通过状态；关闭路径见
+> [WI-PEP7-PRO-REVIEW-CLOSURE-001](./WI-PEP7-PRO-REVIEW-CLOSURE-001.md)。
 
 ## 2. 写集与保护面
 

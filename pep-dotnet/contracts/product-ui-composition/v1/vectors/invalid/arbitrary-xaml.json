@@ -1,0 +1,5 @@
+{
+  "schema":"pep.product-ui-composition/v1","ui_composition_id":"ui.reference.product","version":"1.0.0",
+  "shell_template":{"asset_id":"template.reference.shell","version":"1.0.0","content_digest":"sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"},
+  "pages":[{"page_id":"home","title_key":"product.home.title","regions":[{"region_id":"content","widgets":[{"widget_id":"enabled","widget_type":"status-indicator","binding":{"binding_kind":"product-parameter","source_id":"shell","field_id":"operator-enabled"},"access":"read","xaml":"<UserControl />"}]}]}]
+}

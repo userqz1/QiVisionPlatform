@@ -12,8 +12,8 @@ internal static class BuildContractParser
     private static readonly string[] InputProperties = ["schema", "source_id", "source_revision", "files"];
     private static readonly string[] InputFileProperties = ["path", "digest", "size_bytes", "media_type"];
     private static readonly string[] ProfileProperties = ["schema", "profile_id", "profile_version", "target", "adapter", "toolchain", "project_path", "network_policy", "environment_allowlist", "outputs"];
-    private static readonly string[] AdapterProperties = ["adapter_id", "adapter_version"];
-    private static readonly string[] ToolchainProperties = ["family", "version", "executable_digest"];
+    private static readonly string[] AdapterProperties = ["adapter_id", "adapter_version", "assembly_digest"];
+    private static readonly string[] ToolchainProperties = ["family", "version", "executable_digest", "closure_digest"];
     private static readonly string[] OutputProperties = ["path", "media_type"];
     private static readonly string[] RequestProperties = ["schema", "operation_id", "build_record_id", "plan_ref", "target", "staging_scope_id", "build_input_ref", "build_profile_ref"];
     private static readonly string[] RefProperties = ["uri", "projection", "digest"];
@@ -63,11 +63,13 @@ internal static class BuildContractParser
         Exact(root.GetProperty("adapter"), AdapterProperties, "adapter");
         Require(root.GetProperty("adapter"), "adapter_id", "qivision.controlled-dotnet-publish");
         Require(root.GetProperty("adapter"), "adapter_version", "1.0.0");
+        var adapterDigest = Digest(Require(root.GetProperty("adapter"), "assembly_digest"));
         var toolchain = root.GetProperty("toolchain");
         Exact(toolchain, ToolchainProperties, "toolchain");
         Require(toolchain, "family", "dotnet-sdk");
         var toolchainVersion = Version(Require(toolchain, "version"));
         var executableDigest = Digest(Require(toolchain, "executable_digest"));
+        var closureDigest = Digest(Require(toolchain, "closure_digest"));
         var project = PathValue(Require(root, "project_path")).Value;
         Require(root, "network_policy", "disabled");
         var environment = root.GetProperty("environment_allowlist");
@@ -94,7 +96,7 @@ internal static class BuildContractParser
         {
             Fail("Profile outputs must be sorted by canonical path.");
         }
-        return new StoredBuildProfile(Sha256Digest.Compute(canonical), canonical, profileId, profileVersion, target, project, toolchainVersion, executableDigest, allowlist, outputs);
+        return new StoredBuildProfile(Sha256Digest.Compute(canonical), canonical, profileId, profileVersion, target, project, adapterDigest, toolchainVersion, executableDigest, closureDigest, allowlist, outputs);
     }
 
     public static ControlledBuildRequest ParseRequest(string json)

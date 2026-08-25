@@ -46,8 +46,33 @@ public partial class App
             return;
         }
 
+        // Package acceptance uses this headless path to prove that the installed Workbench can
+        // construct and run the real Forge Host under the signed production-candidate profile.
+        // It intentionally does not create a Window and does not weaken the normal UI path.
+        if (arguments.Contains("--host-smoke", StringComparer.Ordinal))
+        {
+            try
+            {
+                await using var smokeHost = new WorkbenchHostController(
+                    CreateHostOptions(ResolveRoot(arguments), arguments));
+                await smokeHost.StartAsync().ConfigureAwait(true);
+                if (arguments.Contains("--install-bundled-sample", StringComparer.Ordinal))
+                {
+                    _ = await smokeHost.InstallBundledSampleCatalogAsync().ConfigureAwait(true);
+                }
+                await smokeHost.StopAsync().ConfigureAwait(true);
+                Shutdown(0);
+            }
+            catch (Exception exception)
+            {
+                Console.Error.WriteLine(exception.Message);
+                Shutdown(1);
+            }
+            return;
+        }
+
         var dispatcher = new WpfUiDispatcher(Dispatcher);
-        _hostController = new WorkbenchHostController(CreateHostOptions(ResolveRoot(arguments)));
+        _hostController = new WorkbenchHostController(CreateHostOptions(ResolveRoot(arguments), arguments));
         _gateway = new WorkbenchForgeGateway(_hostController.Application, _hostController, actor: "pep-workbench");
 
         var session = new WorkbenchSession();
@@ -97,7 +122,9 @@ public partial class App
     /// Every operational value is supplied here by the hosting process — the options type has no
     /// baked-in defaults and none of these numbers is a contract value.
     /// </summary>
-    private static ForgeHostOptions CreateHostOptions(string rootPath) => new(
+    private static ForgeHostOptions CreateHostOptions(string rootPath, string[] arguments)
+    {
+        var options = new ForgeHostOptions(
         rootPath: rootPath,
         ownerIdentity: "pep-workbench",
         maxConcurrency: 2,
@@ -108,6 +135,24 @@ public partial class App
         releaseWriterLeaseDuration: TimeSpan.FromSeconds(30),
         cooperativeCancelWindow: TimeSpan.FromSeconds(5),
         shutdownGracePeriod: TimeSpan.FromSeconds(10));
+        var profile = ReadOption(arguments, "--host-profile");
+        var signer = ReadOption(arguments, "--host-profile-signer");
+        var internalPilot = arguments.Contains("--internal-pilot", StringComparer.Ordinal);
+        return QiVision.Pep.Application.ProductionHostLaunchPolicy.Apply(
+            options,
+            profile,
+            signer,
+            internalPilot,
+            AppContext.BaseDirectory);
+    }
+
+    private static string? ReadOption(string[] arguments, string name)
+    {
+        var indexes = arguments.Select((value, index) => (value, index)).Where(item => item.value == name).Select(item => item.index).ToArray();
+        if (indexes.Length == 0) return null;
+        if (indexes.Length != 1 || indexes[0] + 1 >= arguments.Length) throw new ArgumentException(name + " must be supplied exactly once with a value.");
+        return arguments[indexes[0] + 1];
+    }
 
     private static string ResolveRoot(string[] arguments)
     {
