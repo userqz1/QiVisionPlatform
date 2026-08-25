@@ -3,24 +3,24 @@
 | 项目 | 内容 |
 |---|---|
 | Decision Record ID | `DR-PEP-015` |
-| Status | **DRAFT · NOT APPROVED** |
+| Status | **APPROVED · PEP8-S AND PEP8-A AUTHORIZED** |
 | Candidate input | `3e3953a2aa17ee923efb18486eeba47ff8f32834`（规范性候选：架构、Work Item、DRAFT DR 与索引） |
 | Effective baseline | `49eb8a181437770504de5812b221e3344b4f359c`；PEP-7 修复对象尚不因本记录自动合并 |
-| Human Approver / role | 未填写 |
-| Decided at | 未填写 |
+| Human Approver / role | `zqfly` / QiVision Architecture Owner |
+| Decided at | `2026-08-25T11:37:42.4252233Z`（批准转录时间） |
 | Relation | 候选 additive 扩展 DR-PEP-001/010/013；不修改其既有批准；PEP-7 角色 Waiver 不延伸 |
 
 ## 1. 候选结果
 
 | # | 候选 | Outcome |
 |---|---|---|
-| 1 | PEP-8 采用组件驱动的产品组装，但 Product Component 与 Runtime Workflow Node 严格分域 | **PROPOSED** |
-| 2 | Product Parameter Schema 驱动普通控件；Editor Hint 只影响呈现；复杂类型使用受控专用编辑器 | **PROPOSED** |
-| 3 | 工程属性编辑器与客户 Product UI Composition 分离；客户 UI 只用封闭模板/Widget 和公开绑定 | **PROPOSED** |
-| 4 | Product Definition v0.1/身份 Golden 不变；新能力使用新 Schema/投影版本和显式迁移 | **PROPOSED** |
-| 5 | CommunityToolkit.Mvvm、Nodify、JsonSchema.Net、AvalonDock 仅作为隔离评估候选，不因本 DR 自动采用 | **PROPOSED** |
-| 6 | PEP8-S→A→B/C→D→E→F→G 波次和 A/D/F 三个完整审查里程碑 | **PROPOSED** |
-| 7 | 最终验收为零业务 Reference Product；正式 Camera Viewer 与其他子产品继续锁定 | **PROPOSED** |
+| 1 | PEP-8 采用组件驱动的产品组装，但 Product Component 与 Runtime Workflow Node 严格分域 | **APPROVED** |
+| 2 | Product Parameter Schema 驱动普通控件；Editor Hint 只影响呈现；复杂类型使用受控专用编辑器 | **APPROVED** |
+| 3 | 工程属性编辑器与客户 Product UI Composition 分离；客户 UI 只用封闭模板/Widget 和公开绑定 | **APPROVED** |
+| 4 | Product Definition v0.1/身份 Golden 不变；新能力使用新 Schema/投影版本和显式迁移 | **APPROVED** |
+| 5 | CommunityToolkit.Mvvm、Nodify、JsonSchema.Net、AvalonDock 仅作为隔离评估候选，不因本 DR 自动采用 | **APPROVED** |
+| 6 | PEP8-S→A→B/C→D→E→F→G 波次和 A/D/F 三个完整审查里程碑 | **APPROVED** |
+| 7 | 最终验收为零业务 Reference Product；正式 Camera Viewer 与其他子产品继续锁定 | **APPROVED** |
 
 完整语义、对象、边界、Conformance、不批准项与停止条件以：
 
@@ -60,4 +60,8 @@
 
 ## 5. Human Approval
 
-**未批准。** 本节只能在 Human Architecture Owner 对精确候选 commit 发出明确批准后，由记录任务逐字转录；不得预填 APPROVED、批准人、时间或 Outcome。
+Human Architecture Owner 在 Builder 会话中对精确候选提交发出以下明确批准：
+
+> 我批准 DR-PEP-015，批准输入为 commit 3e3953a2aa17ee923efb18486eeba47ff8f32834；批准范围、实施波次、Conformance、第三方依赖隔离验证、Product Component 与 Runtime Workflow 分域及不批准项，以 WI-PEP8-START-CLOSURE-001 和 PEP 组件驱动产品组装架构候选为准。批准人 zqfly，角色 QiVision Architecture Owner。
+
+本批准只按 §2 解锁 PEP8-S 和 PEP8-A，不自动采用任何第三方包，不解锁 PEP8-B～G，也不授予角色合并 Waiver、合并或远程推送权限。

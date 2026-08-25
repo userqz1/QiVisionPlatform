@@ -2,11 +2,11 @@
 
 | 项目 | 内容 |
 |---|---|
-| 状态 | **PROPOSED · PEP-8 开工候选 · 未批准** |
+| 状态 | **APPROVED BY DR-PEP-015 · PEP8-S AND PEP8-A AUTHORIZED** |
 | 日期 | 2026-08-25 |
 | 目标 | 把 PEP 从“确定性产品工程与发布平台”扩展为“组件驱动的软件产品组装平台”，并保留 PEP、子产品 Studio 与 Runtime 的既有进程和契约边界 |
 | 当前基线 | `49eb8a181437770504de5812b221e3344b4f359c`；PEP-7 外部审查修复分支，尚未据本文件自动合并或推送 |
-| 审批状态 | 只有 [DR-PEP-015](../../decisions/DR-PEP-015.md) 获 Human Architecture Owner 明确批准后，才能实施本候选的公共机器契约或引入第三方包 |
+| 审批状态 | [DR-PEP-015](../../decisions/DR-PEP-015.md) 已批准精确规范候选 `3e3953a2aa17ee923efb18486eeba47ff8f32834`；当前只解锁 PEP8-S 隔离 Spike 与 PEP8-A 单一 Contract Editor |
 | 非范围 | Camera Viewer、2D、DNN、3D 正式产品代码；C-WORKFLOW/C-PLUGIN 的批准；Runtime 算法执行；商业 UI 组件采购；任意脚本/XAML 注入 |
 
 ## 1. 结论

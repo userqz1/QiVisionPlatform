@@ -2,13 +2,13 @@
 
 | 项目 | 内容 |
 |---|---|
-| 状态 | **CANDIDATE COMPLETE · AWAITING ARCHITECTURE SEMANTIC REVIEW AND HUMAN APPROVAL** |
+| 状态 | **APPROVED BY DR-PEP-015 · PEP8-S AND PEP8-A AUTHORIZED · IMPLEMENTATION NOT STARTED** |
 | Builder | Codex |
 | Reviewer | 待指派；第一轮只读 |
 | 输入基线 | `49eb8a181437770504de5812b221e3344b4f359c`；PEP-7 外部 Pro Finding 修复闭合对象，尚未因本卡自动合并或推送 |
 | 目标 | 记录 PEP-8 产品范围、第三方采用纪律、机器契约候选、波次、Conformance 与快速审查规则；不提交生产代码或包依赖 |
 | 风险等级 | F3-Contract：Product Definition 新版本、身份投影、第三方供应链、进程边界和生成产品安全 |
-| 决策候选 | [DR-PEP-015](../../decisions/DR-PEP-015.md)；未批准 |
+| 决策 | [DR-PEP-015](../../decisions/DR-PEP-015.md) 已批准精确候选 `3e3953a2aa17ee923efb18486eeba47ff8f32834`；只解锁 PEP8-S/A |
 
 ## 1. 背景与真实缺口
 
@@ -27,7 +27,7 @@ PEP-7 已证明受控构建、签名、安装、升级/回滚和离线 Reference
 
 1. [PEP 组件驱动产品组装架构](../pep/QiVision_PEP_组件驱动产品组装架构_v0.1.md)；
 2. 本 Work Item 的写集、波次、Conformance 和停止条件；
-3. [DR-PEP-015](../../decisions/DR-PEP-015.md) DRAFT，批准栏保持空白；
+3. [DR-PEP-015](../../decisions/DR-PEP-015.md) 批准记录，逐字转录 Human Architecture Owner 对规范候选的批准；
 4. `docs/pep/README.md` 与 `docs/work-items/README.md` 索引更新。
 
 ## 3. 写集
@@ -163,4 +163,4 @@ protected:
 - [x] PEP8-S～G 波次、单写者、Conformance 和停止条件完整；
 - [x] Camera Viewer 和长期契约保持锁定；
 - [ ] 独立架构语义审查；
-- [ ] Human Architecture Owner 批准 DR-PEP-015。
+- [x] Human Architecture Owner 批准 DR-PEP-015。
