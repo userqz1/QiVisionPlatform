@@ -435,3 +435,20 @@ public sealed class ResolvedProductComponent
     [JsonPropertyName("parameters")]
     public required IReadOnlyList<ProductParameterAssignment> Parameters { get; init; }
 }
+
+public sealed class VerifiedProductCompositionResolution
+{
+    private readonly byte[] _canonicalBytes;
+
+    internal VerifiedProductCompositionResolution(
+        ResolvedProductComposition value,
+        ReadOnlySpan<byte> canonicalBytes)
+    {
+        Value = value;
+        _canonicalBytes = canonicalBytes.ToArray();
+    }
+
+    public ResolvedProductComposition Value { get; }
+
+    internal byte[] GetCanonicalBytes() => _canonicalBytes.ToArray();
+}

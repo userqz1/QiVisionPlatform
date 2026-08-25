@@ -29,6 +29,7 @@ var tests = new (string Name, Func<Task> Run)[]
     ("product_definition_duplicate_key_rejected", ProductDefinitionDuplicateKeyRejected),
     ("product_definition_legacy_schema_hint_rejected", ProductDefinitionLegacySchemaHintRejected),
     ("pep8_machine_contracts_are_executable", Pep8MachineContractsAreExecutable),
+    ("pep8_schema_syntax_matches_domain", Pep8SchemaSyntaxMatchesDomain),
     ("pep8_identity_goldens_are_stable", Pep8IdentityGoldensAreStable),
     ("pep8_editor_hints_do_not_change_semantic_identity", Pep8EditorHintsDoNotChangeSemanticIdentity),
     ("pep8_definition_migration_is_additive_and_recoverable", Pep8DefinitionMigrationIsAdditiveAndRecoverable),
@@ -216,18 +217,20 @@ static Task Pep8MachineContractsAreExecutable()
     }
 
     _ = ProductCompositionContractParser.ParseComponentManifest(ReadContract("product-component-manifest/v1/vectors/valid/reference-shell.json"));
-    _ = ProductCompositionContractParser.ParseParameterSchema(ReadContract("product-parameter-schema/v1/vectors/valid/reference-shell.json"));
+    var parameterSchema = ProductCompositionContractParser.ParseParameterSchema(ReadContract("product-parameter-schema/v1/vectors/valid/reference-shell.json"));
     _ = ProductCompositionContractParser.ParseComposition(ReadContract("product-composition/v1/vectors/valid/reference-product.json"));
     _ = ProductCompositionContractParser.ParseUiComposition(ReadContract("product-ui-composition/v1/vectors/valid/reference-product.json"));
     _ = ProductCompositionContractParser.ParseEditorHints(ReadContract("editor-hints/v1/vectors/valid/reference-shell.json"));
     _ = ProductCompositionContractParser.ParseProductDefinitionV02(ReadContract("product-definition/v0.2/vectors/valid/reference-product.json"));
-    _ = ProductCompositionContractParser.ParseResolution(ReadContract("product-composition-resolution/v1/vectors/valid/reference-product.json"));
+    _ = ProductCompositionContractParser.ParseResolution(ReadContract("product-composition-resolution/v1/vectors/valid/reference-product.json"), ParameterSchemaMap(parameterSchema));
 
     Expect<PepCanonicalizationException>(() => ProductCompositionContractParser.ParseComponentManifest(ReadContract("product-component-manifest/v1/vectors/invalid/absolute-payload-path.json")));
     Expect<PepCanonicalizationException>(() => ProductCompositionContractParser.ParseComponentManifest(ReadContract("product-component-manifest/v1/vectors/invalid/runtime-node-shape.json")));
     Expect<PepCanonicalizationException>(() => ProductCompositionContractParser.ParseComponentManifest(ReadContract("product-component-manifest/v1/vectors/invalid/unsupported-version-range.json")));
     Expect<PepCanonicalizationException>(() => ProductCompositionContractParser.ParseParameterSchema(ReadContract("product-parameter-schema/v1/vectors/invalid/secret-literal.json")));
     Expect<PepCanonicalizationException>(() => ProductCompositionContractParser.ParseParameterSchema(ReadContract("product-parameter-schema/v1/vectors/invalid/unknown-value-type.json")));
+    Expect<PepCanonicalizationException>(() => ProductCompositionContractParser.ParseParameterSchema(ReadContract("product-parameter-schema/v1/vectors/invalid/default-outside-range.json")));
+    Expect<PepCanonicalizationException>(() => ProductCompositionContractParser.ParseParameterSchema(ReadContract("product-parameter-schema/v1/vectors/invalid/noncanonical-number.json")));
     Expect<PepCanonicalizationException>(() => ProductCompositionContractParser.ParseComposition(ReadContract("product-composition/v1/vectors/invalid/arbitrary-command.json")));
     Expect<PepCanonicalizationException>(() => ProductCompositionContractParser.ParseComposition(ReadContract("product-composition/v1/vectors/invalid/duplicate-instance.json")));
     Expect<PepCanonicalizationException>(() => ProductCompositionContractParser.ParseUiComposition(ReadContract("product-ui-composition/v1/vectors/invalid/arbitrary-xaml.json")));
@@ -235,7 +238,7 @@ static Task Pep8MachineContractsAreExecutable()
     Expect<PepCanonicalizationException>(() => ProductCompositionContractParser.ParseEditorHints(ReadContract("editor-hints/v1/vectors/invalid/script-editor.json")));
     Expect<PepCanonicalizationException>(() => ProductCompositionContractParser.ParseProductDefinitionV02(ReadContract("product-definition/v0.2/vectors/invalid/missing-composition.json")));
     Expect<PepCanonicalizationException>(() => ProductCompositionContractParser.ParseProductDefinitionV02(ReadContract("product-definition/v0.2/vectors/invalid/unknown-required-field.json")));
-    Expect<PepCanonicalizationException>(() => ProductCompositionContractParser.ParseResolution(ReadContract("product-composition-resolution/v1/vectors/invalid/missing-expanded-default.json")));
+    Expect<PepCanonicalizationException>(() => ProductCompositionContractParser.ParseResolution(ReadContract("product-composition-resolution/v1/vectors/invalid/missing-expanded-default.json"), ParameterSchemaMap(parameterSchema)));
 
     using var rangeContract = JsonDocument.Parse(ReadContract("version-range/v1/vectors.json"));
     foreach (var accepted in rangeContract.RootElement.GetProperty("accepted").EnumerateArray())
@@ -249,6 +252,45 @@ static Task Pep8MachineContractsAreExecutable()
     return Task.CompletedTask;
 }
 
+static Task Pep8SchemaSyntaxMatchesDomain()
+{
+    string[] schemaPaths =
+    [
+        "product-component-manifest/v1/schema.json",
+        "product-parameter-schema/v1/schema.json",
+        "product-composition/v1/schema.json",
+        "product-ui-composition/v1/schema.json",
+        "editor-hints/v1/schema.json",
+        "product-definition/v0.2/schema.json",
+        "product-composition-resolution/v1/schema.json"
+    ];
+    foreach (var path in schemaPaths)
+    {
+        using var schema = JsonDocument.Parse(ReadContract(path));
+        var pattern = schema.RootElement.GetProperty("$defs").GetProperty("semver").GetProperty("pattern").GetString()!;
+        var regex = new Regex(pattern, RegexOptions.CultureInvariant);
+        Assert(regex.IsMatch("1.0.0-alpha.1+build.7"), $"Schema SemVer rejected a valid value: {path}");
+        Assert(!regex.IsMatch("1.0.0-alpha..x") && !regex.IsMatch("01.0.0") && !regex.IsMatch("1.0.0-01"), $"Schema SemVer accepted a value rejected by the Domain parser: {path}");
+    }
+
+    using var componentSchema = JsonDocument.Parse(ReadContract("product-component-manifest/v1/schema.json"));
+    using var definitionSchema = JsonDocument.Parse(ReadContract("product-definition/v0.2/schema.json"));
+    var componentPattern = componentSchema.RootElement.GetProperty("$defs").GetProperty("versionRange").GetProperty("pattern").GetString()!;
+    var definitionPattern = definitionSchema.RootElement.GetProperty("$defs").GetProperty("versionRange").GetProperty("pattern").GetString()!;
+    using var vectors = JsonDocument.Parse(ReadContract("version-range/v1/vectors.json"));
+    foreach (var accepted in vectors.RootElement.GetProperty("accepted").EnumerateArray())
+    {
+        var value = accepted.GetProperty("range").GetString()!;
+        Assert(Regex.IsMatch(value, componentPattern, RegexOptions.CultureInvariant) && Regex.IsMatch(value, definitionPattern, RegexOptions.CultureInvariant), $"Schema version range rejected shared accepted vector: {value}");
+    }
+    foreach (var rejected in vectors.RootElement.GetProperty("rejected").EnumerateArray())
+    {
+        var value = rejected.GetString()!;
+        Assert(!Regex.IsMatch(value, componentPattern, RegexOptions.CultureInvariant) && !Regex.IsMatch(value, definitionPattern, RegexOptions.CultureInvariant), $"Schema version range accepted shared rejected vector: {value}");
+    }
+    return Task.CompletedTask;
+}
+
 static Task Pep8IdentityGoldensAreStable()
 {
     var component = ProductCompositionContractParser.ParseComponentManifest(ReadContract("product-component-manifest/v1/vectors/valid/reference-shell.json"));
@@ -256,7 +298,7 @@ static Task Pep8IdentityGoldensAreStable()
     var composition = ProductCompositionContractParser.ParseComposition(ReadContract("product-composition/v1/vectors/valid/reference-product.json"));
     var ui = ProductCompositionContractParser.ParseUiComposition(ReadContract("product-ui-composition/v1/vectors/valid/reference-product.json"));
     var definition = ProductCompositionContractParser.ParseProductDefinitionV02(ReadContract("product-definition/v0.2/vectors/valid/reference-product.json"));
-    var resolution = ProductCompositionContractParser.ParseResolution(ReadContract("product-composition-resolution/v1/vectors/valid/reference-product.json"));
+    var resolution = ProductCompositionContractParser.ParseResolution(ReadContract("product-composition-resolution/v1/vectors/valid/reference-product.json"), ParameterSchemaMap(parameters));
 
     var parameterDigest = Pep8IdentityProjection.ComputeParameterSchemaDigest(parameters).Tagged;
     var componentDigest = Pep8IdentityProjection.ComputeComponentManifestDigest(component).Tagged;
@@ -268,8 +310,8 @@ static Task Pep8IdentityGoldensAreStable()
     Assert(composition.Instances.Single().ManifestDigest == componentDigest, "Composition does not bind the exact Component Manifest bytes.");
     Assert(definition.ProductComposition.ContentDigest == compositionDigest, "Definition v0.2 does not bind the exact Composition bytes.");
     Assert(definition.ProductUiComposition.ContentDigest == uiDigest, "Definition v0.2 does not bind the exact UI Composition bytes.");
-    Assert(resolution.DefinitionSemanticDigest == definitionDigest && resolution.CompositionDigest == compositionDigest && resolution.UiCompositionDigest == uiDigest, "Resolution header does not bind the exact Definition/Composition/UI bytes.");
-    Assert(resolution.Components.Single().ManifestDigest == componentDigest && resolution.Components.Single().ParameterSchemaDigest == parameterDigest, "Resolution component does not bind the exact Manifest/Schema bytes.");
+    Assert(resolution.Value.DefinitionSemanticDigest == definitionDigest && resolution.Value.CompositionDigest == compositionDigest && resolution.Value.UiCompositionDigest == uiDigest, "Resolution header does not bind the exact Definition/Composition/UI bytes.");
+    Assert(resolution.Value.Components.Single().ManifestDigest == componentDigest && resolution.Value.Components.Single().ParameterSchemaDigest == parameterDigest, "Resolution component does not bind the exact Manifest/Schema bytes.");
 
     var goldens = new[]
     {
@@ -323,6 +365,12 @@ static Task Pep8DefinitionMigrationIsAdditiveAndRecoverable()
     Assert(migration.SourceRevision != DefinitionRevision.ComputeSourceRevision(sourceBytes), "Migration reused the v0.1 source revision.");
     Assert(migration.SemanticDigest == Pep8IdentityProjection.ComputeProductDefinitionV02SemanticDigest(migration.Definition), "Migration semantic digest is not the v2 projection digest.");
     Assert(ProductDefinitionParser.ComputeSemanticDigest(source) == Sha256Digest.Compute(ProductDefinitionParser.CreateSemanticProjection(source)), "v0.1 semantic projection changed during migration.");
+
+    var legacyRangeBytes = ReplaceUtf8(sourceBytes, ">=0.1.0 <0.2.0", "*");
+    var legacyRangeSource = ProductDefinitionParser.Parse(legacyRangeBytes);
+    var preservedLegacyBytes = legacyRangeBytes.ToArray();
+    Expect<PepCanonicalizationException>(() => ProductDefinitionV02Migration.Migrate(legacyRangeSource, definitionV02.ProductComposition, definitionV02.ProductUiComposition));
+    Assert(legacyRangeBytes.AsSpan().SequenceEqual(preservedLegacyBytes), "Rejected legacy-range migration modified the v0.1 source bytes.");
     return Task.CompletedTask;
 }
 
@@ -339,9 +387,17 @@ static Task Pep8IdentityChangesFollowSchemaParameterAndManifest()
     Assert(Pep8IdentityProjection.ComputeComponentManifestDigest(component) != Pep8IdentityProjection.ComputeComponentManifestDigest(changedComponent), "Manifest version change did not change component identity.");
 
     var resolutionBytes = ReadContract("product-composition-resolution/v1/vectors/valid/reference-product.json");
-    var resolution = ProductCompositionContractParser.ParseResolution(resolutionBytes);
-    var changedResolution = ProductCompositionContractParser.ParseResolution(ReplaceUtf8(resolutionBytes, "theme.system", "theme.dark"));
-    Assert(Pep8IdentityProjection.ComputeResolutionDigest(resolution) != Pep8IdentityProjection.ComputeResolutionDigest(changedResolution), "Resolved parameter change did not change resolution identity.");
+    var parameterSchema = ProductCompositionContractParser.ParseParameterSchema(ReadContract("product-parameter-schema/v1/vectors/valid/reference-shell.json"));
+    var schemas = ParameterSchemaMap(parameterSchema);
+    var resolution = ProductCompositionContractParser.ParseResolution(resolutionBytes, schemas);
+    var changedResolution = ProductCompositionContractParser.ParseResolution(ReplaceUtf8(resolutionBytes, "theme.system", "theme.dark"), schemas);
+    var verifiedDigest = Pep8IdentityProjection.ComputeResolutionDigest(resolution);
+    Assert(verifiedDigest != Pep8IdentityProjection.ComputeResolutionDigest(changedResolution), "Resolved parameter change did not change resolution identity.");
+
+    var mutableAssignments = resolution.Value.Components[0].Parameters as IList<ProductParameterAssignment>
+        ?? throw new InvalidOperationException("Resolution fixture did not deserialize to a mutable collection for the post-verification mutation probe.");
+    mutableAssignments[0] = changedResolution.Value.Components[0].Parameters[0];
+    Assert(Pep8IdentityProjection.ComputeResolutionDigest(resolution) == verifiedDigest, "Verified Resolution identity did not remain bound to the bytes validated at verification time.");
     return Task.CompletedTask;
 }
 
@@ -2042,6 +2098,12 @@ static byte[] ComponentManifestWithDependencyRange(string versionRange)
     });
     return Encoding.UTF8.GetBytes(manifest.ToJsonString());
 }
+
+static IReadOnlyDictionary<string, ProductParameterSchema> ParameterSchemaMap(ProductParameterSchema schema) =>
+    new Dictionary<string, ProductParameterSchema>(StringComparer.Ordinal)
+    {
+        [Pep8IdentityProjection.ComputeParameterSchemaDigest(schema).Tagged] = schema
+    };
 
 static byte[] TrimSingleFinalLineEnding(byte[] bytes)
 {

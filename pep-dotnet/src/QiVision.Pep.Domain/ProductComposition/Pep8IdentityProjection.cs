@@ -49,13 +49,13 @@ public static class Pep8IdentityProjection
     public static Sha256Digest ComputeProductDefinitionV02SemanticDigest(ProductDefinitionV02 definition) =>
         Sha256Digest.Compute(CreateProductDefinitionV02SemanticProjection(definition));
 
-    public static byte[] CreateResolutionProjection(ResolvedProductComposition resolution)
+    public static byte[] CreateResolutionProjection(VerifiedProductCompositionResolution resolution)
     {
-        ProductCompositionContractParser.ValidateResolution(resolution);
-        return CanonicalJson.Serialize(resolution, ProductCompositionContractParser.JsonOptions);
+        ArgumentNullException.ThrowIfNull(resolution);
+        return resolution.GetCanonicalBytes();
     }
 
-    public static Sha256Digest ComputeResolutionDigest(ResolvedProductComposition resolution) =>
+    public static Sha256Digest ComputeResolutionDigest(VerifiedProductCompositionResolution resolution) =>
         Sha256Digest.Compute(CreateResolutionProjection(resolution));
 
     public static byte[] CreateEditorHintsStorageBytes(EditorHints hints)

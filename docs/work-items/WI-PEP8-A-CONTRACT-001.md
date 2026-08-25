@@ -98,10 +98,10 @@ protected:
 
 | 检查 | 结果 |
 |---|---|
-| 目标 Conformance | `QiVision.Pep.Conformance` **63/63 PASS**；PEP-8 正负向量、旧 PEP-0/PEP-7 Golden 与 Registry 联动全部通过 |
+| 目标 Conformance | `QiVision.Pep.Conformance` **64/64 PASS**；PEP-8 正负向量、旧 PEP-0/PEP-7 Golden 与 Registry 联动全部通过 |
 | 全解决方案构建 | Release、串行无复用构建服务器；**0 warning / 0 error** |
-| 全仓回归 | 24 个非 Workbench 套件 **263/263 PASS**；Workbench 前 **31/32** 场景 PASS，最后的既有离屏渲染门在有限时间内未返回，已终止并标记 `NOT_VERIFIED`，不影响本卡无 UI 依赖的机器契约结论 |
-| 格式与机械完整性 | `dotnet format --verify-no-changes` PASS；UTF-8 42 文件、JSON 34 份、Markdown 链接与图围栏 PASS |
+| 全仓回归 | 24 个非 Workbench 套件 **264/264 PASS**；Workbench 前 **31/32** 场景 PASS，最后的既有离屏渲染门在有限时间内未返回，已终止并标记 `NOT_VERIFIED`，不影响本卡无 UI 依赖的机器契约结论 |
+| 格式与机械完整性 | `dotnet format --verify-no-changes` PASS；UTF-8 44 文件、JSON 36 份、Markdown 链接与图围栏 PASS |
 | 冻结面 | Product Definition v0.1、旧 Golden/examples/fixtures、Application/Validator/Resolver/Workbench、Error Registry、根解决方案均零差异 |
 
 固定身份哈希：
@@ -115,7 +115,18 @@ protected:
 | Product Definition v0.2 semantic | `c238b01380e2fac4001b95657851172e5bc5527191317470cd70cd51a1f28548` |
 | Product Composition Resolution | `2c25d183c23ca5d5d01061e38b4443fcff5114c7223c243f05261a8d1cbd8e3f` |
 
-## 7. 完成定义
+## 7. 独立审查修复记录
+
+| Finding | 修复 |
+|---|---|
+| `PEP8A-R1-P1-001` | 默认值与 Resolution 值必须通过所属参数的类型、数值范围、Unicode 长度、受限正则与枚举约束；规范小数拒绝 `-0`、`0.0`、尾随零等身份别名；增加范围越界和非规范数字负向向量 |
+| `PEP8A-R1-P1-002` | Resolution 改为必须绑定已验证 Parameter Schema 摘要的跨对象入口；必须与 Schema 的参数 ID 集合逐项等于且每个值通过约束后才能得到 `VerifiedProductCompositionResolution` 并计算身份；身份固定到验证时的规范字节，事后修改公开对象集合不能换绑摘要；“只展开部分参数”负向向量精确绑定真实 Schema 摘要 |
+| `PEP8A-R1-P1-003` | 七份 JSON Schema 的 SemVer 收紧到 Domain 同一语法；Component/Definition 使用共享 Version Range 正负向向量验证 Schema pattern 与 Domain 同构；规范小数 pattern 同步收紧 |
+| `PEP8A-R1-P2-001` | 新增迁移负向场景：v0.1 可解析但不属于 `pep.version-range/v1` 的 `*` 必须安全拒绝，不修改原 v0.1 字节，不暗中改写范围 |
+
+修复后必须对 `a40f16a..<repair-head>` 做有限独立复审；本表是 Builder 修复记录，不是 Reviewer PASS。
+
+## 8. 完成定义
 
 - [x] Schema、DTO、Parser、Projection、Golden 与迁移实现完成；
 - [x] 正负向量和身份传播测试通过；

@@ -1,0 +1,4 @@
+{
+  "schema":"pep.product-parameter-schema/v1","schema_id":"schema.reference.noncanonical-number","version":"1.0.0","owner_component_id":"component.reference.shell",
+  "parameters":[{"parameter_id":"gain","value_type":"number","required":true,"default_value":{"kind":"number","number_value":"-0"},"constraints":{},"exposure":"operator-write","update_policy":"hot-reloadable"}]
+}

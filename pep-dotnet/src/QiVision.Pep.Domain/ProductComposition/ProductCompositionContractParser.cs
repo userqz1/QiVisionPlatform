@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
+using System.Numerics;
 using QiVision.Pep.Domain.Canonicalization;
 using QiVision.Pep.Domain.Definitions;
 using QiVision.Pep.Domain.Errors;
@@ -71,8 +72,40 @@ public static partial class ProductCompositionContractParser
     public static ProductDefinitionV02 ParseProductDefinitionV02(ReadOnlySpan<byte> utf8Json) =>
         Parse<ProductDefinitionV02>(utf8Json, ValidateProductDefinitionV02);
 
-    public static ResolvedProductComposition ParseResolution(ReadOnlySpan<byte> utf8Json) =>
-        Parse<ResolvedProductComposition>(utf8Json, ValidateResolution);
+    public static VerifiedProductCompositionResolution ParseResolution(
+        ReadOnlySpan<byte> utf8Json,
+        IReadOnlyDictionary<string, ProductParameterSchema> parameterSchemasByDigest)
+    {
+        var resolution = Parse<ResolvedProductComposition>(utf8Json, ValidateResolutionShape);
+        return VerifyResolution(resolution, parameterSchemasByDigest);
+    }
+
+    public static VerifiedProductCompositionResolution VerifyResolution(
+        ResolvedProductComposition resolution,
+        IReadOnlyDictionary<string, ProductParameterSchema> parameterSchemasByDigest)
+    {
+        ArgumentNullException.ThrowIfNull(resolution);
+        ArgumentNullException.ThrowIfNull(parameterSchemasByDigest);
+        ValidateResolutionShape(resolution);
+        foreach (var component in resolution.Components)
+        {
+            Require(parameterSchemasByDigest.TryGetValue(component.ParameterSchemaDigest, out var parameterSchema), $"Parameter Schema is unavailable for resolved component {component.InstanceId}.");
+            ValidateParameterSchema(parameterSchema!);
+            Require(Pep8IdentityProjection.ComputeParameterSchemaDigest(parameterSchema!).Tagged == component.ParameterSchemaDigest, $"Parameter Schema digest mismatch for resolved component {component.InstanceId}.");
+            Require(string.Equals(parameterSchema!.OwnerComponentId, component.ComponentId, StringComparison.Ordinal), $"Parameter Schema owner mismatch for resolved component {component.InstanceId}.");
+
+            var expectedIds = parameterSchema.Parameters.Select(item => item.ParameterId).ToArray();
+            var actualIds = component.Parameters.Select(item => item.ParameterId).ToArray();
+            Require(expectedIds.SequenceEqual(actualIds, StringComparer.Ordinal), $"Resolved parameters are not the exact Parameter Schema set for {component.InstanceId}.");
+            for (var index = 0; index < parameterSchema.Parameters.Count; index++)
+            {
+                ValidateValueAgainstDefinition(component.Parameters[index].Value, parameterSchema.Parameters[index]);
+            }
+        }
+
+        var canonicalBytes = CanonicalJson.Serialize(resolution, SerializerOptions);
+        return new VerifiedProductCompositionResolution(resolution, canonicalBytes);
+    }
 
     internal static JsonSerializerOptions JsonOptions => SerializerOptions;
 
@@ -197,6 +230,7 @@ public static partial class ProductCompositionContractParser
     internal static void ValidateProductDefinitionV02(ProductDefinitionV02 definition)
     {
         RequireSchema(definition.Schema, ProductDefinitionSchema);
+        ValidateVersionRange(definition.PlatformRelease.CompatibilityRange, "platform_release.compat_range");
         RequireSortedUnique(definition.Capabilities, "capabilities", capability => ValidateId(capability, "capability"));
         RequireSortedUnique(definition.Extensions, item => $"{item.ExtensionId}\u001f{item.VersionRange}", "extensions", item =>
         {
@@ -230,7 +264,7 @@ public static partial class ProductCompositionContractParser
         ValidateReference(definition.ProductUiComposition, "product_ui_composition");
     }
 
-    internal static void ValidateResolution(ResolvedProductComposition resolution)
+    internal static void ValidateResolutionShape(ResolvedProductComposition resolution)
     {
         RequireSchema(resolution.Projection, ResolutionProjection);
         ValidateDigest(resolution.DefinitionSemanticDigest, "definition_semantic_digest");
@@ -292,25 +326,17 @@ public static partial class ProductCompositionContractParser
         RequireAllowed(definition.ValueType, ValueTypes, "value_type");
         RequireAllowed(definition.Exposure, Exposures, "exposure");
         RequireAllowed(definition.UpdatePolicy, UpdatePolicies, "update_policy");
+        ValidateConstraintShape(definition);
+        var constraints = definition.Constraints ?? throw Invalid("constraints is required.");
         if (definition.DefaultValue is not null)
         {
-            ValidateParameterValue(definition.DefaultValue, definition.ValueType);
+            ValidateValueAgainstDefinition(definition.DefaultValue, definition);
         }
         else
         {
             Require(!definition.Required, "A required parameter must declare a deterministic default in v1.");
         }
 
-        var constraints = definition.Constraints;
-        if (constraints.Minimum.HasValue && constraints.Maximum.HasValue)
-        {
-            Require(constraints.Minimum <= constraints.Maximum, "minimum must not exceed maximum.");
-        }
-        if (constraints.MinLength.HasValue && constraints.MaxLength.HasValue)
-        {
-            Require(constraints.MinLength >= 0 && constraints.MinLength <= constraints.MaxLength, "String length constraints are invalid.");
-        }
-        Require(constraints.AllowedValues is null || constraints.AllowedValues.Count == constraints.AllowedValues.Distinct(StringComparer.Ordinal).Count(), "allowed_values must be unique.");
         if (definition.ValueType == "enum")
         {
             var allowedValues = constraints.AllowedValues;
@@ -321,6 +347,89 @@ public static partial class ProductCompositionContractParser
         {
             Require(definition.Exposure == "engineering-only", "Secret references cannot be exposed to the operator UI.");
         }
+    }
+
+    private static void ValidateConstraintShape(ProductParameterDefinition definition)
+    {
+        var constraints = definition.Constraints ?? throw Invalid("constraints is required.");
+        if (constraints.Minimum.HasValue && constraints.Maximum.HasValue)
+        {
+            Require(constraints.Minimum <= constraints.Maximum, "minimum must not exceed maximum.");
+        }
+        if (constraints.MinLength.HasValue && constraints.MaxLength.HasValue)
+        {
+            Require(constraints.MinLength >= 0 && constraints.MinLength <= constraints.MaxLength, "String length constraints are invalid.");
+        }
+        if (constraints.AllowedValues is not null)
+        {
+            RequireSortedUnique(constraints.AllowedValues, "allowed_values", value => ValidateId(value, "allowed value"));
+        }
+
+        var hasNumeric = constraints.Minimum.HasValue || constraints.Maximum.HasValue;
+        var hasString = constraints.MinLength.HasValue || constraints.MaxLength.HasValue || constraints.Pattern is not null;
+        var hasAllowed = constraints.AllowedValues is not null;
+        Require(!hasNumeric || definition.ValueType is "integer" or "number", "Numeric constraints require an integer or number parameter.");
+        Require(!hasString || definition.ValueType == "string", "String constraints require a string parameter.");
+        Require(!hasAllowed || definition.ValueType == "enum", "allowed_values requires an enum parameter.");
+
+        if (constraints.Pattern is not null)
+        {
+            Require(constraints.Pattern.Length is > 0 and <= 256, "String pattern length is invalid.");
+            try
+            {
+                _ = new Regex(constraints.Pattern, RegexOptions.CultureInvariant | RegexOptions.NonBacktracking, TimeSpan.FromMilliseconds(100));
+            }
+            catch (ArgumentException exception)
+            {
+                throw Invalid($"String pattern is invalid: {exception.Message}");
+            }
+        }
+    }
+
+    private static void ValidateValueAgainstDefinition(ProductParameterValue value, ProductParameterDefinition definition)
+    {
+        ValidateParameterValue(value, definition.ValueType);
+        var constraints = definition.Constraints;
+        switch (definition.ValueType)
+        {
+            case "integer":
+                Require(!constraints.Minimum.HasValue || value.IntegerValue >= constraints.Minimum, $"Default/resolved value for {definition.ParameterId} is below minimum.");
+                Require(!constraints.Maximum.HasValue || value.IntegerValue <= constraints.Maximum, $"Default/resolved value for {definition.ParameterId} is above maximum.");
+                break;
+            case "number":
+                Require(!constraints.Minimum.HasValue || CompareCanonicalDecimalToInteger(value.NumberValue!, constraints.Minimum.Value) >= 0, $"Default/resolved value for {definition.ParameterId} is below minimum.");
+                Require(!constraints.Maximum.HasValue || CompareCanonicalDecimalToInteger(value.NumberValue!, constraints.Maximum.Value) <= 0, $"Default/resolved value for {definition.ParameterId} is above maximum.");
+                break;
+            case "string":
+                var length = value.StringValue!.EnumerateRunes().Count();
+                Require(!constraints.MinLength.HasValue || length >= constraints.MinLength, $"Default/resolved value for {definition.ParameterId} is shorter than min_length.");
+                Require(!constraints.MaxLength.HasValue || length <= constraints.MaxLength, $"Default/resolved value for {definition.ParameterId} is longer than max_length.");
+                if (constraints.Pattern is not null)
+                {
+                    var regex = new Regex(constraints.Pattern, RegexOptions.CultureInvariant | RegexOptions.NonBacktracking, TimeSpan.FromMilliseconds(100));
+                    Require(regex.IsMatch(value.StringValue), $"Default/resolved value for {definition.ParameterId} does not match pattern.");
+                }
+                break;
+            case "enum":
+                Require(constraints.AllowedValues!.Contains(value.EnumValue!, StringComparer.Ordinal), $"Default/resolved enum value for {definition.ParameterId} is outside allowed_values.");
+                break;
+        }
+    }
+
+    private static int CompareCanonicalDecimalToInteger(string value, long bound)
+    {
+        var negative = value[0] == '-';
+        var unsigned = negative ? value[1..] : value;
+        var separator = unsigned.IndexOf('.');
+        var scale = separator < 0 ? 0 : unsigned.Length - separator - 1;
+        var digits = separator < 0 ? unsigned : string.Concat(unsigned.AsSpan(0, separator), unsigned.AsSpan(separator + 1));
+        var numerator = BigInteger.Parse(digits, System.Globalization.CultureInfo.InvariantCulture);
+        if (negative)
+        {
+            numerator = -numerator;
+        }
+        var scaledBound = new BigInteger(bound) * BigInteger.Pow(10, scale);
+        return numerator.CompareTo(scaledBound);
     }
 
     private static void ValidateParameterValue(ProductParameterValue value, string? expectedType)
@@ -341,7 +450,7 @@ public static partial class ProductCompositionContractParser
         {
             case "boolean": Require(value.BooleanValue.HasValue, "boolean_value is required."); break;
             case "integer": Require(value.IntegerValue.HasValue, "integer_value is required."); break;
-            case "number": Require(value.NumberValue is not null && DecimalPattern().IsMatch(value.NumberValue), "number_value must be a canonical decimal string."); break;
+            case "number": Require(value.NumberValue is not null && CanonicalDecimalPattern().IsMatch(value.NumberValue), "number_value must be a canonical decimal string."); break;
             case "string": Require(value.StringValue is not null, "string_value is required."); break;
             case "enum": Require(value.EnumValue is not null, "enum_value is required."); break;
             case "resource-reference":
@@ -485,6 +594,6 @@ public static partial class ProductCompositionContractParser
     [GeneratedRegex("^[a-z][a-z0-9]*(?:[._-][a-z0-9]+)+$", RegexOptions.CultureInvariant)]
     private static partial Regex LocalizationKeyPattern();
 
-    [GeneratedRegex("^-?(0|[1-9][0-9]*)(?:\\.[0-9]+)?$", RegexOptions.CultureInvariant)]
-    private static partial Regex DecimalPattern();
+    [GeneratedRegex("^(?:0|-?(?:0\\.[0-9]*[1-9]|[1-9][0-9]*(?:\\.[0-9]*[1-9])?))$", RegexOptions.CultureInvariant)]
+    private static partial Regex CanonicalDecimalPattern();
 }
