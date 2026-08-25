@@ -140,10 +140,13 @@ try {
     Require ($windowsDelivery.certificate_store_delta -eq 'zero-after-delete-key' -and $windowsDelivery.private_key_container_delta -eq 'zero-after-delete-key') 'Acceptance certificate or private-key cleanup is not closed.'
     Require (($windowsDelivery.installed_formal_flow | ConvertTo-Json -Depth 8 -Compress) -eq ($installedFlow | ConvertTo-Json -Depth 8 -Compress)) 'Windows delivery and standalone installed-flow evidence disagree.'
 
-    $distribution = Get-Content -LiteralPath (Join-Path $temporary 'formal-export/distribution-manifest.json') -Raw -Encoding utf8 | ConvertFrom-Json
+    $packageOnlyExport = Join-Path $temporary 'installed-formal-flow/verified-export-evidence'
+    $packageOnlyInstalled = Join-Path $temporary 'installed-formal-flow/installed-version-evidence'
+    $distribution = Get-Content -LiteralPath (Join-Path $packageOnlyExport 'distribution-manifest.json') -Raw -Encoding utf8 | ConvertFrom-Json
+    Require ($distribution.product_id -eq $installedFlow.product_id -and $distribution.distribution_id -eq $installedFlow.distribution_id) 'Package-only export Manifest identity disagrees with the installed formal flow.'
     foreach ($payload in $distribution.payloads) {
-        $exportPath = Join-Path (Join-Path $temporary 'formal-export') $payload.path
-        $installedPath = Join-Path (Join-Path $temporary 'installed-tree') $payload.path
+        $exportPath = Join-Path $packageOnlyExport $payload.path
+        $installedPath = Join-Path $packageOnlyInstalled $payload.path
         Require (Test-Path -LiteralPath $exportPath -PathType Leaf) "Formal export payload is missing: $($payload.path)"
         Require (Test-Path -LiteralPath $installedPath -PathType Leaf) "Installed payload is missing: $($payload.path)"
         Require (('sha256:' + (Get-Sha256 $exportPath)) -eq $payload.sha256) "Formal export payload digest mismatch: $($payload.path)"

@@ -66,6 +66,9 @@ Evidence 与直接状态文档。不得修改 Camera Viewer、正式业务契约
 - Operation 终态可在 durable outbox 完全重放到 Event Store 之前短暂可见。PEP4 纵向验收必须按
   `NextEventSequence - 1` 经公共 API 等待事件流收敛，再比较 CLI 与 Workbench 的事件和制品身份；
   不得把短暂滞后误判为身份漂移，也不得放宽 durable outbox 产品语义。
+- package-only 安装与离线启动通过后，Evidence Pack 必须在清除实时 export 和生命周期临时根之前，
+  保存完整的已验证导出树及不可变已安装版本树；封闭验证器按 Distribution Manifest 逐载荷复算两侧
+  SHA-256，命令回执或文件清单不得替代实际字节。
 
 第二项修复经相同 PEP4 Integration 套件连续 10 次复跑通过。最终正式结果仍只以冻结提交生成的外部 Evidence Pack
 及其 SHA-256 receipt 为准，本节不预填尚未生成的提交或制品摘要。

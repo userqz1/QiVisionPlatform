@@ -499,6 +499,13 @@ try {
     if ([string]$installedProduct.Version.DistributionId -ne $distributionId) { throw 'Lifecycle install identity differs from the Authoring export.' }
     $activated = Invoke-CapturedJson $productctl @('activate','--product','qivision.reference-product','--distribution',$distributionId,'--root',$lifecycleRoot) 'installed productctl activation' (Join-Path $flowRoot 'product-activate.json')
 
+    # Preserve the exact package-only export and installed immutable version as evidence before
+    # the live export is deliberately removed for the offline-launch proof.
+    $exportEvidence = Join-Path $flowRoot 'verified-export-evidence'
+    $installedVersionEvidence = Join-Path $flowRoot 'installed-version-evidence'
+    Copy-Item -LiteralPath $exportRoot -Destination $exportEvidence -Recurse
+    Copy-Item -LiteralPath ([string]$installedProduct.Version.VersionDirectory) -Destination $installedVersionEvidence -Recurse
+
     # No signer, Forge state, profile, Build Input, or export is available from this point onward.
     # The installed Lifecycle root is the sole authority used by the launcher.
     $acceptanceThumbprint = $certificate.Thumbprint
