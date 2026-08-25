@@ -60,7 +60,15 @@ try {
         'installed-formal-flow/trust-bootstrap.json','installed-formal-flow/trust-status.json',
         'installed-formal-flow/product-install.json','installed-formal-flow/product-activate.json',
         'installed-formal-flow/launcher.json','installed-formal-flow/installed-lifecycle-inventory.json',
-        'installed-formal-flow/input-tool.json'
+        'installed-formal-flow/input-tool.json',
+        'installer-logs/certificate-store-before.txt','installer-logs/certificate-store-after.txt',
+        'installer-logs/private-key-containers-before.txt','installer-logs/private-key-containers-after.txt',
+        'installer-logs/qivision-pep-authoring-1.0.0-package-manifest.json',
+        'installer-logs/qivision-pep-authoring-2.0.0-package-manifest.json',
+        'installer-logs/qivision-pep-authoring-2.0.0-rollback-package-manifest.json',
+        'installer-logs/qivision-product-lifecycle-kit-1.0.0-package-manifest.json',
+        'installer-logs/qivision-product-lifecycle-kit-2.0.0-package-manifest.json',
+        'installer-logs/qivision-product-lifecycle-kit-2.0.0-rollback-package-manifest.json'
     )
     foreach ($relative in $required) { Require (Test-Path -LiteralPath (Join-Path $temporary $relative) -PathType Leaf) "Required evidence is missing: $relative" }
     Require ($manifest.source_commit -match '^[0-9a-f]{40}$') 'Evidence Pack source commit is malformed.'
@@ -138,6 +146,28 @@ try {
     $windowsDelivery = Get-Content -LiteralPath (Join-Path $temporary 'windows-delivery-evidence.json') -Raw -Encoding utf8 | ConvertFrom-Json
     Require ($windowsDelivery.schema -eq 'qivision.pep7-windows-delivery-evidence/v1') 'Windows delivery evidence schema is unsupported.'
     Require ($windowsDelivery.certificate_store_delta -eq 'zero-after-delete-key' -and $windowsDelivery.private_key_container_delta -eq 'zero-after-delete-key') 'Acceptance certificate or private-key cleanup is not closed.'
+    Require ((Get-Content -LiteralPath (Join-Path $temporary 'installer-logs/certificate-store-before.txt') -Raw -Encoding utf8) -eq
+             (Get-Content -LiteralPath (Join-Path $temporary 'installer-logs/certificate-store-after.txt') -Raw -Encoding utf8)) 'Archived certificate Store inventories do not match.'
+    Require ((Get-Content -LiteralPath (Join-Path $temporary 'installer-logs/private-key-containers-before.txt') -Raw -Encoding utf8) -eq
+             (Get-Content -LiteralPath (Join-Path $temporary 'installer-logs/private-key-containers-after.txt') -Raw -Encoding utf8)) 'Archived private-key container inventories do not match.'
+    $packageManifestExpectations = @(
+        @('qivision-pep-authoring-1.0.0-package-manifest.json','qivision-pep-authoring','1.0.0','1.0.0'),
+        @('qivision-pep-authoring-2.0.0-package-manifest.json','qivision-pep-authoring','2.0.0','2.0.0'),
+        @('qivision-pep-authoring-2.0.0-rollback-package-manifest.json','qivision-pep-authoring','2.0.0','1.0.0'),
+        @('qivision-product-lifecycle-kit-1.0.0-package-manifest.json','qivision-product-lifecycle-kit','1.0.0','1.0.0'),
+        @('qivision-product-lifecycle-kit-2.0.0-package-manifest.json','qivision-product-lifecycle-kit','2.0.0','2.0.0'),
+        @('qivision-product-lifecycle-kit-2.0.0-rollback-package-manifest.json','qivision-product-lifecycle-kit','2.0.0','1.0.0')
+    )
+    foreach ($expectation in $packageManifestExpectations) {
+        $packageManifest = Get-Content -LiteralPath (Join-Path $temporary ('installer-logs/' + $expectation[0])) -Raw -Encoding utf8 | ConvertFrom-Json
+        Require ($packageManifest.schema -eq 'qivision.pep7-windows-package/v1' -and
+                 $packageManifest.product_id -eq $expectation[1] -and
+                 $packageManifest.version -eq $expectation[2] -and
+                 $packageManifest.payload_version -eq $expectation[3] -and
+                 $packageManifest.self_contained -eq $true) "Archived package Manifest identity is wrong: $($expectation[0])"
+        $packagePaths = @($packageManifest.files | ForEach-Object { [string]$_.path })
+        Require ($packagePaths -contains '.qivision-installer-version' -and $packagePaths -contains 'installed-release.json') "Archived package Manifest omits version-bearing payload files: $($expectation[0])"
+    }
     Require (($windowsDelivery.installed_formal_flow | ConvertTo-Json -Depth 8 -Compress) -eq ($installedFlow | ConvertTo-Json -Depth 8 -Compress)) 'Windows delivery and standalone installed-flow evidence disagree.'
 
     $packageOnlyExport = Join-Path $temporary 'installed-formal-flow/verified-export-evidence'

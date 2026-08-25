@@ -323,6 +323,8 @@ $acceptanceWorkspace = $null
 $acceptanceLifecycleRoot = $null
 $certificateInventoryBefore = @(Get-ChildItem 'Cert:\CurrentUser\My' | ForEach-Object Thumbprint | Sort-Object)
 $keyInventoryBefore = @(& certutil.exe -user -key 2>&1)
+$certificateInventoryBefore | Set-Content -LiteralPath (Join-Path $logRoot 'certificate-store-before.txt') -Encoding utf8NoBOM
+$keyInventoryBefore | Set-Content -LiteralPath (Join-Path $logRoot 'private-key-containers-before.txt') -Encoding utf8NoBOM
 try {
     $certificate = New-SelfSignedCertificate -Type CodeSigningCert -Subject 'CN=QiVision PEP-7 Acceptance Only' `
         -CertStoreLocation 'Cert:\CurrentUser\My' -HashAlgorithm SHA256 -KeyAlgorithm RSA -KeyLength 3072 `
@@ -365,6 +367,9 @@ try {
         New-PackageManifest $product.Id '1.0.0' '1.0.0' $v1Payload $buildEvidenceHash
         New-PackageManifest $product.Id '2.0.0' '2.0.0' $v2Payload $buildEvidenceHash
         New-PackageManifest $product.Id '2.0.0' '1.0.0' $v3Payload $buildEvidenceHash
+        Copy-Item -LiteralPath (Join-Path $v1Payload 'package-manifest.json') -Destination (Join-Path $logRoot "$($product.Id)-1.0.0-package-manifest.json")
+        Copy-Item -LiteralPath (Join-Path $v2Payload 'package-manifest.json') -Destination (Join-Path $logRoot "$($product.Id)-2.0.0-package-manifest.json")
+        Copy-Item -LiteralPath (Join-Path $v3Payload 'package-manifest.json') -Destination (Join-Path $logRoot "$($product.Id)-2.0.0-rollback-package-manifest.json")
         $v1 = Build-Msi $product '1.0.0' $product.V1Code $v1Payload $packageRoot
         $v2 = Build-Msi $product '2.0.0' $product.V2Code $v2Payload $packageRoot
         # Rollback is a same-ProductCode small update: Windows Installer replaces the v2 payload
@@ -567,6 +572,8 @@ finally {
 
 $certificateInventoryAfter = @(Get-ChildItem 'Cert:\CurrentUser\My' | ForEach-Object Thumbprint | Sort-Object)
 $keyInventoryAfter = @(& certutil.exe -user -key 2>&1)
+$certificateInventoryAfter | Set-Content -LiteralPath (Join-Path $logRoot 'certificate-store-after.txt') -Encoding utf8NoBOM
+$keyInventoryAfter | Set-Content -LiteralPath (Join-Path $logRoot 'private-key-containers-after.txt') -Encoding utf8NoBOM
 if (($certificateInventoryBefore -join "`n") -ne ($certificateInventoryAfter -join "`n")) {
     throw 'The acceptance certificate store did not return to its exact pre-run state.'
 }

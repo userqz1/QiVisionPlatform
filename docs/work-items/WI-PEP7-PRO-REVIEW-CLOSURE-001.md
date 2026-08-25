@@ -69,6 +69,9 @@ Evidence 与直接状态文档。不得修改 Camera Viewer、正式业务契约
 - package-only 安装与离线启动通过后，Evidence Pack 必须在清除实时 export 和生命周期临时根之前，
   保存完整的已验证导出树及不可变已安装版本树；封闭验证器按 Distribution Manifest 逐载荷复算两侧
   SHA-256，命令回执或文件清单不得替代实际字节。
+- Evidence Pack 同时保存证书 Store 与用户私钥容器清理前后的四份原始清单，并要求逐字节相等；
+  六个 MSI 的版本化 package manifest 也独立归档并核对 installer version、payload version 与版本载荷文件，
+  不接受仅在汇总 JSON 中声明通过。
 
 第二项修复经相同 PEP4 Integration 套件连续 10 次复跑通过。最终正式结果仍只以冻结提交生成的外部 Evidence Pack
 及其 SHA-256 receipt 为准，本节不预填尚未生成的提交或制品摘要。
