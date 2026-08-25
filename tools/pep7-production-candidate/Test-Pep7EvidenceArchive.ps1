@@ -23,18 +23,18 @@ function Test-SpkiSignature([object]$Key, [string]$Algorithm, [byte[]]$Data, [by
     $spki = [Convert]::FromBase64String([string]$Key.public_key_base64)
     $read = 0
     if ($Algorithm -eq 'ecdsa-p256-sha256') {
-        $algorithm = [Security.Cryptography.ECDsa]::Create()
+        $verifier = [Security.Cryptography.ECDsa]::Create()
         try {
-            $algorithm.ImportSubjectPublicKeyInfo($spki, [ref]$read)
-            return $read -eq $spki.Length -and $algorithm.VerifyData($Data, $Signature, [Security.Cryptography.HashAlgorithmName]::SHA256)
-        } finally { $algorithm.Dispose() }
+            $verifier.ImportSubjectPublicKeyInfo($spki, [ref]$read)
+            return $read -eq $spki.Length -and $verifier.VerifyData($Data, $Signature, [Security.Cryptography.HashAlgorithmName]::SHA256)
+        } finally { $verifier.Dispose() }
     }
     if ($Algorithm -eq 'rsa-pkcs1-sha256') {
-        $algorithm = [Security.Cryptography.RSA]::Create()
+        $verifier = [Security.Cryptography.RSA]::Create()
         try {
-            $algorithm.ImportSubjectPublicKeyInfo($spki, [ref]$read)
-            return $read -eq $spki.Length -and $algorithm.VerifyData($Data, $Signature, [Security.Cryptography.HashAlgorithmName]::SHA256, [Security.Cryptography.RSASignaturePadding]::Pkcs1)
-        } finally { $algorithm.Dispose() }
+            $verifier.ImportSubjectPublicKeyInfo($spki, [ref]$read)
+            return $read -eq $spki.Length -and $verifier.VerifyData($Data, $Signature, [Security.Cryptography.HashAlgorithmName]::SHA256, [Security.Cryptography.RSASignaturePadding]::Pkcs1)
+        } finally { $verifier.Dispose() }
     }
     return $false
 }
