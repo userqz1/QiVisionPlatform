@@ -65,11 +65,16 @@ if (-not $sourceRoot.StartsWith($temporaryBase + [IO.Path]::DirectorySeparatorCh
 if (Test-Path -LiteralPath $sourceRoot) { Remove-Item -LiteralPath $sourceRoot -Recurse -Force }
 $evidenceRoot = Join-Path $output 'evidence-pack'
 $sourceZip = Join-Path $evidenceRoot ("source-$head.zip")
+$sourceBundle = Join-Path $evidenceRoot ("source-$head.bundle")
 $logRoot = Join-Path $evidenceRoot 'logs'
 New-Item -ItemType Directory -Force -Path $sourceRoot,$evidenceRoot,$logRoot | Out-Null
 
 & git -C $repositoryRoot archive --format=zip --output=$sourceZip $head
 if ($LASTEXITCODE -ne 0) { throw 'The immutable source archive could not be produced.' }
+& git -C $repositoryRoot bundle create $sourceBundle HEAD
+if ($LASTEXITCODE -ne 0) { throw 'The source commit Git bundle could not be produced.' }
+& git bundle verify $sourceBundle | Out-Host
+if ($LASTEXITCODE -ne 0) { throw 'The source commit Git bundle is not self-contained.' }
 Expand-Archive -LiteralPath $sourceZip -DestinationPath $sourceRoot
 $sourceArchiveHash = Get-Sha256 $sourceZip
 
@@ -155,13 +160,15 @@ try {
             source_commit=$head
             source_archive_sha256=$sourceArchiveHash
             source_archive_file=(Split-Path -Leaf $sourceZip)
+            source_bundle_file=(Split-Path -Leaf $sourceBundle)
+            source_bundle_sha256=Get-Sha256 $sourceBundle
             isolated_source_root='git-archive-without-git-metadata'
             build_configuration='Release'
             test_programs=$programs
             test_scenarios=$aggregate
             test_program_manifest_sha256=Get-Sha256 $testManifestPath
             test_projects=$testProjectEvidence
-            runtime_pack_cache='externally supplied; every package reverified by frozen provenance before use'
+            runtime_pack_cache='external build dependency; every package reverified by frozen provenance before use; the Evidence ZIP proves captured source/result identity but does not claim standalone rebuild without that cache'
             vertical_flow=@('immutable-input-profile','controlled-adapter','build-provenance','2-of-2-acceptance-envelope','explicit-publish','formal-export','target-local-trust','immutable-install','offline-reference-product')
             crash_evidence=@{
                 signing='atomic export and signature failure leaves no destination; Deployment and PEP7-D negative paths'
@@ -181,7 +188,7 @@ try {
                         }
                     } | Sort-Object path
             )
-            verified=@('exact-source-commit','clean-source-archive','controlled-build','provenance','formal-2-of-2-target-trust','explicit-publish','package-only-install','offline-reference-product','dual-msi-install-repair-upgrade-rollback-uninstall','authenticode-acceptance-signer','full-regression')
+            verified=@('git-bundle-commit-tree-and-source-archive','clean-source-archive','controlled-build','provenance','formal-2-of-2-target-trust','explicit-publish','package-only-install','offline-reference-product','dual-msi-install-repair-upgrade-rollback-uninstall','authenticode-acceptance-signer','full-regression')
             not_verified=@('commercial-certificate-chain','rfc3161-timestamp','all-users-install','automatic-update','system-service','driver','independent-clean-vm')
             role_statement='Codex Builder/Integrator self-verification under DR-PEP-014; not independent Reviewer PASS'
         }

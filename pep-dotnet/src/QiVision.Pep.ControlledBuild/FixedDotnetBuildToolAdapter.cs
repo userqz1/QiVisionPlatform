@@ -15,12 +15,31 @@ public sealed class FixedDotnetBuildToolAdapter : IBuildToolAdapter
     ];
 
     private readonly string _dotnetPath;
+    private readonly string _sdkVersion;
+    private readonly ToolchainClosure? _authorizedToolchain;
+    private readonly Sha256Digest? _authorizedAdapterDigest;
 
-    public FixedDotnetBuildToolAdapter(string dotnetPath)
+    public FixedDotnetBuildToolAdapter(string dotnetPath, string? sdkVersion = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(dotnetPath);
         _dotnetPath = Path.GetFullPath(dotnetPath);
         if (!File.Exists(_dotnetPath)) throw new FileNotFoundException("Fixed dotnet toolchain was not found.", _dotnetPath);
+        _sdkVersion = sdkVersion ?? DiscoverSdkVersion(Path.GetDirectoryName(_dotnetPath)!);
+    }
+
+    public FixedDotnetBuildToolAdapter(
+        string dotnetPath,
+        string sdkVersion,
+        ToolchainClosure authorizedToolchain,
+        Sha256Digest authorizedAdapterDigest)
+        : this(dotnetPath, sdkVersion)
+    {
+        ArgumentNullException.ThrowIfNull(authorizedToolchain);
+        if (authorizedAdapterDigest == default) throw new ArgumentException("Authorized Adapter digest is required.", nameof(authorizedAdapterDigest));
+        if (!string.Equals(authorizedToolchain.Version, _sdkVersion, StringComparison.Ordinal))
+            throw new ArgumentException("Authorized toolchain version differs from the fixed SDK version.", nameof(authorizedToolchain));
+        _authorizedToolchain = authorizedToolchain;
+        _authorizedAdapterDigest = authorizedAdapterDigest;
     }
 
     public async ValueTask<ReadOnlyMemory<byte>> CreateReferenceProfileAsync(CancellationToken cancellationToken = default)
@@ -54,8 +73,8 @@ public sealed class FixedDotnetBuildToolAdapter : IBuildToolAdapter
         {
             throw new ControlledBuildException(ControlledBuildErrorCodes.UnsupportedProfile, "The fixed dotnet adapter only accepts the approved Reference Product profile.");
         }
-        var toolchain = await ObserveToolchainAsync(cancellationToken).ConfigureAwait(false);
-        var adapterDigest = await ReadAdapterDigestAsync(cancellationToken).ConfigureAwait(false);
+        var toolchain = _authorizedToolchain ?? await ObserveToolchainAsync(cancellationToken).ConfigureAwait(false);
+        var adapterDigest = _authorizedAdapterDigest ?? await ReadAdapterDigestAsync(cancellationToken).ConfigureAwait(false);
         if (profile.ExpectedAdapterDigest != adapterDigest ||
             !string.Equals(profile.ToolchainVersion, toolchain.Version, StringComparison.Ordinal) ||
             profile.ToolchainExecutableDigest != toolchain.ExecutableDigest ||
@@ -67,7 +86,9 @@ public sealed class FixedDotnetBuildToolAdapter : IBuildToolAdapter
     }
 
     public ValueTask<ToolchainClosure> DescribeToolchainClosureAsync(CancellationToken cancellationToken = default) =>
-        ObserveToolchainAsync(cancellationToken);
+        _authorizedToolchain is null
+            ? ObserveToolchainAsync(cancellationToken)
+            : ValueTask.FromResult(_authorizedToolchain);
 
     public ProcessStartInfo CreateStartInfo(StoredBuildProfile profile, string workspacePath, string publishPath)
     {
@@ -123,12 +144,10 @@ public sealed class FixedDotnetBuildToolAdapter : IBuildToolAdapter
 
     private async ValueTask<ToolchainClosure> ObserveToolchainAsync(CancellationToken cancellationToken)
     {
-        var info = new ProcessStartInfo(_dotnetPath, "--version") { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true, CreateNoWindow = true };
-        using var process = Process.Start(info) ?? throw new ControlledBuildException(ControlledBuildErrorCodes.BuildFailed, "Could not query fixed dotnet toolchain.");
-        var output = await process.StandardOutput.ReadToEndAsync(cancellationToken).ConfigureAwait(false);
-        await process.WaitForExitAsync(cancellationToken).ConfigureAwait(false);
-        if (process.ExitCode != 0) throw new ControlledBuildException(ControlledBuildErrorCodes.BuildFailed, "Fixed dotnet toolchain version query failed.");
-        var version = output.Trim();
+        // The version is supplied by policy (or selected from the SDK directory for development
+        // profile creation).  Never execute an as-yet-unverified dotnet binary to discover the
+        // authorization value that will later be used to verify that same binary.
+        var version = _sdkVersion;
         var dotnetRoot = Path.GetDirectoryName(_dotnetPath)!;
         var roots = new[]
         {
@@ -138,11 +157,12 @@ public sealed class FixedDotnetBuildToolAdapter : IBuildToolAdapter
             Path.Combine(dotnetRoot, "packs", "Microsoft.NETCore.App.Ref"),
             Path.Combine(dotnetRoot, "packs", "Microsoft.NETCore.App.Host.win-x64")
         };
-        if (!Directory.Exists(roots[0]))
-            throw new ControlledBuildException(ControlledBuildErrorCodes.MissingContract, "The selected SDK directory is missing from the dotnet toolchain.");
+        foreach (var requiredRoot in roots)
+            if (!Directory.Exists(requiredRoot))
+                throw new ControlledBuildException(ControlledBuildErrorCodes.MissingContract, "A required signed toolchain root is missing: " + requiredRoot);
 
         var paths = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { _dotnetPath };
-        foreach (var root in roots.Where(Directory.Exists))
+        foreach (var root in roots)
         {
             ControlledBuildPathSafety.RejectAttributes(File.GetAttributes(root));
             foreach (var file in Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories))
@@ -175,6 +195,22 @@ public sealed class FixedDotnetBuildToolAdapter : IBuildToolAdapter
 
     private static async ValueTask<Sha256Digest> ReadAdapterDigestAsync(CancellationToken cancellationToken) =>
         Sha256Digest.Compute(await File.ReadAllBytesAsync(typeof(FixedDotnetBuildToolAdapter).Assembly.Location, cancellationToken).ConfigureAwait(false));
+
+    private static string DiscoverSdkVersion(string dotnetRoot)
+    {
+        var sdkRoot = Path.Combine(dotnetRoot, "sdk");
+        if (!Directory.Exists(sdkRoot))
+            throw new ControlledBuildException(ControlledBuildErrorCodes.MissingContract, "The dotnet SDK root is missing.");
+        var versions = Directory.EnumerateDirectories(sdkRoot)
+            .Select(Path.GetFileName)
+            .Where(value => value is not null && Version.TryParse(value.Split('-')[0], out _))
+            .OrderByDescending(value => Version.Parse(value!.Split('-')[0]))
+            .ThenByDescending(value => value, StringComparer.Ordinal)
+            .ToArray();
+        if (versions.Length == 0)
+            throw new ControlledBuildException(ControlledBuildErrorCodes.MissingContract, "No SDK version is installed under the fixed dotnet root.");
+        return versions[0]!;
+    }
 
     private static readonly IReadOnlyList<BuildProfileOutput> ReferenceOutputs =
     [

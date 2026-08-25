@@ -10,11 +10,15 @@
     "payload": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["build_contract_root", "build_input_digest", "build_profile_digest", "workspace_root", "dotnet_path", "trust_domain", "root_generation", "role", "signers"],
+      "required": ["build_contract_root", "build_input_digest", "build_profile_digest", "build_profile_path", "toolchain_closure_path", "adapter_assembly_path", "sdk_version", "workspace_root", "dotnet_path", "trust_domain", "root_generation", "role", "signers"],
       "properties": {
         "build_contract_root": { "type": "string", "minLength": 1 },
         "build_input_digest": { "$ref": "#/$defs/sha256" },
         "build_profile_digest": { "$ref": "#/$defs/sha256" },
+        "build_profile_path": { "type": "string", "minLength": 1 },
+        "toolchain_closure_path": { "type": "string", "minLength": 1 },
+        "adapter_assembly_path": { "type": "string", "minLength": 1 },
+        "sdk_version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+(?:[-+][0-9A-Za-z.-]+)?$" },
         "workspace_root": { "type": "string", "minLength": 1 },
         "dotnet_path": { "type": "string", "minLength": 1 },
         "trust_domain": { "type": "string", "pattern": "^[a-z0-9]+(?:[._-][a-z0-9]+)*$" },

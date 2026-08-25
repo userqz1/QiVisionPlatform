@@ -253,26 +253,40 @@ static async Task SignedProductionHostProfileIsPinnedAndTamperEvidentAsync()
             "v1",
             source,
             new Dictionary<string, string>(StringComparer.Ordinal) { ["Program.cs"] = "text/x-csharp" });
+        var dotnet = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "dotnet", "dotnet.exe");
+        var sdkVersion = "10.0.302";
+        var buildAdapter = new FixedDotnetBuildToolAdapter(dotnet, sdkVersion);
+        var toolchainClosure = await buildAdapter.DescribeToolchainClosureAsync();
+        var adapterAssemblyPath = Path.Combine(root, "authorized-adapter.dll");
+        File.Copy(typeof(FixedDotnetBuildToolAdapter).Assembly.Location, adapterAssemblyPath);
+        var adapterDigest = Sha256Digest.Compute(await File.ReadAllBytesAsync(adapterAssemblyPath));
         var profile = await contractStore.PutProfileAsync(CanonicalJson.Serialize(new
         {
             schema = "qivision.build-profile/v1",
             profile_id = "qivision.host-profile-probe",
             profile_version = "1.0.0",
             target = "windows-x64",
-            adapter = new { adapter_id = "qivision.controlled-dotnet-publish", adapter_version = "1.0.0", assembly_digest = "sha256:" + new string('1', 64) },
-            toolchain = new { family = "dotnet-sdk", version = "10.0.100", executable_digest = "sha256:" + new string('2', 64), closure_digest = "sha256:" + new string('3', 64) },
+            adapter = new { adapter_id = "qivision.controlled-dotnet-publish", adapter_version = "1.0.0", assembly_digest = adapterDigest.Tagged },
+            toolchain = new { family = "dotnet-sdk", version = sdkVersion, executable_digest = toolchainClosure.ExecutableDigest.Tagged, closure_digest = toolchainClosure.Digest.Tagged },
             project_path = "Probe.csproj",
             network_policy = "disabled",
             environment_allowlist = FixedDotnetBuildToolAdapter.RequiredEnvironment,
             outputs = new[] { new { path = "bin/probe.dll", media_type = "application/vnd.microsoft.portable-executable" } }
         }));
-        var dotnet = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "dotnet", "dotnet.exe");
+        var buildProfilePath = Path.Combine(root, "build-profile.json");
+        var toolchainClosurePath = Path.Combine(root, "toolchain-closure.json");
+        await File.WriteAllBytesAsync(buildProfilePath, profile.CanonicalDocument);
+        await File.WriteAllBytesAsync(toolchainClosurePath, toolchainClosure.CanonicalDocument);
         var workspace = Path.Combine(root, "workspace");
         var payload = new
         {
             build_contract_root = contractRoot,
             build_input_digest = input.Digest.Tagged,
             build_profile_digest = profile.Digest.Tagged,
+            build_profile_path = buildProfilePath,
+            toolchain_closure_path = toolchainClosurePath,
+            adapter_assembly_path = adapterAssemblyPath,
+            sdk_version = sdkVersion,
             workspace_root = workspace,
             dotnet_path = dotnet,
             trust_domain = "qivision.acceptance.conformance",
@@ -309,6 +323,57 @@ static async Task SignedProductionHostProfileIsPinnedAndTamperEvidentAsync()
                applied.DistributionSignatureEnvelopeProvider is not null,
             "Signed Host profile did not bind both the controlled build and Distribution signer envelope.");
 
+        var authorizedAdapterBytes = await File.ReadAllBytesAsync(adapterAssemblyPath);
+        await File.WriteAllBytesAsync(adapterAssemblyPath, authorizedAdapterBytes.Concat(new byte[] { 0 }).ToArray());
+        await ExpectAsync<InvalidDataException>(() => Task.Run(() =>
+            ProductionCandidateHostProfile.ApplyForConformance(
+                baseOptions, profilePath, thumbprint, Resolve, (_, _) => new MockSha256Signer())));
+        await File.WriteAllBytesAsync(adapterAssemblyPath, authorizedAdapterBytes);
+
+        var authorizedClosureBytes = await File.ReadAllBytesAsync(toolchainClosurePath);
+        await File.WriteAllBytesAsync(toolchainClosurePath, authorizedClosureBytes.Concat(new byte[] { 0 }).ToArray());
+        await ExpectAsync<InvalidDataException>(() => Task.Run(() =>
+            ProductionCandidateHostProfile.ApplyForConformance(
+                baseOptions, profilePath, thumbprint, Resolve, (_, _) => new MockSha256Signer())));
+        await File.WriteAllBytesAsync(toolchainClosurePath, authorizedClosureBytes);
+
+        var sentinel = Path.Combine(root, "unverified-tool-ran.txt");
+        var unverifiedTool = Path.Combine(root, "dotnet-unverified.cmd");
+        await File.WriteAllTextAsync(unverifiedTool, "@echo off\r\necho unsafe>\"" + sentinel + "\"\r\necho " + sdkVersion + "\r\n");
+        var unverifiedPayload = new
+        {
+            payload.build_contract_root,
+            payload.build_input_digest,
+            payload.build_profile_digest,
+            payload.build_profile_path,
+            payload.toolchain_closure_path,
+            payload.adapter_assembly_path,
+            payload.sdk_version,
+            payload.workspace_root,
+            dotnet_path = unverifiedTool,
+            payload.trust_domain,
+            payload.root_generation,
+            payload.role,
+            payload.signers
+        };
+        var unverifiedPayloadBytes = CanonicalJson.Serialize(unverifiedPayload);
+        var unverifiedProfile = Path.Combine(root, "host-profile-unverified-tool.json");
+        await File.WriteAllBytesAsync(unverifiedProfile, CanonicalJson.Serialize(new
+        {
+            schema = "qivision.production-candidate-host-profile/v1",
+            payload = unverifiedPayload,
+            profile_signature = new
+            {
+                certificate_thumbprint = thumbprint,
+                algorithm = "ecdsa-p256-sha256",
+                signature_base64 = Convert.ToBase64String(ecdsa.SignData(unverifiedPayloadBytes, HashAlgorithmName.SHA256))
+            }
+        }));
+        await ExpectAsync<InvalidDataException>(() => Task.Run(() =>
+            ProductionCandidateHostProfile.ApplyForConformance(
+                baseOptions, unverifiedProfile, thumbprint, Resolve, (_, _) => new MockSha256Signer())));
+        Assert(!File.Exists(sentinel), "An unverified dotnet replacement executed before authorization failure.");
+
         await ExpectAsync<CryptographicException>(() => Task.Run(() =>
             ProductionCandidateHostProfile.ApplyForConformance(
                 baseOptions, profilePath, new string('0', 40), Resolve, (_, _) => new MockSha256Signer())));
@@ -317,6 +382,10 @@ static async Task SignedProductionHostProfileIsPinnedAndTamperEvidentAsync()
             payload.build_contract_root,
             payload.build_input_digest,
             payload.build_profile_digest,
+            payload.build_profile_path,
+            payload.toolchain_closure_path,
+            payload.adapter_assembly_path,
+            payload.sdk_version,
             workspace_root = workspace + "-tampered",
             payload.dotnet_path,
             payload.trust_domain,

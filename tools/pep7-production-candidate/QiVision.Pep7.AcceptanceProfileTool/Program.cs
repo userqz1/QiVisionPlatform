@@ -17,6 +17,7 @@ try
     var workspaceRoot = Path.GetFullPath(Required(options, "--workspace-root"));
     var thumbprint = WindowsCertificateStoreSigner.NormalizeThumbprint(Required(options, "--certificate-thumbprint"));
     var dotnet = Path.GetFullPath(Required(options, "--dotnet"));
+    var sdkVersion = Required(options, "--sdk-version");
     var installedAdapterAssembly = Path.GetFullPath(Required(options, "--adapter-assembly"));
     if (options.Count != 0) throw new ArgumentException("Unexpected option: " + options.Keys.Order().First());
     if (!Directory.Exists(source) || !File.Exists(Path.Combine(source, "Program.cs")) ||
@@ -39,16 +40,25 @@ try
         File.Copy(Path.Combine(source, relative), Path.Combine(sourceSnapshot, relative), overwrite: false);
     var input = await store.CaptureInputAsync("qivision.reference-product", sourceRevision, sourceSnapshot, sourceFiles);
     if (!File.Exists(installedAdapterAssembly)) throw new FileNotFoundException("Installed adapter assembly is unavailable.", installedAdapterAssembly);
-    var adapter = new FixedDotnetBuildToolAdapter(dotnet);
+    var adapter = new FixedDotnetBuildToolAdapter(dotnet, sdkVersion);
     var profileNode = JsonNode.Parse((await adapter.CreateReferenceProfileAsync()).Span)!.AsObject();
     profileNode["adapter"]!["assembly_digest"] = Sha256Digest.Compute(await File.ReadAllBytesAsync(installedAdapterAssembly)).Tagged;
     var profile = await store.PutProfileAsync(CanonicalJson.Canonicalize(Encoding.UTF8.GetBytes(profileNode.ToJsonString())));
+    var buildProfilePath = Path.Combine(output, "build-profile.json");
+    await File.WriteAllBytesAsync(buildProfilePath, profile.CanonicalDocument);
+    var toolchain = await adapter.DescribeToolchainClosureAsync();
+    var toolchainClosurePath = Path.Combine(output, "toolchain-closure.json");
+    await File.WriteAllBytesAsync(toolchainClosurePath, toolchain.CanonicalDocument);
     var signer = new WindowsCertificateStoreSigner("acceptance.targets.pep7.windows", thumbprint);
     var payload = new
     {
         build_contract_root = contractRoot,
         build_input_digest = input.Digest.Tagged,
         build_profile_digest = profile.Digest.Tagged,
+        build_profile_path = buildProfilePath,
+        toolchain_closure_path = toolchainClosurePath,
+        adapter_assembly_path = installedAdapterAssembly,
+        sdk_version = sdkVersion,
         workspace_root = workspaceRoot,
         dotnet_path = dotnet,
         trust_domain = "qivision.acceptance.windows",

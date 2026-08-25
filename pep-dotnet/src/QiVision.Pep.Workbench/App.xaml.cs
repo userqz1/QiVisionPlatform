@@ -137,8 +137,13 @@ public partial class App
         shutdownGracePeriod: TimeSpan.FromSeconds(10));
         var profile = ReadOption(arguments, "--host-profile");
         var signer = ReadOption(arguments, "--host-profile-signer");
-        if ((profile is null) != (signer is null)) throw new ArgumentException("--host-profile and --host-profile-signer must be supplied together.");
-        return profile is null ? options : QiVision.Pep.Application.ProductionCandidateHostProfile.Apply(options, profile, signer!);
+        var internalPilot = arguments.Contains("--internal-pilot", StringComparer.Ordinal);
+        return QiVision.Pep.Application.ProductionHostLaunchPolicy.Apply(
+            options,
+            profile,
+            signer,
+            internalPilot,
+            AppContext.BaseDirectory);
     }
 
     private static string? ReadOption(string[] arguments, string name)

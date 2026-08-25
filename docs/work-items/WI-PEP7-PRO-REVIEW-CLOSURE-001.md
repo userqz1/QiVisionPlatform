@@ -75,3 +75,19 @@ Evidence 与直接状态文档。不得修改 Camera Viewer、正式业务契约
 
 第二项修复经相同 PEP4 Integration 套件连续 10 次复跑通过。最终正式结果仍只以冻结提交生成的外部 Evidence Pack
 及其 SHA-256 receipt 为准，本节不预填尚未生成的提交或制品摘要。
+
+## 7. 外部复审第二轮五项开放 P1 的关闭实现
+
+ChatGPT Pro 对 `40821b830f370443c0d0d6c9a2747cc0d8ea2042` 的复审确认 P1-05、P1-06、P1-08
+关闭，并将 P1-01、P1-02、P1-03、P1-04、P1-07 保持为开放。本轮仅处理这五项实质缺口：
+
+| ID | 关闭实现 | 必须由新正式验收证明的结果 |
+|---|---|---|
+| P1-01 | 已安装 CLI 与 Workbench 通过统一 `ProductionHostLaunchPolicy` 要求“签名 Host Profile”或显式 `--internal-pilot` 二选一；生产包携带策略并禁止 internal pilot | 无 Profile 和显式 internal pilot 两种安装入口调用均失败；归档实际使用的 Host Profile、Build Profile、closure、trust root、signer pin 与 launch policy |
+| P1-02 | `/derivation` 四摘要绑定在读取 Definition、Validate、Resolve、写 Plan 或 Materialize 前立即校验；后续 Build Request 只复用已校验绑定 | input/profile/adapter/toolchain 四种漂移分别失败，且无 Plan、staging、stage-output、workspace 或子进程副作用 |
+| P1-03 | Adapter 外的 trusted bootstrap 先验签 Host Profile，再按签名 Build Profile/closure 对 Adapter、dotnet executable、固定 SDK 与全部必需根逐文件核验，之后才构造 Adapter；WiX 与 SignTool 由仓库内授权策略在首次执行前验摘要 | 篡改 Adapter、closure 或未验证 dotnet stub 均在执行前失败；正式日志记录并核对 WiX/SignTool 固定摘要与版本 |
+| P1-04 | Authoring 与 Lifecycle Kit 的 v1/v2 包分别携带运行时实际读取的 `runtime-behavior.json`；v1 与 v2 的行为和摘要不同，rollback 包恢复 v1 字节 | 安装 v1 报告 v1；升级后报告 v2；注入 1603 后仍报告 v2；成功 rollback 后报告 v1；两产品均保存原始观察 JSON |
+| P1-07 | Evidence Pack 增加包含目标提交及历史对象的 Git bundle，并由验证器从 bundle 重建 `git archive` 与源码 ZIP 对账；保留正式 flow 原始输入并复算 Host Profile 签名、Build/Profile/closure 摘要和 Distribution threshold signatures | 归档验证器可在隔离临时 clone 中解析目标 commit、tree 与父链；正式输入字节齐备；runtime pack cache 明确为外部构建依赖，不再声称 ZIP 可脱离该依赖从零重建 |
+
+上述实现不得被称为独立 Reviewer PASS。关闭结论仍以新冻结提交执行完整 Windows 正式验收、只读归档验证器通过，
+以及外部 Reviewer 对精确可取得提交和新 Evidence Pack 的复审为准。

@@ -18,7 +18,7 @@ var scenarios = new (string Name, Func<Task> Run)[]
     ("cancellation_kills_the_controlled_process_tree", CancellationAsync),
     ("recovered_handle_can_terminate_an_orphan", RecoveryAsync)
     ,("forge_host_uses_v2_binding_and_real_adapter", HostIntegrationAsync)
-    ,("accepted_build_binding_rejects_host_profile_drift", AcceptedBuildBindingRejectsHostProfileDriftAsync)
+    ,("accepted_build_binding_rejects_each_digest_before_side_effects", AcceptedBuildBindingRejectsHostProfileDriftAsync)
 };
 var passed = 0;
 foreach (var scenario in scenarios)
@@ -143,11 +143,15 @@ static async Task ProfileBoundaryAsync()
     await ExpectCodeAsync(ControlledBuildErrorCodes.InvalidRequest, () => fixture.Executor.StartAsync(command, default).AsTask());
 }
 
-static ReadOnlyMemory<byte> ProfileBytes(Fixture fixture, string adapterDigest, string closureDigest) =>
+static ReadOnlyMemory<byte> ProfileBytes(
+    Fixture fixture,
+    string adapterDigest,
+    string closureDigest,
+    string profileId = "qivision.reference-dotnet-fdd") =>
     CanonicalJson.Serialize(new
     {
         schema = "qivision.build-profile/v1",
-        profile_id = "qivision.reference-dotnet-fdd",
+        profile_id = profileId,
         profile_version = "1.0.0",
         target = "windows-x64",
         adapter = new { adapter_id = "qivision.controlled-dotnet-publish", adapter_version = "1.0.0", assembly_digest = adapterDigest },
@@ -229,7 +233,35 @@ static async Task HostIntegrationAsync()
 static async Task AcceptedBuildBindingRejectsHostProfileDriftAsync()
 {
     await using var fixture = await Fixture.CreateAsync();
-    var pepRoot = Path.Combine(fixture.Root, "binding-drift-host");
+    var changedSource = Path.Combine(fixture.Root, "binding-input-drift");
+    CopyDirectory(fixture.Source, changedSource);
+    await File.AppendAllTextAsync(Path.Combine(changedSource, "Program.cs"), "\n// accepted-input-drift\n");
+    var driftedInput = await fixture.Store.CaptureInputAsync("qivision.reference-product", "reference-input-drift", changedSource, Fixture.SourceFiles);
+    var profileOnly = await fixture.Store.PutProfileAsync(ProfileBytes(
+        fixture, fixture.Profile.ExpectedAdapterDigest.Tagged, fixture.Profile.ExpectedToolchainClosureDigest.Tagged,
+        profileId: "qivision.reference-dotnet-fdd-profile-drift"));
+    var adapterDrift = await fixture.Store.PutProfileAsync(ProfileBytes(
+        fixture, "sha256:" + new string('4', 64), fixture.Profile.ExpectedToolchainClosureDigest.Tagged));
+    var toolchainDrift = await fixture.Store.PutProfileAsync(ProfileBytes(
+        fixture, fixture.Profile.ExpectedAdapterDigest.Tagged, "sha256:" + new string('5', 64)));
+    var cases = new (string Name, StoredBuildInput Input, StoredBuildProfile Profile)[]
+    {
+        ("input", driftedInput, fixture.Profile),
+        ("profile", fixture.Input, profileOnly),
+        ("adapter", fixture.Input, adapterDrift),
+        ("toolchain", fixture.Input, toolchainDrift)
+    };
+    foreach (var drift in cases)
+        await AssertBindingDriftFailsBeforeSideEffectsAsync(fixture, drift.Name, drift.Input, drift.Profile);
+}
+
+static async Task AssertBindingDriftFailsBeforeSideEffectsAsync(
+    Fixture fixture,
+    string driftName,
+    StoredBuildInput secondInput,
+    StoredBuildProfile secondProfile)
+{
+    var pepRoot = Path.Combine(fixture.Root, "binding-drift-host-" + driftName);
     var firstOptions = HostOptions(
         pepRoot,
         "binding-host-a",
@@ -260,26 +292,15 @@ static async Task AcceptedBuildBindingRejectsHostProfileDriftAsync()
         // Deliberately never Start the first Host: accepted work must remain durable and queued.
     }
 
-    var driftedProfile = await fixture.Store.PutProfileAsync(CanonicalJson.Serialize(new
-    {
-        schema = "qivision.build-profile/v1",
-        profile_id = "qivision.reference-dotnet-fdd-drifted",
-        profile_version = "1.0.0",
-        target = "windows-x64",
-        adapter = new { adapter_id = "qivision.controlled-dotnet-publish", adapter_version = "1.0.0", assembly_digest = fixture.Profile.ExpectedAdapterDigest.Tagged },
-        toolchain = new { family = "dotnet-sdk", version = fixture.Profile.ToolchainVersion, executable_digest = fixture.Profile.ToolchainExecutableDigest.Tagged, closure_digest = fixture.Profile.ExpectedToolchainClosureDigest.Tagged },
-        project_path = "QiVision.ReferenceProduct.csproj",
-        network_policy = "disabled",
-        environment_allowlist = FixedDotnetBuildToolAdapter.RequiredEnvironment,
-        outputs = fixture.Profile.Outputs.Select(output => new { path = output.Path.Value, media_type = output.MediaType }).ToArray()
-    }));
     var failures = new List<string>();
+    var secondWorkspace = Path.Combine(fixture.Root, "binding-workspaces-b-" + driftName);
     await using var second = new ForgeHost(HostOptions(
         pepRoot,
-        "binding-host-b",
+        "binding-host-b-" + driftName,
         fixture,
-        driftedProfile,
-        Path.Combine(fixture.Root, "binding-workspaces-b")) with
+        secondProfile,
+        secondWorkspace,
+        secondInput) with
     {
         DerivationFailureObserver = (operation, exception) => failures.Add(operation + ":" + exception.Message),
         RecoveryFailureObserver = exception => failures.Add("recovery:" + exception.Message)
@@ -294,14 +315,26 @@ static async Task AcceptedBuildBindingRejectsHostProfileDriftAsync()
         await Task.Delay(25, timeout.Token);
     }
     Assert(terminal?.State == DerivationState.Failed,
-        "A Host with a different Build Profile did not fail the accepted operation closed: " + string.Join(" | ", failures));
+        $"A Host with drifted {driftName} digest did not fail the accepted operation closed: " + string.Join(" | ", failures));
     var record = await second.Application.GetBuildRecordAsync(new(buildRecordId), default);
     Assert(record.Value?.Failure?.Code == "pipeline_failed" &&
            record.Value.Failure.Message.Contains("Build Input/Profile/Adapter/toolchain binding", StringComparison.Ordinal) &&
-           record.Value.Outputs.All(output => !output.Path.StartsWith("bin/", StringComparison.Ordinal)),
-        "Build profile drift reached execution or did not preserve the store-conflict failure: code=" +
+           record.Value.Outputs.Count == 0,
+        $"{driftName} drift produced a stage output or did not preserve the store-conflict failure: code=" +
         record.Value?.Failure?.Code + " outputs=" + string.Join(',', record.Value?.Outputs.Select(output => output.Path) ?? []) +
         " message=" + record.Value?.Failure?.Message + " observer=" + string.Join(" | ", failures));
+    Assert(!Directory.EnumerateFiles(Path.Combine(pepRoot, "plans"), "*.json", SearchOption.AllDirectories).Any(),
+        $"{driftName} drift wrote a Plan Blob before rejection.");
+    Assert(!Directory.EnumerateFiles(Path.Combine(pepRoot, "staging"), "artifact.bin", SearchOption.AllDirectories).Any(),
+        $"{driftName} drift wrote a materialized staging artifact before rejection.");
+    Assert(!Directory.Exists(secondWorkspace) || !Directory.EnumerateFileSystemEntries(secondWorkspace).Any(),
+        $"{driftName} drift created a build workspace or child-process side effect.");
+    var eventStore = new FileEventStore(Path.Combine(pepRoot, "events"));
+    var eventPage = await eventStore.ReadAfterAsync(OperationKind.Derivation, operationId.ToString(), 0, 100, default);
+    Assert(eventPage.Items.All(item =>
+            !item.EventType.Contains(".outputs", StringComparison.Ordinal) &&
+            !(item.Stage is DerivationStage.Resolve or DerivationStage.Materialize && item.ArtifactRefs.Count > 0)),
+        $"{driftName} drift published a stage-output event before rejection.");
 }
 
 static ForgeHostOptions HostOptions(
@@ -309,13 +342,14 @@ static ForgeHostOptions HostOptions(
     string owner,
     Fixture fixture,
     StoredBuildProfile profile,
-    string workspace) =>
+    string workspace,
+    StoredBuildInput? input = null) =>
     new ForgeHostOptions(
         pepRoot, owner, 1, 8, TimeSpan.FromMilliseconds(10), 16,
         TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(5))
     {
         ControlledBuild = new ControlledBuildHostConfiguration(
-            fixture.Store, fixture.Adapter, fixture.Input.Digest, profile.Digest, workspace)
+            fixture.Store, fixture.Adapter, (input ?? fixture.Input).Digest, profile.Digest, workspace)
     };
 
 static async Task ExpectCodeAsync(string code, Func<Task> action)

@@ -7,6 +7,7 @@ public sealed record CliInvocation(
     string OwnerIdentity,
     bool Json,
     bool ShowHelp,
+    bool InternalPilot,
     string? HostProfilePath,
     string? HostProfileSignerThumbprint,
     IReadOnlyList<string> CommandArguments)
@@ -15,7 +16,7 @@ public sealed record CliInvocation(
         QiVision PEP CLI
 
         Global:
-          qivision-pep --root <directory> [--owner <identity>] [--host-profile <signed.json> --host-profile-signer <thumbprint>] [--json] <command>
+          qivision-pep --root <directory> [--owner <identity>] (--host-profile <signed.json> --host-profile-signer <thumbprint> | --internal-pilot) [--json] <command>
 
         Definition:
           definition list [--filter <text>] [--cursor <cursor>]
@@ -52,6 +53,7 @@ public sealed record CliInvocation(
         var values = arguments.ToList();
         var help = RemoveFlag(values, "--help") || RemoveFlag(values, "-h");
         var json = RemoveFlag(values, "--json");
+        var internalPilot = RemoveFlag(values, "--internal-pilot");
         var root = RemoveOption(values, "--root");
         var owner = RemoveOption(values, "--owner") ?? $"pep-cli-{Environment.ProcessId}";
         var hostProfile = RemoveOption(values, "--host-profile");
@@ -62,7 +64,9 @@ public sealed record CliInvocation(
         {
             throw new CliUsageException("Global option --root is required.");
         }
-        return new CliInvocation(root ?? string.Empty, owner, json, help, hostProfile, hostProfileSigner, values);
+        if (internalPilot && hostProfile is not null)
+            throw new CliUsageException("--internal-pilot cannot be combined with a signed Host Profile.");
+        return new CliInvocation(root ?? string.Empty, owner, json, help, internalPilot, hostProfile, hostProfileSigner, values);
     }
 
     public ForgeHostOptions CreateHostOptions()
@@ -78,9 +82,12 @@ public sealed record CliInvocation(
         releaseWriterLeaseDuration: TimeSpan.FromSeconds(30),
         cooperativeCancelWindow: TimeSpan.FromSeconds(5),
         shutdownGracePeriod: TimeSpan.FromSeconds(10));
-        return HostProfilePath is null
-            ? options
-            : ProductionCandidateHostProfile.Apply(options, HostProfilePath, HostProfileSignerThumbprint!);
+        return ProductionHostLaunchPolicy.Apply(
+            options,
+            HostProfilePath,
+            HostProfileSignerThumbprint,
+            InternalPilot,
+            AppContext.BaseDirectory);
     }
 
     private static bool RemoveFlag(List<string> values, string name)

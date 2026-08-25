@@ -379,6 +379,16 @@ public sealed class DerivationCoordinator
         CandidateSnapshot? candidate = null;
         try
         {
+            // The accepted Build Input/Profile/Adapter/toolchain binding is an authorization
+            // boundary, not merely a Build-stage consistency check.  Validate it before the
+            // first stage transition, Definition read, Plan write, materialization, event, or
+            // child-process action so recovery under a drifted Host fails with no pre-build
+            // side effects.
+            var derivation = await ReadDerivationFactAsync(
+                context.Current.Value.BuildRecordId,
+                cancellationToken).ConfigureAwait(false);
+            var acceptedBuildBinding = RequireAcceptedBuildBinding(derivation);
+
             context.Current = await TransitionAsync(
                 context.Current,
                 DerivationState.Running,
@@ -389,7 +399,6 @@ public sealed class DerivationCoordinator
                 cancellationToken).ConfigureAwait(false);
             if (await ObserveCancellationAsync(context, execution, cancellationToken).ConfigureAwait(false) is { } canceled) return canceled;
 
-            var derivation = await ReadDerivationFactAsync(context.Current.Value.BuildRecordId, cancellationToken).ConfigureAwait(false);
             var definition = await _definitions.OpenAsync(derivation.ProductId, derivation.ProductVersion, cancellationToken).ConfigureAwait(false)
                 ?? throw new PipelineException(PipelineErrorCodes.DefinitionChanged, "Product Definition disappeared before validation.");
             if (definition.Summary.SourceRevision != derivation.DefinitionSourceRevision ||
@@ -478,7 +487,7 @@ public sealed class DerivationCoordinator
                 context.Current.Value.BuildRecordId,
                 planRef,
                 derivation.Target,
-                RequireAcceptedBuildBinding(derivation));
+                acceptedBuildBinding);
             execution = await _executor.StartAsync(buildRequest, cancellationToken).ConfigureAwait(false);
             await _provenance.AppendFactAsync(
                 context.Current.Value.BuildRecordId,

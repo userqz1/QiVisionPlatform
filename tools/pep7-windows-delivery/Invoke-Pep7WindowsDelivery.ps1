@@ -250,17 +250,42 @@ function Assert-Registry([hashtable]$Product, [string]$Version, [string]$Install
         if ([string]$value.$entry -ne $expected) { throw "$($Product.Id) registry entry $entry is incorrect." }
     }
 }
-function Test-InstalledEntrypoints([hashtable]$Product, [string]$InstallRoot, [string]$SmokeRoot) {
+function Test-InstalledEntrypoints(
+    [hashtable]$Product,
+    [string]$InstallRoot,
+    [string]$SmokeRoot,
+    [string]$ExpectedPayloadVersion,
+    [string]$BehaviorEvidencePath,
+    [switch]$FullSmoke
+) {
+    $behaviorFile = Join-Path $InstallRoot 'runtime-behavior.json'
     if ($Product.Id -eq 'qivision-pep-authoring') {
-        Invoke-Checked (Join-Path $InstallRoot 'cli\qivision-pep.exe') @('--help') 'installed CLI startup' @(0) | Out-Null
-        $render = Join-Path $SmokeRoot 'workbench-render'
-        Invoke-Checked (Join-Path $InstallRoot 'workbench\QiVision.Pep.Workbench.exe') @('--render-gates', $render, '--theme', 'light') 'installed Workbench render gates' @(0) | Out-Null
-        if (@(Get-ChildItem -LiteralPath $render -Filter '*.png' -File).Count -ne 10) {
-            throw 'Workbench render gates did not produce all ten page images.'
+        $observation = Invoke-CapturedJson (Join-Path $InstallRoot 'cli\qivision-pep.exe') @(
+            'package-behavior','--file',$behaviorFile,'--expected-version',$ExpectedPayloadVersion
+        ) 'installed Authoring runtime behavior' $BehaviorEvidencePath
+        if ($observation.payload_version -ne $ExpectedPayloadVersion) { throw 'Authoring runtime behavior version mismatch.' }
+        if ($FullSmoke) {
+            Invoke-Checked (Join-Path $InstallRoot 'cli\qivision-pep.exe') @('--help') 'installed CLI startup' @(0) | Out-Null
+            $denyRoot = Join-Path $SmokeRoot 'unsigned-host-denial'
+            Invoke-Checked (Join-Path $InstallRoot 'cli\qivision-pep.exe') @('--root',$denyRoot,'--json','catalog','snapshot') 'installed CLI rejects missing signed Host Profile' @(1) | Out-Null
+            Invoke-Checked (Join-Path $InstallRoot 'cli\qivision-pep.exe') @('--root',$denyRoot,'--internal-pilot','--json','catalog','snapshot') 'installed CLI rejects internal-pilot mode' @(1) | Out-Null
+            Invoke-Checked (Join-Path $InstallRoot 'workbench\QiVision.Pep.Workbench.exe') @('--root',$denyRoot,'--host-smoke') 'installed Workbench rejects missing signed Host Profile' @(1) | Out-Null
+            Invoke-Checked (Join-Path $InstallRoot 'workbench\QiVision.Pep.Workbench.exe') @('--root',$denyRoot,'--internal-pilot','--host-smoke') 'installed Workbench rejects internal-pilot mode' @(1) | Out-Null
+            $render = Join-Path $SmokeRoot 'workbench-render'
+            Invoke-Checked (Join-Path $InstallRoot 'workbench\QiVision.Pep.Workbench.exe') @('--render-gates', $render, '--theme', 'light') 'installed Workbench render gates' @(0) | Out-Null
+            if (@(Get-ChildItem -LiteralPath $render -Filter '*.png' -File).Count -ne 10) {
+                throw 'Workbench render gates did not produce all ten page images.'
+            }
         }
     } else {
-        Invoke-Checked (Join-Path $InstallRoot 'tools\productctl\qivision-productctl.exe') @() 'installed productctl startup' @(2) | Out-Null
-        Invoke-Checked (Join-Path $InstallRoot 'tools\launcher\qivision-product-launcher.exe') @() 'installed launcher startup' @(2) | Out-Null
+        $observation = Invoke-CapturedJson (Join-Path $InstallRoot 'tools\productctl\qivision-productctl.exe') @(
+            'package-behavior','--file',$behaviorFile,'--expected-version',$ExpectedPayloadVersion
+        ) 'installed Lifecycle runtime behavior' $BehaviorEvidencePath
+        if ($observation.payload_version -ne $ExpectedPayloadVersion) { throw 'Lifecycle runtime behavior version mismatch.' }
+        if ($FullSmoke) {
+            Invoke-Checked (Join-Path $InstallRoot 'tools\productctl\qivision-productctl.exe') @() 'installed productctl startup' @(2) | Out-Null
+            Invoke-Checked (Join-Path $InstallRoot 'tools\launcher\qivision-product-launcher.exe') @() 'installed launcher startup' @(2) | Out-Null
+        }
     }
 }
 function Test-ComponentStability([string]$Msi1, [string]$Msi2) {
@@ -301,6 +326,18 @@ if (-not (Test-Path -LiteralPath (Join-Path $buildRoot 'self-contained-build.jso
 if (-not (Test-Path -LiteralPath $Wix -PathType Leaf) -or -not (Test-Path -LiteralPath $SignTool -PathType Leaf)) {
     throw 'WiX or SignTool is unavailable.'
 }
+$toolAuthorizationPath = Join-Path $toolRoot 'windows-tool-authorization.json'
+$toolAuthorization = Get-Content -LiteralPath $toolAuthorizationPath -Raw -Encoding utf8 | ConvertFrom-Json
+if ($toolAuthorization.schema -ne 'qivision.windows-delivery-tool-authorization/v1' -or
+    (Get-Sha256 $Wix) -ne [string]$toolAuthorization.wix_sha256 -or
+    (Get-Sha256 $SignTool) -ne [string]$toolAuthorization.signtool_sha256) {
+    throw 'WiX or SignTool failed authorization before first execution.'
+}
+# Version is queried only after the WiX executable bytes match the independently committed pin.
+$authorizedWixVersion = (& $Wix --version | Select-Object -First 1)
+if ($LASTEXITCODE -ne 0 -or $authorizedWixVersion -ne [string]$toolAuthorization.wix_version) {
+    throw 'Authorized WiX version differs from the launch policy.'
+}
 Clear-VerifiedChild $output $repositoryRoot
 Write-Host 'PEP7_DELIVERY_STAGE=output-cleared'
 
@@ -333,6 +370,13 @@ try {
 
     $owned = @(Get-OwnedPeFiles $authoringPayload) + @(Get-OwnedPeFiles $lifecyclePayload)
     Sign-And-Verify @($owned.FullName) $certificate.Thumbprint
+    # The signed Host Profile authorizes one exact Adapter byte sequence.  Make the CLI and
+    # Workbench load that same signed assembly, rather than two separately signed PE copies whose
+    # Authenticode envelopes could differ despite identical IL.
+    $authorizedAdapter = Join-Path $authoringPayload 'workbench\QiVision.Pep.ControlledBuild.dll'
+    $cliAdapter = Join-Path $authoringPayload 'cli\QiVision.Pep.ControlledBuild.dll'
+    Copy-Item -LiteralPath $authorizedAdapter -Destination $cliAdapter -Force
+    if ((Get-Sha256 $authorizedAdapter) -ne (Get-Sha256 $cliAdapter)) { throw 'Authoring entry points do not share one authorized Adapter assembly.' }
     Write-Host "PEP7_DELIVERY_STAGE=owned-pe-signed count=$($owned.Count)"
     $buildEvidenceHash = Get-Sha256 (Join-Path $buildRoot 'self-contained-build.json')
     $products = @(
@@ -364,6 +408,9 @@ try {
         [ordered]@{ schema='qivision.installed-release/v1'; installer_version='1.0.0'; payload_version='1.0.0' } | ConvertTo-Json -Compress | Set-Content -LiteralPath (Join-Path $v1Payload 'installed-release.json') -Encoding utf8NoBOM
         [ordered]@{ schema='qivision.installed-release/v1'; installer_version='2.0.0'; payload_version='2.0.0' } | ConvertTo-Json -Compress | Set-Content -LiteralPath (Join-Path $v2Payload 'installed-release.json') -Encoding utf8NoBOM
         [ordered]@{ schema='qivision.installed-release/v1'; installer_version='2.0.0'; payload_version='1.0.0'; lifecycle_operation='rollback' } | ConvertTo-Json -Compress | Set-Content -LiteralPath (Join-Path $v3Payload 'installed-release.json') -Encoding utf8NoBOM
+        [ordered]@{ schema='qivision.package-runtime-behavior/v1'; product_id=$product.Id; payload_version='1.0.0'; behavior='stable-v1' } | ConvertTo-Json -Compress | Set-Content -LiteralPath (Join-Path $v1Payload 'runtime-behavior.json') -Encoding utf8NoBOM
+        [ordered]@{ schema='qivision.package-runtime-behavior/v1'; product_id=$product.Id; payload_version='2.0.0'; behavior='upgraded-v2' } | ConvertTo-Json -Compress | Set-Content -LiteralPath (Join-Path $v2Payload 'runtime-behavior.json') -Encoding utf8NoBOM
+        [ordered]@{ schema='qivision.package-runtime-behavior/v1'; product_id=$product.Id; payload_version='1.0.0'; behavior='stable-v1' } | ConvertTo-Json -Compress | Set-Content -LiteralPath (Join-Path $v3Payload 'runtime-behavior.json') -Encoding utf8NoBOM
         New-PackageManifest $product.Id '1.0.0' '1.0.0' $v1Payload $buildEvidenceHash
         New-PackageManifest $product.Id '2.0.0' '2.0.0' $v2Payload $buildEvidenceHash
         New-PackageManifest $product.Id '2.0.0' '1.0.0' $v3Payload $buildEvidenceHash
@@ -393,7 +440,7 @@ try {
         $installed += $v1
         Assert-Inventory $expectedV1 $installRoot "$($product.Id) install"
         Assert-Registry $product '1.0.0' $installRoot
-        Test-InstalledEntrypoints $product $installRoot (Join-Path $smokeRoot $product.Id)
+        Test-InstalledEntrypoints $product $installRoot (Join-Path $smokeRoot $product.Id) '1.0.0' (Join-Path $logRoot "$($product.Id)-behavior-v1.json") -FullSmoke
         $repairTarget = Join-Path $installRoot 'package-manifest.json'
         $repairHash = Get-Sha256 $repairTarget
         Remove-Item -LiteralPath $repairTarget -Force
@@ -404,13 +451,16 @@ try {
         $installed = @($installed | Where-Object { $_ -ne $v1 }) + $v2
         Assert-Inventory $expectedV2 $installRoot "$($product.Id) upgrade"
         Assert-Registry $product '2.0.0' $installRoot
+        Test-InstalledEntrypoints $product $installRoot (Join-Path $smokeRoot $product.Id) '2.0.0' (Join-Path $logRoot "$($product.Id)-behavior-v2.json")
         Invoke-Checked 'msiexec.exe' @('/fvamus',$v3,'QIVISION_INJECT_FAILURE=1','/qn','/norestart','/l*v',(Join-Path $logRoot "$($product.Id)-rollback-injected-failure.log")) "$($product.Id) injected rollback failure" @(1603) | Out-Null
         Assert-Inventory $expectedV2 $installRoot "$($product.Id) failed rollback retained v2"
         Assert-Registry $product '2.0.0' $installRoot
+        Test-InstalledEntrypoints $product $installRoot (Join-Path $smokeRoot $product.Id) '2.0.0' (Join-Path $logRoot "$($product.Id)-behavior-failed-rollback.json")
         Invoke-Msi @('/fvamus',$v3,'/qn','/norestart','/l*v',(Join-Path $logRoot "$($product.Id)-rollback-v3.log")) "$($product.Id) transactional rollback"
         $installed = @($installed | Where-Object { $_ -ne $v2 }) + $v3
         Assert-Inventory $expectedV3 $installRoot "$($product.Id) rollback"
         Assert-Registry $product '2.0.0' $installRoot
+        Test-InstalledEntrypoints $product $installRoot (Join-Path $smokeRoot $product.Id) '1.0.0' (Join-Path $logRoot "$($product.Id)-behavior-successful-rollback.json")
         Invoke-Msi @('/x',$v3,'/qn','/norestart','/l*v',(Join-Path $logRoot "$($product.Id)-uninstall-v3.log")) "$($product.Id) uninstall"
         $installed = @($installed | Where-Object { $_ -ne $v3 })
         if ((Test-Path -LiteralPath $installRoot) -or (Test-Path -LiteralPath "HKCU:\Software\QiVision\Products\$($product.Id)")) {
@@ -459,11 +509,18 @@ try {
         '--source',(Join-Path $repositoryRoot 'pep-dotnet\reference-products\QiVision.ReferenceProduct'),
         '--source-revision',$sourceRevision,'--output',$flowInputs,'--workspace-root',$acceptanceWorkspace,
         '--certificate-thumbprint',$certificate.Thumbprint,'--dotnet',$dotnetPath,
+        '--sdk-version','10.0.302',
         '--adapter-assembly',(Join-Path $authoringRoot 'workbench\QiVision.Pep.ControlledBuild.dll')
     ) 'prepare signed installed-flow inputs' (Join-Path $flowRoot 'input-tool.json')
     $profilePath = [string]$profileOutput.host_profile
     $trustRootPath = [string]$profileOutput.trust_root
     $definitionPath = [string]$profileOutput.definition
+    [ordered]@{
+        schema='qivision.production-host-profile-signer-pin/v1'
+        certificate_thumbprint=$certificate.Thumbprint.ToLowerInvariant()
+        require_signed_host_profile=$true
+        allow_internal_pilot=$false
+    } | ConvertTo-Json -Compress | Set-Content -LiteralPath (Join-Path $flowInputs 'profile-signer-pin.json') -Encoding utf8NoBOM
     $forgeRoot = Join-Path $flowRoot 'forge'
     $cli = Join-Path $authoringRoot 'cli\qivision-pep.exe'
     $workbench = Join-Path $authoringRoot 'workbench\QiVision.Pep.Workbench.exe'
@@ -510,6 +567,9 @@ try {
     $installedVersionEvidence = Join-Path $flowRoot 'installed-version-evidence'
     Copy-Item -LiteralPath $exportRoot -Destination $exportEvidence -Recurse
     Copy-Item -LiteralPath ([string]$installedProduct.Version.VersionDirectory) -Destination $installedVersionEvidence -Recurse
+    $formalInputsEvidence = Join-Path $flowRoot 'formal-inputs-evidence'
+    Copy-Item -LiteralPath $flowInputs -Destination $formalInputsEvidence -Recurse
+    Copy-Item -LiteralPath (Join-Path $authoringRoot 'production-launch-policy.json') -Destination (Join-Path $formalInputsEvidence 'installed-production-launch-policy.json')
 
     # No signer, Forge state, profile, Build Input, or export is available from this point onward.
     # The installed Lifecycle root is the sole authority used by the launcher.
@@ -547,9 +607,10 @@ try {
         acceptance_certificate_thumbprint=$acceptanceThumbprint.ToLowerInvariant()
         certificate_class='acceptance-self-signed-nonexportable-private-key'
         authenticode_verification='exact signer thumbprint for owned PE and MSI; PE tamper digest negative control; commercial trust chain not asserted'
-        signtool_sha256=Get-Sha256 $SignTool
-        wix_version=(& $Wix --version | Select-Object -First 1)
-        wix_sha256=Get-Sha256 $Wix
+        windows_tool_authorization_sha256=Get-Sha256 $toolAuthorizationPath
+        signtool_sha256=[string]$toolAuthorization.signtool_sha256
+        wix_version=$authorizedWixVersion
+        wix_sha256=[string]$toolAuthorization.wix_sha256
         ice_validation='passed; ICE38/ICE64/ICE91 suppressed only for fixed LocalAppData per-user scope with real no-residue uninstall evidence'
         build_evidence_sha256=$buildEvidenceHash
         products=$results

@@ -51,7 +51,7 @@ public static class ProductionCandidateHostProfile
         Exact(root, ["schema", "payload", "profile_signature"]);
         Require(root, "schema", "qivision.production-candidate-host-profile/v1");
         var payload = root.GetProperty("payload");
-        Exact(payload, ["build_contract_root", "build_input_digest", "build_profile_digest", "workspace_root", "dotnet_path", "trust_domain", "root_generation", "role", "signers"]);
+        Exact(payload, ["build_contract_root", "build_input_digest", "build_profile_digest", "build_profile_path", "toolchain_closure_path", "adapter_assembly_path", "sdk_version", "workspace_root", "dotnet_path", "trust_domain", "root_generation", "role", "signers"]);
         var signature = root.GetProperty("profile_signature");
         Exact(signature, ["certificate_thumbprint", "algorithm", "signature_base64"]);
 
@@ -70,12 +70,26 @@ public static class ProductionCandidateHostProfile
         };
         if (!verified) throw new CryptographicException("Host profile signature verification failed.");
 
-        var store = new FileBuildContractStore(Require(payload, "build_contract_root"));
         var inputDigest = new Sha256Digest(Require(payload, "build_input_digest"));
         var profileDigest = new Sha256Digest(Require(payload, "build_profile_digest"));
+        var dotnetPath = Require(payload, "dotnet_path");
+        var sdkVersion = Require(payload, "sdk_version");
+        var authorized = TrustedBuildBootstrapVerifier.Verify(
+            Require(payload, "build_profile_path"),
+            profileDigest,
+            Require(payload, "toolchain_closure_path"),
+            Require(payload, "adapter_assembly_path"),
+            dotnetPath,
+            sdkVersion);
+        // ControlledBuild code is instantiated only after the verifier above has authorized the
+        // Adapter assembly and every dotnet closure byte without launching a tool.
+        var loadedAdapterDigest = Sha256Digest.Compute(File.ReadAllBytes(typeof(FixedDotnetBuildToolAdapter).Assembly.Location));
+        if (loadedAdapterDigest != authorized.AdapterDigest)
+            throw new InvalidDataException("The loaded controlled-build Adapter differs from the independently authorized assembly bytes.");
+        var store = new FileBuildContractStore(Require(payload, "build_contract_root"));
         _ = store.ReadInput(inputDigest);
         _ = store.ReadProfile(profileDigest);
-        var adapter = new FixedDotnetBuildToolAdapter(Require(payload, "dotnet_path"));
+        var adapter = new FixedDotnetBuildToolAdapter(dotnetPath, sdkVersion, authorized.Toolchain, authorized.AdapterDigest);
         var signers = payload.GetProperty("signers").EnumerateArray().Select(item =>
         {
             Exact(item, ["key_id", "certificate_thumbprint"]);

@@ -1,0 +1,6 @@
+{
+  "schema": "qivision.windows-delivery-tool-authorization/v1",
+  "signtool_sha256": "431ee314c83988cacda86606356fd321b75ae0093481b97e3b738e99c412f2a0",
+  "wix_sha256": "2f0b8242e2f7127d284b88111227e4a54406da9a0370b1edf572f36180e74af9",
+  "wix_version": "5.0.2+aa65968c"
+}

@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Security.Cryptography;
 using QiVision.ProductLifecycle;
 
 return await ProductCtl.RunAsync(args);
@@ -14,6 +15,32 @@ internal static class ProductCtl
             var options = ParseOptions(args[1..]);
             switch (command)
             {
+                case "package-behavior":
+                    {
+                        var file = Required(options, "--file");
+                        var expectedVersion = Required(options, "--expected-version");
+                        RejectUnexpected(options);
+                        var bytes = await File.ReadAllBytesAsync(Path.GetFullPath(file)).ConfigureAwait(false);
+                        using var document = JsonDocument.Parse(bytes);
+                        var behavior = document.RootElement;
+                        var names = behavior.EnumerateObject().Select(property => property.Name).ToArray();
+                        var expected = new[] { "schema", "product_id", "payload_version", "behavior" };
+                        if (names.Length != expected.Length || names.Any(name => !expected.Contains(name, StringComparer.Ordinal)) ||
+                            behavior.GetProperty("schema").GetString() != "qivision.package-runtime-behavior/v1" ||
+                            behavior.GetProperty("product_id").GetString() != "qivision-product-lifecycle-kit" ||
+                            behavior.GetProperty("payload_version").GetString() != expectedVersion ||
+                            string.IsNullOrWhiteSpace(behavior.GetProperty("behavior").GetString()))
+                            throw new InvalidDataException("Lifecycle runtime behavior resource is invalid or has the wrong version.");
+                        Write(new
+                        {
+                            schema = "qivision.package-runtime-behavior-observation/v1",
+                            product_id = "qivision-product-lifecycle-kit",
+                            payload_version = expectedVersion,
+                            behavior = behavior.GetProperty("behavior").GetString(),
+                            resource_sha256 = Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant()
+                        });
+                        return 0;
+                    }
                 case "trust-bootstrap":
                     {
                         var root = Required(options, "--root");
@@ -112,7 +139,7 @@ internal static class ProductCtl
             Console.Error.WriteLine(JsonSerializer.Serialize(new { error_code = exception.Code, message = exception.Message }));
             return 1;
         }
-        catch (Exception exception) when (exception is ArgumentException or InvalidOperationException)
+        catch (Exception exception) when (exception is ArgumentException or InvalidOperationException or InvalidDataException or JsonException)
         {
             return Usage(exception.Message);
         }
