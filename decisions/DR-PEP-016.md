@@ -3,30 +3,30 @@
 | 项目 | 内容 |
 |---|---|
 | Decision Record ID | `DR-PEP-016` |
-| Status | **DRAFT · NOT APPROVED** |
-| Candidate input | 待候选提交形成后由 Human Approval 绑定精确 commit；不得预填批准对象 |
+| Status | **APPROVED · BC-0 AUTHORIZED** |
+| Candidate input | `0f3fb53da8f198f3d63c63100a669082fe56d526` |
 | Effective baseline | `main@2496ee4c22555e4e188300d874f2a435171ace59` |
-| Human Approver / role | **未填写** |
-| Decided at | **未填写** |
+| Human Approver / role | `zqfly` / QiVision Architecture Owner |
+| Decided at | `2026-08-26T07:24:01Z`（批准转录时间） |
 | Relation | 候选仅在 DR-PEP-015 的 PEP8-B/C 范围内细化公共契约桥、模型与 Workbench；不修改 PEP8-A 或解锁 D～G |
 
 ## 1. 候选决定
 
 | # | 候选 | Outcome |
 |---|---|---|
-| 1 | PEP8-A 独立有限复审 PASS 与本地合并满足 B/C 的上游条件 | **PROPOSED** |
-| 2 | 先实施单写者 `PEP8-BC0`，建立 Catalog Snapshot v2、原子 Product Assembly Revision Bundle DTO/Port/Schema；不向 `IForgeApplication` 放入无实现方法 | **PROPOSED** |
-| 3 | Catalog Snapshot v1、Product Definition v0.1、PEP8-A 对象/Golden 与 Plan Core v1 保持冻结 | **PROPOSED** |
-| 4 | PEP8-B 分为 Component Catalog、Composition Validator、Composition Resolver 和 Application Adapter；六项 API 与真实实现同提交落地 | **PROPOSED** |
-| 5 | PEP8-C 等待 B 合并，只经公共 Application API 建 Product Composer；普通参数自动控件，Product UI 使用封闭 Widget/Binding | **PROPOSED** |
-| 6 | 本轮零新增第三方包；明确不采用 JsonSchema.Net/Nodify/AvalonDock，CommunityToolkit 建议留待独立采用卡 | **PROPOSED** |
-| 7 | BC-0→B→C 顺序执行；B/C 通过后仅允许 BC 集成，不自动解锁 PEP8-D | **PROPOSED** |
+| 1 | PEP8-A 独立有限复审 PASS 与本地合并满足 B/C 的上游条件 | **APPROVED** |
+| 2 | 先实施单写者 `PEP8-BC0`，建立 Catalog Snapshot v2、原子 Product Assembly Revision Bundle DTO/Port/Schema；不向 `IForgeApplication` 放入无实现方法 | **APPROVED** |
+| 3 | Catalog Snapshot v1、Product Definition v0.1、PEP8-A 对象/Golden 与 Plan Core v1 保持冻结 | **APPROVED** |
+| 4 | PEP8-B 分为 Component Catalog、Composition Validator、Composition Resolver 和 Application Adapter；六项 API 与真实实现同提交落地 | **APPROVED** |
+| 5 | PEP8-C 等待 B 合并，只经公共 Application API 建 Product Composer；普通参数自动控件，Product UI 使用封闭 Widget/Binding | **APPROVED** |
+| 6 | 本轮零新增第三方包；明确不采用 JsonSchema.Net/Nodify/AvalonDock，CommunityToolkit 建议留待独立采用卡 | **APPROVED** |
+| 7 | BC-0→B→C 顺序执行；B/C 通过后仅允许 BC 集成，不自动解锁 PEP8-D | **APPROVED** |
 
 完整职责、公共面、写集、Conformance、停止条件和不批准项以 [WI-PEP8-BC-START-CLOSURE-001](../docs/work-items/WI-PEP8-BC-START-CLOSURE-001.md) 为准。
 
 ## 2. 候选批准效果
 
-若 Human Architecture Owner 批准本记录：
+本批准产生以下效果：
 
 1. 先仅解锁 `PEP8-BC0` 单一 Contract Editor；
 2. BC-0 经独立实质审查 PASS 并合并后，只解锁 PEP8-B；
@@ -59,4 +59,12 @@
 
 ## 5. Human Approval
 
-**尚未批准。** 本节必须在 Human Architecture Owner 对精确候选 commit 发出明确批准后，按原文转录；Reviewer PASS 不得替代批准。
+Human Architecture Owner 在 Builder 会话中对精确候选提交发出以下明确批准：
+
+> 我批准 DR-PEP-016，批准输入为 commit 0f3fb53da8f198f3d63c63100a669082fe56d526；批准范围、实施顺序、Conformance、原子 Product Assembly Revision Bundle、Catalog Snapshot v2 与 Workbench Composer 边界，以 WI-PEP8-BC-START-CLOSURE-001 和 DR-PEP-016 候选为准。
+>
+> 本次批准仅解锁 PEP8-BC0 单一 Contract Editor；不解锁 PEP8-B/C。BC-0 经独立实质审查 PASS 并合并后才可解锁 B；B 经独立审查 PASS 并合并后才可解锁 C。PEP8-D～G、Runtime Workflow、Camera Viewer、第三方生产依赖、远程推送继续锁定。
+>
+> 批准人 zqfly，角色 QiVision Architecture Owner。
+
+本批准不授予合并、远程推送、第三方依赖采用或 Builder/Reviewer 角色 Waiver。

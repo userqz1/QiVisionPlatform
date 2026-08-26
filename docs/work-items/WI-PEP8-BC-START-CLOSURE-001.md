@@ -2,7 +2,7 @@
 
 | 项目 | 内容 |
 |---|---|
-| 状态 | **DRAFT · NOT APPROVED · IMPLEMENTATION NOT STARTED** |
+| 状态 | **APPROVED · BC-0 AUTHORIZED · IMPLEMENTATION NOT STARTED** |
 | Builder | 待 Human Architecture Owner 指派；`BC-0`、`B`、`C` 各自保持单写者 |
 | Reviewer | 待指派；首轮只读；Builder 不得审查自己的模块 |
 | 输入基线 | `main@2496ee4c22555e4e188300d874f2a435171ace59`；PEP8-A 已独立有限复审 PASS 并 `--no-ff` 合并 |
@@ -10,7 +10,7 @@
 | 目标 | 先建立机器 DTO/Port，再以一个可构建提交同时接通唯一公共 Application 面与 Product Component 目录/校验/求解，最后实现只消费该公共面的正式 Workbench Product Composer |
 | 风险等级 | F3-Contract/UI：Catalog Snapshot 身份、跨对象完整性、依赖求解、秘密隔离、公共 API 与 UI 业务边界 |
 
-本文件和 [DR-PEP-016](../../decisions/DR-PEP-016.md) 只是候选。Human Approval 前不得修改生产代码、公共契约、根解决方案或生产包依赖。
+本文件已由 [DR-PEP-016](../../decisions/DR-PEP-016.md) 批准，但批准效果仅解锁 `PEP8-BC0` 单一 Contract Editor。PEP8-B/C、D～G、第三方包、合并与远程推送继续锁定。
 
 ## 1. 已满足的进入条件
 
@@ -329,8 +329,8 @@ API --> WB : input digests + resolution digest
 - [x] B/C 模块、依赖、串行单写者交接与互斥写入窗口；
 - [x] 自动参数控件、跨对象完整性、确定性求解和 UI 行为门可执行；
 - [x] PEP8-D～G、Runtime Workflow 与 Camera Viewer 保持锁定；
-- [ ] 独立架构语义审查；
-- [ ] Human Architecture Owner 批准 DR-PEP-016。
+- [x] 独立架构语义审查 PASS（`748aaf7..0f3fb53` 有限复审，`0 P0 / 0 P1`）；
+- [x] Human Architecture Owner 批准 DR-PEP-016（批准输入 `0f3fb53da8f198f3d63c63100a669082fe56d526`）。
 
 ## 13. 独立审查修复记录
 

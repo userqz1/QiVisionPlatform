@@ -11,7 +11,7 @@
 | 试用就绪 | **PEP-6 已在本地完成 Builder 自验证并合并至 `main@396b3ac`**：运维查询、存储健康、零 PEP 依赖 Product Lifecycle Kit、不可变安装、显式激活/回滚和双版本离线纵向验收均已闭环；根解决方案 0 警告/0 错误，22 套程序 `253/253 PASS`。证据按 [DR-PEP-012](../../decisions/DR-PEP-012.md) 记录为 Human-approved role waiver + Builder self-verification，不是独立 Reviewer PASS，未推送远程 |
 | 当前产品焦点 | [PEP 产品完成度与用户旅程](./QiVision_PEP_产品完成度与用户旅程_v0.1.md)：内部试用交付拆为 PEP Authoring 与 Product Lifecycle Kit，由精确 commit/tree、逐文件哈希与 package-only 旅程收口；Camera Viewer 产品代码暂停。CV-A1a 契约保留，CV-A1b、CV-A2 与后续产品波次仍锁定 |
 | 生产候选 | **PEP-7 外部 Pro 的 8 项 P1 已实施收口**：[DR-PEP-013](../../decisions/DR-PEP-013.md) 范围与 [DR-PEP-014](../../decisions/DR-PEP-014.md) 角色 Waiver 不变；安装后的正式 Host、accepted 构建冻结、工具链预授权、单事务回滚、版本一致、Ready 协议、封闭证据与私钥零残留均纳入机器门。每个精确提交的通过状态只由正式 Evidence Archive 决定；证据不是独立 Reviewer PASS，商业证书链与独立 clean VM 仍未验证 |
-| 下一大阶段 | [PEP-8 组件驱动产品组装](./QiVision_PEP_组件驱动产品组装架构_v0.1.md) 已由 [DR-PEP-015](../../decisions/DR-PEP-015.md) 批准。PEP8-A 已独立有限复审 PASS 并合并到本地 `main@2496ee4`；[PEP8-B/C 开工收口](../work-items/WI-PEP8-BC-START-CLOSURE-001.md) 与 DR-PEP-016 仍为未批准候选，B～G 未解锁，生产代码与第三方包均未开始 |
+| 下一大阶段 | [PEP-8 组件驱动产品组装](./QiVision_PEP_组件驱动产品组装架构_v0.1.md) 已由 [DR-PEP-015](../../decisions/DR-PEP-015.md) 批准。PEP8-A 已独立有限复审 PASS 并合并到本地 `main@2496ee4`；[DR-PEP-016](../../decisions/DR-PEP-016.md) 已批准且当前只解锁 BC-0，B/C 与 D～G、生产第三方包继续锁定 |
 
 ## 阅读顺序
 
@@ -40,7 +40,7 @@
 | 21 | [PEP7 外部 Pro 审查缺口收口](../work-items/WI-PEP7-PRO-REVIEW-CLOSURE-001.md) | 8 项 P1 的精确修复、package-only 正式链、封闭证据验证和剩余 NOT_VERIFIED |
 | 22 | [PEP 组件驱动产品组装架构](./QiVision_PEP_组件驱动产品组装架构_v0.1.md) | PEP Product Component、子产品 Runtime Node、参数自动控件、Product UI Composition、第三方采用边界和 PEP8-S～G 波次；DR-PEP-015 已批准并只解锁 S/A |
 | 23 | [PEP-8 组件驱动产品组装开工收口](../work-items/WI-PEP8-START-CLOSURE-001.md) | 组件机器契约、依赖 Spike、Workbench 产品组装、本地运行、独立 Reference Product 与快速审查门；DR-PEP-015 已批准并只解锁 PEP8-S/A |
-| 24 | [PEP8-B/C 开工收口候选](../work-items/WI-PEP8-BC-START-CLOSURE-001.md) | Catalog Snapshot v2、唯一 Product Assembly Application API、Component Catalog/Validator/Resolver 与 API-only Workbench Composer 的模块、顺序、写集和验收；当前未批准 |
+| 24 | [PEP8-B/C 开工收口](../work-items/WI-PEP8-BC-START-CLOSURE-001.md) | DR-PEP-016 已批准；当前仅 BC-0 Contract Editor 获授权，B/C 与 D～G 继续锁定 |
 
 ## 命名纪律（速查）
 
