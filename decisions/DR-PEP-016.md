@@ -15,7 +15,7 @@
 | # | 候选 | Outcome |
 |---|---|---|
 | 1 | PEP8-A 独立有限复审 PASS 与本地合并满足 B/C 的上游条件 | **PROPOSED** |
-| 2 | 先实施单写者 `PEP8-BC0`，建立 Catalog Snapshot v2、Product Assembly DTO/Port/Schema；不向 `IForgeApplication` 放入无实现方法 | **PROPOSED** |
+| 2 | 先实施单写者 `PEP8-BC0`，建立 Catalog Snapshot v2、原子 Product Assembly Revision Bundle DTO/Port/Schema；不向 `IForgeApplication` 放入无实现方法 | **PROPOSED** |
 | 3 | Catalog Snapshot v1、Product Definition v0.1、PEP8-A 对象/Golden 与 Plan Core v1 保持冻结 | **PROPOSED** |
 | 4 | PEP8-B 分为 Component Catalog、Composition Validator、Composition Resolver 和 Application Adapter；六项 API 与真实实现同提交落地 | **PROPOSED** |
 | 5 | PEP8-C 等待 B 合并，只经公共 Application API 建 Product Composer；普通参数自动控件，Product UI 使用封闭 Widget/Binding | **PROPOSED** |
@@ -39,6 +39,9 @@
 - Product Component 是构建期产品组成单元，不是 Runtime Workflow Node；
 - PEP8-A Domain Parser、身份投影和 Golden 是唯一机器语义源；
 - Catalog Snapshot 新资产集合必须使用 v2，不能静默改变 v1 身份域；
+- Catalog Snapshot v2 只增加 Component Manifest 与 Parameter Schema；Composition/UI 属于原子 Assembly Revision Bundle，Editor Hint 只作呈现，三者均不得污染 Resolver Snapshot 身份；
+- Assembly Save 必须由单一 Repository 在同一临界区条件提交完整 Revision Bundle；不得先发布可枚举资产再做 Definition CAS，也不得要求跨 Port 事务；
+- `ListProductComponents` 必须经公共 API 返回与 Snapshot v2 绑定的完整 Manifest/Parameter Schema，以及精确指向该 Schema、但不参与 Snapshot 身份的可选 Hint 只读内容，使 Workbench 无需访问 Catalog/Store；
 - Workbench 不持有 Store、Validator、Resolver 或文件目录；
 - 默认值必须在 Resolution 全量展开，组件/Schema/参数变化必须沿身份链传播；
 - Editor Hint 不参与语义身份，secret-reference 不得暴露到 Operator UI；

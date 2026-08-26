@@ -52,12 +52,14 @@ component "Composition Validator" as VAL
 component "Composition Resolver" as RES
 component "PEP8-A Domain\nParser · Identity · Golden" as DOMAIN
 database "IAssetRepository" as STORE
+database "IProductAssemblyRepository\natomic revision bundle" as ASSEMBLY
 
 WB --> APP : 公共 DTO/API only
 APP --> CAT
 APP --> VAL
 APP --> RES
 CAT --> STORE : 通用不可变资产端口
+APP --> ASSEMBLY : Definition + Composition + UI + Hint\n单信封条件提交
 CAT --> DOMAIN
 VAL --> DOMAIN
 RES --> DOMAIN
@@ -77,7 +79,7 @@ end note
 | 模块 | 负责 | 明确不负责 |
 |---|---|---|
 | `BC-0 Product Assembly Contract` | Catalog Snapshot v2、Product Assembly 打开/保存/列举/校验/求解 DTO、Port、Schema、稳定错误映射与公共向量；不改变 `IForgeApplication` 方法集 | 存储、求解实现、WPF、临时 API stub、Build/Run/Publish |
-| `B1 Component Catalog` | 五类新资产的精确读取、不可变写入、分页、内容摘要与 Snapshot v2 投影 | Definition Revision、依赖求解、UI |
+| `B1 Component Catalog / Assembly Repository` | Manifest、Parameter Schema、Editor Hint 的精确读取与 Snapshot v2 投影；Definition + Composition + UI + 可选 Hint 的原子 Revision Bundle 文件实现 | 依赖求解、UI、跨仓储事务 |
 | `B2 Composition Validator` | Definition v0.2、Composition、UI、Manifest、Parameter Schema 的跨摘要/Owner/暴露权限完整性 | 选择版本、生成默认值、Runtime Node 兼容 |
 | `B3 Composition Resolver` | 精确版本选择、依赖闭包、冲突集、全部参数默认值展开，产出已验证 Resolution | 通用 SAT、自动升级、Plan Core/Build/Materialize |
 | `B4 Application Adapter` | 一次性向唯一 `IForgeApplication` 增加 §4 六项操作并接通 B1～B3；Host 注入真实依赖 | 临时 stub、第二套 API、Workbench 专用业务规则 |
@@ -89,15 +91,12 @@ PEP8-B 所称“Plan”在本波只指 `pep.product-composition-resolution/v1` �
 
 ### 4.1 Catalog Snapshot v2
 
-新增 `pep.catalog-snapshot/v2`，不得改变 v1。v2 投影包含原五类资产和下列五类 Product Assembly 资产：
+新增 `pep.catalog-snapshot/v2`，不得改变 v1。v2 只表示“当前可供组装与求解选择的组件语义目录”，投影包含原五类资产和下列两类 Product Component 语义资产：
 
 - `product-component-manifest`；
-- `product-parameter-schema`；
-- `product-composition`；
-- `product-ui-composition`；
-- `editor-hints`。
+- `product-parameter-schema`。
 
-投影元素仍为 `(kind, id, version, digest)`，Ordinal 全序、重复精确身份失败关闭。任何未来新增 kind 必须再换投影版本。v1 查询和 v0.1 Resolve 行为逐字节不变。
+投影元素仍为 `(kind, id, version, digest)`，Ordinal 全序、重复精确身份失败关闭。Product Composition、Product UI Composition 与 Editor Hint 不进入 v2：前两者属于某个 Product Assembly Revision 的内容，后者只影响呈现而不影响 Resolver 语义。它们的规范字节与摘要由 Assembly Revision Bundle 精确绑定。任何未来新增 Catalog kind 必须再换投影版本。v1 查询和 v0.1 Resolve 行为逐字节不变。
 
 ### 4.2 Application 操作
 
@@ -106,15 +105,17 @@ BC-0 先定义下列操作的消息 DTO/Schema 与所需 Port；B4 在真实实�
 | 操作 | 类型 | 必需结果 |
 |---|---|---|
 | `GetProductCatalogSnapshot` | Query | Snapshot v2 ID + 可复算规范投影 |
-| `ListProductComponents` | Query | 按稳定游标分页的组件摘要；不返回第三方对象 |
+| `ListProductComponents` | Query | 按稳定游标分页、精确绑定请求 Snapshot v2 的只读 Component Bundle；每项必须携完整 Manifest 与 Parameter Schema 的规范内容/摘要，以及可选 Editor Hint 的规范内容/摘要；不返回第三方对象 |
 | `OpenProductAssembly` | Query | Definition v0.2 + 精确 Composition/UI/Hint 只读快照与各自摘要 |
 | `ValidateProductAssembly` | Query | 带稳定 `code/category/rule_id/path` 的跨对象 Finding；携输入摘要 |
 | `ResolveProductAssembly` | Query | `VerifiedProductCompositionResolution` 规范字节/摘要或稳定最小冲突集；精确绑定 Snapshot v2 |
-| `SaveProductAssembly` | Command | expected revision、actor、idempotency key；不可变资产先写入，再以新 Definition Revision 原子换绑 |
+| `SaveProductAssembly` | Command | expected revision、actor、idempotency key；一次条件提交完整 Assembly Revision Bundle，并返回新 Revision 与各对象摘要 |
 
-`SaveProductAssembly` 不允许部分成功冒充完成。Composition/UI 写入成功但 Definition CAS 失败时只形成不可观察的内容寻址孤儿资产；重试必须以同字节收敛。Secret 值、宿主绝对路径和 Editor Hint 不得进入产品语义摘要。
+`ListProductComponents` 的每一项都必须让 C 在不访问 Catalog/Store 的前提下取得生成参数控件所需的 `value_type + constraints + defaults + exposure`。Manifest 与 Parameter Schema 必须各自携精确资产身份及规范字节，并由服务端验证二者都属于请求的 Snapshot v2；可选 Hint 携自己的规范字节/摘要并必须精确指向该 Parameter Schema，但 Hint 摘要不进入 Snapshot v2。跨摘要/Owner 不一致时失败关闭。不得以“摘要页”迫使客户端另建 Catalog 查询或复制 Parser。
 
-BC-0 另行新增 `IProductAssemblyRepository` Port，负责 Definition v0.2 的打开、create-if-absent 与三态 conditional-save；不得改变现有只服务 v0.1 的 `IDefinitionRepository` 行为。其文件实现归 B1。
+`SaveProductAssembly` 不允许部分成功冒充完成。BC-0 新增的 `IProductAssemblyRepository` 必须以一个 `ProductAssemblyRevisionBundle` 同时承载 Definition v0.2、被该 Definition 精确引用的 Composition/UI 规范字节、可选 Editor Hint、各摘要、source revision 与审计元数据，并提供打开、create-if-absent 和三态 conditional-save。Port 的条件保存是唯一可见性边界：实现必须在同一仓储临界区完成 expected revision 判定、Bundle 内交叉摘要校验和单信封原子替换；revision conflict、非法 Bundle 或替换前崩溃均零可见写入，替换后只能观察到完整新 Bundle。不得先经 `IAssetRepository.PutImmutableAsync` 发布 Composition/UI 再尝试 Definition CAS，也不得要求跨 Port 事务。Application 幂等条目必须使同一 key + request digest 的命令重放返回首次结果；同一 revision 的仓储内容保持不可变。
+
+现有只服务 v0.1 的 `IDefinitionRepository` 行为不得改变。`IProductAssemblyRepository` 的文件实现归 B1；其底层可以使用内容寻址内部文件，但只有被已提交 Revision Bundle 引用的内容可由公共 Open/Save 路径观察或影响身份。Secret 值、宿主绝对路径和 Editor Hint 不得进入产品语义摘要。
 
 ### 4.3 错误与结果
 
@@ -135,6 +136,7 @@ BC-0 另行新增 `IProductAssemblyRepository` Port，负责 Definition v0.2 的
 8. Editor Hint 只影响返回给 C 的呈现建议；改变 Hint 不改变 Resolution 摘要。
 9. Resolver 输出必须通过 PEP8-A `VerifyResolution` 后才可产生身份。
 10. B 不修改 `pep.plan-core/v1`、Pipeline、Materializer、Package、Publish、Product Run 或 Runtime Workflow。
+11. Snapshot v2 只绑定组件求解语义输入；Assembly Save 不改变 Snapshot v2。组件 Catalog 真实变化后，旧 Snapshot 必须按 `product_catalog_snapshot_mismatch` 失败关闭。
 
 ## 6. PEP8-C 必需语义
 
@@ -232,7 +234,7 @@ C 不修改根解决方案；最终由后续 Integrator 在 B/C 都通过后一�
 | 3 | `PEP8-C` | B 合并；本卡“零新增第三方包”裁定生效 | API-only 引用图、自动参数控件、保存重开与 UI 行为门 PASS；独立审查 PASS |
 | 4 | `PEP8-BC Integration` | B、C 均通过 | 同一 Definition v0.2 从 Workbench 保存，经 B 校验/求解并重开；身份逐项一致 |
 
-B 与 C 不并行接线：B 先形成完整公共 API 与实现，C 再消费。它们不得同时修改 Application、Contracts、Domain 或根解决方案。PEP8-D～G 继续锁定；B/C 完成不自动解锁 D。
+B 与 C 不并行接线：B 先形成完整公共 API 与实现，C 再消费。BC-0 与 B 对 `Contracts/Application/**` 是先后两任单写者的串行交接，不是字面写集互斥；任何时刻不得并行修改 Application、Contracts、Domain 或根解决方案。PEP8-D～G 继续锁定；B/C 完成不自动解锁 D。
 
 ## 9. Conformance
 
@@ -242,6 +244,7 @@ B 与 C 不并行接线：B 先形成完整公共 API 与实现，C 再消费。
 - 公开消息 DTO 与 application Schema 双向机械对账；六项接口直到 B4 与真实实现一同落地；
 - 非规范 DTO、未知字段、非法 Outcome/Payload 组合构造即拒；
 - 既有 Application 操作零删除、零改名、零语义漂移；BC-0 后公共实现数量和方法集保持不变。
+- `ProductAssemblyRevisionBundle` 的 Definition 引用必须与内含 Composition/UI 的身份和摘要逐项一致；非法组合构造即拒。
 
 ### 9.2 B
 
@@ -250,6 +253,8 @@ B 与 C 不并行接线：B 先形成完整公共 API 与实现，C 再消费。
 - missing/unsatisfied/conflict/duplicate/stale snapshot 均有稳定负向向量；
 - 默认值完整展开；部分展开、错误 Owner、错误摘要和 UI secret 暴露失败关闭；
 - Catalog 重启后 Snapshot v2、Resolution 字节和冲突集稳定；
+- `ListProductComponents` 返回的 Manifest/Schema/Hint 可由公共 DTO 逐字节复算并与请求 Snapshot 交叉绑定；新增普通参数无需新增 API 即可被 C 取得；
+- Assembly conditional-save 冲突、Bundle 校验失败及替换前崩溃均不改变 Open 结果和 Snapshot v2；替换后重启只能读到完整新 Bundle；
 - 不访问网络、不执行载荷、不装载程序集。
 
 ### 9.3 C
@@ -279,20 +284,22 @@ User -> WB : 打开 Definition v0.2
 WB -> API : GetProductCatalogSnapshot
 API -> CAT : snapshot v2
 CAT --> API : exact snapshot
+WB -> API : ListProductComponents(snapshot v2)
+API --> WB : Manifest + Parameter Schema\n+ optional Hint exact bundles
 User -> WB : 选择组件并编辑参数/UI
 WB -> API : ValidateProductAssembly
 API -> VAL : exact bundle + snapshot
 VAL --> API : findings
 WB -> API : SaveProductAssembly(expected revision)
 API --> WB : new revision + exact digests
-WB -> API : ResolveProductAssembly(snapshot id)
+WB -> API : ResolveProductAssembly(same snapshot id)
 API -> RES : verified assets
 RES --> API : canonical Resolution / conflict set
 API --> WB : input digests + resolution digest
 @enduml
 ```
 
-验收必须从 Workbench Gateway 进入同一 Application API，真实写入文件 Catalog/Definition Repository，重启 Host 后重开并得到相同 Revision、Snapshot v2 和 Resolution 摘要。测试不得以 Mock Resolver 或页面私有 DTO替代。
+验收必须从 Workbench Gateway 进入同一 Application API，真实写入文件 Component Catalog/Product Assembly Repository，重启 Host 后重开并得到相同 Assembly Revision、Snapshot v2 和 Resolution 摘要。成功保存 Assembly 不改变 Snapshot v2；只有组件 Manifest/Parameter Schema 目录真实变化才改变它。测试不得以 Mock Resolver 或页面私有 DTO替代。
 
 ## 10. 停止条件
 
@@ -319,8 +326,18 @@ API --> WB : input digests + resolution digest
 - [x] A 的独立 PASS 与本地合并事实已核实；
 - [x] S 的逐包结论被转化为“本候选零新增第三方包”；
 - [x] Catalog Snapshot v2 与公共 Application 契约缺口被显式前置；
-- [x] B/C 模块、依赖、单写者和写集互斥；
+- [x] B/C 模块、依赖、串行单写者交接与互斥写入窗口；
 - [x] 自动参数控件、跨对象完整性、确定性求解和 UI 行为门可执行；
 - [x] PEP8-D～G、Runtime Workflow 与 Camera Viewer 保持锁定；
 - [ ] 独立架构语义审查；
 - [ ] Human Architecture Owner 批准 DR-PEP-016。
+
+## 13. 独立审查修复记录
+
+| Finding | 处置 |
+|---|---|
+| `PEP8BC-R1-P1-001` | CLOSED CANDIDATE：Composition/UI 不进入可枚举 Catalog；`IProductAssemblyRepository` 以单一 Revision Bundle 在同一临界区完成校验、CAS 与原子替换，失败/崩溃前窗口零可见写入；新增负向与重启 Conformance。 |
+| `PEP8BC-R1-P1-002` | CLOSED CANDIDATE：`ListProductComponents` 必须返回与 Snapshot v2 绑定的完整 Manifest/Parameter Schema/可选 Hint 只读 Bundle，使 C 可经唯一 API 自动生成控件。 |
+| `PEP8BC-R1-P2-001` | CLOSED CANDIDATE：Editor Hint 排除在 Resolver Snapshot v2 身份域之外。 |
+| `PEP8BC-R1-P2-002` | CLOSED CANDIDATE：Assembly Save 不改变 Snapshot v2，序列图显式继续使用同一 Snapshot；组件目录变化才要求重取。 |
+| `PEP8BC-R1-P2-003` | CLOSED CANDIDATE：将“写集互斥”修正为 BC-0→B 的串行所有权交接和任一时刻互斥写入。 |
