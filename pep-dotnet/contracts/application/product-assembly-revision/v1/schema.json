@@ -1,0 +1,64 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://qivision.local/schemas/pep/product-assembly-revision/v1",
+  "title": "QiVision PEP Product Assembly Revision Identity v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "projection",
+    "definition_source_revision",
+    "definition_semantic_digest",
+    "composition",
+    "ui_composition",
+    "editor_hints"
+  ],
+  "properties": {
+    "projection": { "const": "pep.product-assembly-revision/v1" },
+    "definition_source_revision": { "$ref": "#/$defs/sha256" },
+    "definition_semantic_digest": { "$ref": "#/$defs/sha256" },
+    "composition": { "$ref": "#/$defs/compositionIdentity" },
+    "ui_composition": { "$ref": "#/$defs/uiCompositionIdentity" },
+    "editor_hints": {
+      "oneOf": [
+        { "$ref": "#/$defs/editorHintsIdentity" },
+        { "type": "null" }
+      ]
+    }
+  },
+  "$defs": {
+    "sha256": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" },
+    "compositionIdentity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "id", "version", "digest"],
+      "properties": {
+        "kind": { "const": "product-composition" },
+        "id": { "type": "string", "minLength": 1 },
+        "version": { "type": "string", "minLength": 1 },
+        "digest": { "$ref": "#/$defs/sha256" }
+      }
+    },
+    "uiCompositionIdentity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "id", "version", "digest"],
+      "properties": {
+        "kind": { "const": "product-ui-composition" },
+        "id": { "type": "string", "minLength": 1 },
+        "version": { "type": "string", "minLength": 1 },
+        "digest": { "$ref": "#/$defs/sha256" }
+      }
+    },
+    "editorHintsIdentity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "id", "version", "digest"],
+      "properties": {
+        "kind": { "const": "editor-hints" },
+        "id": { "type": "string", "minLength": 1 },
+        "version": { "type": "string", "minLength": 1 },
+        "digest": { "$ref": "#/$defs/sha256" }
+      }
+    }
+  }
+}

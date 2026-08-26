@@ -1,0 +1,5 @@
+{
+  "schema": "pep.application/v0.1",
+  "message_type": "get_product_catalog_snapshot_query",
+  "payload": {}
+}

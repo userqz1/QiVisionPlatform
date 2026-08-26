@@ -1,0 +1,9 @@
+{
+  "schema": "pep.application/v0.1",
+  "message_type": "product_component_page",
+  "payload": {
+    "catalog_snapshot_id": "catalog-sha256-0000000000000000000000000000000000000000000000000000000000000000",
+    "items": [],
+    "next_cursor": null
+  }
+}
