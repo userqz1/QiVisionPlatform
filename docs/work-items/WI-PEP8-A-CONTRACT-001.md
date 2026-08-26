@@ -2,9 +2,9 @@
 
 | 项目 | 内容 |
 |---|---|
-| 状态 | **IMPLEMENTED · BUILDER SELF-VERIFIED · INDEPENDENT REVIEW PENDING** |
+| 状态 | **INDEPENDENT LIMITED REVIEW PASS · MERGED LOCALLY AT `main@2496ee4`** |
 | Builder | Codex（PEP8-A 单一 Contract Editor） |
-| Reviewer | 待指派；第一轮只读 |
+| Reviewer | 独立只读 Reviewer；累计复审范围 `a40f16a..afecf4d` |
 | 输入基线 | `0bc4f72b97b6e897b6616a8b03663ac5f4e5cb54`（DR-PEP-015 批准记录） |
 | 授权 | [DR-PEP-015](../../decisions/DR-PEP-015.md) 只解锁 PEP8-A 机器契约；不解锁 PEP8-B～G |
 | 目标 | 冻结 Product Component、参数、Composition、Product UI、Editor Hint、Product Definition v0.2、迁移和身份投影的最小机器语义 |
@@ -134,4 +134,4 @@ protected:
 - [x] 正负向量和身份传播测试通过；
 - [x] v0.1 与既有身份 Golden 逐字节稳定；
 - [x] Builder 自验记录完成（不得称独立 Reviewer PASS）；
-- [ ] 独立 Reviewer 结论。
+- [x] 独立有限复审 PASS：三个 P1 与一个 P2 全部 CLOSED，新增 P0/P1 为 0；该 PASS 不自动解锁 B～G。
