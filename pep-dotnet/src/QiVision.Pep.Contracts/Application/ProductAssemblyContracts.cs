@@ -154,6 +154,10 @@ public sealed class ProductComponentPage
     {
         ProductAssemblyContractValidation.ValidateCatalogSnapshotId(catalogSnapshotId, nameof(catalogSnapshotId));
         ArgumentNullException.ThrowIfNull(items);
+        if (items.Any(static item => item is null))
+        {
+            throw new ArgumentException("Component page items must not contain null.", nameof(items));
+        }
         CatalogSnapshotId = catalogSnapshotId;
         Items = items.ToArray();
         NextCursor = nextCursor;
@@ -222,13 +226,49 @@ public sealed class OpenedProductAssembly
     public Sha256Digest AssemblyRevision { get; }
 }
 
-public sealed record ProductAssemblyRevisionProjection(
-    string Projection,
-    Sha256Digest DefinitionSourceRevision,
-    Sha256Digest DefinitionSemanticDigest,
-    AssetIdentity Composition,
-    AssetIdentity UiComposition,
-    AssetIdentity? EditorHints);
+public sealed class ProductAssemblyRevisionProjection
+{
+    [JsonConstructor]
+    public ProductAssemblyRevisionProjection(
+        string projection,
+        Sha256Digest definitionSourceRevision,
+        Sha256Digest definitionSemanticDigest,
+        AssetIdentity composition,
+        AssetIdentity uiComposition,
+        AssetIdentity? editorHints)
+    {
+        if (!string.Equals(projection, ProjectionVersions.ProductAssemblyRevision, StringComparison.Ordinal))
+        {
+            throw new ArgumentException($"Projection must be {ProjectionVersions.ProductAssemblyRevision}.", nameof(projection));
+        }
+
+        ProductAssemblyContractValidation.ValidateDigest(definitionSourceRevision, nameof(definitionSourceRevision));
+        ProductAssemblyContractValidation.ValidateDigest(definitionSemanticDigest, nameof(definitionSemanticDigest));
+        ProductAssemblyContractValidation.ValidateAssetIdentity(
+            composition, ProductCatalogAssetKinds.ProductComposition, nameof(composition));
+        ProductAssemblyContractValidation.ValidateAssetIdentity(
+            uiComposition, ProductCatalogAssetKinds.ProductUiComposition, nameof(uiComposition));
+        if (editorHints is not null)
+        {
+            ProductAssemblyContractValidation.ValidateAssetIdentity(
+                editorHints, ProductCatalogAssetKinds.EditorHints, nameof(editorHints));
+        }
+
+        Projection = projection;
+        DefinitionSourceRevision = definitionSourceRevision;
+        DefinitionSemanticDigest = definitionSemanticDigest;
+        Composition = composition;
+        UiComposition = uiComposition;
+        EditorHints = editorHints;
+    }
+
+    public string Projection { get; }
+    public Sha256Digest DefinitionSourceRevision { get; }
+    public Sha256Digest DefinitionSemanticDigest { get; }
+    public AssetIdentity Composition { get; }
+    public AssetIdentity UiComposition { get; }
+    public AssetIdentity? EditorHints { get; }
+}
 
 public static class ProductAssemblyRevisionIdentity
 {
@@ -249,15 +289,49 @@ public static class ProductAssemblyRevisionIdentity
         new(bundle, Compute(bundle));
 }
 
-public sealed record ProductAssemblySaveResult(
-    ProductAssemblyIdentity Identity,
-    Sha256Digest AssemblyRevision,
-    Sha256Digest DefinitionSourceRevision,
-    Sha256Digest DefinitionSemanticDigest,
-    AssetIdentity Composition,
-    AssetIdentity UiComposition,
-    AssetIdentity? EditorHints)
+public sealed class ProductAssemblySaveResult
 {
+    [JsonConstructor]
+    public ProductAssemblySaveResult(
+        ProductAssemblyIdentity identity,
+        Sha256Digest assemblyRevision,
+        Sha256Digest definitionSourceRevision,
+        Sha256Digest definitionSemanticDigest,
+        AssetIdentity composition,
+        AssetIdentity uiComposition,
+        AssetIdentity? editorHints)
+    {
+        ArgumentNullException.ThrowIfNull(identity);
+        ProductAssemblyContractValidation.ValidateDigest(assemblyRevision, nameof(assemblyRevision));
+        ProductAssemblyContractValidation.ValidateDigest(definitionSourceRevision, nameof(definitionSourceRevision));
+        ProductAssemblyContractValidation.ValidateDigest(definitionSemanticDigest, nameof(definitionSemanticDigest));
+        ProductAssemblyContractValidation.ValidateAssetIdentity(
+            composition, ProductCatalogAssetKinds.ProductComposition, nameof(composition));
+        ProductAssemblyContractValidation.ValidateAssetIdentity(
+            uiComposition, ProductCatalogAssetKinds.ProductUiComposition, nameof(uiComposition));
+        if (editorHints is not null)
+        {
+            ProductAssemblyContractValidation.ValidateAssetIdentity(
+                editorHints, ProductCatalogAssetKinds.EditorHints, nameof(editorHints));
+        }
+
+        Identity = identity;
+        AssemblyRevision = assemblyRevision;
+        DefinitionSourceRevision = definitionSourceRevision;
+        DefinitionSemanticDigest = definitionSemanticDigest;
+        Composition = composition;
+        UiComposition = uiComposition;
+        EditorHints = editorHints;
+    }
+
+    public ProductAssemblyIdentity Identity { get; }
+    public Sha256Digest AssemblyRevision { get; }
+    public Sha256Digest DefinitionSourceRevision { get; }
+    public Sha256Digest DefinitionSemanticDigest { get; }
+    public AssetIdentity Composition { get; }
+    public AssetIdentity UiComposition { get; }
+    public AssetIdentity? EditorHints { get; }
+
     public static ProductAssemblySaveResult From(OpenedProductAssembly assembly)
     {
         ArgumentNullException.ThrowIfNull(assembly);
@@ -321,7 +395,17 @@ public sealed class ListProductComponentsQuery
     public string? Cursor { get; }
 }
 
-public sealed record OpenProductAssemblyQuery(ProductAssemblyIdentity Identity);
+public sealed class OpenProductAssemblyQuery
+{
+    [JsonConstructor]
+    public OpenProductAssemblyQuery(ProductAssemblyIdentity identity)
+    {
+        ArgumentNullException.ThrowIfNull(identity);
+        Identity = identity;
+    }
+
+    public ProductAssemblyIdentity Identity { get; }
+}
 
 public sealed class ValidateProductAssemblyQuery
 {
@@ -363,6 +447,7 @@ public sealed class SaveProductAssemblyCommand
     {
         ArgumentNullException.ThrowIfNull(identity);
         ArgumentNullException.ThrowIfNull(bundle);
+        ProductAssemblyContractValidation.ValidateDigest(expectedAssemblyRevision, nameof(expectedAssemblyRevision));
         if (!string.Equals(identity.ProductId, bundle.Definition.Summary.ProductId, StringComparison.Ordinal) ||
             !string.Equals(identity.ProductVersion, bundle.Definition.Summary.ProductVersion, StringComparison.Ordinal))
         {
@@ -419,7 +504,12 @@ public sealed class ProductAssemblyValidationResult
         IReadOnlyList<ProductAssemblyFinding> findings)
     {
         ProductAssemblyContractValidation.ValidateCatalogSnapshotId(catalogSnapshotId, nameof(catalogSnapshotId));
+        ProductAssemblyContractValidation.ValidateDigest(inputAssemblyRevision, nameof(inputAssemblyRevision));
         ArgumentNullException.ThrowIfNull(findings);
+        if (findings.Any(static finding => finding is null))
+        {
+            throw new ArgumentException("Validation findings must not contain null.", nameof(findings));
+        }
         InputAssemblyRevision = inputAssemblyRevision;
         CatalogSnapshotId = catalogSnapshotId;
         Findings = findings.ToArray();
@@ -440,6 +530,7 @@ public sealed class ProductAssemblyResolutionResult
         IReadOnlyList<string> minimalConflictSet)
     {
         ProductAssemblyContractValidation.ValidateCatalogSnapshotId(catalogSnapshotId, nameof(catalogSnapshotId));
+        ProductAssemblyContractValidation.ValidateDigest(inputAssemblyRevision, nameof(inputAssemblyRevision));
 
         ArgumentNullException.ThrowIfNull(minimalConflictSet);
         if ((resolution is null) == (minimalConflictSet.Count == 0))
@@ -501,6 +592,7 @@ internal static class ProductAssemblyContractValidation
         {
             throw new ArgumentException("Catalog Snapshot identity has an unsupported kind or empty identity field.", nameof(identity));
         }
+        ValidateDigest(identity.Digest, nameof(identity));
     }
 
     public static void ValidateCatalogSnapshotId(string value, string name)
@@ -526,6 +618,27 @@ internal static class ProductAssemblyContractValidation
         return code.StartsWith("PEP.", StringComparison.Ordinal)
             ? code
             : throw new ArgumentException("Error code must use the PEP. namespace.", name);
+    }
+
+    public static void ValidateDigest(Sha256Digest digest, string name)
+    {
+        if (digest.Hex is not { Length: 64 } hex ||
+            hex.Any(static character => character is not (>= '0' and <= '9') and not (>= 'a' and <= 'f')))
+        {
+            throw new ArgumentException("SHA-256 digest is not a valid machine value.", name);
+        }
+    }
+
+    public static void ValidateAssetIdentity(AssetIdentity identity, string kind, string name)
+    {
+        ArgumentNullException.ThrowIfNull(identity);
+        if (!string.Equals(identity.Kind, kind, StringComparison.Ordinal) ||
+            string.IsNullOrWhiteSpace(identity.Id) ||
+            string.IsNullOrWhiteSpace(identity.Version))
+        {
+            throw new ArgumentException($"Asset identity must be a non-empty {kind} identity.", name);
+        }
+        ValidateDigest(identity.Digest, name);
     }
 
     public static AssetSnapshot CopyAndValidateManifest(AssetSnapshot snapshot)

@@ -102,11 +102,21 @@ B4 必须在同一可构建提交中同时增加六项接口方法与真实实�
 | Application Schema discriminator↔definition | PASS |
 | Projection Registry↔代码常量 | PASS |
 | PEP8-A 六个 Golden | 逐字节不变 |
-| JSON 机器制品解析 | `22/22 PASS` |
+| JSON 机器制品解析 | `23/23 PASS` |
 | `dotnet format --verify-no-changes` | Contracts 与 PEP-0 Conformance 均 PASS |
 | 保护面审计 | `IForgeApplication`、Application 实现、Error Registry、PEP8-A 契约、Workbench、根解决方案均零差异 |
 
 以上是 Builder 自验证，不是独立 Reviewer PASS。
+
+### 4.1 独立首审修复记录
+
+独立首审对象 `cd1c6dd..eb9880d` 的 Verdict 为 `BLOCK`，两项 P1 已在后继修复中处理，等待原 Reviewer 有限复审：
+
+| Finding | 处置 |
+|---|---|
+| `RV-PEP8-BC0-P1-01` | Catalog Snapshot v2 入口现在拒绝 `default(Sha256Digest)` 与任何非 64 位小写机器摘要；新增直接构造负向场景，旧实现会接受并生成非法 `sha256:` 投影。 |
+| `RV-PEP8-BC0-P1-02` | Revision Projection、Save Result、Validation/Resolution Result 与 Save Command 全部改为验证构造器，拒绝 default 摘要、null 与字段专属 kind 失配；新增错误 kind 向量与直接构造负向场景。 |
+| 首审 P2 | 补齐 `opened_product_assembly`、validate/resolve query、save command，使 12 类新消息全部执行正向反序列化或 round-trip；并机械断言 Application Schema 的字段专属 kind。 |
 
 ## 5. 明确未实施
 

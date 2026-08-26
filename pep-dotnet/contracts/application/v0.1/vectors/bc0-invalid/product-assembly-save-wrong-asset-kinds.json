@@ -1,0 +1,19 @@
+{
+  "schema": "pep.application/v0.1",
+  "message_type": "product_assembly_save_result",
+  "payload": {
+    "identity": { "product_id": "mock.camera-viewer", "product_version": "0.2.0" },
+    "assembly_revision": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+    "definition_source_revision": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+    "definition_semantic_digest": "sha256:2222222222222222222222222222222222222222222222222222222222222222",
+    "composition": {
+      "kind": "editor-hints", "id": "composition.reference.product", "version": "1.0.0",
+      "digest": "sha256:1e0ce21c9207988aab3e4b2d4c005eea55d986dcd36a69f457c77b38ac078941"
+    },
+    "ui_composition": {
+      "kind": "product-component-manifest", "id": "ui.reference.product", "version": "1.0.0",
+      "digest": "sha256:bd2ebc023e189ad9670fb7550b2b95ed17b36cf033325167f0856638763c2a54"
+    },
+    "editor_hints": null
+  }
+}

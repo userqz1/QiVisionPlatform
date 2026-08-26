@@ -464,6 +464,9 @@ static Task Pep8Bc0CatalogSnapshotV2IsDeterministicAndSemantic()
         manifestIdentity,
         new AssetIdentity(ProductCatalogAssetKinds.EditorHints, "hints.reference.shell", "1.0.0", schemaIdentity.Digest)
     ]));
+    Expect<ArgumentException>(() => ProductCatalogSnapshotIdentity.Create([
+        new AssetIdentity(ProductCatalogAssetKinds.Capability, "cap.invalid-digest", "1.0.0", default)
+    ]));
     return Task.CompletedTask;
 }
 
@@ -551,6 +554,22 @@ static Task Pep8Bc0AssemblyRevisionBindsTheAtomicBundle()
     Expect<ArgumentException>(() => _ = new ProductAssemblyConditionalSaveResult(ProductAssemblySaveOutcome.NotFound, saved));
     Expect<ArgumentOutOfRangeException>(() => _ = new ProductAssemblyConditionalSaveResult((ProductAssemblySaveOutcome)999, null));
     Expect<ArgumentException>(() => _ = new OpenedProductAssembly(assembly, Sha256Digest.Compute("wrong"u8)));
+    Expect<ArgumentException>(() => _ = new ProductAssemblySaveResult(
+        saved.Identity,
+        default,
+        saved.DefinitionSourceRevision,
+        saved.DefinitionSemanticDigest,
+        saved.Composition,
+        saved.UiComposition,
+        saved.EditorHints));
+    Expect<ArgumentException>(() => _ = new ProductAssemblySaveResult(
+        saved.Identity,
+        saved.AssemblyRevision,
+        saved.DefinitionSourceRevision,
+        saved.DefinitionSemanticDigest,
+        saved.Composition with { Kind = ProductCatalogAssetKinds.EditorHints },
+        saved.UiComposition with { Kind = ProductCatalogAssetKinds.ProductComponentManifest },
+        saved.EditorHints));
 
     var commandIdentity = new ProductAssemblyIdentity(
         assembly.Definition.Summary.ProductId,
@@ -584,6 +603,12 @@ static Task Pep8Bc0ApplicationMessagesAreAdditiveWithoutApiStubs()
         "product_assembly_conditional_save_result"
     ];
     Assert(required.All(messages.Contains), "Application Schema omitted a BC-0 Product Assembly message.");
+    var definitions = schema.RootElement.GetProperty("$defs");
+    Assert(definitions.GetProperty("composition_asset_identity").GetProperty("properties").GetProperty("kind").GetProperty("const").GetString() == ProductCatalogAssetKinds.ProductComposition &&
+           definitions.GetProperty("ui_composition_asset_identity").GetProperty("properties").GetProperty("kind").GetProperty("const").GetString() == ProductCatalogAssetKinds.ProductUiComposition &&
+           definitions.GetProperty("component_manifest_asset_identity").GetProperty("properties").GetProperty("kind").GetProperty("const").GetString() == ProductCatalogAssetKinds.ProductComponentManifest &&
+           definitions.GetProperty("parameter_schema_asset_identity").GetProperty("properties").GetProperty("kind").GetProperty("const").GetString() == ProductCatalogAssetKinds.ProductParameterSchema,
+        "Application Schema lost a Product Assembly field-specific asset kind.");
 
     var applicationMethods = typeof(IForgeApplication).GetMethods().Select(method => method.Name).ToHashSet(StringComparer.Ordinal);
     Assert(applicationMethods.Count == 26 &&
@@ -594,6 +619,16 @@ static Task Pep8Bc0ApplicationMessagesAreAdditiveWithoutApiStubs()
            !applicationMethods.Contains("ResolveProductAssemblyAsync") &&
            !applicationMethods.Contains("SaveProductAssemblyAsync"),
         "BC-0 changed IForgeApplication or installed an implementation stub before B4.");
+
+    var opened = ProductAssemblyRevisionIdentity.Open(CreateReferenceProductAssembly());
+    var identity = new ProductAssemblyIdentity(
+        opened.Bundle.Definition.Summary.ProductId,
+        opened.Bundle.Definition.Summary.ProductVersion);
+    var snapshotId = "catalog-sha256-" + new string('0', 64);
+    _ = RoundTrip(opened);
+    _ = RoundTrip(new ValidateProductAssemblyQuery(opened, snapshotId));
+    _ = RoundTrip(new ResolveProductAssemblyQuery(opened, snapshotId));
+    _ = RoundTrip(new SaveProductAssemblyCommand(identity, opened.Bundle, opened.AssemblyRevision));
 
     _ = ReadApplicationPayload<GetProductCatalogSnapshotQuery>(
         "application/v0.1/vectors/bc0-valid/get-product-catalog-snapshot-query.json");
@@ -615,13 +650,18 @@ static Task Pep8Bc0ApplicationMessagesAreAdditiveWithoutApiStubs()
         "application/v0.1/vectors/bc0-valid/product-assembly-conditional-save-conflict.json");
 
     var digest = Sha256Digest.Compute("bc0-contract-negative"u8);
-    var snapshotId = "catalog-sha256-" + new string('0', 64);
     Expect<ArgumentException>(() => _ = new ProductAssemblyFinding(
         "NOT_A_PEP_CODE", PepErrorCategory.Validation, "rule", "/path", "message", ValidationSeverity.Error));
     Expect<ArgumentException>(() => _ = new ProductAssemblyResolutionResult(
         digest, "current", null, ["conflict"]));
     Expect<ArgumentException>(() => _ = new ProductAssemblyResolutionResult(
         digest, snapshotId, null, ["z-conflict", "a-conflict"]));
+    Expect<ArgumentException>(() => _ = new ProductAssemblyValidationResult(
+        default, snapshotId, []));
+    Expect<ArgumentException>(() => _ = new ProductAssemblyResolutionResult(
+        default, snapshotId, null, ["conflict"]));
+    Expect<ArgumentException>(() => _ = new SaveProductAssemblyCommand(
+        identity, opened.Bundle, default));
 
     ExpectAny(() => ReadApplicationPayload<ListProductComponentsQuery>(
         "application/v0.1/vectors/bc0-invalid/list-product-components-missing-snapshot.json"));
@@ -631,8 +671,14 @@ static Task Pep8Bc0ApplicationMessagesAreAdditiveWithoutApiStubs()
         "application/v0.1/vectors/bc0-invalid/product-assembly-conditional-save-saved-without-payload.json"));
     ExpectAny(() => ReadApplicationPayload<OpenProductAssemblyQuery>(
         "application/v0.1/vectors/bc0-invalid/product-assembly-query-unknown-field.json"));
+    ExpectAny(() => ReadApplicationPayload<ProductAssemblySaveResult>(
+        "application/v0.1/vectors/bc0-invalid/product-assembly-save-wrong-asset-kinds.json"));
     return Task.CompletedTask;
 }
+
+static T RoundTrip<T>(T value) where T : notnull =>
+    JsonSerializer.Deserialize<T>(JsonSerializer.Serialize(value, PepContractJson.Options), PepContractJson.Options)
+    ?? throw new InvalidOperationException($"{typeof(T).Name} round trip was empty.");
 
 static T ReadApplicationPayload<T>(string path)
 {
