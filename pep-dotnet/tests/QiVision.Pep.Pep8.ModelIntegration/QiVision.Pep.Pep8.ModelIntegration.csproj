@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>$(QiVisionDevelopmentTargetFramework)</TargetFramework>
+    <RootNamespace>QiVision.Pep.Pep8.ModelIntegration</RootNamespace>
+    <AssemblyName>QiVision.Pep.Pep8.ModelIntegration</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\QiVision.Pep.ComponentCatalog.Conformance\QiVision.Pep.ComponentCatalog.Conformance.csproj" />
+    <ProjectReference Include="..\..\src\QiVision.Pep.Application\QiVision.Pep.Application.csproj" />
+    <ProjectReference Include="..\..\src\QiVision.Pep.Catalog\QiVision.Pep.Catalog.csproj" />
+    <ProjectReference Include="..\..\src\QiVision.Pep.ComponentCatalog\QiVision.Pep.ComponentCatalog.csproj" />
+  </ItemGroup>
+</Project>

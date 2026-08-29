@@ -1,6 +1,9 @@
 using System.Diagnostics;
 using QiVision.Pep.Catalog;
 using QiVision.Pep.Conformance;
+using QiVision.Pep.ComponentCatalog;
+using QiVision.Pep.CompositionResolver;
+using QiVision.Pep.CompositionValidator;
 using QiVision.Pep.Contracts.Application;
 using QiVision.Pep.Contracts.Ports;
 using QiVision.Pep.ControlledBuild;
@@ -75,6 +78,10 @@ public sealed class ForgeHost : IAsyncDisposable
         var events = new FileEventStore(Sub("events"));
         var publishOperations = new FilePublishOperationStore(Sub("publish-operations"));
         var releases = new FileReleaseRepository(Sub("releases"), utcNow, options.ReleaseWriterLeaseDuration);
+        var productAssemblies = new FileProductAssemblyRepository(Sub("product-assemblies"));
+        var productCatalog = new ProductComponentCatalog(assets);
+        var productAssemblyValidator = new ProductAssemblyValidator(productCatalog);
+        var productAssemblyResolver = new ProductAssemblyResolver(productCatalog, productAssemblyValidator);
 
         _health = new ForgeHealthReader(
             operations,
@@ -89,6 +96,7 @@ public sealed class ForgeHost : IAsyncDisposable
                 ["operations"] = Sub("operations"),
                 ["plan_views"] = Sub("plan-views"),
                 ["plans"] = Sub("plans"),
+                ["product_assemblies"] = Sub("product-assemblies"),
                 ["publish_operations"] = Sub("publish-operations"),
                 ["records"] = Sub("records"),
                 ["releases"] = Sub("releases"),
@@ -168,7 +176,11 @@ public sealed class ForgeHost : IAsyncDisposable
             publishOperations,
             releases,
             idempotency,
-            new FileDistributionExporter(options.DistributionSignatureEnvelopeProvider));
+            new FileDistributionExporter(options.DistributionSignatureEnvelopeProvider),
+            productCatalog,
+            productAssemblies,
+            productAssemblyValidator,
+            productAssemblyResolver);
     }
 
     /// <summary>The single public application entry point for every frontend.</summary>

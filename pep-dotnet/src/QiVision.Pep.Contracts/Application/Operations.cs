@@ -9,7 +9,8 @@ public enum OperationKind
 {
     Derivation,
     Publish,
-    Export
+    Export,
+    ProductAssemblySave
 }
 
 public sealed record OperationEvent(

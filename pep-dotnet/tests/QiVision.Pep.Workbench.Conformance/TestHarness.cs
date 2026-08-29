@@ -308,6 +308,24 @@ public sealed class RecordingForgeApplication(IForgeApplication inner) : IForgeA
         }
     }
 
+    public ValueTask<ResponseEnvelope<CatalogSnapshot>> GetProductCatalogSnapshotAsync(GetProductCatalogSnapshotQuery query, CancellationToken cancellationToken)
+    { Record(nameof(GetProductCatalogSnapshotAsync)); return inner.GetProductCatalogSnapshotAsync(query, cancellationToken); }
+
+    public ValueTask<ResponseEnvelope<ProductComponentPage>> ListProductComponentsAsync(ListProductComponentsQuery query, CancellationToken cancellationToken)
+    { Record(nameof(ListProductComponentsAsync)); return inner.ListProductComponentsAsync(query, cancellationToken); }
+
+    public ValueTask<ResponseEnvelope<OpenedProductAssembly>> OpenProductAssemblyAsync(OpenProductAssemblyQuery query, CancellationToken cancellationToken)
+    { Record(nameof(OpenProductAssemblyAsync)); return inner.OpenProductAssemblyAsync(query, cancellationToken); }
+
+    public ValueTask<ResponseEnvelope<ProductAssemblyValidationResult>> ValidateProductAssemblyAsync(ValidateProductAssemblyQuery query, CancellationToken cancellationToken)
+    { Record(nameof(ValidateProductAssemblyAsync)); return inner.ValidateProductAssemblyAsync(query, cancellationToken); }
+
+    public ValueTask<ResponseEnvelope<ProductAssemblyResolutionResult>> ResolveProductAssemblyAsync(ResolveProductAssemblyQuery query, CancellationToken cancellationToken)
+    { Record(nameof(ResolveProductAssemblyAsync)); return inner.ResolveProductAssemblyAsync(query, cancellationToken); }
+
+    public ValueTask<ResponseEnvelope<ProductAssemblySaveResult>> SaveProductAssemblyAsync(CommandEnvelope<SaveProductAssemblyCommand> command, CancellationToken cancellationToken)
+    { Record(nameof(SaveProductAssemblyAsync)); return inner.SaveProductAssemblyAsync(command, cancellationToken); }
+
     public ValueTask<ResponseEnvelope<Page<DefinitionSummary>>> ListDefinitionsAsync(ListDefinitionsQuery query, CancellationToken cancellationToken)
     { Record(nameof(ListDefinitionsAsync)); return inner.ListDefinitionsAsync(query, cancellationToken); }
 

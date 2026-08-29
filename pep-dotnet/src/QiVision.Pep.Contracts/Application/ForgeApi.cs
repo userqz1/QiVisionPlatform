@@ -114,6 +114,12 @@ public sealed record ProvenanceLookupResult(
 
 public interface IForgeApplication
 {
+    ValueTask<ResponseEnvelope<CatalogSnapshot>> GetProductCatalogSnapshotAsync(GetProductCatalogSnapshotQuery query, CancellationToken cancellationToken);
+    ValueTask<ResponseEnvelope<ProductComponentPage>> ListProductComponentsAsync(ListProductComponentsQuery query, CancellationToken cancellationToken);
+    ValueTask<ResponseEnvelope<OpenedProductAssembly>> OpenProductAssemblyAsync(OpenProductAssemblyQuery query, CancellationToken cancellationToken);
+    ValueTask<ResponseEnvelope<ProductAssemblyValidationResult>> ValidateProductAssemblyAsync(ValidateProductAssemblyQuery query, CancellationToken cancellationToken);
+    ValueTask<ResponseEnvelope<ProductAssemblyResolutionResult>> ResolveProductAssemblyAsync(ResolveProductAssemblyQuery query, CancellationToken cancellationToken);
+    ValueTask<ResponseEnvelope<ProductAssemblySaveResult>> SaveProductAssemblyAsync(CommandEnvelope<SaveProductAssemblyCommand> command, CancellationToken cancellationToken);
     ValueTask<ResponseEnvelope<Page<DefinitionSummary>>> ListDefinitionsAsync(ListDefinitionsQuery query, CancellationToken cancellationToken);
     ValueTask<ResponseEnvelope<OpenedDefinition>> OpenDefinitionAsync(OpenDefinitionQuery query, CancellationToken cancellationToken);
     ValueTask<ResponseEnvelope<DefinitionSaveResult>> CreateDefinitionAsync(CommandEnvelope<CreateDefinitionCommand> command, CancellationToken cancellationToken);

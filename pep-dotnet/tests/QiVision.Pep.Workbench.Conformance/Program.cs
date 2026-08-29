@@ -296,9 +296,22 @@ static async Task GatewayMappingAsync()
     ];
 
     var apiMembers = typeof(IForgeApplication).GetMethods().Select(method => method.Name).ToHashSet(StringComparer.Ordinal);
-    Check.Equal(26, apiMembers.Count, "The Application contract must expose exactly 26 operations.");
-    Check.Equal(26, cases.Length, "Every Application operation must be covered by a gateway case.");
-    Check.Equal(26, typeof(IWorkbenchGateway).GetMethods().Length, "The gateway must expose exactly 26 operations.");
+    string[] composerOperations =
+    [
+        nameof(IForgeApplication.GetProductCatalogSnapshotAsync),
+        nameof(IForgeApplication.ListProductComponentsAsync),
+        nameof(IForgeApplication.OpenProductAssemblyAsync),
+        nameof(IForgeApplication.ValidateProductAssemblyAsync),
+        nameof(IForgeApplication.ResolveProductAssemblyAsync),
+        nameof(IForgeApplication.SaveProductAssemblyAsync)
+    ];
+    var gatewayMembers = typeof(IWorkbenchGateway).GetMethods().Select(method => method.Name).ToHashSet(StringComparer.Ordinal);
+    Check.Equal(32, apiMembers.Count, "PEP8-B4 must expose the 26 existing and six Product Assembly operations.");
+    Check.True(composerOperations.All(apiMembers.Contains), "The Application contract omitted a PEP8-B4 operation.");
+    Check.Equal(26, cases.Length, "The pre-Composer gateway must retain its 26 established mappings during B-to-C transition.");
+    Check.Equal(26, gatewayMembers.Count, "PEP8-B must not implement the Workbench Composer gateway before PEP8-C.");
+    Check.True(composerOperations.All(operation => !gatewayMembers.Contains(operation)),
+        "A PEP8-C Composer operation leaked into the Workbench gateway during PEP8-B.");
 
     foreach (var (expected, invoke) in cases)
     {
