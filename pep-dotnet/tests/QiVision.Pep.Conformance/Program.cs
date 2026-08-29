@@ -34,6 +34,10 @@ var tests = new (string Name, Func<Task> Run)[]
     ("pep8_editor_hints_do_not_change_semantic_identity", Pep8EditorHintsDoNotChangeSemanticIdentity),
     ("pep8_definition_migration_is_additive_and_recoverable", Pep8DefinitionMigrationIsAdditiveAndRecoverable),
     ("pep8_identity_changes_follow_schema_parameter_and_manifest", Pep8IdentityChangesFollowSchemaParameterAndManifest),
+    ("pep8_bc0_catalog_snapshot_v2_is_deterministic_and_semantic", Pep8Bc0CatalogSnapshotV2IsDeterministicAndSemantic),
+    ("pep8_bc0_component_bundle_carries_full_parameter_schema", Pep8Bc0ComponentBundleCarriesFullParameterSchema),
+    ("pep8_bc0_assembly_revision_binds_the_atomic_bundle", Pep8Bc0AssemblyRevisionBindsTheAtomicBundle),
+    ("pep8_bc0_application_messages_are_additive_without_api_stubs", Pep8Bc0ApplicationMessagesAreAdditiveWithoutApiStubs),
     ("projection_registry_matches_code", ProjectionRegistryMatchesCode),
     ("error_registry_is_unique", ErrorRegistryIsUnique),
     ("application_schema_covers_public_messages", ApplicationSchemaCoversPublicMessages),
@@ -406,6 +410,334 @@ static Task Pep8IdentityChangesFollowSchemaParameterAndManifest()
     Assert(resolution.Value.Components[0].Parameters[0].Value.EnumValue == "theme.system", "Verified Resolution exposed a mutable semantic value instead of a defensive snapshot.");
     Assert(Pep8IdentityProjection.ComputeResolutionDigest(resolution) == verifiedDigest, "Verified Resolution identity did not remain bound to the bytes validated at verification time.");
     return Task.CompletedTask;
+}
+
+static Task Pep8Bc0CatalogSnapshotV2IsDeterministicAndSemantic()
+{
+    var manifest = ProductCompositionContractParser.ParseComponentManifest(
+        ReadContract("product-component-manifest/v1/vectors/valid/reference-shell.json"));
+    var parameterSchema = ProductCompositionContractParser.ParseParameterSchema(
+        ReadContract("product-parameter-schema/v1/vectors/valid/reference-shell.json"));
+    var manifestIdentity = new AssetIdentity(
+        ProductCatalogAssetKinds.ProductComponentManifest,
+        manifest.ComponentId,
+        manifest.Version,
+        Pep8IdentityProjection.ComputeComponentManifestDigest(manifest));
+    var schemaIdentity = new AssetIdentity(
+        ProductCatalogAssetKinds.ProductParameterSchema,
+        parameterSchema.SchemaId,
+        parameterSchema.Version,
+        Pep8IdentityProjection.ComputeParameterSchemaDigest(parameterSchema));
+
+    var first = ProductCatalogSnapshotIdentity.Create([schemaIdentity, manifestIdentity]);
+    var second = ProductCatalogSnapshotIdentity.Create([manifestIdentity, schemaIdentity]);
+    Assert(first.SnapshotId == second.SnapshotId &&
+           first.Projection.Digest == second.Projection.Digest &&
+           first.Projection.CanonicalBytes.Span.SequenceEqual(second.Projection.CanonicalBytes.Span),
+        "Catalog Snapshot v2 depends on enumeration order.");
+    Assert(first.Projection.Projection == ProjectionVersions.CatalogSnapshotV2 &&
+           first.SnapshotId == "catalog-sha256-" + first.Projection.Digest.Hex,
+        "Catalog Snapshot v2 identity shape is invalid.");
+    var frozen = TrimSingleFinalLineEnding(ReadContract("catalog-snapshot/v2/golden/minimal.canonical.json"));
+    Assert(first.Projection.CanonicalBytes.Span.SequenceEqual(frozen) &&
+           first.Projection.Digest.Hex == "c4c91fe338c24474af3859005f38947ed05f5e0031e8c9f2916e025b09fbf948",
+        "Catalog Snapshot v2 Golden changed.");
+
+    var vector = JsonSerializer.Deserialize<ProductCatalogSnapshotProjection>(
+        ReadContract("catalog-snapshot/v2/vectors/valid/minimal.json"),
+        PepContractJson.Options) ?? throw new InvalidOperationException("Catalog Snapshot v2 vector was empty.");
+    Assert(vector.Assets.Count == 2 &&
+           vector.Assets.All(item => item.Kind is ProductCatalogAssetKinds.ProductComponentManifest or ProductCatalogAssetKinds.ProductParameterSchema),
+        "Catalog Snapshot v2 admitted non-semantic Product Assembly assets.");
+
+    ExpectAny(() => JsonSerializer.Deserialize<ProductCatalogSnapshotProjection>(
+        ReadContract("catalog-snapshot/v2/vectors/invalid/editor-hints-in-semantic-snapshot.json"),
+        PepContractJson.Options));
+    ExpectAny(() => JsonSerializer.Deserialize<ProductCatalogSnapshotProjection>(
+        ReadContract("catalog-snapshot/v2/vectors/invalid/duplicate-exact-identity.json"),
+        PepContractJson.Options));
+    ExpectAny(() => JsonSerializer.Deserialize<ProductCatalogSnapshotProjection>(
+        ReadContract("catalog-snapshot/v2/vectors/invalid/out-of-order.json"),
+        PepContractJson.Options));
+
+    Expect<ArgumentException>(() => ProductCatalogSnapshotIdentity.Create([
+        manifestIdentity,
+        new AssetIdentity(ProductCatalogAssetKinds.EditorHints, "hints.reference.shell", "1.0.0", schemaIdentity.Digest)
+    ]));
+    Expect<ArgumentException>(() => ProductCatalogSnapshotIdentity.Create([
+        new AssetIdentity(ProductCatalogAssetKinds.Capability, "cap.invalid-digest", "1.0.0", default)
+    ]));
+    return Task.CompletedTask;
+}
+
+static Task Pep8Bc0ComponentBundleCarriesFullParameterSchema()
+{
+    var manifestBytes = Pep8IdentityProjection.CreateComponentManifestProjection(
+        ProductCompositionContractParser.ParseComponentManifest(
+            ReadContract("product-component-manifest/v1/vectors/valid/reference-shell.json")));
+    var parameterBytes = Pep8IdentityProjection.CreateParameterSchemaProjection(
+        ProductCompositionContractParser.ParseParameterSchema(
+            ReadContract("product-parameter-schema/v1/vectors/valid/reference-shell.json")));
+    var hintBytes = Pep8IdentityProjection.CreateEditorHintsStorageBytes(
+        ProductCompositionContractParser.ParseEditorHints(
+            ReadContract("editor-hints/v1/vectors/valid/reference-shell.json")));
+    var bundle = new ProductComponentReadBundle(
+        Snapshot(ProductCatalogAssetKinds.ProductComponentManifest, "component.reference.shell", "1.0.0", manifestBytes),
+        Snapshot(ProductCatalogAssetKinds.ProductParameterSchema, "schema.reference.shell-parameters", "1.0.0", parameterBytes),
+        Snapshot(ProductCatalogAssetKinds.EditorHints, "hints.reference.shell", "1.0.0", hintBytes));
+
+    var schema = ProductCompositionContractParser.ParseParameterSchema(bundle.ParameterSchema.Bytes.Span);
+    Assert(schema.Parameters.Count == 3 &&
+           schema.Parameters.All(parameter => !string.IsNullOrWhiteSpace(parameter.ValueType) &&
+                                               !string.IsNullOrWhiteSpace(parameter.Exposure)),
+        "Component Bundle omitted the data required for schema-driven controls.");
+
+    var changedSchemaBytes = ReplaceUtf8(parameterBytes, "\"enum_value\":\"theme.system\"", "\"enum_value\":\"theme.dark\"");
+    Expect<ArgumentException>(() => _ = new ProductComponentReadBundle(
+        bundle.Manifest,
+        new AssetSnapshot(bundle.ParameterSchema.Identity, changedSchemaBytes),
+        bundle.EditorHints));
+
+    var wrongHintSource = ReplaceUtf8(hintBytes, "schema.reference.shell-parameters", "schema.reference.other-parameters");
+    var wrongHint = ProductCompositionContractParser.ParseEditorHints(wrongHintSource);
+    var wrongHintBytes = Pep8IdentityProjection.CreateEditorHintsStorageBytes(wrongHint);
+    Expect<ArgumentException>(() => _ = new ProductComponentReadBundle(
+        bundle.Manifest,
+        bundle.ParameterSchema,
+        Snapshot(ProductCatalogAssetKinds.EditorHints, "hints.reference.shell", "1.0.0", wrongHintBytes)));
+    return Task.CompletedTask;
+}
+
+static Task Pep8Bc0AssemblyRevisionBindsTheAtomicBundle()
+{
+    var assembly = CreateReferenceProductAssembly();
+    var opened = ProductAssemblyRevisionIdentity.Open(assembly);
+    var revisionProjection = new ProductAssemblyRevisionProjection(
+        ProjectionVersions.ProductAssemblyRevision,
+        assembly.Definition.Summary.SourceRevision,
+        assembly.Definition.Summary.SemanticDigest,
+        assembly.Composition.Identity,
+        assembly.UiComposition.Identity,
+        assembly.EditorHints?.Identity);
+    var revisionBytes = CanonicalJson.Serialize(revisionProjection, PepContractJson.Options);
+    var frozenRevision = TrimSingleFinalLineEnding(
+        ReadContract("application/product-assembly-revision/v1/golden/reference-product.canonical.json"));
+    Assert(revisionBytes.AsSpan().SequenceEqual(frozenRevision) &&
+           opened.AssemblyRevision.Hex == "0c339ab64437cce05e2e63e645e06aae0e9c4083d8f8cff417729afc40807815",
+        "Product Assembly Revision Golden changed.");
+    var roundTrip = JsonSerializer.Deserialize<OpenedProductAssembly>(
+        JsonSerializer.Serialize(opened, PepContractJson.Options),
+        PepContractJson.Options) ?? throw new InvalidOperationException("Opened Product Assembly round trip was empty.");
+    Assert(roundTrip.AssemblyRevision == opened.AssemblyRevision,
+        "Opened Product Assembly did not preserve its exact revision.");
+
+    var changedHintSource = ReplaceUtf8(assembly.EditorHints!.Bytes.ToArray(), "editor.general.title", "editor.appearance.title");
+    var changedHint = ProductCompositionContractParser.ParseEditorHints(changedHintSource);
+    var changedHintBytes = Pep8IdentityProjection.CreateEditorHintsStorageBytes(changedHint);
+    var changedBundle = new ProductAssemblyRevisionBundle(
+        assembly.Definition,
+        assembly.Composition,
+        assembly.UiComposition,
+        Snapshot(ProductCatalogAssetKinds.EditorHints, "hints.reference.shell", "1.0.0", changedHintBytes),
+        assembly.Actor,
+        assembly.SavedUtc);
+    Assert(ProductAssemblyRevisionIdentity.Compute(changedBundle) != opened.AssemblyRevision &&
+           changedBundle.Definition.Summary.SourceRevision == assembly.Definition.Summary.SourceRevision &&
+           changedBundle.Definition.Summary.SemanticDigest == assembly.Definition.Summary.SemanticDigest,
+        "Hint-only change was not fenced by the Assembly Revision.");
+
+    var saved = ProductAssemblySaveResult.From(opened);
+    _ = new ProductAssemblyConditionalSaveResult(ProductAssemblySaveOutcome.Saved, saved);
+    _ = new ProductAssemblyConditionalSaveResult(ProductAssemblySaveOutcome.NotFound, null);
+    _ = new ProductAssemblyConditionalSaveResult(ProductAssemblySaveOutcome.RevisionConflict, null);
+    Expect<ArgumentException>(() => _ = new ProductAssemblyConditionalSaveResult(ProductAssemblySaveOutcome.Saved, null));
+    Expect<ArgumentException>(() => _ = new ProductAssemblyConditionalSaveResult(ProductAssemblySaveOutcome.NotFound, saved));
+    Expect<ArgumentOutOfRangeException>(() => _ = new ProductAssemblyConditionalSaveResult((ProductAssemblySaveOutcome)999, null));
+    Expect<ArgumentException>(() => _ = new OpenedProductAssembly(assembly, Sha256Digest.Compute("wrong"u8)));
+    Expect<ArgumentException>(() => _ = new ProductAssemblySaveResult(
+        saved.Identity,
+        default,
+        saved.DefinitionSourceRevision,
+        saved.DefinitionSemanticDigest,
+        saved.Composition,
+        saved.UiComposition,
+        saved.EditorHints));
+    Expect<ArgumentException>(() => _ = new ProductAssemblySaveResult(
+        saved.Identity,
+        saved.AssemblyRevision,
+        saved.DefinitionSourceRevision,
+        saved.DefinitionSemanticDigest,
+        saved.Composition with { Kind = ProductCatalogAssetKinds.EditorHints },
+        saved.UiComposition with { Kind = ProductCatalogAssetKinds.ProductComponentManifest },
+        saved.EditorHints));
+
+    var commandIdentity = new ProductAssemblyIdentity(
+        assembly.Definition.Summary.ProductId,
+        assembly.Definition.Summary.ProductVersion);
+    _ = new SaveProductAssemblyCommand(commandIdentity, assembly, opened.AssemblyRevision);
+    Expect<ArgumentException>(() => _ = new SaveProductAssemblyCommand(
+        new ProductAssemblyIdentity("different.product", commandIdentity.ProductVersion),
+        assembly,
+        opened.AssemblyRevision));
+    return Task.CompletedTask;
+}
+
+static Task Pep8Bc0ApplicationMessagesAreAdditiveWithoutApiStubs()
+{
+    using var schema = JsonDocument.Parse(ReadContract("application/v0.1/schema.json"));
+    var messages = schema.RootElement.GetProperty("properties").GetProperty("message_type").GetProperty("enum")
+        .EnumerateArray().Select(item => item.GetString()!).ToHashSet(StringComparer.Ordinal);
+    string[] required =
+    [
+        "get_product_catalog_snapshot_query",
+        "list_product_components_query",
+        "product_component_page",
+        "open_product_assembly_query",
+        "opened_product_assembly",
+        "validate_product_assembly_query",
+        "product_assembly_validation_result",
+        "resolve_product_assembly_query",
+        "product_assembly_resolution_result",
+        "save_product_assembly_command",
+        "product_assembly_save_result",
+        "product_assembly_conditional_save_result"
+    ];
+    Assert(required.All(messages.Contains), "Application Schema omitted a BC-0 Product Assembly message.");
+    var definitions = schema.RootElement.GetProperty("$defs");
+    Assert(definitions.GetProperty("composition_asset_identity").GetProperty("properties").GetProperty("kind").GetProperty("const").GetString() == ProductCatalogAssetKinds.ProductComposition &&
+           definitions.GetProperty("ui_composition_asset_identity").GetProperty("properties").GetProperty("kind").GetProperty("const").GetString() == ProductCatalogAssetKinds.ProductUiComposition &&
+           definitions.GetProperty("component_manifest_asset_identity").GetProperty("properties").GetProperty("kind").GetProperty("const").GetString() == ProductCatalogAssetKinds.ProductComponentManifest &&
+           definitions.GetProperty("parameter_schema_asset_identity").GetProperty("properties").GetProperty("kind").GetProperty("const").GetString() == ProductCatalogAssetKinds.ProductParameterSchema,
+        "Application Schema lost a Product Assembly field-specific asset kind.");
+
+    var applicationMethods = typeof(IForgeApplication).GetMethods().Select(method => method.Name).ToHashSet(StringComparer.Ordinal);
+    Assert(applicationMethods.Count == 26 &&
+           !applicationMethods.Contains("GetProductCatalogSnapshotAsync") &&
+           !applicationMethods.Contains("ListProductComponentsAsync") &&
+           !applicationMethods.Contains("OpenProductAssemblyAsync") &&
+           !applicationMethods.Contains("ValidateProductAssemblyAsync") &&
+           !applicationMethods.Contains("ResolveProductAssemblyAsync") &&
+           !applicationMethods.Contains("SaveProductAssemblyAsync"),
+        "BC-0 changed IForgeApplication or installed an implementation stub before B4.");
+
+    var opened = ProductAssemblyRevisionIdentity.Open(CreateReferenceProductAssembly());
+    var identity = new ProductAssemblyIdentity(
+        opened.Bundle.Definition.Summary.ProductId,
+        opened.Bundle.Definition.Summary.ProductVersion);
+    var snapshotId = "catalog-sha256-" + new string('0', 64);
+    _ = RoundTrip(opened);
+    _ = RoundTrip(new ValidateProductAssemblyQuery(opened, snapshotId));
+    _ = RoundTrip(new ResolveProductAssemblyQuery(opened, snapshotId));
+    _ = RoundTrip(new SaveProductAssemblyCommand(identity, opened.Bundle, opened.AssemblyRevision));
+
+    _ = ReadApplicationPayload<GetProductCatalogSnapshotQuery>(
+        "application/v0.1/vectors/bc0-valid/get-product-catalog-snapshot-query.json");
+    var validList = ReadApplicationPayload<ListProductComponentsQuery>(
+        "application/v0.1/vectors/bc0-valid/list-product-components-query.json");
+    Assert(validList.CatalogSnapshotId.EndsWith(new string('0', 64), StringComparison.Ordinal),
+        "List Product Components vector lost the explicit Snapshot binding.");
+    _ = ReadApplicationPayload<ProductComponentPage>(
+        "application/v0.1/vectors/bc0-valid/product-component-page-empty.json");
+    _ = ReadApplicationPayload<OpenProductAssemblyQuery>(
+        "application/v0.1/vectors/bc0-valid/open-product-assembly-query.json");
+    _ = ReadApplicationPayload<ProductAssemblyValidationResult>(
+        "application/v0.1/vectors/bc0-valid/product-assembly-validation-result.json");
+    _ = ReadApplicationPayload<ProductAssemblyResolutionResult>(
+        "application/v0.1/vectors/bc0-valid/product-assembly-resolution-conflict.json");
+    _ = ReadApplicationPayload<ProductAssemblySaveResult>(
+        "application/v0.1/vectors/bc0-valid/product-assembly-save-result.json");
+    _ = ReadApplicationPayload<ProductAssemblyConditionalSaveResult>(
+        "application/v0.1/vectors/bc0-valid/product-assembly-conditional-save-conflict.json");
+
+    var digest = Sha256Digest.Compute("bc0-contract-negative"u8);
+    Expect<ArgumentException>(() => _ = new ProductAssemblyFinding(
+        "NOT_A_PEP_CODE", PepErrorCategory.Validation, "rule", "/path", "message", ValidationSeverity.Error));
+    Expect<ArgumentException>(() => _ = new ProductAssemblyResolutionResult(
+        digest, "current", null, ["conflict"]));
+    Expect<ArgumentException>(() => _ = new ProductAssemblyResolutionResult(
+        digest, snapshotId, null, ["z-conflict", "a-conflict"]));
+    Expect<ArgumentException>(() => _ = new ProductAssemblyValidationResult(
+        default, snapshotId, []));
+    Expect<ArgumentException>(() => _ = new ProductAssemblyResolutionResult(
+        default, snapshotId, null, ["conflict"]));
+    Expect<ArgumentException>(() => _ = new SaveProductAssemblyCommand(
+        identity, opened.Bundle, default));
+
+    ExpectAny(() => ReadApplicationPayload<ListProductComponentsQuery>(
+        "application/v0.1/vectors/bc0-invalid/list-product-components-missing-snapshot.json"));
+    ExpectAny(() => ReadApplicationPayload<ProductAssemblyResolutionResult>(
+        "application/v0.1/vectors/bc0-invalid/product-assembly-resolution-empty-failure.json"));
+    ExpectAny(() => ReadApplicationPayload<ProductAssemblyConditionalSaveResult>(
+        "application/v0.1/vectors/bc0-invalid/product-assembly-conditional-save-saved-without-payload.json"));
+    ExpectAny(() => ReadApplicationPayload<OpenProductAssemblyQuery>(
+        "application/v0.1/vectors/bc0-invalid/product-assembly-query-unknown-field.json"));
+    ExpectAny(() => ReadApplicationPayload<ProductAssemblySaveResult>(
+        "application/v0.1/vectors/bc0-invalid/product-assembly-save-wrong-asset-kinds.json"));
+    return Task.CompletedTask;
+}
+
+static T RoundTrip<T>(T value) where T : notnull =>
+    JsonSerializer.Deserialize<T>(JsonSerializer.Serialize(value, PepContractJson.Options), PepContractJson.Options)
+    ?? throw new InvalidOperationException($"{typeof(T).Name} round trip was empty.");
+
+static T ReadApplicationPayload<T>(string path)
+{
+    using var document = JsonDocument.Parse(ReadContract(path));
+    return document.RootElement.GetProperty("payload").Deserialize<T>(PepContractJson.Options)
+        ?? throw new InvalidOperationException($"Application vector payload was empty: {path}");
+}
+
+static ProductAssemblyRevisionBundle CreateReferenceProductAssembly()
+{
+    var definition = ProductCompositionContractParser.ParseProductDefinitionV02(
+        ReadContract("product-definition/v0.2/vectors/valid/reference-product.json"));
+    var definitionBytes = Pep8IdentityProjection.CreateProductDefinitionV02SemanticProjection(definition);
+    var definitionDigest = Pep8IdentityProjection.ComputeProductDefinitionV02SemanticDigest(definition);
+    var openedDefinition = new OpenedDefinition(
+        new DefinitionSummary(
+            definition.Identity.ProductId,
+            definition.Identity.ProductVersion,
+            definition.Identity.DisplayName,
+            definitionDigest,
+            DefinitionRevision.ComputeSourceRevision(definitionBytes)),
+        definitionBytes,
+        new CanonicalDocument(ProjectionVersions.DefinitionSemanticV2, definitionDigest, definitionBytes));
+
+    var compositionBytes = Pep8IdentityProjection.CreateCompositionProjection(
+        ProductCompositionContractParser.ParseComposition(
+            ReadContract("product-composition/v1/vectors/valid/reference-product.json")));
+    var uiBytes = Pep8IdentityProjection.CreateUiCompositionProjection(
+        ProductCompositionContractParser.ParseUiComposition(
+            ReadContract("product-ui-composition/v1/vectors/valid/reference-product.json")));
+    var hintBytes = Pep8IdentityProjection.CreateEditorHintsStorageBytes(
+        ProductCompositionContractParser.ParseEditorHints(
+            ReadContract("editor-hints/v1/vectors/valid/reference-shell.json")));
+    return new ProductAssemblyRevisionBundle(
+        openedDefinition,
+        Snapshot(ProductCatalogAssetKinds.ProductComposition, definition.ProductComposition.AssetId, definition.ProductComposition.Version, compositionBytes),
+        Snapshot(ProductCatalogAssetKinds.ProductUiComposition, definition.ProductUiComposition.AssetId, definition.ProductUiComposition.Version, uiBytes),
+        Snapshot(ProductCatalogAssetKinds.EditorHints, "hints.reference.shell", "1.0.0", hintBytes),
+        "pep8-bc0-conformance",
+        new DateTimeOffset(2026, 8, 26, 0, 0, 0, TimeSpan.Zero));
+}
+
+static AssetSnapshot Snapshot(string kind, string id, string version, ReadOnlySpan<byte> bytes)
+{
+    var copy = bytes.ToArray();
+    return new AssetSnapshot(new AssetIdentity(kind, id, version, Sha256Digest.Compute(copy)), copy);
+}
+
+static void ExpectAny(Action action)
+{
+    try
+    {
+        action();
+    }
+    catch (Exception)
+    {
+        return;
+    }
+    throw new Exception("Expected an exception, but the action succeeded.");
 }
 
 static Task ProjectionRegistryMatchesCode()

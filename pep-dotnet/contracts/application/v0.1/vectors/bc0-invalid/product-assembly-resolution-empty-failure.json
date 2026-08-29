@@ -1,0 +1,10 @@
+{
+  "schema": "pep.application/v0.1",
+  "message_type": "product_assembly_resolution_result",
+  "payload": {
+    "input_assembly_revision": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+    "catalog_snapshot_id": "catalog-sha256-0000000000000000000000000000000000000000000000000000000000000000",
+    "resolution": null,
+    "minimal_conflict_set": []
+  }
+}

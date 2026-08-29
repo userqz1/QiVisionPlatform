@@ -1,0 +1,10 @@
+{
+  "schema": "pep.application/v0.1",
+  "message_type": "open_product_assembly_query",
+  "payload": {
+    "identity": {
+      "product_id": "mock.camera-viewer",
+      "product_version": "0.2.0"
+    }
+  }
+}

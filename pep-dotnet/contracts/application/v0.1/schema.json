@@ -19,6 +19,11 @@
       "get_resolved_plan_view_query", "resolved_plan_view", "get_release_capability_index_query", "release_capability_index_view",
       "list_distributions_query", "export_distribution_command", "distribution_export_result", "derivation_operation", "publish_operation",
       "get_forge_health_query", "forge_health_snapshot",
+      "get_product_catalog_snapshot_query", "list_product_components_query", "product_component_page",
+      "open_product_assembly_query", "opened_product_assembly",
+      "validate_product_assembly_query", "product_assembly_validation_result",
+      "resolve_product_assembly_query", "product_assembly_resolution_result",
+      "save_product_assembly_command", "product_assembly_save_result", "product_assembly_conditional_save_result",
       "operation_event", "pep_error"
     ] },
     "payload": { "type": "object" }
@@ -64,6 +69,18 @@
     { "if": { "properties": { "message_type": { "const": "publish_operation" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/publish_operation" } } } },
     { "if": { "properties": { "message_type": { "const": "get_forge_health_query" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/get_forge_health_query" } } } },
     { "if": { "properties": { "message_type": { "const": "forge_health_snapshot" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/forge_health_snapshot" } } } },
+    { "if": { "properties": { "message_type": { "const": "get_product_catalog_snapshot_query" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/get_product_catalog_snapshot_query" } } } },
+    { "if": { "properties": { "message_type": { "const": "list_product_components_query" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/list_product_components_query" } } } },
+    { "if": { "properties": { "message_type": { "const": "product_component_page" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/product_component_page" } } } },
+    { "if": { "properties": { "message_type": { "const": "open_product_assembly_query" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/open_product_assembly_query" } } } },
+    { "if": { "properties": { "message_type": { "const": "opened_product_assembly" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/opened_product_assembly" } } } },
+    { "if": { "properties": { "message_type": { "const": "validate_product_assembly_query" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/validate_product_assembly_query" } } } },
+    { "if": { "properties": { "message_type": { "const": "product_assembly_validation_result" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/product_assembly_validation_result" } } } },
+    { "if": { "properties": { "message_type": { "const": "resolve_product_assembly_query" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/resolve_product_assembly_query" } } } },
+    { "if": { "properties": { "message_type": { "const": "product_assembly_resolution_result" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/product_assembly_resolution_result" } } } },
+    { "if": { "properties": { "message_type": { "const": "save_product_assembly_command" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/save_product_assembly_command" } } } },
+    { "if": { "properties": { "message_type": { "const": "product_assembly_save_result" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/product_assembly_save_result" } } } },
+    { "if": { "properties": { "message_type": { "const": "product_assembly_conditional_save_result" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/product_assembly_conditional_save_result" } } } },
     { "if": { "properties": { "message_type": { "const": "operation_event" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/operation_event" } } } },
     { "if": { "properties": { "message_type": { "const": "pep_error" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/pep_error" } } } }
   ],
@@ -478,6 +495,194 @@
         "location": { "type": ["string", "null"] }, "evidence_refs": { "type": "array", "items": { "type": "string" } }
       }
     },
+    "get_product_catalog_snapshot_query": {
+      "type": "object", "additionalProperties": false
+    },
+    "list_product_components_query": {
+      "type": "object", "additionalProperties": false,
+      "required": ["catalog_snapshot_id", "filter", "cursor"],
+      "properties": {
+        "catalog_snapshot_id": { "type": "string", "pattern": "^catalog-sha256-[0-9a-f]{64}$" },
+        "filter": { "type": ["string", "null"] },
+        "cursor": { "type": ["string", "null"] }
+      }
+    },
+    "product_component_page": {
+      "type": "object", "additionalProperties": false,
+      "required": ["catalog_snapshot_id", "items", "next_cursor"],
+      "properties": {
+        "catalog_snapshot_id": { "type": "string", "pattern": "^catalog-sha256-[0-9a-f]{64}$" },
+        "items": { "type": "array", "items": { "$ref": "#/$defs/product_component_read_bundle" } },
+        "next_cursor": { "type": ["string", "null"] }
+      }
+    },
+    "product_component_read_bundle": {
+      "type": "object", "additionalProperties": false,
+      "required": ["manifest", "parameter_schema", "editor_hints"],
+      "properties": {
+        "manifest": { "$ref": "#/$defs/component_manifest_asset_snapshot" },
+        "parameter_schema": { "$ref": "#/$defs/parameter_schema_asset_snapshot" },
+        "editor_hints": { "oneOf": [{ "$ref": "#/$defs/editor_hints_asset_snapshot" }, { "type": "null" }] }
+      }
+    },
+    "open_product_assembly_query": {
+      "type": "object", "additionalProperties": false, "required": ["identity"],
+      "properties": { "identity": { "$ref": "#/$defs/product_assembly_identity" } }
+    },
+    "opened_product_assembly": {
+      "type": "object", "additionalProperties": false,
+      "required": ["bundle", "assembly_revision"],
+      "properties": {
+        "bundle": { "$ref": "#/$defs/product_assembly_revision_bundle" },
+        "assembly_revision": { "$ref": "#/$defs/sha256" }
+      }
+    },
+    "validate_product_assembly_query": {
+      "type": "object", "additionalProperties": false,
+      "required": ["assembly", "catalog_snapshot_id"],
+      "properties": {
+        "assembly": { "$ref": "#/$defs/opened_product_assembly" },
+        "catalog_snapshot_id": { "type": "string", "pattern": "^catalog-sha256-[0-9a-f]{64}$" }
+      }
+    },
+    "product_assembly_validation_result": {
+      "type": "object", "additionalProperties": false,
+      "required": ["input_assembly_revision", "catalog_snapshot_id", "findings"],
+      "properties": {
+        "input_assembly_revision": { "$ref": "#/$defs/sha256" },
+        "catalog_snapshot_id": { "type": "string", "pattern": "^catalog-sha256-[0-9a-f]{64}$" },
+        "findings": { "type": "array", "items": { "$ref": "#/$defs/product_assembly_finding" } }
+      }
+    },
+    "product_assembly_finding": {
+      "type": "object", "additionalProperties": false,
+      "required": ["code", "category", "rule_id", "path", "message", "severity"],
+      "properties": {
+        "code": { "type": "string", "pattern": "^PEP\\." },
+        "category": { "enum": ["validation", "conflict", "concurrency", "not_found", "integrity", "execution", "canceled", "publication", "internal"] },
+        "rule_id": { "type": "string", "minLength": 1 },
+        "path": { "type": "string", "minLength": 1 },
+        "message": { "type": "string", "minLength": 1 },
+        "severity": { "enum": ["error", "warning"] }
+      }
+    },
+    "resolve_product_assembly_query": {
+      "type": "object", "additionalProperties": false,
+      "required": ["assembly", "catalog_snapshot_id"],
+      "properties": {
+        "assembly": { "$ref": "#/$defs/opened_product_assembly" },
+        "catalog_snapshot_id": { "type": "string", "pattern": "^catalog-sha256-[0-9a-f]{64}$" }
+      }
+    },
+    "product_assembly_resolution_result": {
+      "type": "object", "additionalProperties": false,
+      "required": ["input_assembly_revision", "catalog_snapshot_id", "resolution", "minimal_conflict_set"],
+      "properties": {
+        "input_assembly_revision": { "$ref": "#/$defs/sha256" },
+        "catalog_snapshot_id": { "type": "string", "pattern": "^catalog-sha256-[0-9a-f]{64}$" },
+        "resolution": { "oneOf": [{ "$ref": "#/$defs/canonical_document" }, { "type": "null" }] },
+        "minimal_conflict_set": { "type": "array", "items": { "type": "string", "minLength": 1 }, "uniqueItems": true }
+      },
+      "oneOf": [
+        { "properties": { "resolution": { "$ref": "#/$defs/canonical_document" }, "minimal_conflict_set": { "maxItems": 0 } } },
+        { "properties": { "resolution": { "type": "null" }, "minimal_conflict_set": { "minItems": 1 } } }
+      ]
+    },
+    "save_product_assembly_command": {
+      "type": "object", "additionalProperties": false,
+      "required": ["identity", "bundle", "expected_assembly_revision"],
+      "properties": {
+        "identity": { "$ref": "#/$defs/product_assembly_identity" },
+        "bundle": { "$ref": "#/$defs/product_assembly_revision_bundle" },
+        "expected_assembly_revision": { "$ref": "#/$defs/sha256" }
+      }
+    },
+    "product_assembly_save_result": {
+      "type": "object", "additionalProperties": false,
+      "required": ["identity", "assembly_revision", "definition_source_revision", "definition_semantic_digest", "composition", "ui_composition", "editor_hints"],
+      "properties": {
+        "identity": { "$ref": "#/$defs/product_assembly_identity" },
+        "assembly_revision": { "$ref": "#/$defs/sha256" },
+        "definition_source_revision": { "$ref": "#/$defs/sha256" },
+        "definition_semantic_digest": { "$ref": "#/$defs/sha256" },
+        "composition": { "$ref": "#/$defs/composition_asset_identity" },
+        "ui_composition": { "$ref": "#/$defs/ui_composition_asset_identity" },
+        "editor_hints": { "oneOf": [{ "$ref": "#/$defs/editor_hints_asset_identity" }, { "type": "null" }] }
+      }
+    },
+    "product_assembly_conditional_save_result": {
+      "type": "object", "additionalProperties": false,
+      "required": ["outcome", "saved"],
+      "properties": {
+        "outcome": { "enum": ["saved", "not_found", "revision_conflict"] },
+        "saved": { "oneOf": [{ "$ref": "#/$defs/product_assembly_save_result" }, { "type": "null" }] }
+      },
+      "allOf": [
+        { "if": { "properties": { "outcome": { "const": "saved" } } }, "then": { "properties": { "saved": { "$ref": "#/$defs/product_assembly_save_result" } } } },
+        { "if": { "properties": { "outcome": { "enum": ["not_found", "revision_conflict"] } } }, "then": { "properties": { "saved": { "type": "null" } } } }
+      ]
+    },
+    "product_assembly_identity": {
+      "type": "object", "additionalProperties": false, "required": ["product_id", "product_version"],
+      "properties": {
+        "product_id": { "type": "string", "minLength": 1 },
+        "product_version": { "type": "string", "minLength": 1 }
+      }
+    },
+    "product_assembly_revision_bundle": {
+      "type": "object", "additionalProperties": false,
+      "required": ["definition", "composition", "ui_composition", "editor_hints", "actor", "saved_utc"],
+      "properties": {
+        "definition": { "$ref": "#/$defs/opened_definition" },
+        "composition": { "$ref": "#/$defs/composition_asset_snapshot" },
+        "ui_composition": { "$ref": "#/$defs/ui_composition_asset_snapshot" },
+        "editor_hints": { "oneOf": [{ "$ref": "#/$defs/editor_hints_asset_snapshot" }, { "type": "null" }] },
+        "actor": { "type": "string", "minLength": 1 },
+        "saved_utc": { "type": "string", "format": "date-time" }
+      }
+    },
+    "asset_snapshot": {
+      "type": "object", "additionalProperties": false, "required": ["identity", "bytes"],
+      "properties": {
+        "identity": { "$ref": "#/$defs/asset_identity" },
+        "bytes": { "type": "string", "contentEncoding": "base64" }
+      }
+    },
+    "component_manifest_asset_snapshot": {
+      "type": "object", "additionalProperties": false, "required": ["identity", "bytes"],
+      "properties": {
+        "identity": { "$ref": "#/$defs/component_manifest_asset_identity" },
+        "bytes": { "type": "string", "contentEncoding": "base64" }
+      }
+    },
+    "parameter_schema_asset_snapshot": {
+      "type": "object", "additionalProperties": false, "required": ["identity", "bytes"],
+      "properties": {
+        "identity": { "$ref": "#/$defs/parameter_schema_asset_identity" },
+        "bytes": { "type": "string", "contentEncoding": "base64" }
+      }
+    },
+    "composition_asset_snapshot": {
+      "type": "object", "additionalProperties": false, "required": ["identity", "bytes"],
+      "properties": {
+        "identity": { "$ref": "#/$defs/composition_asset_identity" },
+        "bytes": { "type": "string", "contentEncoding": "base64" }
+      }
+    },
+    "ui_composition_asset_snapshot": {
+      "type": "object", "additionalProperties": false, "required": ["identity", "bytes"],
+      "properties": {
+        "identity": { "$ref": "#/$defs/ui_composition_asset_identity" },
+        "bytes": { "type": "string", "contentEncoding": "base64" }
+      }
+    },
+    "editor_hints_asset_snapshot": {
+      "type": "object", "additionalProperties": false, "required": ["identity", "bytes"],
+      "properties": {
+        "identity": { "$ref": "#/$defs/editor_hints_asset_identity" },
+        "bytes": { "type": "string", "contentEncoding": "base64" }
+      }
+    },
     "definition_identity": {
       "type": "object", "additionalProperties": false, "required": ["product_id", "product_version"],
       "properties": { "product_id": { "type": "string" }, "product_version": { "type": "string" } }
@@ -485,6 +690,26 @@
     "asset_identity": {
       "type": "object", "additionalProperties": false, "required": ["kind", "id", "version", "digest"],
       "properties": { "kind": { "type": "string" }, "id": { "type": "string" }, "version": { "type": "string" }, "digest": { "$ref": "#/$defs/sha256" } }
+    },
+    "component_manifest_asset_identity": {
+      "type": "object", "additionalProperties": false, "required": ["kind", "id", "version", "digest"],
+      "properties": { "kind": { "const": "product-component-manifest" }, "id": { "type": "string", "minLength": 1 }, "version": { "type": "string", "minLength": 1 }, "digest": { "$ref": "#/$defs/sha256" } }
+    },
+    "parameter_schema_asset_identity": {
+      "type": "object", "additionalProperties": false, "required": ["kind", "id", "version", "digest"],
+      "properties": { "kind": { "const": "product-parameter-schema" }, "id": { "type": "string", "minLength": 1 }, "version": { "type": "string", "minLength": 1 }, "digest": { "$ref": "#/$defs/sha256" } }
+    },
+    "composition_asset_identity": {
+      "type": "object", "additionalProperties": false, "required": ["kind", "id", "version", "digest"],
+      "properties": { "kind": { "const": "product-composition" }, "id": { "type": "string", "minLength": 1 }, "version": { "type": "string", "minLength": 1 }, "digest": { "$ref": "#/$defs/sha256" } }
+    },
+    "ui_composition_asset_identity": {
+      "type": "object", "additionalProperties": false, "required": ["kind", "id", "version", "digest"],
+      "properties": { "kind": { "const": "product-ui-composition" }, "id": { "type": "string", "minLength": 1 }, "version": { "type": "string", "minLength": 1 }, "digest": { "$ref": "#/$defs/sha256" } }
+    },
+    "editor_hints_asset_identity": {
+      "type": "object", "additionalProperties": false, "required": ["kind", "id", "version", "digest"],
+      "properties": { "kind": { "const": "editor-hints" }, "id": { "type": "string", "minLength": 1 }, "version": { "type": "string", "minLength": 1 }, "digest": { "$ref": "#/$defs/sha256" } }
     },
     "opened_definition": {
       "type": "object", "additionalProperties": false, "required": ["summary", "source_bytes", "semantic_projection"],

@@ -1,0 +1,8 @@
+{
+  "schema": "pep.application/v0.1",
+  "message_type": "product_assembly_conditional_save_result",
+  "payload": {
+    "outcome": "saved",
+    "saved": null
+  }
+}

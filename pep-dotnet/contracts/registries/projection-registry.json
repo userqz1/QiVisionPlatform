@@ -3,6 +3,7 @@
   "projections": [
     "pep.build-record/v1",
     "pep.catalog-snapshot/v1",
+    "pep.catalog-snapshot/v2",
     "pep.candidate/v1",
     "pep.definition-semantic/v1",
     "pep.definition-semantic/v2",
@@ -15,6 +16,7 @@
     "pep.plan-core/v1",
     "pep.product-component-manifest/v1",
     "pep.product-composition-resolution/v1",
+    "pep.product-assembly-revision/v1",
     "pep.product-composition/v1",
     "pep.product-parameter-schema/v1",
     "pep.product-ui-composition/v1",

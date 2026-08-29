@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://qivision.local/schemas/pep/catalog-snapshot/v2",
+  "title": "QiVision PEP Product Catalog Snapshot v2",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["projection", "assets"],
+  "properties": {
+    "projection": { "const": "pep.catalog-snapshot/v2" },
+    "assets": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/assetIdentity" }
+    }
+  },
+  "$defs": {
+    "assetIdentity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "id", "version", "digest"],
+      "properties": {
+        "kind": {
+          "enum": [
+            "capability",
+            "extension",
+            "feature",
+            "platform-release",
+            "product-component-manifest",
+            "product-parameter-schema",
+            "template"
+          ]
+        },
+        "id": { "type": "string", "minLength": 1 },
+        "version": { "type": "string", "minLength": 1 },
+        "digest": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" }
+      }
+    }
+  }
+}

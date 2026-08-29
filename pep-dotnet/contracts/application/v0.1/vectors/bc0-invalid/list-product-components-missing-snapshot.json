@@ -1,0 +1,8 @@
+{
+  "schema": "pep.application/v0.1",
+  "message_type": "list_product_components_query",
+  "payload": {
+    "filter": null,
+    "cursor": null
+  }
+}
