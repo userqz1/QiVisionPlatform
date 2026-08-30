@@ -34,6 +34,25 @@ public sealed class WorkbenchForgeGateway : IWorkbenchGateway
         _actor = actor;
     }
 
+    public ValueTask<GatewayResult<CatalogSnapshot>> GetProductCatalogSnapshotAsync(CancellationToken cancellationToken) =>
+        CallAsync(ct => _application.GetProductCatalogSnapshotAsync(new GetProductCatalogSnapshotQuery(), ct), cancellationToken);
+
+    public ValueTask<GatewayResult<ProductComponentPage>> ListProductComponentsAsync(string catalogSnapshotId, string? filter, string? cursor, CancellationToken cancellationToken) =>
+        CallAsync(ct => _application.ListProductComponentsAsync(new ListProductComponentsQuery(catalogSnapshotId, filter, cursor), ct), cancellationToken);
+
+    public ValueTask<GatewayResult<OpenedProductAssembly>> OpenProductAssemblyAsync(ProductAssemblyIdentity identity, CancellationToken cancellationToken) =>
+        CallAsync(ct => _application.OpenProductAssemblyAsync(new OpenProductAssemblyQuery(identity), ct), cancellationToken);
+
+    public ValueTask<GatewayResult<ProductAssemblyValidationResult>> ValidateProductAssemblyAsync(OpenedProductAssembly assembly, string catalogSnapshotId, CancellationToken cancellationToken) =>
+        CallAsync(ct => _application.ValidateProductAssemblyAsync(new ValidateProductAssemblyQuery(assembly, catalogSnapshotId), ct), cancellationToken);
+
+    public ValueTask<GatewayResult<ProductAssemblyResolutionResult>> ResolveProductAssemblyAsync(OpenedProductAssembly assembly, string catalogSnapshotId, CancellationToken cancellationToken) =>
+        CallAsync(ct => _application.ResolveProductAssemblyAsync(new ResolveProductAssemblyQuery(assembly, catalogSnapshotId), ct), cancellationToken);
+
+    public ValueTask<GatewayResult<ProductAssemblySaveResult>> SaveProductAssemblyAsync(ProductAssemblyIdentity identity, ProductAssemblyRevisionBundle bundle, Sha256Digest expectedAssemblyRevision, string idempotencyKey, CancellationToken cancellationToken) =>
+        CallAsync(ct => _application.SaveProductAssemblyAsync(
+            Envelope(new SaveProductAssemblyCommand(identity, bundle, expectedAssemblyRevision), idempotencyKey), ct), cancellationToken);
+
     public ValueTask<GatewayResult<Page<DefinitionSummary>>> ListDefinitionsAsync(string? filter, string? cursor, CancellationToken cancellationToken) =>
         CallAsync(ct => _application.ListDefinitionsAsync(new ListDefinitionsQuery(filter, cursor), ct), cancellationToken);
 

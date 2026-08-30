@@ -5,6 +5,7 @@ using QiVision.Pep.Contracts.Errors;
 using QiVision.Pep.Domain.Canonicalization;
 using QiVision.Pep.Domain.Identity;
 using QiVision.Pep.Domain.Operations;
+using QiVision.Pep.Domain.ProductComposition;
 using QiVision.Pep.Materializer;
 using QiVision.Pep.Resolver;
 using QiVision.Pep.Storage;
@@ -205,6 +206,81 @@ public sealed class WorkbenchHarness : IAsyncDisposable
         {
             var id = $"cap.synthetic.sample{index:D4}";
             await Put(repository, ValidatorAssetKinds.Capability, id, "1.0.0", Capability(id));
+        }
+
+        // The same large-fixture switch also creates a REAL Product Component catalog. The
+        // Workbench render gate therefore measures the Composer's own virtualized component list,
+        // not a generic surrogate list or a property-only assertion.
+        for (var index = 0; index < syntheticCapabilities; index++)
+        {
+            var componentId = $"component.synthetic.sample{index:D4}";
+            var schema = new ProductParameterSchema
+            {
+                Schema = ProductCompositionContractParser.ParameterSchema,
+                SchemaId = $"schema.synthetic.sample{index:D4}",
+                Version = "1.0.0",
+                OwnerComponentId = componentId,
+                Parameters =
+                [
+                    new ProductParameterDefinition
+                    {
+                        ParameterId = "enabled",
+                        ValueType = "boolean",
+                        Required = true,
+                        DefaultValue = new ProductParameterValue { Kind = "boolean", BooleanValue = true },
+                        Constraints = new ProductParameterConstraints(),
+                        Exposure = "operator-write",
+                        UpdatePolicy = "hot-reloadable"
+                    }
+                ]
+            };
+            var schemaBytes = Pep8IdentityProjection.CreateParameterSchemaProjection(schema);
+            var schemaAsset = new AssetSnapshot(
+                new AssetIdentity(ProductCatalogAssetKinds.ProductParameterSchema, schema.SchemaId, schema.Version, Sha256Digest.Compute(schemaBytes)),
+                schemaBytes);
+            await repository.PutImmutableAsync(schemaAsset, default);
+
+            var manifest = new ProductComponentManifest
+            {
+                Schema = ProductCompositionContractParser.ComponentManifestSchema,
+                ComponentId = componentId,
+                Version = "1.0.0",
+                ComponentKind = "product-extension",
+                Owner = "team.synthetic",
+                Targets = [Target],
+                Payloads =
+                [
+                    new ComponentPayloadReference
+                    {
+                        ArtifactId = $"artifact.synthetic.sample{index:D4}",
+                        Version = "1.0.0",
+                        RelativePath = $"components/sample{index:D4}.dll",
+                        ContentDigest = "sha256:" + new string('1', 64)
+                    }
+                ],
+                Dependencies = [],
+                Conflicts = [],
+                ParameterSchema = new ExactAssetReference
+                {
+                    AssetId = schema.SchemaId,
+                    Version = schema.Version,
+                    ContentDigest = schemaAsset.Identity.Digest.Tagged
+                },
+                ConformanceProfiles =
+                [
+                    new ExactAssetReference
+                    {
+                        AssetId = "profile.synthetic",
+                        Version = "1.0.0",
+                        ContentDigest = "sha256:" + new string('2', 64)
+                    }
+                ],
+                RequiredSignerRoles = []
+            };
+            var manifestBytes = Pep8IdentityProjection.CreateComponentManifestProjection(manifest);
+            await repository.PutImmutableAsync(new AssetSnapshot(
+                new AssetIdentity(ProductCatalogAssetKinds.ProductComponentManifest, componentId, manifest.Version, Sha256Digest.Compute(manifestBytes)),
+                manifestBytes), default);
         }
 
         await Put(repository, ValidatorAssetKinds.Extension, "ext.mock.devices-panel", "0.1.0", new ExtensionAsset

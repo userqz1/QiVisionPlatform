@@ -23,6 +23,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\QiVision.Pep.Workbench\QiVision.Pep.Workbench.csproj" />
+    <ProjectReference Include="..\QiVision.Pep.ComponentCatalog.Conformance\QiVision.Pep.ComponentCatalog.Conformance.csproj" />
   </ItemGroup>
 
   <ItemGroup>

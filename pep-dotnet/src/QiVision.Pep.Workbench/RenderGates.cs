@@ -110,11 +110,18 @@ public static class RenderGates
 
             hostController = new WorkbenchHostController(CreateHostOptions(rootPath));
             var gateway = new WorkbenchForgeGateway(hostController.Application, hostController, actor: "pep-workbench-gates");
+            var dispatcher = new WpfUiDispatcher(Dispatcher.CurrentDispatcher);
+            var shell = new ShellViewModel(gateway, dispatcher, new WorkbenchSession(), hostController);
 
             foreach (var theme in themes)
             {
-                var dispatcher = new WpfUiDispatcher(Dispatcher.CurrentDispatcher);
-                var shell = new ShellViewModel(gateway, dispatcher, new WorkbenchSession(), hostController) { Theme = theme };
+                // Theme verification is one Workbench session. Reusing the formal Shell preserves
+                // the immutable Catalog Snapshot and its already-read Product Component bundles;
+                // recreating a Shell per theme would repeat the same public paged read and turn the
+                // 1,000-component virtualization probe into a filesystem throughput benchmark.
+                // A fresh Window is still constructed below, so every theme resolves and lays out
+                // the real templates/resources independently.
+                shell.Theme = theme;
 
                 WorkbenchThemeManager.Apply(theme);
 
@@ -594,7 +601,13 @@ public static class RenderGates
     /// </summary>
     private static void PumpUntilIdle(PageViewModel page)
     {
-        for (var attempt = 0; attempt < 200; attempt++)
+        // The Composer deliberately reads a 1,000-entry REAL Product Component catalog in the
+        // formal stress run. Its file-backed Catalog validates the exact Snapshot before and after
+        // every public page, so the ordinary two-second UI warm-up is not a valid completion budget
+        // on slower developer disks. Keep pumping the UI dispatcher until that authoritative read
+        // settles; this is a conformance budget, not a product latency promise.
+        var attemptLimit = page is ProductComposer.ProductComposerViewModel ? 60_000 : 200;
+        for (var attempt = 0; attempt < attemptLimit; attempt++)
         {
             Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.ContextIdle);
 
