@@ -78,7 +78,11 @@ public sealed class ProductAssemblyResolver
                 }
             }
         }
-        if (conflicts.Count > 0) return Conflict(assembly, catalogSnapshotId, conflicts);
+        if (conflicts.Count > 0)
+        {
+            await _catalog.RequireSnapshotAsync(catalogSnapshotId, cancellationToken).ConfigureAwait(false);
+            return Conflict(assembly, catalogSnapshotId, conflicts);
+        }
 
         var resolved = selected
             .OrderBy(item => item.Instance.InstanceId, StringComparer.Ordinal)
@@ -107,6 +111,7 @@ public sealed class ProductAssemblyResolver
         var verified = ProductCompositionContractParser.VerifyResolution(resolution, schemas);
         var bytes = Pep8IdentityProjection.CreateResolutionProjection(verified);
         var digest = Sha256Digest.Compute(bytes);
+        await _catalog.RequireSnapshotAsync(catalogSnapshotId, cancellationToken).ConfigureAwait(false);
         return new ProductAssemblyResolutionResult(
             assembly.AssemblyRevision,
             catalogSnapshotId,
@@ -138,6 +143,7 @@ public sealed class ProductAssemblyResolver
         CancellationToken cancellationToken)
     {
         var candidates = new List<AssetIdentity>();
+        var seenCursors = new HashSet<string>(StringComparer.Ordinal);
         string? cursor = null;
         do
         {
@@ -148,6 +154,10 @@ public sealed class ProductAssemblyResolver
                 cancellationToken).ConfigureAwait(false);
             candidates.AddRange(page.Items.Where(item => item.Id == requirement.ComponentId));
             cursor = page.NextCursor;
+            if (cursor is not null && !seenCursors.Add(cursor))
+            {
+                throw new InvalidDataException("Catalog dependency paging repeated a cursor.");
+            }
         } while (cursor is not null);
         var identity = candidates
             .OrderByDescending(item => SemanticVersion.Parse(item.Version), SemanticVersionComparer.Instance)

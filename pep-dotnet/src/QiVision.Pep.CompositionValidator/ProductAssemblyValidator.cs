@@ -71,12 +71,20 @@ public sealed class ProductAssemblyValidator
             var schemaParameters = schema.Parameters.ToDictionary(item => item.ParameterId, StringComparer.Ordinal);
             foreach (var assignment in instance.ParameterValues)
             {
-                if (!schemaParameters.ContainsKey(assignment.ParameterId))
+                if (!schemaParameters.TryGetValue(assignment.ParameterId, out var definition))
                 {
                     findings.Add(Finding(
                         "PEP.SCHEMA.INVALID", PepErrorCategory.Validation,
                         "unknown_parameter", $"/composition/instances/{instance.InstanceId}/parameter_values/{assignment.ParameterId}",
                         "Parameter override is not declared by the bound Parameter Schema."));
+                }
+                else if (!SatisfiesParameterDefinition(instance, assignment, definition))
+                {
+                    findings.Add(Finding(
+                        "PEP.SCHEMA.INVALID", PepErrorCategory.Validation,
+                        "parameter_value_constraint",
+                        $"/composition/instances/{instance.InstanceId}/parameter_values/{assignment.ParameterId}",
+                        "Parameter override does not satisfy its bound Parameter Schema definition."));
                 }
             }
 
@@ -131,11 +139,59 @@ public sealed class ProductAssemblyValidator
             }
         }
 
+        await _catalog.RequireSnapshotAsync(catalogSnapshotId, cancellationToken).ConfigureAwait(false);
         return new ProductAssemblyValidationResult(
             assembly.AssemblyRevision,
             catalogSnapshotId,
             findings.OrderBy(item => item.RuleId, StringComparer.Ordinal)
                 .ThenBy(item => item.Path, StringComparer.Ordinal).ToArray());
+    }
+
+    private static bool SatisfiesParameterDefinition(
+        ProductComponentInstance instance,
+        ProductParameterAssignment assignment,
+        ProductParameterDefinition definition)
+    {
+        var isolatedSchema = new ProductParameterSchema
+        {
+            Schema = ProductCompositionContractParser.ParameterSchema,
+            SchemaId = "validation.parameter",
+            Version = "1.0.0",
+            OwnerComponentId = instance.ComponentId,
+            Parameters = [definition]
+        };
+        var schemaDigest = Pep8IdentityProjection.ComputeParameterSchemaDigest(isolatedSchema).Tagged;
+        var placeholderDigest = "sha256:" + new string('0', 64);
+        var resolution = new ResolvedProductComposition
+        {
+            Projection = ProductCompositionContractParser.ResolutionProjection,
+            DefinitionSemanticDigest = placeholderDigest,
+            CompositionDigest = placeholderDigest,
+            UiCompositionDigest = placeholderDigest,
+            Components = [new ResolvedProductComponent
+            {
+                InstanceId = instance.InstanceId,
+                ComponentId = instance.ComponentId,
+                Version = instance.Version,
+                ManifestDigest = instance.ManifestDigest,
+                ParameterSchemaDigest = schemaDigest,
+                Parameters = [assignment]
+            }]
+        };
+        try
+        {
+            _ = ProductCompositionContractParser.VerifyResolution(
+                resolution,
+                new Dictionary<string, ProductParameterSchema>(StringComparer.Ordinal)
+                {
+                    [schemaDigest] = isolatedSchema
+                });
+            return true;
+        }
+        catch (PepCanonicalizationException)
+        {
+            return false;
+        }
     }
 
     private static ProductAssemblyFinding Finding(

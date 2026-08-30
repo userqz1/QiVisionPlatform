@@ -2,6 +2,7 @@ using System.Text;
 using QiVision.Pep.Catalog;
 using QiVision.Pep.ComponentCatalog;
 using QiVision.Pep.Contracts.Application;
+using QiVision.Pep.Contracts.Ports;
 using QiVision.Pep.Domain.Canonicalization;
 using QiVision.Pep.Domain.ProductComposition;
 using QiVision.Pep.Domain.Definitions;
@@ -10,13 +11,39 @@ using QiVision.Pep.Domain.Identity;
 var tests = new (string Name, Func<Task> Run)[]
 {
     ("catalog_snapshot_v2_and_component_bundle_are_restart_stable", CatalogAsync),
-    ("assembly_revision_bundle_is_atomic_conditional_and_durable", AssemblyAsync)
+    ("catalog_snapshot_v2_rejects_mid_read_catalog_change", CatalogRaceAsync),
+    ("assembly_revision_bundle_is_atomic_conditional_and_durable", AssemblyAsync),
+    ("assembly_revision_cannot_rebind_audit_bytes", AssemblyRevisionCollisionAsync)
 };
 var passed = 0;
 foreach (var test in tests)
 {
     try { await test.Run(); Console.WriteLine($"PASS {test.Name}"); passed++; }
     catch (Exception ex) { Console.WriteLine($"FAIL {test.Name}: {ex}"); }
+}
+
+static async Task CatalogRaceAsync()
+{
+    var root = Temp();
+    try
+    {
+        var assets = new FileAssetRepository(Path.Combine(root, "assets"));
+        var fixture = await Fixture.CreateAsync(assets);
+        var mutating = new MutatingAssetRepository(assets);
+        var catalog = new ProductComponentCatalog(mutating);
+        var snapshot = await catalog.GetSnapshotAsync(default);
+        mutating.MutateOnGetNumber(1, async cancellationToken =>
+        {
+            var bytes = fixture.Schema.Bytes.ToArray();
+            await assets.PutImmutableAsync(new AssetSnapshot(
+                new AssetIdentity(ProductCatalogAssetKinds.ProductParameterSchema,
+                    "schema.concurrent.catalog", "1.0.0", Sha256Digest.Compute(bytes)), bytes), cancellationToken);
+        });
+        await ThrowsAsync<ProductCatalogSnapshotMismatchException>(
+            () => catalog.ListAsync(snapshot.SnapshotId, null, null, default).AsTask(),
+            "A list result must not carry an old Snapshot ID after a mid-read Catalog change.");
+    }
+    finally { Directory.Delete(root, true); }
 }
 Console.WriteLine($"TOTAL={tests.Length} PASSED={passed} FAILED={tests.Length - passed}");
 return passed == tests.Length ? 0 : 1;
@@ -38,6 +65,50 @@ static async Task CatalogAsync()
         Equal(fixture.Manifest.Identity, page.Items[0].Manifest.Identity, "Manifest identity must be exact.");
         Equal(fixture.Schema.Identity, page.Items[0].ParameterSchema.Identity, "Schema identity must be exact.");
         True(page.Items[0].EditorHints is not null, "Editor hints must be included when present.");
+    }
+    finally { Directory.Delete(root, true); }
+}
+
+static async Task AssemblyRevisionCollisionAsync()
+{
+    var root = Temp();
+    try
+    {
+        var assets = new FileAssetRepository(Path.Combine(root, "assets"));
+        var fixture = await Fixture.CreateAsync(assets);
+        var repository = new FileProductAssemblyRepository(Path.Combine(root, "assemblies"));
+        True(await repository.CreateIfAbsentAsync(fixture.Bundle, default), "Initial assembly create must succeed.");
+        var identity = new ProductAssemblyIdentity("mock.camera-viewer", "0.2.0");
+        var before = await repository.OpenAsync(identity, default) ?? throw new Exception("Assembly missing.");
+        var beforeBytes = CanonicalJson.Serialize(before, QiVision.Pep.Contracts.Serialization.PepContractJson.Options);
+
+        var replay = await repository.ConditionalSaveAsync(
+            identity, before.AssemblyRevision, fixture.Bundle, default);
+        Equal(ProductAssemblySaveOutcome.Saved, replay.Outcome,
+            "Exact canonical replay must be idempotent.");
+
+        var reboundAudit = new ProductAssemblyRevisionBundle(
+            fixture.Bundle.Definition,
+            fixture.Bundle.Composition,
+            fixture.Bundle.UiComposition,
+            fixture.Bundle.EditorHints,
+            "different-actor",
+            DateTimeOffset.UnixEpoch.AddSeconds(1));
+        Equal(before.AssemblyRevision, ProductAssemblyRevisionIdentity.Compute(reboundAudit),
+            "The review probe requires equal semantic revision identity.");
+        await ThrowsAsync<InvalidDataException>(
+            () => repository.ConditionalSaveAsync(
+                identity, before.AssemblyRevision, reboundAudit, default).AsTask(),
+            "Equal revision with different audit bytes must be rejected.");
+        await ThrowsAsync<InvalidDataException>(
+            () => repository.CreateIfAbsentAsync(reboundAudit, default).AsTask(),
+            "Create replay must reject an equal revision rebound to different audit bytes.");
+
+        var restarted = await new FileProductAssemblyRepository(Path.Combine(root, "assemblies"))
+            .OpenAsync(identity, default) ?? throw new Exception("Assembly missing after restart.");
+        True(beforeBytes.AsSpan().SequenceEqual(
+                CanonicalJson.Serialize(restarted, QiVision.Pep.Contracts.Serialization.PepContractJson.Options)),
+            "Rejected audit-byte rewrite must have zero durable effect.");
     }
     finally { Directory.Delete(root, true); }
 }
@@ -70,6 +141,12 @@ static async Task AssemblyAsync()
 static string Temp() { var path = Path.Combine(Path.GetTempPath(), "qivision-pep8-b-" + Guid.NewGuid().ToString("N")); Directory.CreateDirectory(path); return path; }
 static void True(bool value, string message) { if (!value) throw new Exception(message); }
 static void Equal<T>(T expected, T actual, string message) where T : notnull { if (!EqualityComparer<T>.Default.Equals(expected, actual)) throw new Exception($"{message} expected={expected} actual={actual}"); }
+static async Task ThrowsAsync<T>(Func<Task> action, string message) where T : Exception
+{
+    try { await action(); }
+    catch (T) { return; }
+    throw new Exception(message);
+}
 
 public sealed record Fixture(AssetSnapshot Manifest, AssetSnapshot Schema, ProductAssemblyRevisionBundle Bundle)
 {
@@ -81,12 +158,36 @@ public sealed record Fixture(AssetSnapshot Manifest, AssetSnapshot Schema, Produ
             SchemaId = "schema.reference.shell",
             Version = "1.0.0",
             OwnerComponentId = "component.reference.shell",
-            Parameters = [new ProductParameterDefinition
-            {
-                ParameterId = "operator-enabled", ValueType = "boolean", Required = true,
-                DefaultValue = new ProductParameterValue { Kind = "boolean", BooleanValue = true },
-                Constraints = new ProductParameterConstraints(), Exposure = "operator-write", UpdatePolicy = "hot-reloadable"
-            }]
+            Parameters =
+            [
+                new ProductParameterDefinition
+                {
+                    ParameterId = "enum-mode", ValueType = "enum", Required = true,
+                    DefaultValue = new ProductParameterValue { Kind = "enum", EnumValue = "auto" },
+                    Constraints = new ProductParameterConstraints { AllowedValues = ["auto", "manual"] },
+                    Exposure = "operator-write", UpdatePolicy = "hot-reloadable"
+                },
+                new ProductParameterDefinition
+                {
+                    ParameterId = "integer-threshold", ValueType = "integer", Required = true,
+                    DefaultValue = new ProductParameterValue { Kind = "integer", IntegerValue = 5 },
+                    Constraints = new ProductParameterConstraints { Minimum = 1, Maximum = 10 },
+                    Exposure = "operator-write", UpdatePolicy = "hot-reloadable"
+                },
+                new ProductParameterDefinition
+                {
+                    ParameterId = "operator-enabled", ValueType = "boolean", Required = true,
+                    DefaultValue = new ProductParameterValue { Kind = "boolean", BooleanValue = true },
+                    Constraints = new ProductParameterConstraints(), Exposure = "operator-write", UpdatePolicy = "hot-reloadable"
+                },
+                new ProductParameterDefinition
+                {
+                    ParameterId = "string-label", ValueType = "string", Required = true,
+                    DefaultValue = new ProductParameterValue { Kind = "string", StringValue = "ok" },
+                    Constraints = new ProductParameterConstraints { MinLength = 2, MaxLength = 5, Pattern = "^[a-z]+$" },
+                    Exposure = "operator-write", UpdatePolicy = "hot-reloadable"
+                }
+            ]
         };
         var schemaBytes = Pep8IdentityProjection.CreateParameterSchemaProjection(schema);
         var schemaAsset = Asset(ProductCatalogAssetKinds.ProductParameterSchema, schema.SchemaId, schema.Version, schemaBytes);
@@ -165,4 +266,42 @@ public sealed record Fixture(AssetSnapshot Manifest, AssetSnapshot Schema, Produ
         return new Fixture(manifestAsset, schemaAsset, bundle);
     }
     private static AssetSnapshot Asset(string kind, string id, string version, byte[] bytes) => new(new AssetIdentity(kind, id, version, Sha256Digest.Compute(bytes)), bytes);
+}
+
+public sealed class MutatingAssetRepository : IAssetRepository
+{
+    private readonly IAssetRepository _inner;
+    private int _getCount;
+    private int _mutateAt = int.MaxValue;
+    private Func<CancellationToken, ValueTask>? _mutation;
+
+    public MutatingAssetRepository(IAssetRepository inner) =>
+        _inner = inner ?? throw new ArgumentNullException(nameof(inner));
+
+    public void MutateOnGetNumber(int getNumber, Func<CancellationToken, ValueTask> mutation)
+    {
+        _getCount = 0;
+        _mutateAt = getNumber;
+        _mutation = mutation ?? throw new ArgumentNullException(nameof(mutation));
+    }
+
+    public ValueTask<Page<AssetIdentity>> EnumerateAsync(
+        string kind, string? range, string? cursor, CancellationToken cancellationToken) =>
+        _inner.EnumerateAsync(kind, range, cursor, cancellationToken);
+
+    public async ValueTask<AssetSnapshot?> GetAsync(
+        AssetIdentity identity, CancellationToken cancellationToken)
+    {
+        if (Interlocked.Increment(ref _getCount) == _mutateAt && _mutation is not null)
+        {
+            await _mutation(cancellationToken).ConfigureAwait(false);
+        }
+        return await _inner.GetAsync(identity, cancellationToken).ConfigureAwait(false);
+    }
+
+    public ValueTask<bool> PutImmutableAsync(AssetSnapshot asset, CancellationToken cancellationToken) =>
+        _inner.PutImmutableAsync(asset, cancellationToken);
+
+    public ValueTask<bool> VerifyAsync(AssetIdentity identity, CancellationToken cancellationToken) =>
+        _inner.VerifyAsync(identity, cancellationToken);
 }

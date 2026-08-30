@@ -2,7 +2,7 @@
 
 | field | value |
 |---|---|
-| status | IMPLEMENTED · BUILDER SELF-VERIFIED · AWAITING INDEPENDENT REVIEW |
+| status | IMPLEMENTED · REVIEW FINDINGS FIXED · AWAITING LIMITED RE-REVIEW |
 | baseline | `main@e573a03b154c7f48d5154bd1dbdf12305df54e31` |
 | decision | DR-PEP-016 / PEP8-B only |
 | builder | Codex |
@@ -43,16 +43,17 @@ an independent Reviewer PASS.
 
 ## 5. Builder progress
 
-- Product Catalog / repository Conformance: `2/2 PASS`.
-- Composition validation / resolution Conformance: `3/3 PASS`, including two instances sharing one
-  Parameter Schema.
+- Product Catalog / repository Conformance: `4/4 PASS`, including mid-read Catalog mutation rejection
+  and immutable audit-byte binding for one Assembly Revision.
+- Composition validation / resolution Conformance: `6/6 PASS`, including two instances sharing one
+  Parameter Schema, frozen value-rule reuse and Catalog mutation during Resolve.
 - Six-operation Host integration across restart: `1/1 PASS`.
 - Release root solution build: `0 warning / 0 error`.
 - Existing PEP contract regression: `68/68 PASS`; Workbench B-to-C transition regression:
   `32/32 PASS`; CLI transition regression: `9/9 PASS`. The six Product Assembly Composer operations
   are present on `IForgeApplication`, absent from the pre-Composer Workbench Gateway, and exempt
   from CLI command coverage without changing either product frontend.
-- Full formal executable regression: `28` suites, `306/306 PASS`.
+- Full formal executable regression: `28` suites, `311/311 PASS`.
 - Product Assembly save uses the additive `OperationKind.ProductAssemblySave` durable idempotency
   partition authorized by the Architecture Owner. Missing keys and audit-actor mismatch are rejected;
   same key + same request replays the first canonical response across Host restart; same key + changed
@@ -63,3 +64,25 @@ an independent Reviewer PASS.
 - No PEP8-C Composer, PEP8-D～G, Runtime Workflow, Camera Viewer, third-party package, merge or
   remote push is included. This evidence is Builder self-verification, not an independent Reviewer
   PASS.
+
+## 6. Independent review findings and repair
+
+The first independent review of `main@e573a03b..5d9c92a` returned `BLOCK` with four P1 findings.
+This branch now contains a focused repair candidate for limited re-review:
+
+- **RV-PEP8B-P1-01**: `SaveProductAssemblyAsync` now owns first creation, including concurrent
+  create convergence and durable replay across Host restart. Integration no longer seeds the
+  repository through its Port.
+- **RV-PEP8B-P1-02**: repository create and conditional-save paths bind one Assembly Revision to
+  one exact canonical stored document. Exact replay is zero-write idempotent; equal revision with
+  different actor/time audit bytes fails closed with zero durable change.
+- **RV-PEP8B-P1-03**: Validator checks every supplied parameter override by reusing the frozen
+  PEP8-A verified-resolution value rules. Kind, integer range, enum membership and string
+  constraints produce stable `parameter_value_constraint` findings at exact parameter paths;
+  Resolver returns a deterministic conflict instead of leaking an application transition error.
+- **RV-PEP8B-P1-04**: Catalog list, Validator and Resolver recheck the requested Catalog Snapshot
+  after completing their reads. Controlled mid-read mutation tests prove an old Snapshot ID cannot
+  label new Catalog content. Resolver dependency paging also rejects repeated cursors.
+
+These are Builder repairs and self-verification evidence only. They are not an independent
+Reviewer `PASS`, do not authorize merge, and do not unlock PEP8-C or PEP8-D～G.

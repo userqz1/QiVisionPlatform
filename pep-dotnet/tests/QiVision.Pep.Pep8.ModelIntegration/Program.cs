@@ -11,8 +11,6 @@ try
 {
     var assets = new FileAssetRepository(Path.Combine(root, "assets"));
     var fixture = await Fixture.CreateAsync(assets);
-    var repository = new FileProductAssemblyRepository(Path.Combine(root, "product-assemblies"));
-    if (!await repository.CreateIfAbsentAsync(fixture.Bundle, default)) throw new Exception("Assembly seed failed.");
 
     byte[] firstResolution;
     string firstSnapshot;
@@ -24,6 +22,24 @@ try
         firstSnapshot = snapshot.SnapshotId;
         var components = Require(await api.ListProductComponentsAsync(new ListProductComponentsQuery(firstSnapshot, null, null), default));
         Equal(1, components.Items.Count, "Public component list must expose the exact bundle.");
+        var createCommands = new[] { "assembly-create-a", "assembly-create-b" }
+            .Select(key => new CommandEnvelope<SaveProductAssemblyCommand>(
+                "request-" + key,
+                fixture.Bundle.Actor,
+                DateTimeOffset.UnixEpoch,
+                new SaveProductAssemblyCommand(
+                    new ProductAssemblyIdentity("mock.camera-viewer", "0.2.0"),
+                    fixture.Bundle,
+                    new QiVision.Pep.Domain.Canonicalization.Sha256Digest(new string('0', 64))),
+                IdempotencyKey: key))
+            .ToArray();
+        var createResponses = await Task.WhenAll(createCommands
+            .Select(command => api.SaveProductAssemblyAsync(command, default).AsTask()));
+        var firstCreate = Require(createResponses[0]);
+        var secondCreate = Require(createResponses[1]);
+        Equal(firstCreate.AssemblyRevision, secondCreate.AssemblyRevision,
+            "Concurrent public first-create requests must converge on one Assembly revision.");
+        firstSave = firstCreate;
         var opened = Require(await api.OpenProductAssemblyAsync(
             new OpenProductAssemblyQuery(new ProductAssemblyIdentity("mock.camera-viewer", "0.2.0")), default));
         var validation = Require(await api.ValidateProductAssemblyAsync(new ValidateProductAssemblyQuery(opened, firstSnapshot), default));
@@ -47,12 +63,12 @@ try
             "Command actor must not impersonate the Revision Bundle audit actor.");
         Equal("PEP.SCHEMA.INVALID", wrongActor.Error?.Code ?? string.Empty,
             "Product Assembly actor mismatch must use the stable Schema error.");
-        firstSave = Require(await api.SaveProductAssemblyAsync(new CommandEnvelope<SaveProductAssemblyCommand>(
+        _ = Require(await api.SaveProductAssemblyAsync(new CommandEnvelope<SaveProductAssemblyCommand>(
             "request-save", fixture.Bundle.Actor, DateTimeOffset.UnixEpoch,
             new SaveProductAssemblyCommand(
                 new ProductAssemblyIdentity("mock.camera-viewer", "0.2.0"), fixture.Bundle, opened.AssemblyRevision),
             IdempotencyKey: "save-replay"), default));
-        Equal(opened.AssemblyRevision, firstSave.AssemblyRevision, "Same-command replay must converge on the stored revision.");
+        Equal(opened.AssemblyRevision, firstSave.AssemblyRevision, "Public first create must persist the derived revision.");
     }
 
     await using (var host = Host(root, "pep8-model-host-b"))
@@ -65,10 +81,11 @@ try
         var resolution = Require(await api.ResolveProductAssemblyAsync(new ResolveProductAssemblyQuery(opened, firstSnapshot), default));
         True(firstResolution.AsSpan().SequenceEqual(resolution.Resolution!.CanonicalBytes.Span), "Public resolution bytes must survive Host restart.");
         var replay = Require(await api.SaveProductAssemblyAsync(new CommandEnvelope<SaveProductAssemblyCommand>(
-            "request-save-retry", fixture.Bundle.Actor, DateTimeOffset.UnixEpoch.AddSeconds(1),
+            "request-assembly-create-a-retry", fixture.Bundle.Actor, DateTimeOffset.UnixEpoch.AddSeconds(1),
             new SaveProductAssemblyCommand(
-                new ProductAssemblyIdentity("mock.camera-viewer", "0.2.0"), fixture.Bundle, opened.AssemblyRevision),
-            IdempotencyKey: "save-replay"), default));
+                new ProductAssemblyIdentity("mock.camera-viewer", "0.2.0"), fixture.Bundle,
+                new QiVision.Pep.Domain.Canonicalization.Sha256Digest(new string('0', 64))),
+            IdempotencyKey: "assembly-create-a"), default));
         True(CanonicalJson.Serialize(firstSave, PepContractJson.Options).AsSpan().SequenceEqual(
                 CanonicalJson.Serialize(replay, PepContractJson.Options)),
             "Same Product Assembly save idempotency request must replay the first canonical response across restart.");
@@ -78,7 +95,7 @@ try
             new SaveProductAssemblyCommand(
                 new ProductAssemblyIdentity("mock.camera-viewer", "0.2.0"), fixture.Bundle,
                 Sha256Digest.Compute([0x42])),
-            IdempotencyKey: "save-replay"), default);
+            IdempotencyKey: "assembly-create-a"), default);
         Equal(ResponseDisposition.Rejected, conflicting.Disposition,
             "Same idempotency key with a different Product Assembly request must be rejected.");
         Equal("PEP.IDEMPOTENCY.CONFLICT", conflicting.Error?.Code ?? string.Empty,

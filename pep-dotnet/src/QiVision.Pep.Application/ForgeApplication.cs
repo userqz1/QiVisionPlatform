@@ -156,6 +156,15 @@ public sealed class ForgeApplication : IForgeApplication
                 "product_assembly_actor_mismatch",
                 "Command actor must match the Product Assembly Revision Bundle audit actor."));
         }
+        if (!string.Equals(command.Command.Identity.ProductId,
+                command.Command.Bundle.Definition.Summary.ProductId, StringComparison.Ordinal) ||
+            !string.Equals(command.Command.Identity.ProductVersion,
+                command.Command.Bundle.Definition.Summary.ProductVersion, StringComparison.Ordinal))
+        {
+            return ResponseEnvelope<ProductAssemblySaveResult>.Rejected(SchemaInvalid(
+                "product_assembly_identity_mismatch",
+                "Command Product Assembly identity must match the Revision Bundle definition identity."));
+        }
 
         var requestDigest = Sha256Digest.Compute(
             CanonicalJson.Serialize(command.Command, PepContractJson.Options)).Tagged;
@@ -190,10 +199,38 @@ public sealed class ForgeApplication : IForgeApplication
         try
         {
             var current = await _productAssemblies.OpenAsync(command.Command.Identity, cancellationToken).ConfigureAwait(false);
-            if (current is not null &&
-                current.AssemblyRevision == ProductAssemblyRevisionIdentity.Compute(command.Command.Bundle))
+            if (current is null)
             {
-                response = ResponseEnvelope<ProductAssemblySaveResult>.Completed(ProductAssemblySaveResult.From(current));
+                if (await _productAssemblies.CreateIfAbsentAsync(
+                        command.Command.Bundle, cancellationToken).ConfigureAwait(false))
+                {
+                    response = ResponseEnvelope<ProductAssemblySaveResult>.Completed(
+                        ProductAssemblySaveResult.From(ProductAssemblyRevisionIdentity.Open(command.Command.Bundle)));
+                }
+                else
+                {
+                    var winner = await _productAssemblies.OpenAsync(
+                        command.Command.Identity, cancellationToken).ConfigureAwait(false)
+                        ?? throw new InvalidDataException("Product Assembly create winner cannot be read.");
+                    var requested = ProductAssemblyRevisionIdentity.Open(command.Command.Bundle);
+                    var winnerBytes = CanonicalJson.Serialize(winner, PepContractJson.Options);
+                    var requestedBytes = CanonicalJson.Serialize(requested, PepContractJson.Options);
+                    if (winner.AssemblyRevision == requested.AssemblyRevision &&
+                        winnerBytes.AsSpan().SequenceEqual(requestedBytes))
+                    {
+                        response = ResponseEnvelope<ProductAssemblySaveResult>.Completed(
+                            ProductAssemblySaveResult.From(winner));
+                    }
+                    else if (winner.AssemblyRevision == requested.AssemblyRevision)
+                    {
+                        throw new InvalidDataException(
+                            "Product Assembly revision is already bound to different canonical audit bytes.");
+                    }
+                    else
+                    {
+                        response = ProductAssemblyRevisionConflict();
+                    }
+                }
             }
             else
             {
@@ -207,14 +244,7 @@ public sealed class ForgeApplication : IForgeApplication
                     ProductAssemblySaveOutcome.Saved => ResponseEnvelope<ProductAssemblySaveResult>.Completed(result.Saved!),
                     ProductAssemblySaveOutcome.NotFound => ResponseEnvelope<ProductAssemblySaveResult>.Rejected(
                         NotFound("Product Assembly", command.Command.Identity.ProductId + "@" + command.Command.Identity.ProductVersion)),
-                    ProductAssemblySaveOutcome.RevisionConflict => ResponseEnvelope<ProductAssemblySaveResult>.Rejected(new PepError(
-                        "PEP.DEFINITION.REVISION_CONFLICT",
-                        PepErrorCategory.Concurrency,
-                        "PEP8-B",
-                        "product_assembly_revision_conflict",
-                        "Product Assembly expected revision does not match the stored revision.",
-                        PepRetryability.AfterExternalChange,
-                        [])),
+                    ProductAssemblySaveOutcome.RevisionConflict => ProductAssemblyRevisionConflict(),
                     _ => throw new InvalidDataException("Unknown Product Assembly save outcome.")
                 };
             }
@@ -240,6 +270,16 @@ public sealed class ForgeApplication : IForgeApplication
         }
         return response;
     }
+
+    private static ResponseEnvelope<ProductAssemblySaveResult> ProductAssemblyRevisionConflict() =>
+        ResponseEnvelope<ProductAssemblySaveResult>.Rejected(new PepError(
+            "PEP.DEFINITION.REVISION_CONFLICT",
+            PepErrorCategory.Concurrency,
+            "PEP8-B",
+            "product_assembly_revision_conflict",
+            "Product Assembly expected revision does not match the stored revision.",
+            PepRetryability.AfterExternalChange,
+            []));
 
     private static ResponseEnvelope<ProductAssemblySaveResult> ReadCompletedProductAssemblySaveResponse(string? json)
     {

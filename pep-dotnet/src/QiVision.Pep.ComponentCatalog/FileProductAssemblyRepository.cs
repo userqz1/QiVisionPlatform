@@ -37,12 +37,20 @@ public sealed class FileProductAssemblyRepository : IProductAssemblyRepository
         var identity = IdentityOf(bundle);
         var path = PathFor(identity);
         await using var gate = await AcquireLockAsync(path + ".lock", cancellationToken).ConfigureAwait(false);
+        var replacementBytes = Serialize(opened);
         if (File.Exists(path))
         {
-            _ = DeserializeAndValidate(await ReadStableAsync(path, cancellationToken).ConfigureAwait(false), identity);
+            var currentBytes = await ReadStableAsync(path, cancellationToken).ConfigureAwait(false);
+            var current = DeserializeAndValidate(currentBytes, identity);
+            if (current.AssemblyRevision == opened.AssemblyRevision &&
+                !currentBytes.AsSpan().SequenceEqual(replacementBytes))
+            {
+                throw new InvalidDataException(
+                    "Product Assembly revision is already bound to different canonical audit bytes.");
+            }
             return false;
         }
-        await WriteNewAsync(path, Serialize(opened), cancellationToken).ConfigureAwait(false);
+        await WriteNewAsync(path, replacementBytes, cancellationToken).ConfigureAwait(false);
         return true;
     }
 
@@ -58,7 +66,8 @@ public sealed class FileProductAssemblyRepository : IProductAssemblyRepository
         {
             return new ProductAssemblyConditionalSaveResult(ProductAssemblySaveOutcome.NotFound, null);
         }
-        var current = DeserializeAndValidate(await ReadStableAsync(path, cancellationToken).ConfigureAwait(false), identity);
+        var currentBytes = await ReadStableAsync(path, cancellationToken).ConfigureAwait(false);
+        var current = DeserializeAndValidate(currentBytes, identity);
         if (current.AssemblyRevision != expectedAssemblyRevision)
         {
             return new ProductAssemblyConditionalSaveResult(ProductAssemblySaveOutcome.RevisionConflict, null);
@@ -69,7 +78,19 @@ public sealed class FileProductAssemblyRepository : IProductAssemblyRepository
             throw new InvalidDataException("Replacement Product Assembly identity differs from the repository key.");
         }
         var opened = ProductAssemblyRevisionIdentity.Open(replacement);
-        await ReplaceAsync(path, Serialize(opened), cancellationToken).ConfigureAwait(false);
+        var replacementBytes = Serialize(opened);
+        if (opened.AssemblyRevision == current.AssemblyRevision)
+        {
+            if (!currentBytes.AsSpan().SequenceEqual(replacementBytes))
+            {
+                throw new InvalidDataException(
+                    "Product Assembly revision is already bound to different canonical audit bytes.");
+            }
+            return new ProductAssemblyConditionalSaveResult(
+                ProductAssemblySaveOutcome.Saved,
+                ProductAssemblySaveResult.From(current));
+        }
+        await ReplaceAsync(path, replacementBytes, cancellationToken).ConfigureAwait(false);
         return new ProductAssemblyConditionalSaveResult(
             ProductAssemblySaveOutcome.Saved,
             ProductAssemblySaveResult.From(opened));

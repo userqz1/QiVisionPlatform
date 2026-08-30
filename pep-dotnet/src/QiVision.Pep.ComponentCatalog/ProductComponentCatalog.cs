@@ -48,6 +48,7 @@ public sealed class ProductComponentCatalog
             items.Add(await ReadBundleAsync(identity, cancellationToken).ConfigureAwait(false));
         }
         var next = offset + items.Count < filtered.Length ? EncodeCursor(offset + items.Count) : null;
+        await RequireSnapshotAsync(catalogSnapshotId, cancellationToken).ConfigureAwait(false);
         return new ProductComponentPage(catalogSnapshotId, items, next);
     }
 
