@@ -86,3 +86,11 @@ This branch now contains a focused repair candidate for limited re-review:
 
 These are Builder repairs and self-verification evidence only. They are not an independent
 Reviewer `PASS`, do not authorize merge, and do not unlock PEP8-C or PEP8-D～G.
+
+The limited re-review of `5d9c92a..a657b69` closed P1-02 through P1-04 but found one remaining
+P1-01 serialization window: a first-create request whose initial read occurs after the winner has
+already committed could be rejected by the all-zero expected revision before exact replay was
+recognized. The follow-up repair moves exact same-revision/same-byte replay ahead of expected-
+revision CAS in the repository. Controlled tests now cover both a deliberately late sequential
+first-create request and recovery from `Assembly committed + idempotency entry still pending` across
+Host restart. This follow-up remains Builder self-verification pending a final limited re-review.

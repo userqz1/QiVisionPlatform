@@ -4,6 +4,7 @@ using QiVision.Pep.ComponentCatalog;
 using QiVision.Pep.Contracts.Application;
 using QiVision.Pep.Contracts.Serialization;
 using QiVision.Pep.Domain.Canonicalization;
+using QiVision.Pep.Storage;
 
 var root = Path.Combine(Path.GetTempPath(), "qivision-pep8-model-api-" + Guid.NewGuid().ToString("N"));
 Directory.CreateDirectory(root);
@@ -40,6 +41,10 @@ try
         Equal(firstCreate.AssemblyRevision, secondCreate.AssemblyRevision,
             "Concurrent public first-create requests must converge on one Assembly revision.");
         firstSave = firstCreate;
+        var lateCreate = Require(await api.SaveProductAssemblyAsync(
+            CreateCommand(fixture, "assembly-create-late", "request-assembly-create-late"), default));
+        Equal(firstCreate.AssemblyRevision, lateCreate.AssemblyRevision,
+            "A first-create request serialized after the winner committed must converge without a revision conflict.");
         var opened = Require(await api.OpenProductAssemblyAsync(
             new OpenProductAssemblyQuery(new ProductAssemblyIdentity("mock.camera-viewer", "0.2.0")), default));
         var validation = Require(await api.ValidateProductAssemblyAsync(new ValidateProductAssemblyQuery(opened, firstSnapshot), default));
@@ -71,6 +76,22 @@ try
         Equal(opened.AssemblyRevision, firstSave.AssemblyRevision, "Public first create must persist the derived revision.");
     }
 
+    var pendingEnvelope = CreateCommand(fixture, "assembly-create-pending", "request-assembly-create-pending");
+    var pendingDigest = Sha256Digest.Compute(
+        CanonicalJson.Serialize(pendingEnvelope.Command, PepContractJson.Options)).Tagged;
+    var pendingIdentity = "assembly-save-" + Sha256Digest.Compute(
+        System.Text.Encoding.UTF8.GetBytes(pendingEnvelope.IdempotencyKey + "\n" + pendingDigest)).Hex;
+    var pendingStore = new FileIdempotencyStore(Path.Combine(root, "idempotency"));
+    var pendingBegin = await pendingStore.BeginAsync(new IdempotencyEntry(
+        OperationKind.ProductAssemblySave,
+        pendingEnvelope.IdempotencyKey!,
+        pendingDigest,
+        IdempotencyState.Pending,
+        pendingIdentity,
+        null), default);
+    Equal(IdempotencyBeginStatus.Created, pendingBegin.Status,
+        "Crash-window fixture must contain a pending idempotency entry.");
+
     await using (var host = Host(root, "pep8-model-host-b"))
     {
         var api = host.Application;
@@ -89,6 +110,14 @@ try
         True(CanonicalJson.Serialize(firstSave, PepContractJson.Options).AsSpan().SequenceEqual(
                 CanonicalJson.Serialize(replay, PepContractJson.Options)),
             "Same Product Assembly save idempotency request must replay the first canonical response across restart.");
+        var recoveredPending = Require(await api.SaveProductAssemblyAsync(pendingEnvelope, default));
+        Equal(opened.AssemblyRevision, recoveredPending.AssemblyRevision,
+            "Pending first-create replay after durable Assembly commit must converge across restart.");
+        var completedPending = await pendingStore.GetAsync(
+            OperationKind.ProductAssemblySave, pendingEnvelope.IdempotencyKey!, default)
+            ?? throw new Exception("Recovered pending idempotency entry is missing.");
+        Equal(IdempotencyState.Completed, completedPending.State,
+            "Recovered first-create replay must close its durable idempotency entry.");
 
         var conflicting = await api.SaveProductAssemblyAsync(new CommandEnvelope<SaveProductAssemblyCommand>(
             "request-save-conflict", fixture.Bundle.Actor, DateTimeOffset.UnixEpoch.AddSeconds(2),
@@ -124,6 +153,19 @@ static ForgeHost Host(string root, string owner) => new(new ForgeHostOptions(
     root, owner, 1, 8, TimeSpan.FromMilliseconds(10), 32,
     TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(10),
     TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(3)));
+static CommandEnvelope<SaveProductAssemblyCommand> CreateCommand(
+    Fixture fixture,
+    string idempotencyKey,
+    string requestId) =>
+    new(
+        requestId,
+        fixture.Bundle.Actor,
+        DateTimeOffset.UnixEpoch,
+        new SaveProductAssemblyCommand(
+            new ProductAssemblyIdentity("mock.camera-viewer", "0.2.0"),
+            fixture.Bundle,
+            new Sha256Digest(new string('0', 64))),
+        IdempotencyKey: idempotencyKey);
 static T Require<T>(ResponseEnvelope<T> response) =>
     response.Disposition == ResponseDisposition.Completed && response.Value is not null
         ? response.Value

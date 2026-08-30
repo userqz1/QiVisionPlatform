@@ -68,10 +68,6 @@ public sealed class FileProductAssemblyRepository : IProductAssemblyRepository
         }
         var currentBytes = await ReadStableAsync(path, cancellationToken).ConfigureAwait(false);
         var current = DeserializeAndValidate(currentBytes, identity);
-        if (current.AssemblyRevision != expectedAssemblyRevision)
-        {
-            return new ProductAssemblyConditionalSaveResult(ProductAssemblySaveOutcome.RevisionConflict, null);
-        }
         var replacementIdentity = IdentityOf(replacement);
         if (replacementIdentity.ProductId != identity.ProductId || replacementIdentity.ProductVersion != identity.ProductVersion)
         {
@@ -89,6 +85,10 @@ public sealed class FileProductAssemblyRepository : IProductAssemblyRepository
             return new ProductAssemblyConditionalSaveResult(
                 ProductAssemblySaveOutcome.Saved,
                 ProductAssemblySaveResult.From(current));
+        }
+        if (current.AssemblyRevision != expectedAssemblyRevision)
+        {
+            return new ProductAssemblyConditionalSaveResult(ProductAssemblySaveOutcome.RevisionConflict, null);
         }
         await ReplaceAsync(path, replacementBytes, cancellationToken).ConfigureAwait(false);
         return new ProductAssemblyConditionalSaveResult(

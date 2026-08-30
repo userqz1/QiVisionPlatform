@@ -126,8 +126,32 @@ static async Task AssemblyAsync()
         var identity = new ProductAssemblyIdentity("mock.camera-viewer", "0.2.0");
         var opened = await repository.OpenAsync(identity, default) ?? throw new Exception("Assembly missing.");
         Equal(ProductAssemblyRevisionIdentity.Compute(fixture.Bundle), opened.AssemblyRevision, "Revision must be derived from the atomic bundle.");
-        var stale = await repository.ConditionalSaveAsync(identity, new Sha256Digest(new string('0', 64)), fixture.Bundle, default);
-        Equal(ProductAssemblySaveOutcome.RevisionConflict, stale.Outcome, "Stale save must be distinguishable.");
+        var exactReplayWithStaleExpected = await repository.ConditionalSaveAsync(
+            identity, new Sha256Digest(new string('0', 64)), fixture.Bundle, default);
+        Equal(ProductAssemblySaveOutcome.Saved, exactReplayWithStaleExpected.Outcome,
+            "Exact replay must converge before expected-revision CAS.");
+        var changedHints = new EditorHints
+        {
+            Schema = ProductCompositionContractParser.EditorHintsSchema,
+            TargetParameterSchema = new ExactAssetReference
+            {
+                AssetId = fixture.Schema.Identity.Id,
+                Version = fixture.Schema.Identity.Version,
+                ContentDigest = fixture.Schema.Identity.Digest.Tagged
+            },
+            Groups = []
+        };
+        var changedHintBytes = Pep8IdentityProjection.CreateEditorHintsStorageBytes(changedHints);
+        var changedHintAsset = new AssetSnapshot(
+            new AssetIdentity(ProductCatalogAssetKinds.EditorHints, "hints.changed", "1.0.0",
+                Sha256Digest.Compute(changedHintBytes)), changedHintBytes);
+        var changedBundle = new ProductAssemblyRevisionBundle(
+            fixture.Bundle.Definition, fixture.Bundle.Composition, fixture.Bundle.UiComposition,
+            changedHintAsset, fixture.Bundle.Actor, fixture.Bundle.SavedUtc);
+        var stale = await repository.ConditionalSaveAsync(
+            identity, new Sha256Digest(new string('0', 64)), changedBundle, default);
+        Equal(ProductAssemblySaveOutcome.RevisionConflict, stale.Outcome,
+            "A different revision with stale expected revision must remain distinguishable.");
         var saved = await repository.ConditionalSaveAsync(identity, opened.AssemblyRevision, fixture.Bundle, default);
         Equal(ProductAssemblySaveOutcome.Saved, saved.Outcome, "Matching revision must save.");
         var restarted = await new FileProductAssemblyRepository(Path.Combine(root, "assemblies")).OpenAsync(identity, default);
