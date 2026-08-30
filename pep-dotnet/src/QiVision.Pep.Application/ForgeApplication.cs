@@ -2,6 +2,9 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using QiVision.Pep.Catalog;
+using QiVision.Pep.ComponentCatalog;
+using QiVision.Pep.CompositionResolver;
+using QiVision.Pep.CompositionValidator;
 using QiVision.Pep.Contracts.Application;
 using QiVision.Pep.Contracts.Errors;
 using QiVision.Pep.Contracts.Ports;
@@ -41,6 +44,10 @@ public sealed class ForgeApplication : IForgeApplication
     private readonly IReleaseRepository _releases;
     private readonly IIdempotencyStore _idempotency;
     private readonly IDistributionExporter _distributionExporter;
+    private readonly ProductComponentCatalog _productCatalog;
+    private readonly IProductAssemblyRepository _productAssemblies;
+    private readonly ProductAssemblyValidator _productAssemblyValidator;
+    private readonly ProductAssemblyResolver _productAssemblyResolver;
 
     public ForgeApplication(
         IDefinitionRepository definitions,
@@ -59,7 +66,11 @@ public sealed class ForgeApplication : IForgeApplication
         IPublishOperationStore publishOperations,
         IReleaseRepository releases,
         IIdempotencyStore idempotency,
-        IDistributionExporter distributionExporter)
+        IDistributionExporter distributionExporter,
+        ProductComponentCatalog productCatalog,
+        IProductAssemblyRepository productAssemblies,
+        ProductAssemblyValidator productAssemblyValidator,
+        ProductAssemblyResolver productAssemblyResolver)
     {
         _definitions = definitions ?? throw new ArgumentNullException(nameof(definitions));
         _assets = assets ?? throw new ArgumentNullException(nameof(assets));
@@ -78,6 +89,212 @@ public sealed class ForgeApplication : IForgeApplication
         _releases = releases ?? throw new ArgumentNullException(nameof(releases));
         _idempotency = idempotency ?? throw new ArgumentNullException(nameof(idempotency));
         _distributionExporter = distributionExporter ?? throw new ArgumentNullException(nameof(distributionExporter));
+        _productCatalog = productCatalog ?? throw new ArgumentNullException(nameof(productCatalog));
+        _productAssemblies = productAssemblies ?? throw new ArgumentNullException(nameof(productAssemblies));
+        _productAssemblyValidator = productAssemblyValidator ?? throw new ArgumentNullException(nameof(productAssemblyValidator));
+        _productAssemblyResolver = productAssemblyResolver ?? throw new ArgumentNullException(nameof(productAssemblyResolver));
+    }
+
+    public ValueTask<ResponseEnvelope<CatalogSnapshot>> GetProductCatalogSnapshotAsync(
+        GetProductCatalogSnapshotQuery query,
+        CancellationToken cancellationToken) =>
+        GuardAsync(async () => ResponseEnvelope<CatalogSnapshot>.Completed(
+            await _productCatalog.GetSnapshotAsync(cancellationToken).ConfigureAwait(false)));
+
+    public ValueTask<ResponseEnvelope<ProductComponentPage>> ListProductComponentsAsync(
+        ListProductComponentsQuery query,
+        CancellationToken cancellationToken) =>
+        GuardAsync(async () => ResponseEnvelope<ProductComponentPage>.Completed(
+            await _productCatalog.ListAsync(
+                query.CatalogSnapshotId, query.Filter, query.Cursor, cancellationToken).ConfigureAwait(false)));
+
+    public ValueTask<ResponseEnvelope<OpenedProductAssembly>> OpenProductAssemblyAsync(
+        OpenProductAssemblyQuery query,
+        CancellationToken cancellationToken) =>
+        GuardAsync(async () =>
+        {
+            var opened = await _productAssemblies.OpenAsync(query.Identity, cancellationToken).ConfigureAwait(false);
+            return opened is null
+                ? ResponseEnvelope<OpenedProductAssembly>.Rejected(
+                    NotFound("Product Assembly", query.Identity.ProductId + "@" + query.Identity.ProductVersion))
+                : ResponseEnvelope<OpenedProductAssembly>.Completed(opened);
+        });
+
+    public ValueTask<ResponseEnvelope<ProductAssemblyValidationResult>> ValidateProductAssemblyAsync(
+        ValidateProductAssemblyQuery query,
+        CancellationToken cancellationToken) =>
+        GuardAsync(async () => ResponseEnvelope<ProductAssemblyValidationResult>.Completed(
+            await _productAssemblyValidator.ValidateAsync(
+                query.Assembly, query.CatalogSnapshotId, cancellationToken).ConfigureAwait(false)));
+
+    public ValueTask<ResponseEnvelope<ProductAssemblyResolutionResult>> ResolveProductAssemblyAsync(
+        ResolveProductAssemblyQuery query,
+        CancellationToken cancellationToken) =>
+        GuardAsync(async () => ResponseEnvelope<ProductAssemblyResolutionResult>.Completed(
+            await _productAssemblyResolver.ResolveAsync(
+                query.Assembly, query.CatalogSnapshotId, cancellationToken).ConfigureAwait(false)));
+
+    public ValueTask<ResponseEnvelope<ProductAssemblySaveResult>> SaveProductAssemblyAsync(
+        CommandEnvelope<SaveProductAssemblyCommand> command,
+        CancellationToken cancellationToken) =>
+        GuardAsync(() => SaveProductAssemblyCoreAsync(command, cancellationToken));
+
+    private async ValueTask<ResponseEnvelope<ProductAssemblySaveResult>> SaveProductAssemblyCoreAsync(
+        CommandEnvelope<SaveProductAssemblyCommand> command,
+        CancellationToken cancellationToken)
+    {
+        RequireCommand(command);
+        if (string.IsNullOrWhiteSpace(command.IdempotencyKey))
+        {
+            return ResponseEnvelope<ProductAssemblySaveResult>.Rejected(SchemaInvalid(
+                "product_assembly_idempotency_required",
+                "Product Assembly save requires an explicit idempotency key."));
+        }
+        if (!string.Equals(command.Actor, command.Command.Bundle.Actor, StringComparison.Ordinal))
+        {
+            return ResponseEnvelope<ProductAssemblySaveResult>.Rejected(SchemaInvalid(
+                "product_assembly_actor_mismatch",
+                "Command actor must match the Product Assembly Revision Bundle audit actor."));
+        }
+        if (!string.Equals(command.Command.Identity.ProductId,
+                command.Command.Bundle.Definition.Summary.ProductId, StringComparison.Ordinal) ||
+            !string.Equals(command.Command.Identity.ProductVersion,
+                command.Command.Bundle.Definition.Summary.ProductVersion, StringComparison.Ordinal))
+        {
+            return ResponseEnvelope<ProductAssemblySaveResult>.Rejected(SchemaInvalid(
+                "product_assembly_identity_mismatch",
+                "Command Product Assembly identity must match the Revision Bundle definition identity."));
+        }
+
+        var requestDigest = Sha256Digest.Compute(
+            CanonicalJson.Serialize(command.Command, PepContractJson.Options)).Tagged;
+        var operationIdentity = "assembly-save-" + Sha256Digest.Compute(
+            Encoding.UTF8.GetBytes(command.IdempotencyKey + "\n" + requestDigest)).Hex;
+        var begin = await _idempotency.BeginAsync(
+            new IdempotencyEntry(
+                OperationKind.ProductAssemblySave,
+                command.IdempotencyKey,
+                requestDigest,
+                IdempotencyState.Pending,
+                operationIdentity,
+                null),
+            cancellationToken).ConfigureAwait(false);
+        if (begin.Status == IdempotencyBeginStatus.Conflict)
+        {
+            return ResponseEnvelope<ProductAssemblySaveResult>.Rejected(new PepError(
+                "PEP.IDEMPOTENCY.CONFLICT",
+                PepErrorCategory.Conflict,
+                "PEP8-B",
+                "product_assembly_idempotency_conflict",
+                "The idempotency key is already bound to a different Product Assembly save request.",
+                PepRetryability.Never,
+                []));
+        }
+        if (begin.Entry.State == IdempotencyState.Completed)
+        {
+            return ReadCompletedProductAssemblySaveResponse(begin.Entry.FinalResponseJson);
+        }
+
+        ResponseEnvelope<ProductAssemblySaveResult> response;
+        try
+        {
+            var current = await _productAssemblies.OpenAsync(command.Command.Identity, cancellationToken).ConfigureAwait(false);
+            if (current is null)
+            {
+                if (await _productAssemblies.CreateIfAbsentAsync(
+                        command.Command.Bundle, cancellationToken).ConfigureAwait(false))
+                {
+                    response = ResponseEnvelope<ProductAssemblySaveResult>.Completed(
+                        ProductAssemblySaveResult.From(ProductAssemblyRevisionIdentity.Open(command.Command.Bundle)));
+                }
+                else
+                {
+                    var winner = await _productAssemblies.OpenAsync(
+                        command.Command.Identity, cancellationToken).ConfigureAwait(false)
+                        ?? throw new InvalidDataException("Product Assembly create winner cannot be read.");
+                    var requested = ProductAssemblyRevisionIdentity.Open(command.Command.Bundle);
+                    var winnerBytes = CanonicalJson.Serialize(winner, PepContractJson.Options);
+                    var requestedBytes = CanonicalJson.Serialize(requested, PepContractJson.Options);
+                    if (winner.AssemblyRevision == requested.AssemblyRevision &&
+                        winnerBytes.AsSpan().SequenceEqual(requestedBytes))
+                    {
+                        response = ResponseEnvelope<ProductAssemblySaveResult>.Completed(
+                            ProductAssemblySaveResult.From(winner));
+                    }
+                    else if (winner.AssemblyRevision == requested.AssemblyRevision)
+                    {
+                        throw new InvalidDataException(
+                            "Product Assembly revision is already bound to different canonical audit bytes.");
+                    }
+                    else
+                    {
+                        response = ProductAssemblyRevisionConflict();
+                    }
+                }
+            }
+            else
+            {
+                var result = await _productAssemblies.ConditionalSaveAsync(
+                    command.Command.Identity,
+                    command.Command.ExpectedAssemblyRevision,
+                    command.Command.Bundle,
+                    cancellationToken).ConfigureAwait(false);
+                response = result.Outcome switch
+                {
+                    ProductAssemblySaveOutcome.Saved => ResponseEnvelope<ProductAssemblySaveResult>.Completed(result.Saved!),
+                    ProductAssemblySaveOutcome.NotFound => ResponseEnvelope<ProductAssemblySaveResult>.Rejected(
+                        NotFound("Product Assembly", command.Command.Identity.ProductId + "@" + command.Command.Identity.ProductVersion)),
+                    ProductAssemblySaveOutcome.RevisionConflict => ProductAssemblyRevisionConflict(),
+                    _ => throw new InvalidDataException("Unknown Product Assembly save outcome.")
+                };
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception exception)
+        {
+            response = ResponseEnvelope<ProductAssemblySaveResult>.Rejected(MapException(exception));
+        }
+
+        var canonicalResponse = CanonicalJson.Serialize(response, PepContractJson.Options);
+        if (!await _idempotency.CompleteAsync(
+                OperationKind.ProductAssemblySave,
+                command.IdempotencyKey,
+                requestDigest,
+                Encoding.UTF8.GetString(canonicalResponse),
+                cancellationToken).ConfigureAwait(false))
+        {
+            throw new InvalidDataException("Product Assembly save could not close its idempotency entry.");
+        }
+        return response;
+    }
+
+    private static ResponseEnvelope<ProductAssemblySaveResult> ProductAssemblyRevisionConflict() =>
+        ResponseEnvelope<ProductAssemblySaveResult>.Rejected(new PepError(
+            "PEP.DEFINITION.REVISION_CONFLICT",
+            PepErrorCategory.Concurrency,
+            "PEP8-B",
+            "product_assembly_revision_conflict",
+            "Product Assembly expected revision does not match the stored revision.",
+            PepRetryability.AfterExternalChange,
+            []));
+
+    private static ResponseEnvelope<ProductAssemblySaveResult> ReadCompletedProductAssemblySaveResponse(string? json)
+    {
+        if (string.IsNullOrWhiteSpace(json))
+        {
+            throw new InvalidDataException("Completed Product Assembly save idempotency entry has no response.");
+        }
+        var bytes = Encoding.UTF8.GetBytes(json);
+        var canonical = CanonicalJson.Canonicalize(bytes);
+        if (!canonical.AsSpan().SequenceEqual(bytes))
+        {
+            throw new InvalidDataException("Completed Product Assembly save response is not canonical JSON.");
+        }
+        return JsonSerializer.Deserialize<ResponseEnvelope<ProductAssemblySaveResult>>(bytes, PepContractJson.Options)
+            ?? throw new InvalidDataException("Completed Product Assembly save response is empty.");
     }
 
     public ValueTask<ResponseEnvelope<Page<DefinitionSummary>>> ListDefinitionsAsync(
@@ -1060,6 +1277,7 @@ public sealed class ForgeApplication : IForgeApplication
     {
         var (code, ruleId) = exception switch
         {
+            ProductCatalogSnapshotMismatchException => ("PEP.RESOLVER.INPUT_INTEGRITY", "product_catalog_snapshot_mismatch"),
             CatalogException catalog => (catalog.Code, catalog.Code),
             PipelineException pipeline => (MapPipelineCode(pipeline.Code), pipeline.Code),
             PublishException publish => (MapPublishCode(publish.Code), publish.Code),

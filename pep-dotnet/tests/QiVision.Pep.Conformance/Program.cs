@@ -611,14 +611,17 @@ static Task Pep8Bc0ApplicationMessagesAreAdditiveWithoutApiStubs()
         "Application Schema lost a Product Assembly field-specific asset kind.");
 
     var applicationMethods = typeof(IForgeApplication).GetMethods().Select(method => method.Name).ToHashSet(StringComparer.Ordinal);
-    Assert(applicationMethods.Count == 26 &&
-           !applicationMethods.Contains("GetProductCatalogSnapshotAsync") &&
-           !applicationMethods.Contains("ListProductComponentsAsync") &&
-           !applicationMethods.Contains("OpenProductAssemblyAsync") &&
-           !applicationMethods.Contains("ValidateProductAssemblyAsync") &&
-           !applicationMethods.Contains("ResolveProductAssemblyAsync") &&
-           !applicationMethods.Contains("SaveProductAssemblyAsync"),
-        "BC-0 changed IForgeApplication or installed an implementation stub before B4.");
+    string[] b4Methods =
+    [
+        "GetProductCatalogSnapshotAsync",
+        "ListProductComponentsAsync",
+        "OpenProductAssemblyAsync",
+        "ValidateProductAssemblyAsync",
+        "ResolveProductAssemblyAsync",
+        "SaveProductAssemblyAsync"
+    ];
+    Assert(applicationMethods.Count == 32 && b4Methods.All(applicationMethods.Contains),
+        "PEP8-B4 did not add exactly the six approved Product Assembly operations to IForgeApplication.");
 
     var opened = ProductAssemblyRevisionIdentity.Open(CreateReferenceProductAssembly());
     var identity = new ProductAssemblyIdentity(

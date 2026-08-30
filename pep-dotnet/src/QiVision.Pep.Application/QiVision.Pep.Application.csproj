@@ -10,6 +10,9 @@
   <ItemGroup>
     <ProjectReference Include="..\QiVision.Pep.Catalog\QiVision.Pep.Catalog.csproj" />
     <ProjectReference Include="..\QiVision.Pep.Conformance\QiVision.Pep.Conformance.csproj" />
+    <ProjectReference Include="..\QiVision.Pep.ComponentCatalog\QiVision.Pep.ComponentCatalog.csproj" />
+    <ProjectReference Include="..\QiVision.Pep.CompositionResolver\QiVision.Pep.CompositionResolver.csproj" />
+    <ProjectReference Include="..\QiVision.Pep.CompositionValidator\QiVision.Pep.CompositionValidator.csproj" />
     <ProjectReference Include="..\QiVision.Pep.Contracts\QiVision.Pep.Contracts.csproj" />
     <ProjectReference Include="..\QiVision.Pep.ControlledBuild\QiVision.Pep.ControlledBuild.csproj" />
     <ProjectReference Include="..\QiVision.Pep.Domain\QiVision.Pep.Domain.csproj" />

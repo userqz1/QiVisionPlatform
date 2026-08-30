@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>$(QiVisionDevelopmentTargetFramework)</TargetFramework>
+    <RootNamespace>QiVision.Pep.Composition.Conformance</RootNamespace>
+    <AssemblyName>QiVision.Pep.Composition.Conformance</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\QiVision.Pep.ComponentCatalog.Conformance\QiVision.Pep.ComponentCatalog.Conformance.csproj" />
+    <ProjectReference Include="..\..\src\QiVision.Pep.Catalog\QiVision.Pep.Catalog.csproj" />
+    <ProjectReference Include="..\..\src\QiVision.Pep.ComponentCatalog\QiVision.Pep.ComponentCatalog.csproj" />
+    <ProjectReference Include="..\..\src\QiVision.Pep.CompositionResolver\QiVision.Pep.CompositionResolver.csproj" />
+    <ProjectReference Include="..\..\src\QiVision.Pep.CompositionValidator\QiVision.Pep.CompositionValidator.csproj" />
+  </ItemGroup>
+</Project>

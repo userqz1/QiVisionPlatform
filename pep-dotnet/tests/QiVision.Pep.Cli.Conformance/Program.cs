@@ -87,9 +87,26 @@ static async Task AllApplicationApiOperationsAreReachable()
         {
             _ = await cli.ExecuteAsync(command);
         }
-        var expected = typeof(IForgeApplication).GetMethods().Select(method => method.Name).ToHashSet(StringComparer.Ordinal);
+        var composerOperations = new HashSet<string>(StringComparer.Ordinal)
+        {
+            nameof(IForgeApplication.GetProductCatalogSnapshotAsync),
+            nameof(IForgeApplication.ListProductComponentsAsync),
+            nameof(IForgeApplication.OpenProductAssemblyAsync),
+            nameof(IForgeApplication.ValidateProductAssemblyAsync),
+            nameof(IForgeApplication.ResolveProductAssemblyAsync),
+            nameof(IForgeApplication.SaveProductAssemblyAsync)
+        };
+        var applicationOperations = typeof(IForgeApplication).GetMethods()
+            .Select(method => method.Name)
+            .ToHashSet(StringComparer.Ordinal);
+        Assert(composerOperations.IsSubsetOf(applicationOperations),
+            "The approved Product Assembly Composer API boundary is incomplete.");
+        var expected = applicationOperations.Except(composerOperations, StringComparer.Ordinal)
+            .ToHashSet(StringComparer.Ordinal);
         var actual = proxy.Calls.ToHashSet(StringComparer.Ordinal);
-        Assert(expected.SetEquals(actual), "CLI API coverage mismatch. Missing: " + string.Join(',', expected.Except(actual)));
+        Assert(expected.SetEquals(actual), "Established CLI API coverage mismatch. Missing: " + string.Join(',', expected.Except(actual)));
+        Assert(!actual.Overlaps(composerOperations),
+            "PEP8-B exposed Product Assembly Composer operations through the CLI before PEP8-C.");
     }
     finally
     {

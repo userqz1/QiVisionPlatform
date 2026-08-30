@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>$(QiVisionDevelopmentTargetFramework)</TargetFramework>
+    <RootNamespace>QiVision.Pep.CompositionResolver</RootNamespace>
+    <AssemblyName>QiVision.Pep.CompositionResolver</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\QiVision.Pep.ComponentCatalog\QiVision.Pep.ComponentCatalog.csproj" />
+    <ProjectReference Include="..\QiVision.Pep.CompositionValidator\QiVision.Pep.CompositionValidator.csproj" />
+    <ProjectReference Include="..\QiVision.Pep.Contracts\QiVision.Pep.Contracts.csproj" />
+    <ProjectReference Include="..\QiVision.Pep.Domain\QiVision.Pep.Domain.csproj" />
+  </ItemGroup>
+</Project>
