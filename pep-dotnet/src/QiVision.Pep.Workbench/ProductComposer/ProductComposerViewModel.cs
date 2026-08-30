@@ -31,33 +31,49 @@ public sealed class ProductComposerViewModel : PageViewModel
     private string _productVersion = string.Empty;
     private string _filter = string.Empty;
     private string _catalogSnapshotId = string.Empty;
-    private string _loadedFilter = string.Empty;
+    private IReadOnlyList<ComponentCatalogItemViewModel> _catalogComponents = [];
     private OpenedProductAssembly? _opened;
     private ComponentCatalogItemViewModel? _selectedCatalogComponent;
     private ComponentInstanceEditorViewModel? _selectedInstance;
     private RelationEditorViewModel? _selectedRelation;
     private UiPageEditorViewModel? _selectedUiPage;
+    private UiRegionEditorViewModel? _selectedUiRegion;
+    private UiWidgetEditorViewModel? _selectedUiWidget;
     private bool _isDirty;
     private bool _isReadOnly;
     private bool _isSnapshotStale;
     private string _newRelationSource = string.Empty;
     private string _newRelationTarget = string.Empty;
     private string _newRelationKind = "requires";
+    private string _shellTemplateId = string.Empty;
+    private string _shellTemplateVersion = string.Empty;
+    private string _shellTemplateDigest = string.Empty;
+    private string _creationCompositionId = string.Empty;
+    private string _creationCompositionVersion = string.Empty;
+    private string _creationCompositionDigest = string.Empty;
+    private string _creationUiCompositionId = string.Empty;
+    private string _creationUiCompositionVersion = string.Empty;
+    private string _creationUiCompositionDigest = string.Empty;
 
     public ProductComposerViewModel(IWorkbenchGateway gateway, IUiDispatcher dispatcher)
         : base(gateway, dispatcher)
     {
         OpenCommand = new AsyncRelayCommand(dispatcher, OpenAsync, CanOpen);
+        CreateAssemblyCommand = new AsyncRelayCommand(dispatcher, CreateAssemblyAsync, () => CanCreateAssembly);
         RefreshCatalogCommand = new AsyncRelayCommand(dispatcher, RefreshCatalogAsync);
         ValidateCommand = new AsyncRelayCommand(dispatcher, ValidateAsync, CanAnalyzeOrSave);
         ResolveCommand = new AsyncRelayCommand(dispatcher, ResolveAsync, CanAnalyzeOrSave);
         SaveCommand = new AsyncRelayCommand(dispatcher, SaveAsync, CanSave);
-        AddComponentCommand = new RelayCommand(_ => AddComponent(), _ => SelectedCatalogComponent is not null && !IsReadOnly);
+        AddComponentCommand = new RelayCommand(_ => AddComponent(), _ => _opened is not null && SelectedCatalogComponent is not null && !IsReadOnly);
         RemoveComponentCommand = new RelayCommand(_ => RemoveComponent(), _ => SelectedInstance is not null && !IsReadOnly);
         AddRelationCommand = new RelayCommand(_ => AddRelation(), _ => CanAddRelation());
         RemoveRelationCommand = new RelayCommand(_ => RemoveRelation(), _ => SelectedRelation is not null && !IsReadOnly);
         AddUiPageCommand = new RelayCommand(_ => AddUiPage(), _ => _opened is not null && !IsReadOnly);
-        AddWidgetCommand = new RelayCommand(_ => AddWidget(), _ => SelectedUiPage is not null && !IsReadOnly);
+        RemoveUiPageCommand = new RelayCommand(_ => RemoveUiPage(), _ => SelectedUiPage is not null && !IsReadOnly);
+        AddRegionCommand = new RelayCommand(_ => AddRegion(), _ => SelectedUiPage is not null && !IsReadOnly);
+        RemoveRegionCommand = new RelayCommand(_ => RemoveRegion(), _ => SelectedUiPage is not null && SelectedUiRegion is not null && !IsReadOnly);
+        AddWidgetCommand = new RelayCommand(_ => AddWidget(), _ => SelectedUiPage is not null && SelectedUiRegion is not null && !IsReadOnly);
+        RemoveWidgetCommand = new RelayCommand(_ => RemoveWidget(), _ => SelectedUiPage is not null && SelectedUiRegion is not null && SelectedUiWidget is not null && !IsReadOnly);
     }
 
     public override string Title => "Product Composer";
@@ -72,6 +88,7 @@ public sealed class ProductComposerViewModel : PageViewModel
     public ObservableCollection<string> ConflictSet { get; } = [];
 
     public AsyncRelayCommand OpenCommand { get; }
+    public AsyncRelayCommand CreateAssemblyCommand { get; }
     public AsyncRelayCommand RefreshCatalogCommand { get; }
     public AsyncRelayCommand ValidateCommand { get; }
     public AsyncRelayCommand ResolveCommand { get; }
@@ -81,14 +98,55 @@ public sealed class ProductComposerViewModel : PageViewModel
     public RelayCommand AddRelationCommand { get; }
     public RelayCommand RemoveRelationCommand { get; }
     public RelayCommand AddUiPageCommand { get; }
+    public RelayCommand RemoveUiPageCommand { get; }
+    public RelayCommand AddRegionCommand { get; }
+    public RelayCommand RemoveRegionCommand { get; }
     public RelayCommand AddWidgetCommand { get; }
+    public RelayCommand RemoveWidgetCommand { get; }
 
-    public string ProductId { get => _productId; set { if (SetProperty(ref _productId, value)) RefreshCommands(); } }
-    public string ProductVersion { get => _productVersion; set { if (SetProperty(ref _productVersion, value)) RefreshCommands(); } }
-    public string Filter { get => _filter; set => SetProperty(ref _filter, value); }
+    public string ProductId
+    {
+        get => _productId;
+        set
+        {
+            if (!SetProperty(ref _productId, value)) return;
+            RaisePropertyChanged(nameof(CanOpenAssembly));
+            RaisePropertyChanged(nameof(CanCreateAssembly));
+            RefreshCommands();
+        }
+    }
+
+    public string ProductVersion
+    {
+        get => _productVersion;
+        set
+        {
+            if (!SetProperty(ref _productVersion, value)) return;
+            RaisePropertyChanged(nameof(CanOpenAssembly));
+            RaisePropertyChanged(nameof(CanCreateAssembly));
+            RefreshCommands();
+        }
+    }
+    public string Filter
+    {
+        get => _filter;
+        set
+        {
+            if (!SetProperty(ref _filter, value)) return;
+            ApplyComponentFilter();
+        }
+    }
     public string CatalogSnapshotId => _catalogSnapshotId;
     public string AssemblyRevision => _opened?.AssemblyRevision.Tagged ?? string.Empty;
     public bool HasAssembly => _opened is not null;
+    public bool CanOpenAssembly => CanOpen();
+    public bool CanCreateAssembly => _opened is null && CanOpen() &&
+        !string.IsNullOrWhiteSpace(CreationCompositionId) &&
+        !string.IsNullOrWhiteSpace(CreationCompositionVersion) &&
+        !string.IsNullOrWhiteSpace(CreationCompositionDigest) &&
+        !string.IsNullOrWhiteSpace(CreationUiCompositionId) &&
+        !string.IsNullOrWhiteSpace(CreationUiCompositionVersion) &&
+        !string.IsNullOrWhiteSpace(CreationUiCompositionDigest);
     public bool IsDirty { get => _isDirty; private set { if (SetProperty(ref _isDirty, value)) RefreshCommands(); } }
     public bool IsSnapshotStale { get => _isSnapshotStale; private set => SetProperty(ref _isSnapshotStale, value); }
     public bool IsReadOnly
@@ -125,8 +183,45 @@ public sealed class ProductComposerViewModel : PageViewModel
     public UiPageEditorViewModel? SelectedUiPage
     {
         get => _selectedUiPage;
-        set { if (SetProperty(ref _selectedUiPage, value)) AddWidgetCommand.RaiseCanExecuteChanged(); }
+        set
+        {
+            if (!SetProperty(ref _selectedUiPage, value)) return;
+            SelectedUiRegion = value?.Regions.FirstOrDefault();
+            RemoveUiPageCommand.RaiseCanExecuteChanged();
+            AddRegionCommand.RaiseCanExecuteChanged();
+            RefreshWidgetCommands();
+        }
     }
+
+    public UiRegionEditorViewModel? SelectedUiRegion
+    {
+        get => _selectedUiRegion;
+        set
+        {
+            if (!SetProperty(ref _selectedUiRegion, value)) return;
+            SelectedUiWidget = value?.Widgets.FirstOrDefault();
+            RefreshWidgetCommands();
+        }
+    }
+
+    public UiWidgetEditorViewModel? SelectedUiWidget
+    {
+        get => _selectedUiWidget;
+        set
+        {
+            if (SetProperty(ref _selectedUiWidget, value)) RefreshWidgetCommands();
+        }
+    }
+
+    public string ShellTemplateId { get => _shellTemplateId; set => SetUiField(ref _shellTemplateId, value); }
+    public string ShellTemplateVersion { get => _shellTemplateVersion; set => SetUiField(ref _shellTemplateVersion, value); }
+    public string ShellTemplateDigest { get => _shellTemplateDigest; set => SetUiField(ref _shellTemplateDigest, value); }
+    public string CreationCompositionId { get => _creationCompositionId; set => SetCreationField(ref _creationCompositionId, value); }
+    public string CreationCompositionVersion { get => _creationCompositionVersion; set => SetCreationField(ref _creationCompositionVersion, value); }
+    public string CreationCompositionDigest { get => _creationCompositionDigest; set => SetCreationField(ref _creationCompositionDigest, value); }
+    public string CreationUiCompositionId { get => _creationUiCompositionId; set => SetCreationField(ref _creationUiCompositionId, value); }
+    public string CreationUiCompositionVersion { get => _creationUiCompositionVersion; set => SetCreationField(ref _creationUiCompositionVersion, value); }
+    public string CreationUiCompositionDigest { get => _creationUiCompositionDigest; set => SetCreationField(ref _creationUiCompositionDigest, value); }
 
     public string NewRelationSource { get => _newRelationSource; set { if (SetProperty(ref _newRelationSource, value)) AddRelationCommand.RaiseCanExecuteChanged(); } }
     public string NewRelationTarget { get => _newRelationTarget; set { if (SetProperty(ref _newRelationTarget, value)) AddRelationCommand.RaiseCanExecuteChanged(); } }
@@ -140,15 +235,13 @@ public sealed class ProductComposerViewModel : PageViewModel
             return StatusFor(snapshot).With(isReadOnly: IsReadOnly);
         }
 
-        var normalizedFilter = Filter.Trim();
         var canReuseCatalog = string.Equals(_catalogSnapshotId, snapshot.Value.SnapshotId, StringComparison.Ordinal) &&
-                              string.Equals(_loadedFilter, normalizedFilter, StringComparison.Ordinal) &&
-                              AvailableComponents.Count > 0;
+                              _catalogComponents.Count > 0;
         if (!canReuseCatalog)
         {
             var componentRead = await ReadAllComponentsAsync(
                 snapshot.Value.SnapshotId,
-                normalizedFilter,
+                filter: null,
                 cancellationToken).ConfigureAwait(false);
             if (componentRead.Failure is not null)
             {
@@ -159,13 +252,9 @@ public sealed class ProductComposerViewModel : PageViewModel
             Publish(() =>
             {
                 _catalogSnapshotId = snapshot.Value.SnapshotId;
-                _loadedFilter = normalizedFilter;
+                _catalogComponents = components;
                 IsSnapshotStale = false;
-                AvailableComponents.Clear();
-                foreach (var component in components)
-                {
-                    AvailableComponents.Add(component);
-                }
+                ApplyComponentFilter();
                 RaisePropertyChanged(nameof(CatalogSnapshotId));
             });
         }
@@ -174,7 +263,7 @@ public sealed class ProductComposerViewModel : PageViewModel
         {
             return new SurfaceStatus(
                 WorkbenchSurfaceState.Ready,
-                headline: $"Catalog Snapshot 已加载：{AvailableComponents.Count} 个 Product Component",
+                headline: $"Catalog Snapshot 已加载：{_catalogComponents.Count} 个 Product Component",
                 detail: "输入 product_id 与 product_version 后打开 Product Assembly。",
                 isReadOnly: IsReadOnly);
         }
@@ -191,6 +280,100 @@ public sealed class ProductComposerViewModel : PageViewModel
     }
 
     private async Task OpenAsync(CancellationToken cancellationToken) => await LoadAsync(cancellationToken).ConfigureAwait(false);
+
+    private async Task CreateAssemblyAsync(CancellationToken cancellationToken)
+    {
+        if (!CanCreateAssembly) return;
+        var definitionResult = await Gateway.OpenDefinitionAsync(ProductId, ProductVersion, cancellationToken).ConfigureAwait(false);
+        if (!definitionResult.IsCompleted || definitionResult.Value is null)
+        {
+            ApplyRejected(definitionResult);
+            return;
+        }
+
+        ExactAssetReference compositionReference;
+        ExactAssetReference uiCompositionReference;
+        ProductDefinitionV02MigrationResult migration;
+        try
+        {
+            compositionReference = CreationReference(
+                CreationCompositionId,
+                CreationCompositionVersion,
+                CreationCompositionDigest,
+                "Product Composition");
+            uiCompositionReference = CreationReference(
+                CreationUiCompositionId,
+                CreationUiCompositionVersion,
+                CreationUiCompositionDigest,
+                "Product UI Composition");
+            var source = ProductDefinitionParser.Parse(definitionResult.Value.SourceBytes.Span);
+            migration = ProductDefinitionV02Migration.Migrate(source, compositionReference, uiCompositionReference);
+        }
+        catch (Exception exception) when (exception is InvalidDataException or PepCanonicalizationException or ArgumentException)
+        {
+            Publish(() => Status = new SurfaceStatus(
+                WorkbenchSurfaceState.ValidationError,
+                headline: "Product Definition 无法迁移为可组装的 v0.2",
+                detail: exception.Message));
+            return;
+        }
+
+        var migratedDefinition = new OpenedDefinition(
+            new DefinitionSummary(
+                migration.Definition.Identity.ProductId,
+                migration.Definition.Identity.ProductVersion,
+                migration.Definition.Identity.DisplayName,
+                migration.SemanticDigest,
+                migration.SourceRevision),
+            migration.CanonicalSourceBytes,
+            new CanonicalDocument(
+                ProjectionVersions.DefinitionSemanticV2,
+                migration.SemanticDigest,
+                migration.CanonicalSourceBytes));
+
+        var compositionResult = await Gateway.GetAssetAsync(
+            ExactIdentity(ProductCatalogAssetKinds.ProductComposition, compositionReference), cancellationToken).ConfigureAwait(false);
+        if (!compositionResult.IsCompleted || compositionResult.Value is null)
+        {
+            ApplyRejected(compositionResult);
+            return;
+        }
+        var uiResult = await Gateway.GetAssetAsync(
+            ExactIdentity(ProductCatalogAssetKinds.ProductUiComposition, uiCompositionReference), cancellationToken).ConfigureAwait(false);
+        if (!uiResult.IsCompleted || uiResult.Value is null)
+        {
+            ApplyRejected(uiResult);
+            return;
+        }
+
+        var bundle = new ProductAssemblyRevisionBundle(
+            migratedDefinition,
+            compositionResult.Value,
+            uiResult.Value,
+            editorHints: null,
+            actor: "pep-workbench",
+            savedUtc: DateTimeOffset.UtcNow);
+        var identity = new ProductAssemblyIdentity(ProductId, ProductVersion);
+        var save = await Gateway.SaveProductAssemblyAsync(
+            identity,
+            bundle,
+            new Sha256Digest(new string('0', 64)),
+            $"wb-product-assembly-create-{ProductId}-{ProductVersion}",
+            cancellationToken).ConfigureAwait(false);
+        if (!save.IsCompleted)
+        {
+            // A concurrent creator may have committed the same identity. Open is the authority for
+            // convergence; no client-side comparison or repository rule is reproduced here.
+            var concurrent = await Gateway.OpenProductAssemblyAsync(identity, cancellationToken).ConfigureAwait(false);
+            if (!concurrent.IsCompleted || concurrent.Value is null)
+            {
+                ApplyRejected(save);
+                return;
+            }
+        }
+
+        await LoadAsync(cancellationToken).ConfigureAwait(false);
+    }
 
     private async Task RefreshCatalogAsync(CancellationToken cancellationToken) => await LoadAsync(cancellationToken).ConfigureAwait(false);
 
@@ -315,7 +498,7 @@ public sealed class ProductComposerViewModel : PageViewModel
         Instances.Clear();
         foreach (var instance in composition.Instances)
         {
-            var component = AvailableComponents.SingleOrDefault(item =>
+            var component = _catalogComponents.SingleOrDefault(item =>
                 string.Equals(item.ComponentId, instance.ComponentId, StringComparison.Ordinal) &&
                 string.Equals(item.Version, instance.Version, StringComparison.Ordinal) &&
                 string.Equals(item.Bundle.Manifest.Identity.Digest.Tagged, instance.ManifestDigest, StringComparison.Ordinal));
@@ -327,15 +510,36 @@ public sealed class ProductComposerViewModel : PageViewModel
         }
 
         Relations.Clear();
-        foreach (var relation in composition.Relations) Relations.Add(new RelationEditorViewModel(relation));
+        foreach (var relation in composition.Relations) Relations.Add(new RelationEditorViewModel(relation, MarkDirty));
+        _shellTemplateId = ui.ShellTemplate.AssetId;
+        _shellTemplateVersion = ui.ShellTemplate.Version;
+        _shellTemplateDigest = ui.ShellTemplate.ContentDigest;
+        _creationCompositionId = opened.Bundle.Composition.Identity.Id;
+        _creationCompositionVersion = opened.Bundle.Composition.Identity.Version;
+        _creationCompositionDigest = opened.Bundle.Composition.Identity.Digest.Tagged;
+        _creationUiCompositionId = opened.Bundle.UiComposition.Identity.Id;
+        _creationUiCompositionVersion = opened.Bundle.UiComposition.Identity.Version;
+        _creationUiCompositionDigest = opened.Bundle.UiComposition.Identity.Digest.Tagged;
         UiPages.Clear();
-        foreach (var page in ui.Pages) UiPages.Add(new UiPageEditorViewModel(page));
+        foreach (var page in ui.Pages) UiPages.Add(new UiPageEditorViewModel(page, MarkDirty));
+        SelectedUiPage = UiPages.FirstOrDefault();
         IsDirty = false;
         IsSnapshotStale = false;
         RaisePropertyChanged(nameof(ProductId));
         RaisePropertyChanged(nameof(ProductVersion));
         RaisePropertyChanged(nameof(AssemblyRevision));
         RaisePropertyChanged(nameof(HasAssembly));
+        RaisePropertyChanged(nameof(CanOpenAssembly));
+        RaisePropertyChanged(nameof(CanCreateAssembly));
+        RaisePropertyChanged(nameof(ShellTemplateId));
+        RaisePropertyChanged(nameof(ShellTemplateVersion));
+        RaisePropertyChanged(nameof(ShellTemplateDigest));
+        RaisePropertyChanged(nameof(CreationCompositionId));
+        RaisePropertyChanged(nameof(CreationCompositionVersion));
+        RaisePropertyChanged(nameof(CreationCompositionDigest));
+        RaisePropertyChanged(nameof(CreationUiCompositionId));
+        RaisePropertyChanged(nameof(CreationUiCompositionVersion));
+        RaisePropertyChanged(nameof(CreationUiCompositionDigest));
         RefreshCommands();
     }
 
@@ -366,7 +570,12 @@ public sealed class ProductComposerViewModel : PageViewModel
                 Schema = originalUi.Schema,
                 UiCompositionId = originalUi.UiCompositionId,
                 Version = originalUi.Version,
-                ShellTemplate = originalUi.ShellTemplate,
+                ShellTemplate = new ExactAssetReference
+                {
+                    AssetId = ShellTemplateId,
+                    Version = ShellTemplateVersion,
+                    ContentDigest = ShellTemplateDigest
+                },
                 Pages = UiPages.Select(item => item.ToContract()).OrderBy(item => item.PageId, StringComparer.Ordinal).ToArray()
             };
             var uiBytes = Pep8IdentityProjection.CreateUiCompositionProjection(ui);
@@ -479,7 +688,7 @@ public sealed class ProductComposerViewModel : PageViewModel
             SourceInstanceId = NewRelationSource,
             TargetInstanceId = NewRelationTarget,
             RelationKind = NewRelationKind
-        }));
+        }, MarkDirty));
         MarkDirty();
     }
 
@@ -493,30 +702,75 @@ public sealed class ProductComposerViewModel : PageViewModel
 
     private void AddUiPage()
     {
-        var suffix = UiPages.Count + 1;
-        UiPages.Add(new UiPageEditorViewModel(new ProductUiPage
+        var pageId = NextId("page", UiPages.Select(item => item.PageId));
+        var page = new UiPageEditorViewModel(new ProductUiPage
         {
-            PageId = $"page-{suffix}",
-            TitleKey = $"product.page-{suffix}.title",
+            PageId = pageId,
+            TitleKey = $"product.{pageId}.title",
             Regions = [new ProductUiRegion { RegionId = "content", Widgets = [] }]
-        }));
+        }, MarkDirty);
+        UiPages.Add(page);
+        SelectedUiPage = page;
         MarkDirty();
+    }
+
+    private void RemoveUiPage()
+    {
+        if (SelectedUiPage is null) return;
+        UiPages.Remove(SelectedUiPage);
+        SelectedUiPage = UiPages.FirstOrDefault();
+        MarkDirty();
+    }
+
+    private void AddRegion()
+    {
+        var page = SelectedUiPage;
+        if (page is null) return;
+        var regionId = NextId("region", page.Regions.Select(item => item.RegionId));
+        var region = new UiRegionEditorViewModel(
+            new ProductUiRegion { RegionId = regionId, Widgets = [] }, MarkDirty);
+        page.Regions.Add(region);
+        SelectedUiRegion = region;
+        page.NotifyStructureChanged();
+    }
+
+    private void RemoveRegion()
+    {
+        var page = SelectedUiPage;
+        var region = SelectedUiRegion;
+        if (page is null || region is null) return;
+        page.Regions.Remove(region);
+        SelectedUiRegion = page.Regions.FirstOrDefault();
+        page.NotifyStructureChanged();
     }
 
     private void AddWidget()
     {
         var page = SelectedUiPage;
-        if (page is null) return;
-        var region = page.Regions.FirstOrDefault();
-        if (region is null) return;
-        region.Widgets.Add(new UiWidgetEditorViewModel(new ProductUiWidget
+        var region = SelectedUiRegion;
+        if (page is null || region is null) return;
+        var widgetId = NextId("widget", region.Widgets.Select(item => item.WidgetId));
+        var widget = new UiWidgetEditorViewModel(new ProductUiWidget
         {
-            WidgetId = $"widget-{region.Widgets.Count + 1}",
+            WidgetId = widgetId,
             WidgetType = "status-indicator",
             Binding = new ProductUiBinding { BindingKind = "public-status", SourceId = "product", FieldId = "status" },
             Access = "read"
-        }));
-        MarkDirty();
+        }, MarkDirty);
+        region.Widgets.Add(widget);
+        SelectedUiWidget = widget;
+        page.NotifyStructureChanged();
+    }
+
+    private void RemoveWidget()
+    {
+        var page = SelectedUiPage;
+        var region = SelectedUiRegion;
+        var widget = SelectedUiWidget;
+        if (page is null || region is null || widget is null) return;
+        region.Widgets.Remove(widget);
+        SelectedUiWidget = region.Widgets.FirstOrDefault();
+        page.NotifyStructureChanged();
     }
 
     private void MarkDirty()
@@ -532,6 +786,7 @@ public sealed class ProductComposerViewModel : PageViewModel
     private void RefreshCommands()
     {
         OpenCommand.RaiseCanExecuteChanged();
+        CreateAssemblyCommand.RaiseCanExecuteChanged();
         ValidateCommand.RaiseCanExecuteChanged();
         ResolveCommand.RaiseCanExecuteChanged();
         SaveCommand.RaiseCanExecuteChanged();
@@ -540,7 +795,75 @@ public sealed class ProductComposerViewModel : PageViewModel
         AddRelationCommand.RaiseCanExecuteChanged();
         RemoveRelationCommand.RaiseCanExecuteChanged();
         AddUiPageCommand.RaiseCanExecuteChanged();
+        RemoveUiPageCommand.RaiseCanExecuteChanged();
+        AddRegionCommand.RaiseCanExecuteChanged();
+        RemoveRegionCommand.RaiseCanExecuteChanged();
         AddWidgetCommand.RaiseCanExecuteChanged();
+        RemoveWidgetCommand.RaiseCanExecuteChanged();
+    }
+
+    private void RefreshWidgetCommands()
+    {
+        RemoveUiPageCommand.RaiseCanExecuteChanged();
+        AddRegionCommand.RaiseCanExecuteChanged();
+        RemoveRegionCommand.RaiseCanExecuteChanged();
+        AddWidgetCommand.RaiseCanExecuteChanged();
+        RemoveWidgetCommand.RaiseCanExecuteChanged();
+    }
+
+    private void SetUiField(ref string field, string value)
+    {
+        if (!SetProperty(ref field, value)) return;
+        MarkDirty();
+    }
+
+    private void SetCreationField(ref string field, string value)
+    {
+        if (!SetProperty(ref field, value)) return;
+        RaisePropertyChanged(nameof(CanCreateAssembly));
+        CreateAssemblyCommand.RaiseCanExecuteChanged();
+    }
+
+    private static ExactAssetReference CreationReference(string id, string version, string digest, string name)
+    {
+        try
+        {
+            return new ExactAssetReference
+            {
+                AssetId = id,
+                Version = version,
+                ContentDigest = new Sha256Digest(digest).Tagged
+            };
+        }
+        catch (Exception exception) when (exception is ArgumentException or PepCanonicalizationException)
+        {
+            throw new InvalidDataException($"{name} exact reference is invalid.", exception);
+        }
+    }
+
+    private void ApplyComponentFilter()
+    {
+        var filter = Filter.Trim();
+        var filtered = _catalogComponents.Where(item =>
+            filter.Length == 0 ||
+            item.ComponentId.Contains(filter, StringComparison.OrdinalIgnoreCase) ||
+            item.Kind.Contains(filter, StringComparison.OrdinalIgnoreCase) ||
+            item.Owner.Contains(filter, StringComparison.OrdinalIgnoreCase));
+        AvailableComponents.Clear();
+        foreach (var component in filtered) AvailableComponents.Add(component);
+    }
+
+    private static AssetIdentity ExactIdentity(string kind, ExactAssetReference reference) =>
+        new(kind, reference.AssetId, reference.Version, new Sha256Digest(reference.ContentDigest));
+
+    private static string NextId(string stem, IEnumerable<string> existing)
+    {
+        var occupied = existing.ToHashSet(StringComparer.Ordinal);
+        for (var suffix = 1; ; suffix++)
+        {
+            var candidate = $"{stem}-{suffix}";
+            if (!occupied.Contains(candidate)) return candidate;
+        }
     }
 
     private static ProductParameterValue Placeholder(string valueType, int ordinal) => valueType switch

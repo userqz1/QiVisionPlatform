@@ -35,7 +35,7 @@ var scenarios = new (string Name, Func<Task> Run)[]
     ("first_run_can_create_a_definition_without_hidden_or_circular_entry_points", FirstRunEntryAsync),
     ("bundled_sample_is_explicit_idempotent_and_stops_before_derivation_or_publish", BundledSampleAsync),
     ("product_composer_parameter_mapping_is_total_and_schema_driven", ComposerParameterMappingAsync),
-    ("product_composer_saves_reopens_and_marks_stale_without_private_rules", ComposerRoundTripAsync),
+    ("product_composer_first_create_filter_and_closed_ui_round_trip_use_only_public_apis", ComposerRoundTripAsync),
     ("first_run_empty_root_render_and_keyboard_gates_pass", FirstRunRenderGatesAsync),
 
     // --- state model / errors -------------------------------------------------------------
@@ -324,30 +324,65 @@ static async Task ComposerRoundTripAsync()
     await using var harness = await WorkbenchHarness.CreateAsync();
     var assets = new QiVision.Pep.Catalog.FileAssetRepository(Path.Combine(harness.Root, "assets"));
     var fixture = await Fixture.CreateAsync(assets);
-    var create = await harness.Controller.Application.SaveProductAssemblyAsync(
-        new CommandEnvelope<SaveProductAssemblyCommand>(
-            "wb-composer-seed",
-            fixture.Bundle.Actor,
-            DateTimeOffset.UnixEpoch,
-            new SaveProductAssemblyCommand(
-                new ProductAssemblyIdentity("mock.camera-viewer", "0.2.0"),
-                fixture.Bundle,
-                new Sha256Digest(new string('0', 64))),
-            IdempotencyKey: "wb-composer-seed"),
-        default);
-    Check.Equal(ResponseDisposition.Completed, create.Disposition, "The fixture Assembly could not be created through the public API.");
-
     var gateway = new WorkbenchForgeGateway(harness.Controller.Application, harness.Controller, actor: "pep-workbench");
     var composer = new ProductComposerViewModel(gateway, new RecordingDispatcher())
     {
         ProductId = "mock.camera-viewer",
-        ProductVersion = "0.2.0"
+        ProductVersion = "0.1.0"
     };
+    SetCreationReferences(composer, fixture);
     await composer.LoadAsync();
-    Check.Equal(WorkbenchSurfaceState.Ready, composer.Status.State, "Composer did not open the public Assembly.");
+    Check.True(!composer.HasAssembly && composer.CreateAssemblyCommand.CanExecute(null),
+        "A missing Assembly did not expose the first-create journey after its Definition and Catalog assets existed.");
+
+    var concurrent = new ProductComposerViewModel(gateway, new RecordingDispatcher())
+    {
+        ProductId = "mock.camera-viewer",
+        ProductVersion = "0.1.0"
+    };
+    SetCreationReferences(concurrent, fixture);
+    await concurrent.LoadAsync();
+    await composer.CreateAssemblyCommand.ExecuteAsync();
+    await concurrent.CreateAssemblyCommand.ExecuteAsync();
+    Check.True(composer.HasAssembly && concurrent.HasAssembly,
+        "A stale first-create caller did not converge on the Assembly committed by the first caller.");
+    Check.Equal(composer.AssemblyRevision, concurrent.AssemblyRevision,
+        "First-create callers observed different persisted Assembly revisions.");
+    Check.Equal(WorkbenchSurfaceState.Ready, composer.Status.State, "Composer did not open the newly-created public Assembly.");
     Check.Equal(1, composer.Instances.Count, "Composer did not project the stored component instance.");
+
+    var filtered = new ProductComposerViewModel(gateway, new RecordingDispatcher())
+    {
+        ProductId = "mock.camera-viewer",
+        ProductVersion = "0.1.0",
+        Filter = "does-not-match-reference-component"
+    };
+    await filtered.LoadAsync();
+    Check.Equal(WorkbenchSurfaceState.Ready, filtered.Status.State,
+        "A display-only component filter corrupted Assembly identity binding.");
+    Check.Equal(0, filtered.AvailableComponents.Count, "The display filter did not filter the visible Catalog list.");
+    Check.Equal(1, filtered.Instances.Count,
+        "Assembly opening used the filtered display list instead of the full exact Catalog snapshot.");
+
     var integer = composer.Instances[0].Parameters.Single(item => item.ParameterId == "integer-threshold");
     integer.TextValue = "6";
+
+    var page = composer.UiPages.Single();
+    page.PageId = "operations";
+    page.TitleKey = "product.operations.title";
+    composer.SelectedUiPage = page;
+    composer.AddRegionCommand.Execute(null);
+    var region = composer.SelectedUiRegion ?? throw new InvalidOperationException("Composer did not select the newly added Region.");
+    region.RegionId = "primary";
+    composer.AddWidgetCommand.Execute(null);
+    var widget = composer.SelectedUiWidget ?? throw new InvalidOperationException("Composer did not select the newly added Widget.");
+    widget.WidgetId = "operator-enabled";
+    widget.WidgetType = "status-indicator";
+    widget.BindingKind = "product-parameter";
+    widget.SourceId = "shell";
+    widget.FieldId = "operator-enabled";
+    widget.Access = "read";
+
     Check.True(composer.IsDirty, "A parameter edit did not mark the Assembly dirty.");
     var before = composer.AssemblyRevision;
     await composer.ValidateCommand.ExecuteAsync();
@@ -361,11 +396,54 @@ static async Task ComposerRoundTripAsync()
     var reopened = new ProductComposerViewModel(gateway, new RecordingDispatcher())
     {
         ProductId = "mock.camera-viewer",
-        ProductVersion = "0.2.0"
+        ProductVersion = "0.1.0"
     };
     await reopened.LoadAsync();
     Check.Equal("6", reopened.Instances[0].Parameters.Single(item => item.ParameterId == "integer-threshold").TextValue,
         "Saved schema-driven parameter did not survive public API reopen.");
+    var reopenedPage = reopened.UiPages.Single();
+    Check.Equal("operations", reopenedPage.PageId, "Edited Page identity did not survive public API reopen.");
+    Check.Equal("product.operations.title", reopenedPage.TitleKey, "Edited Page title key did not survive public API reopen.");
+    var reopenedRegion = reopenedPage.Regions.Single();
+    Check.Equal("primary", reopenedRegion.RegionId, "Added Region did not survive public API reopen.");
+    var reopenedWidget = reopenedRegion.Widgets.Single();
+    Check.Equal("operator-enabled", reopenedWidget.WidgetId, "Added Widget did not survive public API reopen.");
+    Check.Equal("status-indicator", reopenedWidget.WidgetType, "Widget type did not survive public API reopen.");
+    Check.Equal("product-parameter", reopenedWidget.BindingKind, "Widget binding kind did not survive public API reopen.");
+    Check.Equal("shell", reopenedWidget.SourceId, "Widget binding source did not survive public API reopen.");
+    Check.Equal("operator-enabled", reopenedWidget.FieldId, "Widget binding field did not survive public API reopen.");
+    Check.Equal("read", reopenedWidget.Access, "Widget access did not survive public API reopen.");
+
+    // The closed editor must support removal as well as creation. Exercise every structural
+    // removal and restore a valid Page/Region/Widget tree before the second durable save.
+    reopened.SelectedUiPage = reopenedPage;
+    reopened.SelectedUiRegion = reopenedRegion;
+    reopened.SelectedUiWidget = reopenedWidget;
+    reopened.RemoveWidgetCommand.Execute(null);
+    Check.Equal(0, reopenedRegion.Widgets.Count, "Remove Widget did not change the closed UI model.");
+    reopened.RemoveRegionCommand.Execute(null);
+    Check.Equal(0, reopenedPage.Regions.Count, "Remove Region did not change the closed UI model.");
+    await reopened.SaveCommand.ExecuteAsync();
+    Check.Equal(WorkbenchSurfaceState.Ready, reopened.Status.State,
+        $"Structural removal was not durably saved: {reopened.Status.Headline} / {reopened.Status.Detail}");
+    reopenedPage = reopened.UiPages.Single();
+    Check.Equal(0, reopenedPage.Regions.Count, "Removed Region/Widget reappeared after public save/reopen.");
+    reopened.SelectedUiPage = reopenedPage;
+    reopened.AddRegionCommand.Execute(null);
+    var restoredRegion = reopened.SelectedUiRegion ?? throw new InvalidOperationException("Restored Region was not selected.");
+    restoredRegion.RegionId = "primary";
+    reopened.AddWidgetCommand.Execute(null);
+    var restoredWidget = reopened.SelectedUiWidget ?? throw new InvalidOperationException("Restored Widget was not selected.");
+    SetWidget(restoredWidget);
+    reopened.AddUiPageCommand.Execute(null);
+    Check.Equal(2, reopened.UiPages.Count, "Add Page did not extend the closed UI model.");
+    reopened.RemoveUiPageCommand.Execute(null);
+    Check.Equal(1, reopened.UiPages.Count, "Remove Page did not restore the closed UI model.");
+    await reopened.SaveCommand.ExecuteAsync();
+    Check.Equal(WorkbenchSurfaceState.Ready, reopened.Status.State,
+        $"Structural removal/save/reopen did not complete: {reopened.Status.Headline} / {reopened.Status.Detail}");
+    Check.Equal(1, reopened.UiPages.Single().Regions.Single().Widgets.Count,
+        "The restored closed UI structure did not survive the second public save/reopen.");
 
     var driftBytes = System.Text.Encoding.UTF8.GetBytes("feature-added-after-composer-load");
     await assets.PutImmutableAsync(new AssetSnapshot(
@@ -374,6 +452,29 @@ static async Task ComposerRoundTripAsync()
     await reopened.ValidateCommand.ExecuteAsync();
     Check.True(reopened.IsSnapshotStale && reopened.Status.State == WorkbenchSurfaceState.Stale,
         "Catalog drift did not surface as the API-owned stale state.");
+
+    static void SetCreationReferences(ProductComposerViewModel composer, Fixture fixture)
+    {
+        composer.CreationCompositionId = fixture.Bundle.Composition.Identity.Id;
+        composer.CreationCompositionVersion = fixture.Bundle.Composition.Identity.Version;
+        composer.CreationCompositionDigest = fixture.Bundle.Composition.Identity.Digest.Tagged;
+        composer.CreationUiCompositionId = fixture.Bundle.UiComposition.Identity.Id;
+        composer.CreationUiCompositionVersion = fixture.Bundle.UiComposition.Identity.Version;
+        composer.CreationUiCompositionDigest = fixture.Bundle.UiComposition.Identity.Digest.Tagged;
+    }
+
+    static void SetWidget(UiWidgetEditorViewModel widget)
+    {
+        // Keep the restored state semantically distinct from the already persisted earlier
+        // revision: Assembly revisions are content-addressed and may not be rebound to new audit
+        // bytes even when an editor later returns to identical semantic content.
+        widget.WidgetId = "operator-enabled-restored";
+        widget.WidgetType = "status-indicator";
+        widget.BindingKind = "product-parameter";
+        widget.SourceId = "shell";
+        widget.FieldId = "operator-enabled";
+        widget.Access = "read";
+    }
 }
 
 /// <summary>Every gateway member calls exactly its one Application counterpart, and nothing else.</summary>
@@ -1434,7 +1535,7 @@ static Task ContrastGateAsync()
 
 /// <summary>
 /// Renders every page against the real gateway in both themes, measures realized container counts
-/// on a 1000-row list, and runs the declared keyboard gate plus its two negative controls.
+/// on a 1000-row list, and runs the declared keyboard gate plus its three negative controls.
 /// </summary>
 static async Task RenderGatesAsync()
 {
@@ -1466,7 +1567,7 @@ static async Task RenderGatesAsync()
     // This pass materializes 1,000 real Product Component Manifests and Parameter Schemas before
     // measuring the Composer. Slow developer disks must not turn that stronger evidence into a
     // false timeout; this is a test budget, not a product performance promise.
-    using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(15));
+    using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(25));
     try
     {
         await process.WaitForExitAsync(timeout.Token);
@@ -1474,7 +1575,7 @@ static async Task RenderGatesAsync()
     catch (OperationCanceledException)
     {
         process.Kill(entireProcessTree: true);
-        throw new TimeoutException("The Workbench render-gate child process did not exit within fifteen minutes.");
+        throw new TimeoutException("The Workbench render-gate child process did not exit within twenty-five minutes.");
     }
 
     var stdout = await standardOutput;
@@ -1491,9 +1592,15 @@ static async Task RenderGatesAsync()
         "The child process did not report the complete successful render-gate result.");
     Check.Equal(11, Regex.Matches(
             stdout,
-            "^PASS keyboard (?!negative-control|degraded-control)",
+            "^PASS keyboard (?!negative-control|degraded-control|composer-degraded-control)",
             RegexOptions.Multiline).Count,
         "Every page must be keyboard-gated once.");
+    var composerKeyboard = Regex.Match(
+        stdout,
+        "^PASS keyboard ProductComposer: (?<count>[0-9]+)/\\k<count> declared required action",
+        RegexOptions.Multiline);
+    Check.True(composerKeyboard.Success && int.Parse(composerKeyboard.Groups["count"].Value, System.Globalization.CultureInfo.InvariantCulture) >= 20,
+        "The Composer gate did not audit its loaded-state editing surface; the old refresh-only 1/1 proof may have returned.");
     Check.True(stdout.Contains("PASS virtualization ProductComposer/ListBox", StringComparison.Ordinal) &&
                stdout.Contains("of 1000 items", StringComparison.Ordinal),
         "The formal Composer's real 1000-component list was not measured for bounded realization.");
@@ -1505,6 +1612,10 @@ static async Task RenderGatesAsync()
             line.Contains("degraded-control:", StringComparison.Ordinal) &&
             line.StartsWith("PASS", StringComparison.Ordinal)),
         "The degraded-mark negative control did not demonstrate a failure.");
+    Check.True(stdout.Contains(
+            "PASS keyboard composer-degraded-control: degrading Composer save makes the probe fail",
+            StringComparison.Ordinal),
+        "The Composer-specific degraded action did not demonstrate a keyboard-gate failure.");
 
     var pngs = Directory.GetFiles(output, "*.png");
     Check.Equal(22, pngs.Length, "One PNG per page per theme was written.");

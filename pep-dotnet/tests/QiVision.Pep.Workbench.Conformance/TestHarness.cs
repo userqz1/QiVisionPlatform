@@ -3,6 +3,7 @@ using QiVision.Pep.Catalog;
 using QiVision.Pep.Contracts.Application;
 using QiVision.Pep.Contracts.Errors;
 using QiVision.Pep.Domain.Canonicalization;
+using QiVision.Pep.Domain.Definitions;
 using QiVision.Pep.Domain.Identity;
 using QiVision.Pep.Domain.Operations;
 using QiVision.Pep.Domain.ProductComposition;
@@ -72,6 +73,55 @@ public sealed class WorkbenchHarness : IAsyncDisposable
         if (!created.IsCompleted)
         {
             throw new InvalidOperationException("Definition seed via the public API failed: " + created.Error?.Message);
+        }
+
+        if (syntheticCapabilities >= 1000)
+        {
+            var fixture = await Fixture.CreateAsync(new FileAssetRepository(Path.Combine(root, "assets")));
+            var sourceDefinition = await harness.OpenDefinitionAsync();
+            var migration = ProductDefinitionV02Migration.Migrate(
+                ProductDefinitionParser.Parse(sourceDefinition.SourceBytes.Span),
+                new ExactAssetReference
+                {
+                    AssetId = fixture.Bundle.Composition.Identity.Id,
+                    Version = fixture.Bundle.Composition.Identity.Version,
+                    ContentDigest = fixture.Bundle.Composition.Identity.Digest.Tagged
+                },
+                new ExactAssetReference
+                {
+                    AssetId = fixture.Bundle.UiComposition.Identity.Id,
+                    Version = fixture.Bundle.UiComposition.Identity.Version,
+                    ContentDigest = fixture.Bundle.UiComposition.Identity.Digest.Tagged
+                });
+            var migratedDefinition = new OpenedDefinition(
+                new DefinitionSummary(
+                    migration.Definition.Identity.ProductId,
+                    migration.Definition.Identity.ProductVersion,
+                    migration.Definition.Identity.DisplayName,
+                    migration.SemanticDigest,
+                    migration.SourceRevision),
+                migration.CanonicalSourceBytes,
+                new CanonicalDocument(
+                    ProjectionVersions.DefinitionSemanticV2,
+                    migration.SemanticDigest,
+                    migration.CanonicalSourceBytes));
+            var migratedBundle = new ProductAssemblyRevisionBundle(
+                migratedDefinition,
+                fixture.Bundle.Composition,
+                fixture.Bundle.UiComposition,
+                fixture.Bundle.EditorHints,
+                "pep4-workbench-conformance",
+                fixture.Bundle.SavedUtc);
+            var assembly = await harness.Gateway.SaveProductAssemblyAsync(
+                new ProductAssemblyIdentity(ProductId, ProductVersion),
+                migratedBundle,
+                new Sha256Digest(new string('0', 64)),
+                idempotencyKey: "seed-composer-assembly",
+                CancellationToken.None);
+            if (!assembly.IsCompleted)
+            {
+                throw new InvalidOperationException("Composer Assembly seed via the public API failed: " + assembly.Error?.Message);
+            }
         }
 
         return harness;
@@ -211,7 +261,10 @@ public sealed class WorkbenchHarness : IAsyncDisposable
         // The same large-fixture switch also creates a REAL Product Component catalog. The
         // Workbench render gate therefore measures the Composer's own virtualized component list,
         // not a generic surrogate list or a property-only assertion.
-        for (var index = 0; index < syntheticCapabilities; index++)
+        var syntheticComponentCount = syntheticCapabilities >= 1000
+            ? syntheticCapabilities - 1 // Fixture adds the one real reference component.
+            : syntheticCapabilities;
+        for (var index = 0; index < syntheticComponentCount; index++)
         {
             var componentId = $"component.synthetic.sample{index:D4}";
             var schema = new ProductParameterSchema

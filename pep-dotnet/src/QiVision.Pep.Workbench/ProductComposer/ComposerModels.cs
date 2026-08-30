@@ -103,11 +103,24 @@ public sealed class ComponentInstanceEditorViewModel : ObservableObject
     };
 }
 
-public sealed class RelationEditorViewModel(ProductComponentRelation relation)
+public sealed class RelationEditorViewModel : ObservableObject
 {
-    public string SourceInstanceId { get; set; } = relation.SourceInstanceId;
-    public string TargetInstanceId { get; set; } = relation.TargetInstanceId;
-    public string RelationKind { get; set; } = relation.RelationKind;
+    private readonly Action _changed;
+    private string _sourceInstanceId;
+    private string _targetInstanceId;
+    private string _relationKind;
+
+    public RelationEditorViewModel(ProductComponentRelation relation, Action changed)
+    {
+        _changed = changed;
+        _sourceInstanceId = relation.SourceInstanceId;
+        _targetInstanceId = relation.TargetInstanceId;
+        _relationKind = relation.RelationKind;
+    }
+
+    public string SourceInstanceId { get => _sourceInstanceId; set => Change(ref _sourceInstanceId, value); }
+    public string TargetInstanceId { get => _targetInstanceId; set => Change(ref _targetInstanceId, value); }
+    public string RelationKind { get => _relationKind; set => Change(ref _relationKind, value); }
     public string Summary => $"{SourceInstanceId} —{RelationKind}→ {TargetInstanceId}";
     public ProductComponentRelation ToContract() => new()
     {
@@ -115,16 +128,42 @@ public sealed class RelationEditorViewModel(ProductComponentRelation relation)
         TargetInstanceId = TargetInstanceId,
         RelationKind = RelationKind
     };
+
+    private void Change(ref string field, string value)
+    {
+        if (!SetProperty(ref field, value)) return;
+        RaisePropertyChanged(nameof(Summary));
+        _changed();
+    }
 }
 
-public sealed class UiWidgetEditorViewModel(ProductUiWidget widget)
+public sealed class UiWidgetEditorViewModel : ObservableObject
 {
-    public string WidgetId { get; set; } = widget.WidgetId;
-    public string WidgetType { get; set; } = widget.WidgetType;
-    public string BindingKind { get; set; } = widget.Binding.BindingKind;
-    public string SourceId { get; set; } = widget.Binding.SourceId;
-    public string FieldId { get; set; } = widget.Binding.FieldId;
-    public string Access { get; set; } = widget.Access;
+    private readonly Action _changed;
+    private string _widgetId;
+    private string _widgetType;
+    private string _bindingKind;
+    private string _sourceId;
+    private string _fieldId;
+    private string _access;
+
+    public UiWidgetEditorViewModel(ProductUiWidget widget, Action changed)
+    {
+        _changed = changed;
+        _widgetId = widget.WidgetId;
+        _widgetType = widget.WidgetType;
+        _bindingKind = widget.Binding.BindingKind;
+        _sourceId = widget.Binding.SourceId;
+        _fieldId = widget.Binding.FieldId;
+        _access = widget.Access;
+    }
+
+    public string WidgetId { get => _widgetId; set => Change(ref _widgetId, value); }
+    public string WidgetType { get => _widgetType; set => Change(ref _widgetType, value); }
+    public string BindingKind { get => _bindingKind; set => Change(ref _bindingKind, value); }
+    public string SourceId { get => _sourceId; set => Change(ref _sourceId, value); }
+    public string FieldId { get => _fieldId; set => Change(ref _fieldId, value); }
+    public string Access { get => _access; set => Change(ref _access, value); }
     public string Summary => $"{WidgetId} · {WidgetType} · {BindingKind}:{SourceId}.{FieldId}";
     public ProductUiWidget ToContract() => new()
     {
@@ -133,20 +172,70 @@ public sealed class UiWidgetEditorViewModel(ProductUiWidget widget)
         Binding = new ProductUiBinding { BindingKind = BindingKind, SourceId = SourceId, FieldId = FieldId },
         Access = Access
     };
+
+    private void Change(ref string field, string value)
+    {
+        if (!SetProperty(ref field, value)) return;
+        RaisePropertyChanged(nameof(Summary));
+        _changed();
+    }
 }
 
-public sealed class UiRegionEditorViewModel(ProductUiRegion region)
+public sealed class UiRegionEditorViewModel : ObservableObject
 {
-    public string RegionId { get; set; } = region.RegionId;
-    public ObservableCollection<UiWidgetEditorViewModel> Widgets { get; } = new(region.Widgets.Select(widget => new UiWidgetEditorViewModel(widget)));
+    private readonly Action _changed;
+    private string _regionId;
+
+    public UiRegionEditorViewModel(ProductUiRegion region, Action changed)
+    {
+        _changed = changed;
+        _regionId = region.RegionId;
+        Widgets = new ObservableCollection<UiWidgetEditorViewModel>(
+            region.Widgets.Select(widget => new UiWidgetEditorViewModel(widget, changed)));
+    }
+
+    public string RegionId { get => _regionId; set => Change(ref _regionId, value); }
+    public ObservableCollection<UiWidgetEditorViewModel> Widgets { get; }
     public ProductUiRegion ToContract() => new() { RegionId = RegionId, Widgets = Widgets.Select(item => item.ToContract()).ToArray() };
+
+    private void Change(ref string field, string value)
+    {
+        if (!SetProperty(ref field, value)) return;
+        _changed();
+    }
 }
 
-public sealed class UiPageEditorViewModel(ProductUiPage page)
+public sealed class UiPageEditorViewModel : ObservableObject
 {
-    public string PageId { get; set; } = page.PageId;
-    public string TitleKey { get; set; } = page.TitleKey;
-    public ObservableCollection<UiRegionEditorViewModel> Regions { get; } = new(page.Regions.Select(region => new UiRegionEditorViewModel(region)));
+    private readonly Action _changed;
+    private string _pageId;
+    private string _titleKey;
+
+    public UiPageEditorViewModel(ProductUiPage page, Action changed)
+    {
+        _changed = changed;
+        _pageId = page.PageId;
+        _titleKey = page.TitleKey;
+        Regions = new ObservableCollection<UiRegionEditorViewModel>(
+            page.Regions.Select(region => new UiRegionEditorViewModel(region, changed)));
+    }
+
+    public string PageId { get => _pageId; set => Change(ref _pageId, value); }
+    public string TitleKey { get => _titleKey; set => Change(ref _titleKey, value); }
+    public ObservableCollection<UiRegionEditorViewModel> Regions { get; }
     public string Summary => $"{PageId} · {TitleKey} · {Regions.Sum(region => region.Widgets.Count)} widgets";
     public ProductUiPage ToContract() => new() { PageId = PageId, TitleKey = TitleKey, Regions = Regions.Select(item => item.ToContract()).ToArray() };
+
+    public void NotifyStructureChanged()
+    {
+        RaisePropertyChanged(nameof(Summary));
+        _changed();
+    }
+
+    private void Change(ref string field, string value)
+    {
+        if (!SetProperty(ref field, value)) return;
+        RaisePropertyChanged(nameof(Summary));
+        _changed();
+    }
 }
