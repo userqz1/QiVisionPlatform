@@ -110,11 +110,18 @@ public static class RenderGates
 
             hostController = new WorkbenchHostController(CreateHostOptions(rootPath));
             var gateway = new WorkbenchForgeGateway(hostController.Application, hostController, actor: "pep-workbench-gates");
+            var dispatcher = new WpfUiDispatcher(Dispatcher.CurrentDispatcher);
+            var shell = new ShellViewModel(gateway, dispatcher, new WorkbenchSession(), hostController);
 
             foreach (var theme in themes)
             {
-                var dispatcher = new WpfUiDispatcher(Dispatcher.CurrentDispatcher);
-                var shell = new ShellViewModel(gateway, dispatcher, new WorkbenchSession(), hostController) { Theme = theme };
+                // Theme verification is one Workbench session. Reusing the formal Shell preserves
+                // the immutable Catalog Snapshot and its already-read Product Component bundles;
+                // recreating a Shell per theme would repeat the same public paged read and turn the
+                // 1,000-component virtualization probe into a filesystem throughput benchmark.
+                // A fresh Window is still constructed below, so every theme resolves and lays out
+                // the real templates/resources independently.
+                shell.Theme = theme;
 
                 WorkbenchThemeManager.Apply(theme);
 
@@ -153,6 +160,11 @@ public static class RenderGates
                         // notification, so page 0 would be captured mid-Loading.
                         _ = page.LoadAsync();
                         PumpUntilIdle(page);
+
+                        if (page is ProductComposer.ProductComposerViewModel composer)
+                        {
+                            PrepareComposerForKeyboard(composer);
+                        }
 
                         window.UpdateLayout();
                         PumpUntilIdle(page);
@@ -193,6 +205,11 @@ public static class RenderGates
                     failures += RunSeveredHostNegativeControl(window, shell, log);
                     failures += RunDegradedMarkNegativeControl(window, shell, log);
                     negativeControls += 2;
+                    if (shell.Composer.HasAssembly)
+                    {
+                        failures += RunComposerDegradedActionNegativeControl(window, shell, log);
+                        negativeControls++;
+                    }
                 }
 
                 window.Close();
@@ -237,6 +254,17 @@ public static class RenderGates
             .AsTask().GetAwaiter().GetResult();
         if (definitions.Value is not { Items.Count: > 0 } page)
         {
+            // The empty-root gate must still exercise the first-create controls. These exact refs
+            // are syntactically valid UI input only; no command is executed and no asset is
+            // invented or persisted by the gate.
+            shell.Composer.ProductId = "mock.first-run";
+            shell.Composer.ProductVersion = "0.1.0";
+            shell.Composer.CreationCompositionId = "composition.first-run";
+            shell.Composer.CreationCompositionVersion = "1.0.0";
+            shell.Composer.CreationCompositionDigest = "sha256:" + new string('1', 64);
+            shell.Composer.CreationUiCompositionId = "ui.first-run";
+            shell.Composer.CreationUiCompositionVersion = "1.0.0";
+            shell.Composer.CreationUiCompositionDigest = "sha256:" + new string('2', 64);
             return;
         }
 
@@ -244,6 +272,43 @@ public static class RenderGates
         shell.Designer.SelectDefinition(first.ProductId, first.ProductVersion);
         Pump(() => shell.Designer.LoadAsync());
         Pump(() => shell.Designer.ResolveCommand.ExecuteAsync());
+
+        // The large formal gate root also carries the PEP8 reference Assembly. Open it and prepare
+        // every conditional Composer action IN MEMORY so the declarative keyboard audit exercises
+        // the real editable state rather than proving only the always-enabled Refresh button.
+        shell.Composer.ProductId = "mock.camera-viewer";
+        shell.Composer.ProductVersion = "0.1.0";
+        Pump(() => shell.Composer.LoadAsync());
+        PrepareComposerForKeyboard(shell.Composer);
+    }
+
+    private static void PrepareComposerForKeyboard(ProductComposer.ProductComposerViewModel composer)
+    {
+        if (!composer.HasAssembly) return;
+
+        composer.SelectedCatalogComponent = composer.AvailableComponents.FirstOrDefault();
+        if (composer.AddComponentCommand.CanExecute(null)) composer.AddComponentCommand.Execute(null);
+        composer.SelectedInstance = composer.Instances.FirstOrDefault();
+        if (composer.Instances.Count >= 2)
+        {
+            composer.NewRelationSource = composer.Instances[0].InstanceId;
+            composer.NewRelationTarget = composer.Instances[1].InstanceId;
+            if (composer.AddRelationCommand.CanExecute(null)) composer.AddRelationCommand.Execute(null);
+            composer.SelectedRelation = composer.Relations.FirstOrDefault();
+        }
+        composer.SelectedUiPage = composer.UiPages.FirstOrDefault();
+        if (composer.SelectedUiPage is not null && composer.SelectedUiPage.Regions.Count == 0 &&
+            composer.AddRegionCommand.CanExecute(null))
+        {
+            composer.AddRegionCommand.Execute(null);
+        }
+        composer.SelectedUiRegion = composer.SelectedUiPage?.Regions.FirstOrDefault();
+        if (composer.SelectedUiRegion is not null && composer.SelectedUiRegion.Widgets.Count == 0 &&
+            composer.AddWidgetCommand.CanExecute(null))
+        {
+            composer.AddWidgetCommand.Execute(null);
+        }
+        composer.SelectedUiWidget = composer.SelectedUiRegion?.Widgets.FirstOrDefault();
     }
 
     /// <summary>Starts an async operation and pumps the dispatcher until it completes.</summary>
@@ -554,6 +619,54 @@ public static class RenderGates
         }
     }
 
+    /// <summary>
+    /// Negative control 3: the conditional Composer declarations must remain effective after the
+    /// real Assembly is loaded. Degrading its save action must be observed by the same page gate.
+    /// </summary>
+    private static int RunComposerDegradedActionNegativeControl(Window window, ShellViewModel shell, List<string> log)
+    {
+        if (window.FindName("PageHost") is not ContentControl host)
+        {
+            log.Add("FAIL keyboard composer-degraded-control: PageHost anchor is missing");
+            return 1;
+        }
+
+        shell.CurrentPage = shell.Composer;
+        PumpUntilIdle(shell.Composer);
+        PrepareComposerForKeyboard(shell.Composer);
+        window.UpdateLayout();
+
+        var save = Descendants(host)
+            .OfType<Button>()
+            .FirstOrDefault(button => button.IsVisible && KeyboardAudit.GetIsRequired(button) &&
+                                      string.Equals(button.Content?.ToString(), "保存并重开", StringComparison.Ordinal));
+        if (save is null)
+        {
+            log.Add("FAIL keyboard composer-degraded-control: marked Composer save action was not found");
+            return 1;
+        }
+
+        save.Focusable = false;
+        try
+        {
+            window.UpdateLayout();
+            var probe = MeasurePageKeyboardReachability(window, "negative-control(composer-save)", log);
+            if (probe == 0)
+            {
+                log.Add("FAIL keyboard composer-degraded-control: probe still passes with Composer save Focusable=False");
+                return 1;
+            }
+
+            log.Add("PASS keyboard composer-degraded-control: degrading Composer save makes the probe fail");
+            return 0;
+        }
+        finally
+        {
+            save.ClearValue(UIElement.FocusableProperty);
+            window.UpdateLayout();
+        }
+    }
+
     private static bool IsInside(DependencyObject element, DependencyObject host)
     {
         for (var current = element; current is not null; current = VisualTreeHelper.GetParent(current))
@@ -594,7 +707,13 @@ public static class RenderGates
     /// </summary>
     private static void PumpUntilIdle(PageViewModel page)
     {
-        for (var attempt = 0; attempt < 200; attempt++)
+        // The Composer deliberately reads a 1,000-entry REAL Product Component catalog in the
+        // formal stress run. Its file-backed Catalog validates the exact Snapshot before and after
+        // every public page, so the ordinary two-second UI warm-up is not a valid completion budget
+        // on slower developer disks. Keep pumping the UI dispatcher until that authoritative read
+        // settles; this is a conformance budget, not a product latency promise.
+        var attemptLimit = page is ProductComposer.ProductComposerViewModel ? 60_000 : 200;
+        for (var attempt = 0; attempt < attemptLimit; attempt++)
         {
             Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.ContextIdle);
 

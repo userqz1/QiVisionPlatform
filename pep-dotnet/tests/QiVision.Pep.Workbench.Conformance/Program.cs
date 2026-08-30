@@ -10,14 +10,17 @@ using System.Text.RegularExpressions;
 using QiVision.Pep.Application;
 using QiVision.Pep.Contracts.Application;
 using QiVision.Pep.Contracts.Errors;
+using QiVision.Pep.Contracts.Serialization;
 using QiVision.Pep.Domain.Canonicalization;
 using QiVision.Pep.Domain.Identity;
 using QiVision.Pep.Domain.Operations;
+using QiVision.Pep.Domain.ProductComposition;
 using QiVision.Pep.Validator;
 using QiVision.Pep.Workbench;
 using QiVision.Pep.Workbench.Conformance;
 using QiVision.Pep.Workbench.Gateway;
 using QiVision.Pep.Workbench.Presentation;
+using QiVision.Pep.Workbench.ProductComposer;
 using QiVision.Pep.Workbench.UiModels;
 using QiVision.Pep.Workbench.ViewModels;
 
@@ -31,6 +34,8 @@ var scenarios = new (string Name, Func<Task> Run)[]
     ("operation_history_is_never_reconstructed_by_scanning", NoHistoryScanAsync),
     ("first_run_can_create_a_definition_without_hidden_or_circular_entry_points", FirstRunEntryAsync),
     ("bundled_sample_is_explicit_idempotent_and_stops_before_derivation_or_publish", BundledSampleAsync),
+    ("product_composer_parameter_mapping_is_total_and_schema_driven", ComposerParameterMappingAsync),
+    ("product_composer_first_create_filter_and_closed_ui_round_trip_use_only_public_apis", ComposerRoundTripAsync),
     ("first_run_empty_root_render_and_keyboard_gates_pass", FirstRunRenderGatesAsync),
 
     // --- state model / errors -------------------------------------------------------------
@@ -246,17 +251,238 @@ static async Task FirstRunRenderGatesAsync()
     var stderr = await standardError;
     Check.Equal(0, process.ExitCode,
         $"A published-style first run on an empty data root must pass every page gate. stderr={stderr} stdout={stdout}");
-    Check.True(stdout.Contains("Render gates: 10 page render(s)", StringComparison.Ordinal) &&
+    Check.True(stdout.Contains("Render gates: 11 page render(s)", StringComparison.Ordinal) &&
                stdout.Contains("0 failure(s).", StringComparison.Ordinal),
         "The empty-root child did not report the complete successful light-theme render run.");
-    Check.Equal(10, Directory.GetFiles(output, "*.png").Length,
+    Check.Equal(11, Directory.GetFiles(output, "*.png").Length,
         "A fresh data root must render every page once in the selected theme.");
+}
+
+/// <summary>
+/// The seven allowed value_type values are one data-driven total function. The test changes Hint
+/// presentation metadata and proves the semantic assignment bytes stay identical; an unknown
+/// required type fails closed instead of degrading to a text box.
+/// </summary>
+static Task ComposerParameterMappingAsync()
+{
+    var vectors = new (string Type, ProductParameterValue Value, ParameterEditorKind Kind)[]
+    {
+        ("boolean", new ProductParameterValue { Kind = "boolean", BooleanValue = true }, ParameterEditorKind.Boolean),
+        ("integer", new ProductParameterValue { Kind = "integer", IntegerValue = 7 }, ParameterEditorKind.Integer),
+        ("number", new ProductParameterValue { Kind = "number", NumberValue = "1.5" }, ParameterEditorKind.Number),
+        ("string", new ProductParameterValue { Kind = "string", StringValue = "camera" }, ParameterEditorKind.String),
+        ("enum", new ProductParameterValue { Kind = "enum", EnumValue = "mode.auto" }, ParameterEditorKind.Enum),
+        ("resource-reference", new ProductParameterValue { Kind = "resource-reference", ResourceReference = new ExactContentReference { ResourceId = "resource.camera", ContentDigest = "sha256:" + new string('a', 64) } }, ParameterEditorKind.ResourceReference),
+        ("secret-reference", new ProductParameterValue { Kind = "secret-reference", SecretSlot = "secret.camera" }, ParameterEditorKind.SecretReference)
+    };
+
+    foreach (var (type, value, kind) in vectors)
+    {
+        var definition = new ProductParameterDefinition
+        {
+            ParameterId = "parameter-" + type,
+            ValueType = type,
+            Required = true,
+            DefaultValue = value,
+            Constraints = new ProductParameterConstraints { AllowedValues = type == "enum" ? ["mode.auto", "mode.manual"] : null },
+            Exposure = "operator-write",
+            UpdatePolicy = "hot-reloadable"
+        };
+        var plain = ParameterEditorViewModel.Create(definition, value, null, null, 4, () => { });
+        var group = new EditorHintGroup { GroupId = "advanced", TitleKey = "group.advanced", Order = 3, Parameters = [] };
+        var hint = new ParameterEditorHint { ParameterId = definition.ParameterId, EditorKind = type == "boolean" ? "checkbox" : "text", HelpKey = "help.changed", Order = 99 };
+        var hinted = ParameterEditorViewModel.Create(definition, value, group, hint, 4, () => { });
+        Check.Equal(kind, plain.EditorKind, $"value_type '{type}' mapped to the wrong editor kind.");
+        Check.True(CanonicalJson.Serialize(plain.ToAssignment(), PepContractJson.Options).AsSpan().SequenceEqual(
+                CanonicalJson.Serialize(hinted.ToAssignment(), PepContractJson.Options)),
+            "Hint-only changes altered the semantic Product Parameter assignment.");
+    }
+
+    try
+    {
+        _ = ParameterEditorViewModel.Create(new ProductParameterDefinition
+        {
+            ParameterId = "unknown",
+            ValueType = "future-required-type",
+            Required = true,
+            Constraints = new ProductParameterConstraints(),
+            Exposure = "engineering-only",
+            UpdatePolicy = "design-time-only"
+        }, new ProductParameterValue { Kind = "string", StringValue = "x" }, null, null, 0, () => { });
+        throw new InvalidOperationException("Unknown required value_type silently degraded instead of failing closed.");
+    }
+    catch (InvalidDataException)
+    {
+        // Expected fail-closed boundary.
+    }
+
+    return Task.CompletedTask;
+}
+
+static async Task ComposerRoundTripAsync()
+{
+    await using var harness = await WorkbenchHarness.CreateAsync();
+    var assets = new QiVision.Pep.Catalog.FileAssetRepository(Path.Combine(harness.Root, "assets"));
+    var fixture = await Fixture.CreateAsync(assets);
+    var gateway = new WorkbenchForgeGateway(harness.Controller.Application, harness.Controller, actor: "pep-workbench");
+    var composer = new ProductComposerViewModel(gateway, new RecordingDispatcher())
+    {
+        ProductId = "mock.camera-viewer",
+        ProductVersion = "0.1.0"
+    };
+    SetCreationReferences(composer, fixture);
+    await composer.LoadAsync();
+    Check.True(!composer.HasAssembly && composer.CreateAssemblyCommand.CanExecute(null),
+        "A missing Assembly did not expose the first-create journey after its Definition and Catalog assets existed.");
+
+    var concurrent = new ProductComposerViewModel(gateway, new RecordingDispatcher())
+    {
+        ProductId = "mock.camera-viewer",
+        ProductVersion = "0.1.0"
+    };
+    SetCreationReferences(concurrent, fixture);
+    await concurrent.LoadAsync();
+    await composer.CreateAssemblyCommand.ExecuteAsync();
+    await concurrent.CreateAssemblyCommand.ExecuteAsync();
+    Check.True(composer.HasAssembly && concurrent.HasAssembly,
+        "A stale first-create caller did not converge on the Assembly committed by the first caller.");
+    Check.Equal(composer.AssemblyRevision, concurrent.AssemblyRevision,
+        "First-create callers observed different persisted Assembly revisions.");
+    Check.Equal(WorkbenchSurfaceState.Ready, composer.Status.State, "Composer did not open the newly-created public Assembly.");
+    Check.Equal(1, composer.Instances.Count, "Composer did not project the stored component instance.");
+
+    var filtered = new ProductComposerViewModel(gateway, new RecordingDispatcher())
+    {
+        ProductId = "mock.camera-viewer",
+        ProductVersion = "0.1.0",
+        Filter = "does-not-match-reference-component"
+    };
+    await filtered.LoadAsync();
+    Check.Equal(WorkbenchSurfaceState.Ready, filtered.Status.State,
+        "A display-only component filter corrupted Assembly identity binding.");
+    Check.Equal(0, filtered.AvailableComponents.Count, "The display filter did not filter the visible Catalog list.");
+    Check.Equal(1, filtered.Instances.Count,
+        "Assembly opening used the filtered display list instead of the full exact Catalog snapshot.");
+
+    var integer = composer.Instances[0].Parameters.Single(item => item.ParameterId == "integer-threshold");
+    integer.TextValue = "6";
+
+    var page = composer.UiPages.Single();
+    page.PageId = "operations";
+    page.TitleKey = "product.operations.title";
+    composer.SelectedUiPage = page;
+    composer.AddRegionCommand.Execute(null);
+    var region = composer.SelectedUiRegion ?? throw new InvalidOperationException("Composer did not select the newly added Region.");
+    region.RegionId = "primary";
+    composer.AddWidgetCommand.Execute(null);
+    var widget = composer.SelectedUiWidget ?? throw new InvalidOperationException("Composer did not select the newly added Widget.");
+    widget.WidgetId = "operator-enabled";
+    widget.WidgetType = "status-indicator";
+    widget.BindingKind = "product-parameter";
+    widget.SourceId = "shell";
+    widget.FieldId = "operator-enabled";
+    widget.Access = "read";
+
+    Check.True(composer.IsDirty, "A parameter edit did not mark the Assembly dirty.");
+    var before = composer.AssemblyRevision;
+    await composer.ValidateCommand.ExecuteAsync();
+    Check.True(composer.Status.State is WorkbenchSurfaceState.Ready,
+        "Workbench invented a validation failure instead of showing the Application result.");
+    await composer.SaveCommand.ExecuteAsync();
+    Check.Equal(WorkbenchSurfaceState.Ready, composer.Status.State, "Composer save/reopen did not complete.");
+    Check.True(!composer.IsDirty, "Successful save/reopen did not clear dirty state.");
+    Check.NotEqual(before, composer.AssemblyRevision, "Parameter edit did not propagate to Assembly revision.");
+
+    var reopened = new ProductComposerViewModel(gateway, new RecordingDispatcher())
+    {
+        ProductId = "mock.camera-viewer",
+        ProductVersion = "0.1.0"
+    };
+    await reopened.LoadAsync();
+    Check.Equal("6", reopened.Instances[0].Parameters.Single(item => item.ParameterId == "integer-threshold").TextValue,
+        "Saved schema-driven parameter did not survive public API reopen.");
+    var reopenedPage = reopened.UiPages.Single();
+    Check.Equal("operations", reopenedPage.PageId, "Edited Page identity did not survive public API reopen.");
+    Check.Equal("product.operations.title", reopenedPage.TitleKey, "Edited Page title key did not survive public API reopen.");
+    var reopenedRegion = reopenedPage.Regions.Single();
+    Check.Equal("primary", reopenedRegion.RegionId, "Added Region did not survive public API reopen.");
+    var reopenedWidget = reopenedRegion.Widgets.Single();
+    Check.Equal("operator-enabled", reopenedWidget.WidgetId, "Added Widget did not survive public API reopen.");
+    Check.Equal("status-indicator", reopenedWidget.WidgetType, "Widget type did not survive public API reopen.");
+    Check.Equal("product-parameter", reopenedWidget.BindingKind, "Widget binding kind did not survive public API reopen.");
+    Check.Equal("shell", reopenedWidget.SourceId, "Widget binding source did not survive public API reopen.");
+    Check.Equal("operator-enabled", reopenedWidget.FieldId, "Widget binding field did not survive public API reopen.");
+    Check.Equal("read", reopenedWidget.Access, "Widget access did not survive public API reopen.");
+
+    // The closed editor must support removal as well as creation. Exercise every structural
+    // removal and restore a valid Page/Region/Widget tree before the second durable save.
+    reopened.SelectedUiPage = reopenedPage;
+    reopened.SelectedUiRegion = reopenedRegion;
+    reopened.SelectedUiWidget = reopenedWidget;
+    reopened.RemoveWidgetCommand.Execute(null);
+    Check.Equal(0, reopenedRegion.Widgets.Count, "Remove Widget did not change the closed UI model.");
+    reopened.RemoveRegionCommand.Execute(null);
+    Check.Equal(0, reopenedPage.Regions.Count, "Remove Region did not change the closed UI model.");
+    await reopened.SaveCommand.ExecuteAsync();
+    Check.Equal(WorkbenchSurfaceState.Ready, reopened.Status.State,
+        $"Structural removal was not durably saved: {reopened.Status.Headline} / {reopened.Status.Detail}");
+    reopenedPage = reopened.UiPages.Single();
+    Check.Equal(0, reopenedPage.Regions.Count, "Removed Region/Widget reappeared after public save/reopen.");
+    reopened.SelectedUiPage = reopenedPage;
+    reopened.AddRegionCommand.Execute(null);
+    var restoredRegion = reopened.SelectedUiRegion ?? throw new InvalidOperationException("Restored Region was not selected.");
+    restoredRegion.RegionId = "primary";
+    reopened.AddWidgetCommand.Execute(null);
+    var restoredWidget = reopened.SelectedUiWidget ?? throw new InvalidOperationException("Restored Widget was not selected.");
+    SetWidget(restoredWidget);
+    reopened.AddUiPageCommand.Execute(null);
+    Check.Equal(2, reopened.UiPages.Count, "Add Page did not extend the closed UI model.");
+    reopened.RemoveUiPageCommand.Execute(null);
+    Check.Equal(1, reopened.UiPages.Count, "Remove Page did not restore the closed UI model.");
+    await reopened.SaveCommand.ExecuteAsync();
+    Check.Equal(WorkbenchSurfaceState.Ready, reopened.Status.State,
+        $"Structural removal/save/reopen did not complete: {reopened.Status.Headline} / {reopened.Status.Detail}");
+    Check.Equal(1, reopened.UiPages.Single().Regions.Single().Widgets.Count,
+        "The restored closed UI structure did not survive the second public save/reopen.");
+
+    var driftBytes = System.Text.Encoding.UTF8.GetBytes("feature-added-after-composer-load");
+    await assets.PutImmutableAsync(new AssetSnapshot(
+        new AssetIdentity(ProductCatalogAssetKinds.Feature, "feature.composer.drift", "1.0.0", Sha256Digest.Compute(driftBytes)),
+        driftBytes), default);
+    await reopened.ValidateCommand.ExecuteAsync();
+    Check.True(reopened.IsSnapshotStale && reopened.Status.State == WorkbenchSurfaceState.Stale,
+        "Catalog drift did not surface as the API-owned stale state.");
+
+    static void SetCreationReferences(ProductComposerViewModel composer, Fixture fixture)
+    {
+        composer.CreationCompositionId = fixture.Bundle.Composition.Identity.Id;
+        composer.CreationCompositionVersion = fixture.Bundle.Composition.Identity.Version;
+        composer.CreationCompositionDigest = fixture.Bundle.Composition.Identity.Digest.Tagged;
+        composer.CreationUiCompositionId = fixture.Bundle.UiComposition.Identity.Id;
+        composer.CreationUiCompositionVersion = fixture.Bundle.UiComposition.Identity.Version;
+        composer.CreationUiCompositionDigest = fixture.Bundle.UiComposition.Identity.Digest.Tagged;
+    }
+
+    static void SetWidget(UiWidgetEditorViewModel widget)
+    {
+        // Keep the restored state semantically distinct from the already persisted earlier
+        // revision: Assembly revisions are content-addressed and may not be rebound to new audit
+        // bytes even when an editor later returns to identical semantic content.
+        widget.WidgetId = "operator-enabled-restored";
+        widget.WidgetType = "status-indicator";
+        widget.BindingKind = "product-parameter";
+        widget.SourceId = "shell";
+        widget.FieldId = "operator-enabled";
+        widget.Access = "read";
+    }
 }
 
 /// <summary>Every gateway member calls exactly its one Application counterpart, and nothing else.</summary>
 static async Task GatewayMappingAsync()
 {
     await using var harness = await WorkbenchHarness.CreateAsync();
+    var fixture = await Fixture.CreateAsync(new QiVision.Pep.Catalog.FileAssetRepository(Path.Combine(harness.Root, "assets")));
+    var assembly = ProductAssemblyRevisionIdentity.Open(fixture.Bundle);
     var recorder = new RecordingForgeApplication(harness.Controller.Application);
     var gateway = new WorkbenchForgeGateway(recorder, harness.Controller, actor: "mapping");
     var definition = await harness.OpenDefinitionAsync();
@@ -265,6 +491,12 @@ static async Task GatewayMappingAsync()
 
     (string Expected, Func<Task> Invoke)[] cases =
     [
+        (nameof(IForgeApplication.GetProductCatalogSnapshotAsync), async () => await gateway.GetProductCatalogSnapshotAsync(default)),
+        (nameof(IForgeApplication.ListProductComponentsAsync), async () => await gateway.ListProductComponentsAsync("catalog-sha256-" + new string('0', 64), null, null, default)),
+        (nameof(IForgeApplication.OpenProductAssemblyAsync), async () => await gateway.OpenProductAssemblyAsync(new ProductAssemblyIdentity("mock.camera-viewer", "0.2.0"), default)),
+        (nameof(IForgeApplication.ValidateProductAssemblyAsync), async () => await gateway.ValidateProductAssemblyAsync(assembly, "catalog-sha256-" + new string('0', 64), default)),
+        (nameof(IForgeApplication.ResolveProductAssemblyAsync), async () => await gateway.ResolveProductAssemblyAsync(assembly, "catalog-sha256-" + new string('0', 64), default)),
+        (nameof(IForgeApplication.SaveProductAssemblyAsync), async () => await gateway.SaveProductAssemblyAsync(new ProductAssemblyIdentity("mock.camera-viewer", "0.2.0"), fixture.Bundle, new Sha256Digest(new string('0', 64)), "map-assembly-save", default)),
         (nameof(IForgeApplication.ListDefinitionsAsync), async () => await gateway.ListDefinitionsAsync(null, null, default)),
         (nameof(IForgeApplication.OpenDefinitionAsync), async () => await gateway.OpenDefinitionAsync(WorkbenchHarness.ProductId, WorkbenchHarness.ProductVersion, default)),
         (nameof(IForgeApplication.CreateDefinitionAsync), async () => await gateway.CreateDefinitionAsync(definition.SourceBytes, "map-create", default)),
@@ -296,22 +528,10 @@ static async Task GatewayMappingAsync()
     ];
 
     var apiMembers = typeof(IForgeApplication).GetMethods().Select(method => method.Name).ToHashSet(StringComparer.Ordinal);
-    string[] composerOperations =
-    [
-        nameof(IForgeApplication.GetProductCatalogSnapshotAsync),
-        nameof(IForgeApplication.ListProductComponentsAsync),
-        nameof(IForgeApplication.OpenProductAssemblyAsync),
-        nameof(IForgeApplication.ValidateProductAssemblyAsync),
-        nameof(IForgeApplication.ResolveProductAssemblyAsync),
-        nameof(IForgeApplication.SaveProductAssemblyAsync)
-    ];
     var gatewayMembers = typeof(IWorkbenchGateway).GetMethods().Select(method => method.Name).ToHashSet(StringComparer.Ordinal);
-    Check.Equal(32, apiMembers.Count, "PEP8-B4 must expose the 26 existing and six Product Assembly operations.");
-    Check.True(composerOperations.All(apiMembers.Contains), "The Application contract omitted a PEP8-B4 operation.");
-    Check.Equal(26, cases.Length, "The pre-Composer gateway must retain its 26 established mappings during B-to-C transition.");
-    Check.Equal(26, gatewayMembers.Count, "PEP8-B must not implement the Workbench Composer gateway before PEP8-C.");
-    Check.True(composerOperations.All(operation => !gatewayMembers.Contains(operation)),
-        "A PEP8-C Composer operation leaked into the Workbench gateway during PEP8-B.");
+    Check.Equal(32, apiMembers.Count, "The Application contract must expose 26 established and six Product Assembly operations.");
+    Check.Equal(32, cases.Length, "The formal Composer gateway must cover every Application operation.");
+    Check.True(apiMembers.SetEquals(gatewayMembers), "The formal Workbench gateway and Application API method sets diverged.");
 
     foreach (var (expected, invoke) in cases)
     {
@@ -1315,7 +1535,7 @@ static Task ContrastGateAsync()
 
 /// <summary>
 /// Renders every page against the real gateway in both themes, measures realized container counts
-/// on a 1000-row list, and runs the declared keyboard gate plus its two negative controls.
+/// on a 1000-row list, and runs the declared keyboard gate plus its three negative controls.
 /// </summary>
 static async Task RenderGatesAsync()
 {
@@ -1344,7 +1564,10 @@ static async Task RenderGatesAsync()
         ?? throw new InvalidOperationException("The Workbench render-gate child process did not start.");
     var standardOutput = process.StandardOutput.ReadToEndAsync();
     var standardError = process.StandardError.ReadToEndAsync();
-    using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(3));
+    // This pass materializes 1,000 real Product Component Manifests and Parameter Schemas before
+    // measuring the Composer. Slow developer disks must not turn that stronger evidence into a
+    // false timeout; this is a test budget, not a product performance promise.
+    using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(25));
     try
     {
         await process.WaitForExitAsync(timeout.Token);
@@ -1352,7 +1575,7 @@ static async Task RenderGatesAsync()
     catch (OperationCanceledException)
     {
         process.Kill(entireProcessTree: true);
-        throw new TimeoutException("The Workbench render-gate child process did not exit within three minutes.");
+        throw new TimeoutException("The Workbench render-gate child process did not exit within twenty-five minutes.");
     }
 
     var stdout = await standardOutput;
@@ -1364,16 +1587,23 @@ static async Task RenderGatesAsync()
 
     Check.Equal(0, process.ExitCode,
         $"The render-gate child process failed. stderr={stderr} stdout={stdout}");
-    Check.True(stdout.Contains("Render gates: 20 page render(s)", StringComparison.Ordinal) &&
+    Check.True(stdout.Contains("Render gates: 22 page render(s)", StringComparison.Ordinal) &&
                stdout.Contains("0 failure(s).", StringComparison.Ordinal),
         "The child process did not report the complete successful render-gate result.");
-    Check.Equal(10, Regex.Matches(
+    Check.Equal(11, Regex.Matches(
             stdout,
-            "^PASS keyboard (?!negative-control|degraded-control)",
+            "^PASS keyboard (?!negative-control|degraded-control|composer-degraded-control)",
             RegexOptions.Multiline).Count,
         "Every page must be keyboard-gated once.");
-    Check.True(Regex.Matches(stdout, "^PASS virtualization ", RegexOptions.Multiline).Count >= 1,
-        "At least one large list must have been measured; the 1000-row capability catalog is the probe.");
+    var composerKeyboard = Regex.Match(
+        stdout,
+        "^PASS keyboard ProductComposer: (?<count>[0-9]+)/\\k<count> declared required action",
+        RegexOptions.Multiline);
+    Check.True(composerKeyboard.Success && int.Parse(composerKeyboard.Groups["count"].Value, System.Globalization.CultureInfo.InvariantCulture) >= 20,
+        "The Composer gate did not audit its loaded-state editing surface; the old refresh-only 1/1 proof may have returned.");
+    Check.True(stdout.Contains("PASS virtualization ProductComposer/ListBox", StringComparison.Ordinal) &&
+               stdout.Contains("of 1000 items", StringComparison.Ordinal),
+        "The formal Composer's real 1000-component list was not measured for bounded realization.");
 
     // The negative controls must be visible as failures in the log, or the gate proves nothing.
     Check.True(stdout.Contains("negative-control: disabling the page host makes the probe fail", StringComparison.Ordinal),
@@ -1382,9 +1612,13 @@ static async Task RenderGatesAsync()
             line.Contains("degraded-control:", StringComparison.Ordinal) &&
             line.StartsWith("PASS", StringComparison.Ordinal)),
         "The degraded-mark negative control did not demonstrate a failure.");
+    Check.True(stdout.Contains(
+            "PASS keyboard composer-degraded-control: degrading Composer save makes the probe fail",
+            StringComparison.Ordinal),
+        "The Composer-specific degraded action did not demonstrate a keyboard-gate failure.");
 
     var pngs = Directory.GetFiles(output, "*.png");
-    Check.Equal(20, pngs.Length, "One PNG per page per theme was written.");
+    Check.Equal(22, pngs.Length, "One PNG per page per theme was written.");
 }
 
 // =================================================================================================

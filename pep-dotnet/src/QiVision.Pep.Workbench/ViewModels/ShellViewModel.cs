@@ -3,6 +3,7 @@ using QiVision.Pep.Workbench.Composition;
 using QiVision.Pep.Workbench.Gateway;
 using QiVision.Pep.Workbench.Mvvm;
 using QiVision.Pep.Workbench.Presentation;
+using QiVision.Pep.Workbench.ProductComposer;
 using QiVision.Pep.Workbench.UiModels;
 
 namespace QiVision.Pep.Workbench.ViewModels;
@@ -46,6 +47,7 @@ public sealed class ShellViewModel : ObservableObject
         _hostController = hostController;
 
         Designer = new ProductDesignerViewModel(gateway, dispatcher, session);
+        Composer = new ProductComposerViewModel(gateway, dispatcher);
         Pipeline = new PipelineViewModel(gateway, dispatcher, session);
         Packaging = new PackagingPublishingViewModel(gateway, dispatcher, session, hostController);
 
@@ -54,6 +56,7 @@ public sealed class ShellViewModel : ObservableObject
             new HomeDashboardViewModel(gateway, dispatcher, session),
             new ProductCatalogViewModel(gateway, dispatcher, OpenInDesigner, CreateInDesigner),
             Designer,
+            Composer,
             new CapabilityBrowserViewModel(gateway, dispatcher),
             new DependencyConflictViewModel(gateway, dispatcher, session),
             Pipeline,
@@ -102,6 +105,8 @@ public sealed class ShellViewModel : ObservableObject
     public IReadOnlyList<PageViewModel> Pages { get; }
 
     public ProductDesignerViewModel Designer { get; }
+
+    public ProductComposerViewModel Composer { get; }
 
     public PipelineViewModel Pipeline { get; }
 

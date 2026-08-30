@@ -58,6 +58,12 @@ public interface IHostAvailability
 /// </summary>
 public interface IWorkbenchGateway
 {
+    ValueTask<GatewayResult<CatalogSnapshot>> GetProductCatalogSnapshotAsync(CancellationToken cancellationToken);
+    ValueTask<GatewayResult<ProductComponentPage>> ListProductComponentsAsync(string catalogSnapshotId, string? filter, string? cursor, CancellationToken cancellationToken);
+    ValueTask<GatewayResult<OpenedProductAssembly>> OpenProductAssemblyAsync(ProductAssemblyIdentity identity, CancellationToken cancellationToken);
+    ValueTask<GatewayResult<ProductAssemblyValidationResult>> ValidateProductAssemblyAsync(OpenedProductAssembly assembly, string catalogSnapshotId, CancellationToken cancellationToken);
+    ValueTask<GatewayResult<ProductAssemblyResolutionResult>> ResolveProductAssemblyAsync(OpenedProductAssembly assembly, string catalogSnapshotId, CancellationToken cancellationToken);
+    ValueTask<GatewayResult<ProductAssemblySaveResult>> SaveProductAssemblyAsync(ProductAssemblyIdentity identity, ProductAssemblyRevisionBundle bundle, Sha256Digest expectedAssemblyRevision, string idempotencyKey, CancellationToken cancellationToken);
     ValueTask<GatewayResult<Page<DefinitionSummary>>> ListDefinitionsAsync(string? filter, string? cursor, CancellationToken cancellationToken);
     ValueTask<GatewayResult<OpenedDefinition>> OpenDefinitionAsync(string productId, string productVersion, CancellationToken cancellationToken);
     ValueTask<GatewayResult<DefinitionSaveResult>> CreateDefinitionAsync(ReadOnlyMemory<byte> sourceBytes, string idempotencyKey, CancellationToken cancellationToken);

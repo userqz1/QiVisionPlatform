@@ -14,7 +14,66 @@
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:controls="clr-namespace:QiVision.Pep.Workbench.Controls"
                     xmlns:presentation="clr-namespace:QiVision.Pep.Workbench.Presentation"
+                    xmlns:composer="clr-namespace:QiVision.Pep.Workbench.ProductComposer"
                     xmlns:vm="clr-namespace:QiVision.Pep.Workbench.ViewModels">
+
+    <DataTemplate x:Key="Template.ProductParameterEditor" DataType="{x:Type composer:ParameterEditorViewModel}">
+        <Border Background="{DynamicResource Brush.Background.SurfaceSunken}"
+                BorderBrush="{DynamicResource Brush.Border.Default}" BorderThickness="1"
+                CornerRadius="{DynamicResource Radius.Medium}" Padding="10" Margin="0,0,0,8">
+            <StackPanel>
+                <DockPanel>
+                    <TextBlock Style="{StaticResource Text.BodyStrong}" Text="{Binding ParameterId}" />
+                    <TextBlock DockPanel.Dock="Right" Style="{StaticResource Text.Caption}" Text="{Binding ValueType}" />
+                </DockPanel>
+                <TextBlock Style="{StaticResource Text.Caption}" Text="{Binding HelpKey}" ToolTip="{Binding SuggestedEditor}" />
+
+                <CheckBox x:Name="BooleanEditor" Visibility="Collapsed" Margin="0,8,0,0"
+                          IsChecked="{Binding BooleanValue, Mode=TwoWay}"
+                          Content="启用" AutomationProperties.Name="布尔参数值" />
+                <ComboBox x:Name="EnumEditor" Visibility="Collapsed" Margin="0,8,0,0"
+                          Style="{StaticResource EnumSelector}"
+                          ItemsSource="{Binding AllowedValues}" SelectedItem="{Binding TextValue, Mode=TwoWay}"
+                          AutomationProperties.Name="枚举参数值" />
+                <TextBox x:Name="TextEditor" Visibility="Collapsed" Margin="0,8,0,0"
+                         Style="{StaticResource TextField}" Text="{Binding TextValue, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                         AutomationProperties.Name="参数值" />
+                <StackPanel x:Name="ResourceEditor" Visibility="Collapsed" Margin="0,8,0,0">
+                    <TextBox Style="{StaticResource TextField}" Text="{Binding ResourceId, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                             AutomationProperties.Name="资源标识" />
+                    <TextBox Style="{StaticResource TextField.Code}" Margin="0,6,0,0"
+                             Text="{Binding ResourceDigest, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                             AutomationProperties.Name="资源 SHA256 摘要" />
+                </StackPanel>
+                <TextBlock Margin="0,5,0,0" Foreground="{DynamicResource Brush.Status.Error}"
+                           Text="{Binding LocalFormatError}" TextWrapping="Wrap"
+                           Visibility="{Binding HasLocalFormatError, Converter={StaticResource BoolToVisibility}}" />
+            </StackPanel>
+        </Border>
+        <DataTemplate.Triggers>
+            <DataTrigger Binding="{Binding EditorKind}" Value="{x:Static composer:ParameterEditorKind.Boolean}">
+                <Setter TargetName="BooleanEditor" Property="Visibility" Value="Visible" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding EditorKind}" Value="{x:Static composer:ParameterEditorKind.Enum}">
+                <Setter TargetName="EnumEditor" Property="Visibility" Value="Visible" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding EditorKind}" Value="{x:Static composer:ParameterEditorKind.ResourceReference}">
+                <Setter TargetName="ResourceEditor" Property="Visibility" Value="Visible" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding EditorKind}" Value="{x:Static composer:ParameterEditorKind.Integer}">
+                <Setter TargetName="TextEditor" Property="Visibility" Value="Visible" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding EditorKind}" Value="{x:Static composer:ParameterEditorKind.Number}">
+                <Setter TargetName="TextEditor" Property="Visibility" Value="Visible" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding EditorKind}" Value="{x:Static composer:ParameterEditorKind.String}">
+                <Setter TargetName="TextEditor" Property="Visibility" Value="Visible" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding EditorKind}" Value="{x:Static composer:ParameterEditorKind.SecretReference}">
+                <Setter TargetName="TextEditor" Property="Visibility" Value="Visible" />
+            </DataTrigger>
+        </DataTemplate.Triggers>
+    </DataTemplate>
 
     <!-- ===================================================================================
          Home / Dashboard
@@ -750,6 +809,271 @@
                 </ItemsControl>
             </ScrollViewer>
         </controls:SurfaceStateHost>
+    </DataTemplate>
+
+    <!-- ===================================================================================
+         PEP8-C Product Composer
+         =================================================================================== -->
+    <DataTemplate DataType="{x:Type composer:ProductComposerViewModel}">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+
+            <Border Grid.Row="0" Background="{DynamicResource Brush.Background.Surface}"
+                    BorderBrush="{DynamicResource Brush.Border.Default}" BorderThickness="1"
+                    CornerRadius="{DynamicResource Radius.Large}" Padding="{DynamicResource Thickness.Inset.300}"
+                    Margin="{DynamicResource Thickness.Stack.300}">
+                <DockPanel>
+                    <StackPanel>
+                        <StackPanel Orientation="Horizontal">
+                            <TextBox Width="240" Style="{StaticResource TextField.Code}"
+                                 Text="{Binding ProductId, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                 controls:KeyboardAudit.IsRequired="True"
+                                 IsReadOnly="{Binding HasAssembly}"
+                                 AutomationProperties.Name="Product ID" />
+                            <TextBox Width="120" Margin="8,0,0,0" Style="{StaticResource TextField.Code}"
+                                 Text="{Binding ProductVersion, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                 controls:KeyboardAudit.IsRequired="True"
+                                 IsReadOnly="{Binding HasAssembly}"
+                                 AutomationProperties.Name="Product Version" />
+                            <Button Margin="8,0,0,0" Style="{StaticResource Button.Primary}" Content="打开 Assembly"
+                                controls:KeyboardAudit.IsRequired="{Binding CanOpenAssembly}"
+                                Command="{Binding OpenCommand}" AutomationProperties.Name="打开 Product Assembly" />
+                            <Button Margin="8,0,0,0" Style="{StaticResource Button.Default}" Content="从 Definition 创建"
+                                controls:KeyboardAudit.IsRequired="{Binding CanCreateAssembly}"
+                                Command="{Binding CreateAssemblyCommand}" AutomationProperties.Name="从 Product Definition v0.2 创建 Product Assembly" />
+                            <Button Margin="8,0,0,0" Style="{StaticResource Button.Default}" Content="刷新 Catalog"
+                                controls:KeyboardAudit.IsRequired="True"
+                                Command="{Binding RefreshCatalogCommand}" AutomationProperties.Name="刷新 Product Catalog Snapshot" />
+                        </StackPanel>
+                        <WrapPanel Margin="0,8,0,0">
+                            <WrapPanel.Style>
+                                <Style TargetType="WrapPanel">
+                                    <Setter Property="Visibility" Value="Visible" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding HasAssembly}" Value="True">
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </WrapPanel.Style>
+                            <TextBox Width="190" Style="{StaticResource TextField.Code}" Text="{Binding CreationCompositionId, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                     controls:KeyboardAudit.IsRequired="True" AutomationProperties.Name="初始 Product Composition Asset ID" />
+                            <TextBox Width="95" Margin="6,0,0,0" Style="{StaticResource TextField.Code}" Text="{Binding CreationCompositionVersion, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                     controls:KeyboardAudit.IsRequired="True" AutomationProperties.Name="初始 Product Composition Version" />
+                            <TextBox Width="250" Margin="6,0,0,0" Style="{StaticResource TextField.Code}" Text="{Binding CreationCompositionDigest, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                     controls:KeyboardAudit.IsRequired="True" AutomationProperties.Name="初始 Product Composition Digest" />
+                            <TextBox Width="190" Margin="12,0,0,0" Style="{StaticResource TextField.Code}" Text="{Binding CreationUiCompositionId, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                     controls:KeyboardAudit.IsRequired="True" AutomationProperties.Name="初始 Product UI Composition Asset ID" />
+                            <TextBox Width="95" Margin="6,0,0,0" Style="{StaticResource TextField.Code}" Text="{Binding CreationUiCompositionVersion, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                     controls:KeyboardAudit.IsRequired="True" AutomationProperties.Name="初始 Product UI Composition Version" />
+                            <TextBox Width="250" Margin="6,0,0,0" Style="{StaticResource TextField.Code}" Text="{Binding CreationUiCompositionDigest, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                     controls:KeyboardAudit.IsRequired="True" AutomationProperties.Name="初始 Product UI Composition Digest" />
+                        </WrapPanel>
+                    </StackPanel>
+                    <StackPanel DockPanel.Dock="Right" HorizontalAlignment="Right">
+                        <controls:StatusBadge Text="未保存修改" Tone="Warning"
+                                              Visibility="{Binding IsDirty, Converter={StaticResource BoolToVisibility}}" />
+                        <controls:StatusBadge Text="Catalog Snapshot 已过期" Tone="Warning"
+                                              Visibility="{Binding IsSnapshotStale, Converter={StaticResource BoolToVisibility}}" />
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+
+            <controls:SurfaceStateHost Grid.Row="1" Status="{Binding Status}">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="310" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="390" />
+                    </Grid.ColumnDefinitions>
+
+                    <ScrollViewer Grid.Column="0" VerticalScrollBarVisibility="Auto" Margin="0,0,10,0">
+                        <StackPanel>
+                            <controls:Card Header="Product Catalog" Description="虚拟化组件列表；数据绑定 Catalog Snapshot v2。">
+                                <StackPanel>
+                                    <TextBox Style="{StaticResource TextField}" Text="{Binding Filter, Mode=TwoWay}"
+                                             controls:KeyboardAudit.IsRequired="{Binding HasAssembly}"
+                                             AutomationProperties.Name="组件筛选" />
+                                    <ListBox Margin="0,8,0,0" MaxHeight="320"
+                                             Style="{StaticResource List.Virtualized}"
+                                             controls:KeyboardAudit.IsRequired="{Binding HasAssembly}"
+                                             ItemsSource="{Binding AvailableComponents}"
+                                             SelectedItem="{Binding SelectedCatalogComponent, Mode=TwoWay}"
+                                             DisplayMemberPath="Summary"
+                                             AutomationProperties.Name="可用 Product Component 列表" />
+                                    <Button Margin="0,8,0,0" Style="{StaticResource Button.Default}" Content="加入产品"
+                                            controls:KeyboardAudit.IsRequired="{Binding HasAssembly}"
+                                            Command="{Binding AddComponentCommand}" AutomationProperties.Name="加入所选组件" />
+                                </StackPanel>
+                            </controls:Card>
+
+                            <controls:Card Header="依赖与受控关系" Description="首版不使用节点画布；只允许四种 relation_kind。">
+                                <StackPanel>
+                                    <TextBox Style="{StaticResource TextField.Code}" Text="{Binding NewRelationSource, Mode=TwoWay}"
+                                             controls:KeyboardAudit.IsRequired="{Binding HasAssembly}"
+                                             AutomationProperties.Name="关系源实例" />
+                                    <TextBox Margin="0,6,0,0" Style="{StaticResource TextField.Code}" Text="{Binding NewRelationTarget, Mode=TwoWay}"
+                                             controls:KeyboardAudit.IsRequired="{Binding HasAssembly}"
+                                             AutomationProperties.Name="关系目标实例" />
+                                    <ComboBox Margin="0,6,0,0" Style="{StaticResource EnumSelector}"
+                                              controls:KeyboardAudit.IsRequired="{Binding HasAssembly}"
+                                              ItemsSource="{x:Static composer:ProductComposerViewModel.RelationKinds}"
+                                              SelectedItem="{Binding NewRelationKind, Mode=TwoWay}"
+                                              AutomationProperties.Name="关系类型" />
+                                    <Button Margin="0,8,0,0" Style="{StaticResource Button.Default}" Content="添加关系"
+                                            controls:KeyboardAudit.IsRequired="{Binding HasAssembly}"
+                                            Command="{Binding AddRelationCommand}" />
+                                    <ListBox Margin="0,8,0,0" MaxHeight="180" Style="{StaticResource List.Virtualized}"
+                                             controls:KeyboardAudit.IsRequired="{Binding HasAssembly}"
+                                             ItemsSource="{Binding Relations}" SelectedItem="{Binding SelectedRelation, Mode=TwoWay}"
+                                             DisplayMemberPath="Summary" AutomationProperties.Name="Product Component 关系列表" />
+                                    <Button Margin="0,8,0,0" Style="{StaticResource Button.Subtle}" Content="移除关系"
+                                            controls:KeyboardAudit.IsRequired="{Binding HasAssembly}"
+                                            Command="{Binding RemoveRelationCommand}" />
+                                </StackPanel>
+                            </controls:Card>
+                        </StackPanel>
+                    </ScrollViewer>
+
+                    <Grid Grid.Column="1" Margin="0,0,10,0">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+                        <Border Background="{DynamicResource Brush.Background.Surface}"
+                                BorderBrush="{DynamicResource Brush.Border.Default}" BorderThickness="1"
+                                CornerRadius="{DynamicResource Radius.Large}" Padding="10" Margin="0,0,0,10">
+                            <DockPanel>
+                                <TextBlock Style="{StaticResource Text.BodyStrong}" Text="组件实例与参数" />
+                                <Button DockPanel.Dock="Right" Style="{StaticResource Button.Subtle}" Content="移除实例"
+                                        controls:KeyboardAudit.IsRequired="{Binding HasAssembly}"
+                                        Command="{Binding RemoveComponentCommand}" />
+                            </DockPanel>
+                        </Border>
+                        <Grid Grid.Row="1">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="250" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <ListBox Grid.Column="0" Style="{StaticResource List.Virtualized}"
+                                     controls:KeyboardAudit.IsRequired="{Binding HasAssembly}"
+                                     ItemsSource="{Binding Instances}" SelectedItem="{Binding SelectedInstance, Mode=TwoWay}"
+                                     DisplayMemberPath="Summary" AutomationProperties.Name="产品组件实例列表" />
+                            <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto" Margin="10,0,0,0">
+                                <StackPanel>
+                                    <TextBlock Style="{StaticResource Text.BodyStrong}" Text="{Binding SelectedInstance.Summary}" />
+                                    <ItemsControl Margin="0,8,0,0" ItemsSource="{Binding SelectedInstance.Parameters}"
+                                                  controls:KeyboardAudit.IsRequired="{Binding HasAssembly}"
+                                                  ItemTemplate="{StaticResource Template.ProductParameterEditor}" />
+                                </StackPanel>
+                            </ScrollViewer>
+                        </Grid>
+                    </Grid>
+
+                    <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto">
+                        <StackPanel>
+                            <controls:Card Header="Assembly 身份" Description="保存使用 assembly_revision CAS；Snapshot 不隐式升级。">
+                                <StackPanel>
+                                    <controls:PropertyRow Label="catalog_snapshot_id" Value="{Binding CatalogSnapshotId}" IsMonospace="True" />
+                                    <controls:PropertyRow Label="assembly_revision" Value="{Binding AssemblyRevision}" IsMonospace="True" />
+                                    <WrapPanel Margin="0,8,0,0">
+                                        <Button Style="{StaticResource Button.Default}" Content="权威校验"
+                                                controls:KeyboardAudit.IsRequired="{Binding HasAssembly}" Command="{Binding ValidateCommand}" />
+                                        <Button Margin="6,0,0,0" Style="{StaticResource Button.Default}" Content="权威求解"
+                                                controls:KeyboardAudit.IsRequired="{Binding HasAssembly}" Command="{Binding ResolveCommand}" />
+                                        <Button Margin="6,0,0,0" Style="{StaticResource Button.Primary}" Content="保存并重开"
+                                                controls:KeyboardAudit.IsRequired="{Binding IsDirty}" Command="{Binding SaveCommand}" />
+                                    </WrapPanel>
+                                </StackPanel>
+                            </controls:Card>
+
+                            <controls:Card Header="Findings / MinimalConflictSet" Description="只显示 Application 返回结果，不在 Workbench 复制规则。">
+                                <StackPanel>
+                                    <ItemsControl ItemsSource="{Binding Findings}" ItemTemplate="{StaticResource Template.ValidationLine}" />
+                                    <ItemsControl ItemsSource="{Binding ConflictSet}" ItemTemplate="{StaticResource Template.ConflictEntry}" />
+                                </StackPanel>
+                            </controls:Card>
+
+                            <controls:Card Header="封闭 Product UI Composition"
+                                           Description="仅 Shell/Page/Region/Widget/Binding；不接受 XAML、程序集、脚本、命令或 CLR 类型。">
+                                <StackPanel>
+                                    <TextBlock Style="{StaticResource Text.Caption}" Text="Shell Template" />
+                                    <TextBox Style="{StaticResource TextField.Code}" Text="{Binding ShellTemplateId, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                             controls:KeyboardAudit.IsRequired="{Binding HasAssembly}" AutomationProperties.Name="Shell Template Asset ID" />
+                                    <TextBox Margin="0,6,0,0" Style="{StaticResource TextField.Code}" Text="{Binding ShellTemplateVersion, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                             controls:KeyboardAudit.IsRequired="{Binding HasAssembly}" AutomationProperties.Name="Shell Template Version" />
+                                    <TextBox Margin="0,6,0,0" Style="{StaticResource TextField.Code}" Text="{Binding ShellTemplateDigest, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                             controls:KeyboardAudit.IsRequired="{Binding HasAssembly}" AutomationProperties.Name="Shell Template Digest" />
+                                    <ListBox MaxHeight="180" Style="{StaticResource List.Virtualized}"
+                                             ItemsSource="{Binding UiPages}" SelectedItem="{Binding SelectedUiPage, Mode=TwoWay}"
+                                             controls:KeyboardAudit.IsRequired="{Binding HasAssembly}"
+                                             DisplayMemberPath="Summary" AutomationProperties.Name="Product UI 页面列表" />
+                                    <WrapPanel Margin="0,8,0,0">
+                                        <Button Style="{StaticResource Button.Default}" Content="添加 Page" controls:KeyboardAudit.IsRequired="{Binding HasAssembly}" Command="{Binding AddUiPageCommand}" />
+                                        <Button Margin="6,0,0,0" Style="{StaticResource Button.Subtle}" Content="移除 Page" controls:KeyboardAudit.IsRequired="{Binding HasAssembly}" Command="{Binding RemoveUiPageCommand}" />
+                                    </WrapPanel>
+                                    <Grid Margin="0,8,0,0">
+                                        <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                        <StackPanel Grid.Column="0" Margin="0,0,4,0">
+                                            <TextBox Style="{StaticResource TextField.Code}" Text="{Binding SelectedUiPage.PageId, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                     controls:KeyboardAudit.IsRequired="{Binding HasAssembly}"
+                                                     AutomationProperties.Name="Product UI Page ID" />
+                                            <TextBox Margin="0,6,0,0" Style="{StaticResource TextField.Code}" Text="{Binding SelectedUiPage.TitleKey, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                     controls:KeyboardAudit.IsRequired="{Binding HasAssembly}"
+                                                     AutomationProperties.Name="Product UI Page Title Key" />
+                                            <ListBox Margin="0,6,0,0" MaxHeight="120" Style="{StaticResource List.Virtualized}"
+                                                     controls:KeyboardAudit.IsRequired="{Binding HasAssembly}"
+                                                     ItemsSource="{Binding SelectedUiPage.Regions}" SelectedItem="{Binding SelectedUiRegion, Mode=TwoWay}"
+                                                     DisplayMemberPath="RegionId" AutomationProperties.Name="Product UI Region 列表" />
+                                            <WrapPanel Margin="0,6,0,0">
+                                                <Button Style="{StaticResource Button.Default}" Content="添加 Region" controls:KeyboardAudit.IsRequired="{Binding HasAssembly}" Command="{Binding AddRegionCommand}" />
+                                                <Button Margin="6,0,0,0" Style="{StaticResource Button.Subtle}" Content="移除 Region" controls:KeyboardAudit.IsRequired="{Binding HasAssembly}" Command="{Binding RemoveRegionCommand}" />
+                                            </WrapPanel>
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="1" Margin="4,0,0,0">
+                                            <TextBox Style="{StaticResource TextField.Code}" Text="{Binding SelectedUiRegion.RegionId, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                     controls:KeyboardAudit.IsRequired="{Binding HasAssembly}"
+                                                     AutomationProperties.Name="Product UI Region ID" />
+                                            <ListBox Margin="0,6,0,0" MaxHeight="120" Style="{StaticResource List.Virtualized}"
+                                                     controls:KeyboardAudit.IsRequired="{Binding HasAssembly}"
+                                                     ItemsSource="{Binding SelectedUiRegion.Widgets}" SelectedItem="{Binding SelectedUiWidget, Mode=TwoWay}"
+                                                     DisplayMemberPath="Summary" AutomationProperties.Name="Product UI Widget 列表" />
+                                            <WrapPanel Margin="0,6,0,0">
+                                                <Button Style="{StaticResource Button.Default}" Content="添加 Widget" controls:KeyboardAudit.IsRequired="{Binding HasAssembly}" Command="{Binding AddWidgetCommand}" />
+                                                <Button Margin="6,0,0,0" Style="{StaticResource Button.Subtle}" Content="移除 Widget" controls:KeyboardAudit.IsRequired="{Binding HasAssembly}" Command="{Binding RemoveWidgetCommand}" />
+                                            </WrapPanel>
+                                        </StackPanel>
+                                    </Grid>
+                                    <StackPanel Margin="0,8,0,0" DataContext="{Binding SelectedUiWidget}">
+                                        <TextBox Style="{StaticResource TextField.Code}" Text="{Binding WidgetId, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                 controls:KeyboardAudit.IsRequired="{Binding DataContext.HasAssembly, RelativeSource={RelativeSource AncestorType={x:Type controls:SurfaceStateHost}}}"
+                                                 AutomationProperties.Name="Widget ID" />
+                                        <ComboBox Margin="0,6,0,0" Style="{StaticResource EnumSelector}" ItemsSource="{x:Static composer:ProductComposerViewModel.WidgetTypes}" SelectedItem="{Binding WidgetType, Mode=TwoWay}"
+                                                  controls:KeyboardAudit.IsRequired="{Binding DataContext.HasAssembly, RelativeSource={RelativeSource AncestorType={x:Type controls:SurfaceStateHost}}}"
+                                                  AutomationProperties.Name="Widget Type" />
+                                        <ComboBox Margin="0,6,0,0" Style="{StaticResource EnumSelector}" ItemsSource="{x:Static composer:ProductComposerViewModel.BindingKinds}" SelectedItem="{Binding BindingKind, Mode=TwoWay}"
+                                                  controls:KeyboardAudit.IsRequired="{Binding DataContext.HasAssembly, RelativeSource={RelativeSource AncestorType={x:Type controls:SurfaceStateHost}}}"
+                                                  AutomationProperties.Name="Widget Binding Kind" />
+                                        <TextBox Margin="0,6,0,0" Style="{StaticResource TextField.Code}" Text="{Binding SourceId, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                 controls:KeyboardAudit.IsRequired="{Binding DataContext.HasAssembly, RelativeSource={RelativeSource AncestorType={x:Type controls:SurfaceStateHost}}}"
+                                                 AutomationProperties.Name="Widget Binding Source" />
+                                        <TextBox Margin="0,6,0,0" Style="{StaticResource TextField.Code}" Text="{Binding FieldId, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                 controls:KeyboardAudit.IsRequired="{Binding DataContext.HasAssembly, RelativeSource={RelativeSource AncestorType={x:Type controls:SurfaceStateHost}}}"
+                                                 AutomationProperties.Name="Widget Binding Field" />
+                                        <ComboBox Margin="0,6,0,0" Style="{StaticResource EnumSelector}" ItemsSource="{x:Static composer:ProductComposerViewModel.WidgetAccessValues}" SelectedItem="{Binding Access, Mode=TwoWay}"
+                                                  controls:KeyboardAudit.IsRequired="{Binding DataContext.HasAssembly, RelativeSource={RelativeSource AncestorType={x:Type controls:SurfaceStateHost}}}"
+                                                  AutomationProperties.Name="Widget Access" />
+                                    </StackPanel>
+                                </StackPanel>
+                            </controls:Card>
+                        </StackPanel>
+                    </ScrollViewer>
+                </Grid>
+            </controls:SurfaceStateHost>
+        </Grid>
     </DataTemplate>
 
 </ResourceDictionary>

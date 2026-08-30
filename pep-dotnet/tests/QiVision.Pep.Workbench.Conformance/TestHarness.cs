@@ -3,8 +3,10 @@ using QiVision.Pep.Catalog;
 using QiVision.Pep.Contracts.Application;
 using QiVision.Pep.Contracts.Errors;
 using QiVision.Pep.Domain.Canonicalization;
+using QiVision.Pep.Domain.Definitions;
 using QiVision.Pep.Domain.Identity;
 using QiVision.Pep.Domain.Operations;
+using QiVision.Pep.Domain.ProductComposition;
 using QiVision.Pep.Materializer;
 using QiVision.Pep.Resolver;
 using QiVision.Pep.Storage;
@@ -71,6 +73,55 @@ public sealed class WorkbenchHarness : IAsyncDisposable
         if (!created.IsCompleted)
         {
             throw new InvalidOperationException("Definition seed via the public API failed: " + created.Error?.Message);
+        }
+
+        if (syntheticCapabilities >= 1000)
+        {
+            var fixture = await Fixture.CreateAsync(new FileAssetRepository(Path.Combine(root, "assets")));
+            var sourceDefinition = await harness.OpenDefinitionAsync();
+            var migration = ProductDefinitionV02Migration.Migrate(
+                ProductDefinitionParser.Parse(sourceDefinition.SourceBytes.Span),
+                new ExactAssetReference
+                {
+                    AssetId = fixture.Bundle.Composition.Identity.Id,
+                    Version = fixture.Bundle.Composition.Identity.Version,
+                    ContentDigest = fixture.Bundle.Composition.Identity.Digest.Tagged
+                },
+                new ExactAssetReference
+                {
+                    AssetId = fixture.Bundle.UiComposition.Identity.Id,
+                    Version = fixture.Bundle.UiComposition.Identity.Version,
+                    ContentDigest = fixture.Bundle.UiComposition.Identity.Digest.Tagged
+                });
+            var migratedDefinition = new OpenedDefinition(
+                new DefinitionSummary(
+                    migration.Definition.Identity.ProductId,
+                    migration.Definition.Identity.ProductVersion,
+                    migration.Definition.Identity.DisplayName,
+                    migration.SemanticDigest,
+                    migration.SourceRevision),
+                migration.CanonicalSourceBytes,
+                new CanonicalDocument(
+                    ProjectionVersions.DefinitionSemanticV2,
+                    migration.SemanticDigest,
+                    migration.CanonicalSourceBytes));
+            var migratedBundle = new ProductAssemblyRevisionBundle(
+                migratedDefinition,
+                fixture.Bundle.Composition,
+                fixture.Bundle.UiComposition,
+                fixture.Bundle.EditorHints,
+                "pep4-workbench-conformance",
+                fixture.Bundle.SavedUtc);
+            var assembly = await harness.Gateway.SaveProductAssemblyAsync(
+                new ProductAssemblyIdentity(ProductId, ProductVersion),
+                migratedBundle,
+                new Sha256Digest(new string('0', 64)),
+                idempotencyKey: "seed-composer-assembly",
+                CancellationToken.None);
+            if (!assembly.IsCompleted)
+            {
+                throw new InvalidOperationException("Composer Assembly seed via the public API failed: " + assembly.Error?.Message);
+            }
         }
 
         return harness;
@@ -205,6 +256,84 @@ public sealed class WorkbenchHarness : IAsyncDisposable
         {
             var id = $"cap.synthetic.sample{index:D4}";
             await Put(repository, ValidatorAssetKinds.Capability, id, "1.0.0", Capability(id));
+        }
+
+        // The same large-fixture switch also creates a REAL Product Component catalog. The
+        // Workbench render gate therefore measures the Composer's own virtualized component list,
+        // not a generic surrogate list or a property-only assertion.
+        var syntheticComponentCount = syntheticCapabilities >= 1000
+            ? syntheticCapabilities - 1 // Fixture adds the one real reference component.
+            : syntheticCapabilities;
+        for (var index = 0; index < syntheticComponentCount; index++)
+        {
+            var componentId = $"component.synthetic.sample{index:D4}";
+            var schema = new ProductParameterSchema
+            {
+                Schema = ProductCompositionContractParser.ParameterSchema,
+                SchemaId = $"schema.synthetic.sample{index:D4}",
+                Version = "1.0.0",
+                OwnerComponentId = componentId,
+                Parameters =
+                [
+                    new ProductParameterDefinition
+                    {
+                        ParameterId = "enabled",
+                        ValueType = "boolean",
+                        Required = true,
+                        DefaultValue = new ProductParameterValue { Kind = "boolean", BooleanValue = true },
+                        Constraints = new ProductParameterConstraints(),
+                        Exposure = "operator-write",
+                        UpdatePolicy = "hot-reloadable"
+                    }
+                ]
+            };
+            var schemaBytes = Pep8IdentityProjection.CreateParameterSchemaProjection(schema);
+            var schemaAsset = new AssetSnapshot(
+                new AssetIdentity(ProductCatalogAssetKinds.ProductParameterSchema, schema.SchemaId, schema.Version, Sha256Digest.Compute(schemaBytes)),
+                schemaBytes);
+            await repository.PutImmutableAsync(schemaAsset, default);
+
+            var manifest = new ProductComponentManifest
+            {
+                Schema = ProductCompositionContractParser.ComponentManifestSchema,
+                ComponentId = componentId,
+                Version = "1.0.0",
+                ComponentKind = "product-extension",
+                Owner = "team.synthetic",
+                Targets = [Target],
+                Payloads =
+                [
+                    new ComponentPayloadReference
+                    {
+                        ArtifactId = $"artifact.synthetic.sample{index:D4}",
+                        Version = "1.0.0",
+                        RelativePath = $"components/sample{index:D4}.dll",
+                        ContentDigest = "sha256:" + new string('1', 64)
+                    }
+                ],
+                Dependencies = [],
+                Conflicts = [],
+                ParameterSchema = new ExactAssetReference
+                {
+                    AssetId = schema.SchemaId,
+                    Version = schema.Version,
+                    ContentDigest = schemaAsset.Identity.Digest.Tagged
+                },
+                ConformanceProfiles =
+                [
+                    new ExactAssetReference
+                    {
+                        AssetId = "profile.synthetic",
+                        Version = "1.0.0",
+                        ContentDigest = "sha256:" + new string('2', 64)
+                    }
+                ],
+                RequiredSignerRoles = []
+            };
+            var manifestBytes = Pep8IdentityProjection.CreateComponentManifestProjection(manifest);
+            await repository.PutImmutableAsync(new AssetSnapshot(
+                new AssetIdentity(ProductCatalogAssetKinds.ProductComponentManifest, componentId, manifest.Version, Sha256Digest.Compute(manifestBytes)),
+                manifestBytes), default);
         }
 
         await Put(repository, ValidatorAssetKinds.Extension, "ext.mock.devices-panel", "0.1.0", new ExtensionAsset
