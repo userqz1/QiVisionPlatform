@@ -186,8 +186,12 @@ static async Task FirstRunEntryAsync()
 static async Task BundledSampleAsync()
 {
     await using var harness = WorkbenchHarness.CreateEmpty();
+    var sampleGateway = new WorkbenchForgeGateway(
+        harness.Controller.Application,
+        harness.Controller,
+        actor: "pep-workbench");
     var shell = new ShellViewModel(
-        harness.Gateway,
+        sampleGateway,
         new RecordingDispatcher(),
         new WorkbenchSession(),
         harness.Controller);
@@ -205,8 +209,24 @@ static async Task BundledSampleAsync()
     Check.Equal(0, operations.Value!.Items.Count, "Preparing the sample must not start derivation.");
     Check.Equal(0, distributions.Value!.Items.Count, "Preparing the sample must not publish.");
 
+    shell.Composer.ProductId = WorkbenchHarness.ProductId;
+    shell.Composer.ProductVersion = WorkbenchHarness.ProductVersion;
+    await shell.Composer.LoadAsync();
+    Check.Equal(1, shell.Composer.AvailableComponents.Count,
+        "The real bundled sample did not expose its Product Component in the Composer.");
+    Check.Equal(1, shell.Composer.AvailableCompositionAssets.Count,
+        "The real bundled sample did not expose an exact Product Composition choice.");
+    Check.Equal(1, shell.Composer.AvailableUiCompositionAssets.Count,
+        "The real bundled sample did not expose an exact Product UI Composition choice.");
+    Check.True(shell.Composer.CreateAssemblyCommand.CanExecute(null),
+        "The explicit sample could not reach first Product Assembly creation without test-only repository seeding.");
+    await shell.Composer.CreateAssemblyCommand.ExecuteAsync();
+    Check.True(shell.Composer.HasAssembly,
+        "The real bundled sample did not create and reopen its Product Assembly through the public API. " +
+        $"state={shell.Composer.Status.State} headline={shell.Composer.Status.Headline} detail={shell.Composer.Status.Detail}");
+
     await shell.InstallBundledSampleCommand.ExecuteAsync();
-    Check.True(shell.BundledSampleStatusText.Contains("新增 0 项资产，复用 8 项", StringComparison.Ordinal),
+    Check.True(shell.BundledSampleStatusText.Contains("新增 0 项资产，复用 13 项", StringComparison.Ordinal),
         "Repeating the explicit action reuses all immutable sample assets.");
     Check.Equal(0, (await harness.Gateway.ListDistributionsAsync(null, null, default)).Value!.Items.Count,
         "Idempotent preparation still must not publish.");

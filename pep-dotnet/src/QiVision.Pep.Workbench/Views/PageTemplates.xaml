@@ -859,18 +859,30 @@
                                     </Style.Triggers>
                                 </Style>
                             </WrapPanel.Style>
-                            <TextBox Width="190" Style="{StaticResource TextField.Code}" Text="{Binding CreationCompositionId, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                     controls:KeyboardAudit.IsRequired="True" AutomationProperties.Name="初始 Product Composition Asset ID" />
-                            <TextBox Width="95" Margin="6,0,0,0" Style="{StaticResource TextField.Code}" Text="{Binding CreationCompositionVersion, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                     controls:KeyboardAudit.IsRequired="True" AutomationProperties.Name="初始 Product Composition Version" />
-                            <TextBox Width="250" Margin="6,0,0,0" Style="{StaticResource TextField.Code}" Text="{Binding CreationCompositionDigest, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                     controls:KeyboardAudit.IsRequired="True" AutomationProperties.Name="初始 Product Composition Digest" />
-                            <TextBox Width="190" Margin="12,0,0,0" Style="{StaticResource TextField.Code}" Text="{Binding CreationUiCompositionId, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                     controls:KeyboardAudit.IsRequired="True" AutomationProperties.Name="初始 Product UI Composition Asset ID" />
-                            <TextBox Width="95" Margin="6,0,0,0" Style="{StaticResource TextField.Code}" Text="{Binding CreationUiCompositionVersion, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                     controls:KeyboardAudit.IsRequired="True" AutomationProperties.Name="初始 Product UI Composition Version" />
-                            <TextBox Width="250" Margin="6,0,0,0" Style="{StaticResource TextField.Code}" Text="{Binding CreationUiCompositionDigest, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                     controls:KeyboardAudit.IsRequired="True" AutomationProperties.Name="初始 Product UI Composition Digest" />
+                            <TextBlock VerticalAlignment="Center" Foreground="{DynamicResource Brush.Text.Secondary}" Text="Composition" />
+                            <ComboBox Width="480" Margin="8,0,0,0" Style="{StaticResource EnumSelector}"
+                                      ItemsSource="{Binding AvailableCompositionAssets}"
+                                      SelectedItem="{Binding SelectedCompositionAsset, Mode=TwoWay}"
+                                      controls:KeyboardAudit.IsRequired="True"
+                                      AutomationProperties.Name="选择精确 Product Composition">
+                                <ComboBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Text="{Binding DisplayText}" TextTrimming="CharacterEllipsis" />
+                                    </DataTemplate>
+                                </ComboBox.ItemTemplate>
+                            </ComboBox>
+                            <TextBlock Margin="12,0,0,0" VerticalAlignment="Center" Foreground="{DynamicResource Brush.Text.Secondary}" Text="Product UI" />
+                            <ComboBox Width="480" Margin="8,0,0,0" Style="{StaticResource EnumSelector}"
+                                      ItemsSource="{Binding AvailableUiCompositionAssets}"
+                                      SelectedItem="{Binding SelectedUiCompositionAsset, Mode=TwoWay}"
+                                      controls:KeyboardAudit.IsRequired="True"
+                                      AutomationProperties.Name="选择精确 Product UI Composition">
+                                <ComboBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Text="{Binding DisplayText}" TextTrimming="CharacterEllipsis" />
+                                    </DataTemplate>
+                                </ComboBox.ItemTemplate>
+                            </ComboBox>
                         </WrapPanel>
                     </StackPanel>
                     <StackPanel DockPanel.Dock="Right" HorizontalAlignment="Right">
