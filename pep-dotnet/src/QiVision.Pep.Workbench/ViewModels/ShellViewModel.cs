@@ -29,7 +29,7 @@ public sealed class ShellViewModel : ObservableObject
     private PageViewModel _currentPage;
     private AppTheme _theme = AppTheme.Dark;
     private bool _isNavigationExpanded = true;
-    private string _bundledSampleStatusText = "显式安装 8 项 Mock Catalog 资产，并创建、校验、求解示例；不会派生或发布。";
+    private string _bundledSampleStatusText = "显式安装 13 项 Mock Catalog / Composer 资产，并创建、校验、求解示例；不会派生或发布。";
 
     public ShellViewModel(
         IWorkbenchGateway gateway,

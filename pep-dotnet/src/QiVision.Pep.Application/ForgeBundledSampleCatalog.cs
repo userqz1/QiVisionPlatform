@@ -2,6 +2,7 @@ using QiVision.Pep.Catalog;
 using QiVision.Pep.Contracts.Application;
 using QiVision.Pep.Domain.Canonicalization;
 using QiVision.Pep.Domain.Identity;
+using QiVision.Pep.Domain.ProductComposition;
 using QiVision.Pep.Materializer;
 using QiVision.Pep.Resolver;
 using QiVision.Pep.Validator;
@@ -124,15 +125,199 @@ internal static class ForgeBundledSampleCatalog
             "1.0.0",
             new { feature_id = "feature.mock.camera-basic" }).ConfigureAwait(false);
 
+        // PEP8 authoring assets are part of the same explicit, versioned Mock walkthrough.  The
+        // first Product Composer user journey must not depend on a test harness privately seeding
+        // resources that the real Workbench cannot obtain.
+        var parameterSchema = new ProductParameterSchema
+        {
+            Schema = ProductCompositionContractParser.ParameterSchema,
+            SchemaId = "schema.mock.viewer-shell",
+            Version = "1.0.0",
+            OwnerComponentId = "component.mock.viewer-shell",
+            Parameters =
+            [
+                new ProductParameterDefinition
+                {
+                    ParameterId = "display-label",
+                    ValueType = "string",
+                    Required = true,
+                    DefaultValue = new ProductParameterValue { Kind = "string", StringValue = "camera" },
+                    Constraints = new ProductParameterConstraints { MinLength = 2, MaxLength = 32, Pattern = "^[a-z0-9-]+$" },
+                    Exposure = "operator-write",
+                    UpdatePolicy = "hot-reloadable"
+                },
+                new ProductParameterDefinition
+                {
+                    ParameterId = "frame-rate-limit",
+                    ValueType = "integer",
+                    Required = true,
+                    DefaultValue = new ProductParameterValue { Kind = "integer", IntegerValue = 30 },
+                    Constraints = new ProductParameterConstraints { Minimum = 1, Maximum = 120 },
+                    Exposure = "operator-write",
+                    UpdatePolicy = "hot-reloadable"
+                },
+                new ProductParameterDefinition
+                {
+                    ParameterId = "operator-enabled",
+                    ValueType = "boolean",
+                    Required = true,
+                    DefaultValue = new ProductParameterValue { Kind = "boolean", BooleanValue = true },
+                    Constraints = new ProductParameterConstraints(),
+                    Exposure = "operator-write",
+                    UpdatePolicy = "hot-reloadable"
+                }
+            ]
+        };
+        var parameterSchemaAsset = Asset(
+            ProductCatalogAssetKinds.ProductParameterSchema,
+            parameterSchema.SchemaId,
+            parameterSchema.Version,
+            Pep8IdentityProjection.CreateParameterSchemaProjection(parameterSchema));
+        await PutAssetAsync(parameterSchemaAsset).ConfigureAwait(false);
+
+        var componentManifest = new ProductComponentManifest
+        {
+            Schema = ProductCompositionContractParser.ComponentManifestSchema,
+            ComponentId = "component.mock.viewer-shell",
+            Version = "1.0.0",
+            ComponentKind = "product-shell",
+            Owner = "mock-product-team",
+            Targets = ["windows-x64"],
+            Payloads =
+            [
+                new ComponentPayloadReference
+                {
+                    ArtifactId = "artifact.mock.viewer-shell",
+                    Version = "1.0.0",
+                    RelativePath = "bin/mock-viewer-shell.dll",
+                    ContentDigest = "sha256:" + new string('1', 64)
+                }
+            ],
+            Dependencies = [],
+            Conflicts = [],
+            ParameterSchema = new ExactAssetReference
+            {
+                AssetId = parameterSchemaAsset.Identity.Id,
+                Version = parameterSchemaAsset.Identity.Version,
+                ContentDigest = parameterSchemaAsset.Identity.Digest.Tagged
+            },
+            ConformanceProfiles =
+            [
+                new ExactAssetReference
+                {
+                    AssetId = "profile.mock.viewer",
+                    Version = "1.0.0",
+                    ContentDigest = "sha256:" + new string('2', 64)
+                }
+            ],
+            RequiredSignerRoles = []
+        };
+        var componentManifestAsset = Asset(
+            ProductCatalogAssetKinds.ProductComponentManifest,
+            componentManifest.ComponentId,
+            componentManifest.Version,
+            Pep8IdentityProjection.CreateComponentManifestProjection(componentManifest));
+        await PutAssetAsync(componentManifestAsset).ConfigureAwait(false);
+
+        var editorHints = new EditorHints
+        {
+            Schema = ProductCompositionContractParser.EditorHintsSchema,
+            TargetParameterSchema = new ExactAssetReference
+            {
+                AssetId = parameterSchemaAsset.Identity.Id,
+                Version = parameterSchemaAsset.Identity.Version,
+                ContentDigest = parameterSchemaAsset.Identity.Digest.Tagged
+            },
+            Groups =
+            [
+                new EditorHintGroup
+                {
+                    GroupId = "general",
+                    TitleKey = "group.general",
+                    Order = 0,
+                    Parameters =
+                    [
+                        new ParameterEditorHint
+                        {
+                            ParameterId = "operator-enabled",
+                            EditorKind = "checkbox",
+                            HelpKey = "help.operator-enabled",
+                            Order = 0
+                        }
+                    ]
+                }
+            ]
+        };
+        await PutAssetAsync(Asset(
+            ProductCatalogAssetKinds.EditorHints,
+            "hints.mock.viewer-shell",
+            "1.0.0",
+            Pep8IdentityProjection.CreateEditorHintsStorageBytes(editorHints))).ConfigureAwait(false);
+
+        var composition = new ProductComposition
+        {
+            Schema = ProductCompositionContractParser.CompositionSchema,
+            CompositionId = "composition.mock.camera-viewer",
+            Version = "1.0.0",
+            Instances =
+            [
+                new ProductComponentInstance
+                {
+                    InstanceId = "shell",
+                    ComponentId = componentManifest.ComponentId,
+                    Version = componentManifest.Version,
+                    ManifestDigest = componentManifestAsset.Identity.Digest.Tagged,
+                    ParameterSchemaDigest = parameterSchemaAsset.Identity.Digest.Tagged,
+                    ParameterValues = []
+                }
+            ],
+            Relations = []
+        };
+        var compositionAsset = Asset(
+            ProductCatalogAssetKinds.ProductComposition,
+            composition.CompositionId,
+            composition.Version,
+            Pep8IdentityProjection.CreateCompositionProjection(composition));
+        await PutAssetAsync(compositionAsset).ConfigureAwait(false);
+
+        var uiComposition = new ProductUiComposition
+        {
+            Schema = ProductCompositionContractParser.UiCompositionSchema,
+            UiCompositionId = "ui.mock.camera-viewer",
+            Version = "1.0.0",
+            ShellTemplate = new ExactAssetReference
+            {
+                AssetId = "tpl.mock.viewer-workspace",
+                Version = "1.0.0",
+                ContentDigest = "sha256:" + new string('3', 64)
+            },
+            Pages =
+            [
+                new ProductUiPage
+                {
+                    PageId = "home",
+                    TitleKey = "product.home.title",
+                    Regions = []
+                }
+            ]
+        };
+        await PutAssetAsync(Asset(
+            ProductCatalogAssetKinds.ProductUiComposition,
+            uiComposition.UiCompositionId,
+            uiComposition.Version,
+            Pep8IdentityProjection.CreateUiCompositionProjection(uiComposition))).ConfigureAwait(false);
+
         return new ForgeBundledSampleCatalogResult(added, existing);
 
         async ValueTask PutAsync<T>(string kind, string id, string version, T value)
         {
             var bytes = CanonicalJson.Serialize(value);
-            var identity = new AssetIdentity(kind, id, version, Sha256Digest.Compute(bytes));
-            if (await repository.PutImmutableAsync(
-                    new AssetSnapshot(identity, bytes),
-                    cancellationToken).ConfigureAwait(false))
+            await PutAssetAsync(Asset(kind, id, version, bytes)).ConfigureAwait(false);
+        }
+
+        async ValueTask PutAssetAsync(AssetSnapshot asset)
+        {
+            if (await repository.PutImmutableAsync(asset, cancellationToken).ConfigureAwait(false))
             {
                 added++;
             }
@@ -142,6 +327,9 @@ internal static class ForgeBundledSampleCatalog
             }
         }
     }
+
+    private static AssetSnapshot Asset(string kind, string id, string version, byte[] bytes) =>
+        new(new AssetIdentity(kind, id, version, Sha256Digest.Compute(bytes)), bytes);
 
     private static CapabilityAsset Capability(string id) => new()
     {

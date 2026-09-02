@@ -34,6 +34,8 @@ public sealed class ProductComposerViewModel : PageViewModel
     private IReadOnlyList<ComponentCatalogItemViewModel> _catalogComponents = [];
     private OpenedProductAssembly? _opened;
     private ComponentCatalogItemViewModel? _selectedCatalogComponent;
+    private ExactAssetChoiceViewModel? _selectedCompositionAsset;
+    private ExactAssetChoiceViewModel? _selectedUiCompositionAsset;
     private ComponentInstanceEditorViewModel? _selectedInstance;
     private RelationEditorViewModel? _selectedRelation;
     private UiPageEditorViewModel? _selectedUiPage;
@@ -81,6 +83,8 @@ public sealed class ProductComposerViewModel : PageViewModel
     public override string Subtitle => "组件、参数、依赖与封闭 Product UI · 权威校验/求解来自 Application";
 
     public ObservableCollection<ComponentCatalogItemViewModel> AvailableComponents { get; } = [];
+    public ObservableCollection<ExactAssetChoiceViewModel> AvailableCompositionAssets { get; } = [];
+    public ObservableCollection<ExactAssetChoiceViewModel> AvailableUiCompositionAssets { get; } = [];
     public ObservableCollection<ComponentInstanceEditorViewModel> Instances { get; } = [];
     public ObservableCollection<RelationEditorViewModel> Relations { get; } = [];
     public ObservableCollection<UiPageEditorViewModel> UiPages { get; } = [];
@@ -166,6 +170,30 @@ public sealed class ProductComposerViewModel : PageViewModel
     {
         get => _selectedCatalogComponent;
         set { if (SetProperty(ref _selectedCatalogComponent, value)) AddComponentCommand.RaiseCanExecuteChanged(); }
+    }
+
+    public ExactAssetChoiceViewModel? SelectedCompositionAsset
+    {
+        get => _selectedCompositionAsset;
+        set
+        {
+            if (!SetProperty(ref _selectedCompositionAsset, value) || value is null) return;
+            CreationCompositionId = value.Identity.Id;
+            CreationCompositionVersion = value.Identity.Version;
+            CreationCompositionDigest = value.Identity.Digest.Tagged;
+        }
+    }
+
+    public ExactAssetChoiceViewModel? SelectedUiCompositionAsset
+    {
+        get => _selectedUiCompositionAsset;
+        set
+        {
+            if (!SetProperty(ref _selectedUiCompositionAsset, value) || value is null) return;
+            CreationUiCompositionId = value.Identity.Id;
+            CreationUiCompositionVersion = value.Identity.Version;
+            CreationUiCompositionDigest = value.Identity.Digest.Tagged;
+        }
     }
 
     public ComponentInstanceEditorViewModel? SelectedInstance
@@ -258,6 +286,22 @@ public sealed class ProductComposerViewModel : PageViewModel
                 RaisePropertyChanged(nameof(CatalogSnapshotId));
             });
         }
+
+        var compositionRead = await ReadAllAssetIdentitiesAsync(
+            ProductCatalogAssetKinds.ProductComposition,
+            cancellationToken).ConfigureAwait(false);
+        if (compositionRead.Failure is not null)
+        {
+            return StatusFor(compositionRead.Failure).With(isReadOnly: IsReadOnly);
+        }
+        var uiCompositionRead = await ReadAllAssetIdentitiesAsync(
+            ProductCatalogAssetKinds.ProductUiComposition,
+            cancellationToken).ConfigureAwait(false);
+        if (uiCompositionRead.Failure is not null)
+        {
+            return StatusFor(uiCompositionRead.Failure).With(isReadOnly: IsReadOnly);
+        }
+        Publish(() => ApplyCreationAssetChoices(compositionRead.Items, uiCompositionRead.Items));
 
         if (!CanOpen())
         {
@@ -485,6 +529,82 @@ public sealed class ProductComposerViewModel : PageViewModel
         return new ComponentReadOutcome(
             result.OrderBy(item => item.ComponentId, StringComparer.Ordinal).ThenBy(item => item.Version, StringComparer.Ordinal).ToArray(),
             null);
+    }
+
+    private async Task<AssetIdentityReadOutcome> ReadAllAssetIdentitiesAsync(
+        string kind,
+        CancellationToken cancellationToken)
+    {
+        var result = new List<AssetIdentity>();
+        string? cursor = null;
+        do
+        {
+            var page = await Gateway.ListAssetsAsync(
+                kind,
+                versionRange: null,
+                cursor,
+                cancellationToken).ConfigureAwait(false);
+            if (!page.IsCompleted || page.Value is null)
+            {
+                return new AssetIdentityReadOutcome([], page);
+            }
+            result.AddRange(page.Value.Items);
+            cursor = page.Value.NextCursor;
+        }
+        while (cursor is not null);
+
+        return new AssetIdentityReadOutcome(
+            result.OrderBy(item => item.Id, StringComparer.Ordinal)
+                .ThenBy(item => item.Version, StringComparer.Ordinal)
+                .ThenBy(item => item.Digest.Tagged, StringComparer.Ordinal)
+                .ToArray(),
+            null);
+    }
+
+    private void ApplyCreationAssetChoices(
+        IReadOnlyList<AssetIdentity> compositionAssets,
+        IReadOnlyList<AssetIdentity> uiCompositionAssets)
+    {
+        ReplaceChoices(AvailableCompositionAssets, compositionAssets);
+        ReplaceChoices(AvailableUiCompositionAssets, uiCompositionAssets);
+        SelectedCompositionAsset = MatchChoice(
+            AvailableCompositionAssets,
+            CreationCompositionId,
+            CreationCompositionVersion,
+            CreationCompositionDigest);
+        SelectedUiCompositionAsset = MatchChoice(
+            AvailableUiCompositionAssets,
+            CreationUiCompositionId,
+            CreationUiCompositionVersion,
+            CreationUiCompositionDigest);
+
+        // One exact immutable identity is unambiguous. Multiple identities are never interpreted
+        // as an implicit "current" selection; the user must choose one explicitly in the UI.
+        if (SelectedCompositionAsset is null && AvailableCompositionAssets.Count == 1)
+        {
+            SelectedCompositionAsset = AvailableCompositionAssets[0];
+        }
+        if (SelectedUiCompositionAsset is null && AvailableUiCompositionAssets.Count == 1)
+        {
+            SelectedUiCompositionAsset = AvailableUiCompositionAssets[0];
+        }
+
+        static void ReplaceChoices(
+            ObservableCollection<ExactAssetChoiceViewModel> target,
+            IReadOnlyList<AssetIdentity> source)
+        {
+            target.Clear();
+            foreach (var identity in source) target.Add(new ExactAssetChoiceViewModel(identity));
+        }
+
+        static ExactAssetChoiceViewModel? MatchChoice(
+            IEnumerable<ExactAssetChoiceViewModel> choices,
+            string id,
+            string version,
+            string digest) => choices.SingleOrDefault(choice =>
+                string.Equals(choice.Identity.Id, id, StringComparison.Ordinal) &&
+                string.Equals(choice.Identity.Version, version, StringComparison.Ordinal) &&
+                string.Equals(choice.Identity.Digest.Tagged, digest, StringComparison.Ordinal));
     }
 
     private void ApplyOpened(OpenedProductAssembly opened)
@@ -885,4 +1005,13 @@ public sealed class ProductComposerViewModel : PageViewModel
     private sealed record ComponentReadOutcome(
         IReadOnlyList<ComponentCatalogItemViewModel> Items,
         GatewayResult<ProductComponentPage>? Failure);
+
+    private sealed record AssetIdentityReadOutcome(
+        IReadOnlyList<AssetIdentity> Items,
+        GatewayResult<Page<AssetIdentity>>? Failure);
+}
+
+public sealed record ExactAssetChoiceViewModel(AssetIdentity Identity)
+{
+    public string DisplayText => $"{Identity.Id}@{Identity.Version} · {Identity.Digest.Tagged}";
 }

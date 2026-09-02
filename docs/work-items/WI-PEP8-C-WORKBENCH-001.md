@@ -2,11 +2,13 @@
 
 | field | value |
 |---|---|
-| status | IMPLEMENTED · SAME-ACTOR WAIVER VERIFIED · READY FOR LOCAL MERGE |
+| status | IMPLEMENTED · PRODUCT-EXIT SAME-ACTOR VERIFIED · READY FOR LOCAL MERGE |
 | baseline | `main@40f18c5fa16532167a04f40ba1e99a03c96c604c` |
 | decision | DR-PEP-016 / PEP8-C only |
 | builder | Codex |
 | branch | `codex/pep8-workbench-composer-001` |
+| product-exit baseline | `main@ca4553dfb4fd363525c3624b82ea9721942712b8` |
+| product-exit branch | `codex/pep8c-product-exit-001` |
 
 ## 1. Objective
 
@@ -39,6 +41,13 @@ theme/keyboard/virtualization gates and to avoid rereading one immutable Snapsho
 Protected Contracts, Domain identity, Application implementation, Catalog/Validator/Resolver,
 Storage, approved Schema/Golden/registries, Decisions, root solution and product repositories are
 not modified.
+
+The later product-level exit exercise explicitly extended this card by one internal Application
+sample fixture: `ForgeBundledSampleCatalog.cs`. It adds only the five immutable Mock authoring
+assets needed to make the already-approved public Composer path reachable on a fresh installation;
+it does not change `IForgeApplication`, a public DTO, Schema, identity projection, Resolver rule,
+Store, build, package or publish behavior. The matching Shell text, Composer choice presentation
+and Conformance fixture are the only other implementation changes in that exit repair.
 
 ## 3. Implemented semantics
 
@@ -92,6 +101,7 @@ the requested Snapshot before and after every page. Its budget is not a product 
 | evidence | result |
 |---|---|
 | Workbench Conformance | `34/34 PASS` |
+| formal Release product-exit journey | fresh root → 13-asset Mock preparation → Definition → Assembly → invalid/valid parameter → save → normal exit → restart/reopen `PASS` |
 | Product Composer round trip | first-create migration → public save → filter isolation → parameter/UI add/edit/remove → two save/reopen cycles → stale `PASS` |
 | render | `11 pages × 2 themes = 22 PNG`, all layout and rasterization complete |
 | Composer virtualization | `1000` real components; `12` top / `11` mid-scroll containers, bound `200` |
@@ -135,3 +145,38 @@ waiver after tree identity and clean-worktree checks. Remote push and PEP8-D–G
 - any PEP8-D–G behavior.
 
 The page and visual language remain implementation candidates, not a frozen external visual spec.
+
+## 8. Product-level exit acceptance
+
+The formal executable was rebuilt and exercised against a brand-new data root instead of the
+repository-seeded Conformance fixture. The first run exposed a real product blocker: the explicit
+Mock preparation action installed only the eight pre-PEP8 assets, so Product Composer had no
+Product Component, Product Composition or Product UI Composition to select. The automated round
+trip had passed because its test fixture privately seeded those resources.
+
+The blocker is closed without adding a private Composer path:
+
+- the explicit Mock action now installs 13 immutable assets, including the five PEP8 authoring
+  assets required by the same public Catalog and Gateway used by the formal Workbench;
+- first-create presents exact Product Composition and Product UI identities from public Catalog
+  pages instead of requiring users to copy six opaque identity fields by hand; a sole exact
+  immutable choice is selected automatically, while multiple choices require an explicit user
+  selection and are never interpreted as implicit current;
+- the real first-use Conformance scenario now creates and reopens the first Assembly without any
+  repository preseed.
+
+The product journey was then run manually in the formal Release executable with
+`--internal-pilot` on a fresh root:
+
+1. explicitly prepare the Mock sample and create `mock.camera-viewer@0.1.0`;
+2. create its Product Assembly through Product Composer and the public Gateway;
+3. set `frame-rate-limit=999` and observe the authoritative `PEP.SCHEMA.INVALID` finding;
+4. correct it to `60`, set `display-label=viewer-alpha`, then validate and resolve with no finding;
+5. save the Assembly, observe a new revision, close the window normally and verify the process
+   exits;
+6. restart against the same root, reopen the Assembly and observe the same saved revision plus
+   `viewer-alpha` and `60`.
+
+This is same-actor product-exit verification, not an independent Reviewer PASS. The sample remains
+Mock, untrusted and nonproduction; no derivation, publish or Runtime Workflow is triggered
+implicitly. PEP8-D–G remain locked.

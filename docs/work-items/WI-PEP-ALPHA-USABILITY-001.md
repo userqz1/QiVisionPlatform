@@ -46,8 +46,10 @@
    `IForgeApplication.CreateDefinitionAsync`，UI 不私写 Definition Store。
 3. “准备 Mock 示例”必须由用户显式触发；启动 Workbench 不得自动写任何资产或定义，
    按钮和辅助说明不得暗示此步骤已经启动、派生、发布或安装子产品。
-4. 示例 Catalog 固定为 8 项 Mock 资产，使用不可变 `Put`：相同字节重复安装幂等，
-   同身份异字节失败，不覆盖用户数据。
+4. 示例 Catalog 固定为 13 项 Mock 资产，使用不可变 `Put`：原有 8 项 Definition/派生
+   资产之外，显式加入 Parameter Schema、Product Component、Editor Hints、Product
+   Composition 与 Product UI Composition；相同字节重复安装幂等，同身份异字节失败，
+   不覆盖用户数据。
 5. Catalog 安装是 Forge Host 管理动作，不加入 `IForgeApplication`；Definition 创建、校验、
    求解仍经正式 Workbench Gateway。
 6. 示例准备到 `ValidationResult + Resolved Plan` 为止；不得自动派生、发布或导出。
@@ -58,8 +60,9 @@
 - 新数据根：Catalog `Empty` 时“新建定义”仍可见、可执行；
 - Designer `Empty` 时“从模板新建”仍可见、可执行；
 - 模板创建成功后由公共 API 重新打开，Catalog 可查询到该 Definition；
-- 显式示例操作安装 8 项资产、校验 0 Finding、求解得到 Plan；
-- 第二次执行新增 0、复用 8，Definition 不被覆盖；
+- 显式示例操作安装 13 项资产、校验 0 Finding、求解得到 Plan，并允许正式 Product
+  Composer 通过公共 API 完成首个 Assembly 创建；
+- 第二次执行新增 0、复用 13，Definition 与 Assembly 不被覆盖；
 - 示例准备后 Derivation Operation 与 Release binding 均为 0；
 - Workbench 引用图仍只有 Application 项目，不引用 Store/F-* 或 Spike；
 - Release 构建 0 警告 / 0 错误，Workbench Conformance 与既有回归通过；
